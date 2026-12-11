@@ -52,9 +52,11 @@ NuGet package integrity remains mandatory at every tier: verify exact ID/version
 3. Extract only after all checks pass and invoke the matching self-contained apphost directly.
 4. The first runtime operation is a fresh `loom --guide`. Verify the exact version and readable, contained guide path; then inspect the same apphost's help for the top-level standalone `loom ask` commands.
 5. Write the complete contract to a disk file, then invoke `loom ask start --contract-file <path>` or `loom ask start --contract-file <path>`. Open only the returned host-approved loopback or explicitly configured route; do not infer it from forwarded headers or expose it through an automatic tunnel.
-   Explicitly surface the opened page or window in the foreground so the user can see and interact with it; returning the route or opening a hidden/background page is not a handoff.
-   If visible foreground display cannot be confirmed, keep the ask session active, do not call `loom ask wait`, and report the browser-visibility blocker.
-6. After the visible browser handoff and submission, query `loom ask result --ask-id <id>` or `loom ask result --ask-id <id>` by the returned ask ID. Return status, typed answers, and receipt without workflow projection or resume.
+   Explicitly bring the opened page or window to the foreground so the user can see and interact with it; returning the route or opening a hidden/background page is not a handoff.
+   After the visible handoff, provide the exact runtime-returned approved form URL as a clickable Markdown link in the direct conversation with the person who requested it. Do not infer, reconstruct, or alter the URL.
+   Explain that the link contains a one-use pairing code and works only before successful pairing; it cannot reopen the session after the code is consumed. If the form closes afterward, start a new ask session rather than claiming the old link will work.
+   If visible foreground display cannot be confirmed, keep the ask session active, do not call `loom ask wait`, and report the browser-visibility blocker. Keep the link out of progress messages, logs, and audit output.
+6. After the visible handoff and providing the recovery link, query `loom ask result --ask-id <id>` or `loom ask result --ask-id <id>` by the returned ask ID. Return status, typed answers, and receipt without workflow projection or resume.
 
 ## NuGet SHA-512 Troubleshooting
 

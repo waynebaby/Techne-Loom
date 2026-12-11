@@ -64,8 +64,11 @@ Standalone `ask start --contract-file <path>`、`ask result --ask-id <id>` 和 `
 1. 将调用方彼此独立的问题整理成有序、带类型的表单契约，保留 prompt、context、intent、必填状态、选项、自由填写和适用约束。
 2. 从 skill 版本块解析 Loom runtime 的精确发布版本并检测 host RID。遵循下方的获取顺序；统一 runtime 在所有 host 路由上提供相同的顶层 ask 入口。
 3. 校验 package 身份、版本、RID、SHA-512、manifest、archive 路径、apphost 和 fresh guide，并确认所选 apphost 确实提供 standalone ask 入口。
-4. 先将完整契约写入磁盘文件，再调用 `loom ask start --contract-file <path>`。只呈现返回的 host 批准浏览器路由；不要推断公网 URL，也不要创建 tunnel。
-5. 启动浏览器交接后，调用 `loom ask wait --ask-id <id>`，以接收提交后的带类型答案和回执。需要非阻塞状态检查时使用 `loom ask result`；skill 不恢复 workflow。
+4. 先将完整契约写入磁盘文件，再调用 `loom ask start --contract-file <path>`。只打开 runtime 返回且经 host 批准的浏览器路由；不要推断公网 URL，也不要创建 tunnel。
+   明确将打开的页面或窗口置于前台，让用户能看到并填写表单；打开隐藏或后台页面、或只返回 URL，都不算完成交接。
+   页面前台显示后，在与提问用户的直接对话中提供 runtime 原样返回的批准 URL，并将其作为可点击的 Markdown 链接；不要推断、重建或修改 URL。
+   说明该 URL 含一次性 pairing code，只能在首次配对成功前使用；配对码被消费后，原链接不能重新打开会话。如果表单在配对后关闭，必须新建 ask session，不要声称旧链接仍可复用。不要把 URL 写入进度消息、日志或审计摘要。
+5. 启动浏览器交接后，在对话中提供备用链接，然后调用 `loom ask wait --ask-id <id>` 接收已提交的带类型答案和回执。需要非阻塞状态检查时使用 `loom ask result`；skill 不恢复 workflow。
 
 ## 自动驾驶与无人值守运行
 
@@ -191,7 +194,7 @@ Standalone 答案按问题 ID 返回，不需要 workflow context 路径。只�
 
 AO 和 SO 是彼此独立的产品，但共同发布同版本 runtime package 闭包。`XO Ask` 只是该共享能力的简称。Skill 版本块记录 release-set 精确版本，不表示指定版本一定已实现 standalone `ask`。
 
-Pairing URL 是秘密，只能经批准的浏览器交接传递；不得写入普通进度消息、日志或审计摘要。只使用 host 批准的路由，不获取任意远程附件 URL。
+Pairing URL 含一次性秘密。在交互式提问中，只能将 runtime 原样返回的 URL 作为可点击链接发给提出问题的用户本人。不得发给 subagent 或其他接收方，也不得写入进度消息、日志或审计摘要。只使用 host 批准的路由；配对码被消费后链接不可复用。不要获取任意远程附件 URL。
 
 ## 相关页面
 

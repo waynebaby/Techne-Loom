@@ -64,8 +64,10 @@ Use `/loom-ask-user` by default for agent-facing structured clarification. Keep 
 1. Put the caller's independent questions into one ordered, typed form contract. Preserve prompt, context, intent, required state, options, freeform behavior, and relevant constraints.
 2. Resolve the exact Loom runtime release version from the skill version block and detect the host RID. Follow the acquisition order below. The unified runtime provides the same top-level ask entry for every host route.
 3. Verify package identity, version, RID, SHA-512, manifest, archive paths, apphost, and a fresh guide. Confirm the selected apphost actually exposes its standalone ask entry.
-4. Write the complete contract to a path-only file, then run `loom ask start --contract-file <path>`. Present only the returned host-approved browser route; never infer a public URL or create a tunnel.
-5. After starting the browser handoff, call `loom ask wait --ask-id <id>` to receive the submitted typed answers and receipt. Use `loom ask result` for a nonblocking status check; do not resume a workflow from the skill.
+4. Write the complete contract to a path-only file, then run `loom ask start --contract-file <path>`. Open only the returned host-approved browser route; never infer a public URL or create a tunnel.
+   Explicitly bring the page or window to the foreground so the user can see and interact with the form. After the visible handoff, include the exact runtime-returned route as a clickable Markdown link in the direct conversation with the person who requested the form; do not infer or alter it.
+   Explain that this URL contains a one-use pairing code: it works only before successful pairing and cannot reopen the session after the code is consumed. If the form closes afterward, start a new ask session. Do not put the URL in progress messages, logs, or audit summaries.
+5. After starting the browser handoff and providing the recovery link, call `loom ask wait --ask-id <id>` to receive the submitted typed answers and receipt. Use `loom ask result` for a nonblocking status check; do not resume a workflow from the skill.
 
 ## Autopilot and Unattended Runs
 
@@ -191,7 +193,7 @@ Standalone answers are returned by question ID and do not need workflow context 
 
 AO and SO remain independent implementation modules but publish one exact-version Loom runtime closure. `XO Ask` is only shorthand for the shared capability present in one of those binaries. The skill version block tracks the shared release-set version; it is not a claim that a specific version implements standalone `ask`.
 
-Pairing URLs are secrets. Pass them only through the approved browser handoff; do not repeat them in ordinary progress, logs, or audit summaries. Use only host-approved routes. Do not fetch arbitrary remote attachment URLs.
+Pairing URLs contain one-use secrets. In interactive flows, share the exact runtime-returned URL only as a clickable link in the direct conversation with the person who requested the form. Do not expose it to subagents or other recipients, or put it in progress messages, logs, or audit summaries. Use only host-approved routes. Do not fetch arbitrary remote attachment URLs.
 
 ## Related Pages
 
