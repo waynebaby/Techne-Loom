@@ -51,8 +51,10 @@ NuGet package integrity remains mandatory at every tier: verify exact ID/version
 2. Stage and validate any new or repaired generation before atomic publication. Never overwrite a different valid package or mutate files used by a running apphost. Do not add a cache lock, second resolver, fixed checked-in restore script, or launch descriptor.
 3. Extract only after all checks pass and invoke the matching self-contained apphost directly.
 4. The first runtime operation is a fresh `loom --guide`. Verify the exact version and readable, contained guide path; then inspect the same apphost's help for the top-level standalone `loom ask` commands.
-5. Write the complete contract to a disk file, then invoke `loom ask start --contract-file <path>` or `loom ask start --contract-file <path>`. Open only the returned host-approved loopback or explicitly configured browser route; do not infer it from forwarded headers or expose it through an automatic tunnel.
-6. After submission, query `loom ask result --ask-id <id>` or `loom ask result --ask-id <id>` by the returned ask ID. Return status, typed answers, and receipt without workflow projection or resume.
+5. Write the complete contract to a disk file, then invoke `loom ask start --contract-file <path>` or `loom ask start --contract-file <path>`. Open only the returned host-approved loopback or explicitly configured route; do not infer it from forwarded headers or expose it through an automatic tunnel.
+   Explicitly surface the opened page or window in the foreground so the user can see and interact with it; returning the route or opening a hidden/background page is not a handoff.
+   If visible foreground display cannot be confirmed, keep the ask session active, do not call `loom ask wait`, and report the browser-visibility blocker.
+6. After the visible browser handoff and submission, query `loom ask result --ask-id <id>` or `loom ask result --ask-id <id>` by the returned ask ID. Return status, typed answers, and receipt without workflow projection or resume.
 
 ## NuGet SHA-512 Troubleshooting
 
