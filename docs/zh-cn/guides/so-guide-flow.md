@@ -3,9 +3,10 @@
 [English](../../en/guides/so-guide-flow.md) | [Hub](so-guide.md) | [Reference](so-guide-reference.md) | [根目录](../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.11
-构建：已发布的 0.5.11 包
+版本：0.5.12
+构建：已发布的 0.5.12 包
 <!-- guide-version:end -->
+
 
 
 
