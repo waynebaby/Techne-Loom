@@ -3,9 +3,10 @@
 [中文](../../zh-cn/guides/ao-guide.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.12
-Build: published package 0.5.12
+Version: 0.5.13
+Build: published package 0.5.13
 <!-- guide-version:end -->
+
 
 
 
