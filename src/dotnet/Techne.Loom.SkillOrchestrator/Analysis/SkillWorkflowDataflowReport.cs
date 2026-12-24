@@ -1,4 +1,5 @@
 using Techne.Loom.Abstractions.TaskTracking.Model;
+using Techne.Loom.Common.TaskTracking.Runtime;
 
 namespace Techne.Loom.SkillOrchestrator.Analysis;
 
@@ -22,9 +23,7 @@ public sealed class SkillWorkflowDataflowAnalyzer
             StringComparer.Ordinal);
         var reachability = FindReachability(instance);
         var reachableTransitionIds = reachability.TransitionIds;
-        var initialContextPaths = instance.Context.Keys
-            .Where(static path => !string.IsNullOrWhiteSpace(path))
-            .ToHashSet(StringComparer.Ordinal);
+        var initialContextPaths = instance.Context;
         var transitionSourceStates = BuildTransitionSourceStates(instance, reachability.StateIds);
         var guaranteedContextPaths = ComputeGuaranteedContextPaths(
             instance,
@@ -192,7 +191,7 @@ public sealed class SkillWorkflowDataflowAnalyzer
         IReadOnlyDictionary<string, WorkflowTransitionDataflow> transitions,
         IReadOnlySet<string> reachableTransitionIds,
         IReadOnlyDictionary<string, IReadOnlyList<string>> transitionSourceStates,
-        IReadOnlySet<string> initialContextPaths,
+        IReadOnlyDictionary<string, object?> initialContextPaths,
         bool governed)
     {
         var states = instance.GetStateNodes();
@@ -205,15 +204,14 @@ public sealed class SkillWorkflowDataflowAnalyzer
             reachableStates.Add(instance.StartNodeId);
         }
 
-        var allProducedPaths = initialContextPaths
-            .Concat(transitions.Values
-                .Where(transition => reachableTransitionIds.Contains(transition.TransitionId))
-                .SelectMany(static transition => transition.ProducedContextPaths))
+        var allProducedPaths = transitions.Values
+            .Where(transition => reachableTransitionIds.Contains(transition.TransitionId))
+            .SelectMany(static transition => transition.ProducedContextPaths)
             .ToHashSet(StringComparer.Ordinal);
         var guaranteed = states.Keys.ToDictionary(
             stateId => stateId,
             stateId => stateId == instance.StartNodeId
-                ? new HashSet<string>(initialContextPaths, StringComparer.Ordinal)
+                ? new HashSet<string>(StringComparer.Ordinal)
                 : reachableStates.Contains(stateId)
                     ? governed
                         ? new HashSet<string>(StringComparer.Ordinal)
@@ -535,7 +533,7 @@ public sealed class SkillWorkflowDataflowAnalyzer
         private static bool IsConcreteProducer(
             WorkflowTransitionDataflow transition,
             string family,
-            IReadOnlySet<string> initialContextPaths,
+            IReadOnlyDictionary<string, object?> initialContextPaths,
             IReadOnlyDictionary<string, IReadOnlyList<string>> transitionSourceStates,
             IReadOnlyDictionary<string, IReadOnlySet<string>> guaranteedContextPaths,
             bool governed)
@@ -598,7 +596,7 @@ public sealed class SkillWorkflowDataflowAnalyzer
                 return true;
             }
 
-            if (initialContextPaths.Any(path => PathCovers(path, sourcePath)))
+            if (PathValueAccessor.GetValue(initialContextPaths, sourcePath) is not null)
             {
                 return true;
             }
@@ -613,7 +611,7 @@ public sealed class SkillWorkflowDataflowAnalyzer
         private static bool IsConcreteProducerLegacy(
             WorkflowTransitionDataflow transition,
             string family,
-            IReadOnlySet<string> initialContextPaths,
+            IReadOnlyDictionary<string, object?> initialContextPaths,
             IReadOnlyDictionary<string, IReadOnlyList<string>> transitionSourceStates,
             IReadOnlyDictionary<string, IReadOnlySet<string>> guaranteedContextPaths)
         {
@@ -652,7 +650,7 @@ public sealed class SkillWorkflowDataflowAnalyzer
 
             if (transition.PayloadPaths.Any(path => PathCovers(path, sourcePath))
                 || PathCovers(transition.OutputPath, sourcePath)
-                || initialContextPaths.Any(path => PathCovers(path, sourcePath)))
+                || PathValueAccessor.GetValue(initialContextPaths, sourcePath) is not null)
             {
                 return true;
             }
