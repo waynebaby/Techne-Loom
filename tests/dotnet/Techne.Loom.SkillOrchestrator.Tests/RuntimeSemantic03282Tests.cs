@@ -734,6 +734,80 @@ public sealed class RuntimeSemantic03282Tests
         Assert.Equal(WorkflowEmitterKind.KnownNull, issue.EmitterKind);
     }
 
+    [Theory]
+    [InlineData(true, "probe.value", true)]
+    [InlineData(false, "probe.value", true)]
+    [InlineData(true, "probe.missing", false)]
+    [InlineData(false, "probe.missing", false)]
+    [InlineData(true, "probe.nothing", false)]
+    [InlineData(false, "probe.nothing", false)]
+    [InlineData(true, "probe.flag", true)]
+    [InlineData(true, "probe.items", true)]
+    [InlineData(true, "probe.items.0", false)]
+    [InlineData(true, "probe.value.child", false)]
+    [InlineData(true, "probe.empty.missing", false)]
+    public void Dataflow_InitialJsonContext_ProvesOnlyExistingNonNullPaths(bool governed, string path, bool expected)
+    {
+        var transition = InitialContextConsumer(path);
+        var instance = BuildInstance("initial-json", transition, governed ? GovernedTemplateKind : null);
+        instance.Context = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object?>>(
+            "{\"probe\":{\"value\":\"ok\",\"nothing\":null,\"flag\":false,\"items\":[1],\"empty\":{}}}")!;
+
+        Assert.Equal(expected, Analyze(instance).IsResolved);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Dataflow_InitialDictionaryAndFlatKeys_FollowRuntimeResolution(bool governed)
+    {
+        var transition = InitialContextConsumer("probe.value");
+        var instance = BuildInstance("initial-dictionary", transition, governed ? GovernedTemplateKind : null);
+        instance.Context["probe"] = new Dictionary<string, object?> { ["value"] = "nested", ["looped"] = true };
+        Assert.True(Analyze(instance).IsResolved);
+
+        instance.Context["probe.value"] = null;
+        Assert.False(Analyze(instance).IsResolved);
+        instance.Context["probe.value"] = "flat";
+        Assert.True(Analyze(instance).IsResolved);
+        instance.Context.Remove("probe.value");
+        ((Dictionary<string, object?>)instance.Context["probe"]!).Remove("value");
+        Assert.False(Analyze(instance).IsResolved);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Dataflow_InitialMissingPath_IsNotProvenAfterBranchJoin(bool governed)
+    {
+        var consumer = InitialContextConsumer("probe.value");
+        var instance = BuildInstance("initial-branch", consumer, governed ? GovernedTemplateKind : null);
+        instance.Context["probe"] = new Dictionary<string, object?> { ["looped"] = true };
+        var start = (StateNode)instance.Nodes["state.start"];
+        start.Groups = [new TransitionGroup { Id = "group.branch", TransitionIds = ["branch.a", "branch.b"] }];
+        instance.Nodes["branch.a"] = new CommandTransition { Id = "branch.a", Name = "A", TargetNodeId = "state.join", StepKind = WorkflowStepKind.ToolCall, Command = Tool("noop") };
+        instance.Nodes["branch.b"] = new CommandTransition { Id = "branch.b", Name = "B", TargetNodeId = "state.join", StepKind = WorkflowStepKind.ToolCall, Command = Tool("noop") };
+        instance.Nodes["state.join"] = new StateNode { Id = "state.join", Name = "Join", WorkflowPhase = "Test", Groups = [new TransitionGroup { Id = "group.join", TransitionIds = [consumer.Id] }] };
+
+        Assert.False(Analyze(instance).IsResolved);
+        ((Dictionary<string, object?>)instance.Context["probe"]!)["value"] = "present";
+        Assert.True(Analyze(instance).IsResolved);
+    }
+
+    private static CommandTransition InitialContextConsumer(string sourcePath)
+        => new()
+        {
+            Id = "transition.consume.initial",
+            Name = "Consume initial context",
+            TargetNodeId = "state.done",
+            StepKind = WorkflowStepKind.ToolCall,
+            PublishesOutputFamilies = ["evidence"],
+            Command = Tool("noop", new Dictionary<string, object?>
+            {
+                ["outputBindings"] = new Dictionary<string, object?> { ["evidence"] = $"$context:{sourcePath}" },
+            }),
+        };
+
     private static WorkflowInstance CreateRuntimeWorkflow(string instanceId, CommandTransition transition)
     {
         var start = new StateNode
