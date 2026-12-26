@@ -32,7 +32,8 @@ This workspace may use the shared virtual environment pointer from `.venv.path`.
 
 ### Subagent model requirements
 
-- Subagents engaged in autonomous work must use GPT-6 Luna or Claude Haiku 5.5 as the minimum model standard. Do not silently fall back to a lower-tier model; if neither model is available for a required subagent, pause that delegated work and ask the user before proceeding.
+- Autonomous subagents may use GPT-6 Luna, Claude Haiku 5.5, or Qwen4 35B (including a locally hosted deployment). These are approved baseline options. Existing higher-tier options remain eligible. A generic Qwen alias alone does not establish that the deployment is Qwen4 35B.
+- Do not silently downgrade or override a requested model. If no eligible model is available for a required subagent, pause that delegation and ask the user before proceeding.
 - This model requirement applies only to subagents. It does not restrict the primary agent performing work directly in the current session.
 
 ### Safe editing and Git hygiene
