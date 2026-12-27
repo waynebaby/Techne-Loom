@@ -60,7 +60,14 @@ def main() -> int:
                 fail(f"{case['id']} .NET test reference does not exist: {path}")
         if record.get("baseline", {}).get("status") == "passed" and record.get("baseline", {}).get("expected_result") is None:
             fail(f"{case['id']} claims baseline passed without pinned expected_result")
-    print(f"Registry structure valid: {len(features)} features, {len(cases)} cases; baselines remain pending.")
+        case_evidence = case.get("evidence_paths", [])
+        if record.get("baseline", {}).get("status") == "passed" and not case_evidence:
+            fail(f"{case['id']} claims baseline passed without evidence paths")
+        for path in case_evidence:
+            if not (ROOT.parent.parent / path).is_file():
+                fail(f"{case['id']} evidence path does not exist: {path}")
+    captured = sum(1 for case in cases if case.get("baseline") != "pending")
+    print(f"Registry structure valid: {len(features)} features, {len(cases)} cases; {captured} .NET baselines captured.")
     return 0
 
 if __name__ == "__main__":

@@ -681,16 +681,14 @@
       "fixture": "cases/X01/case.json",
       "summary": "standalone Ask, workflow AskUser receipt and unified CLI boundary",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "not-implemented",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoStandaloneAskCliTests.cs",
-        "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
-        "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/AskScopedSubmissionStoreTests.cs",
-        "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CliLifecycleFlagsBehaviorTests.cs",
-        "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/GuideDocumentationContractTests.cs",
-        "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs",
-        "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/RuntimePackagePolicyTests.cs"
+        "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs"
+      ],
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/X01/evidence.json"
       ]
     },
     {

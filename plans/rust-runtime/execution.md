@@ -100,6 +100,14 @@
 - Status: tools implemented and unit-tested; no Rust-vs-.NET case result exists.
 - Added `conformance_runner.py`, which refuses inventory-only cases, requires an executable apphost, invokes that apphost in a workspace, copies case inputs, captures each operation stdout/stderr/exit code, records selected state hashes before/after, and refuses to overwrite prior evidence. Fixtures remain non-executable until reviewed inputs and expected baseline are pinned.
 - Added `compare_conformance.py`, which compares exact JSON shapes/order/value semantics and only permits caller-declared JSON Pointer paths for volatile values or one-to-one ID remapping. It does not sort arrays or treat false/null as equivalent.
-- Validation: `python -m unittest discover -s plans/rust-runtime -p 'test_*.py' -v` passed (5 tests), covering real apphost invocation, evidence recording, inventory-only refusal, ID relationship mapping, array order, false/null distinction and narrow volatile-field paths. Registry validator still passes.
+- Validation: `python -m unittest discover -s plans/rust-runtime -p 'test_*.py' -v` passed (6 tests), covering real apphost invocation, pinned-output mismatch rejection, evidence recording, inventory-only refusal, ID relationship mapping, array order, false/null distinction and narrow volatile-field paths. Registry validator still passes.
 - Existing .NET test evidence: Abstractions 12 passed; focused SkillOrchestrator set 66 passed and workflow execution/recovery 37 passed; focused AgentOrchestrator set 30 passed. A full unfiltered solution test attempt was stopped after prolonged CPU use without completion output. These are project test results, not cross-language conformance results.
 - Remaining: pin expected .NET outputs from reviewed apphost runs; add real multi-operation canonical state/audit/event snapshots, exact comparator negative controls, Rust adapter and full all-case execution.
+
+## R02.4 — First pinned apphost baseline
+
+- Status: one Linux x64 .NET baseline captured; complete case matrix remains pending.
+- Built the unified .NET apphost from `Techne.Loom.sln` project source in the .NET 9 SDK container with RID `linux-x64`, `--self-contained true`, and `UseAppHost=true`. The normal CLI project disables its apphost by default, so the baseline build explicitly enabled it without changing project files.
+- X01 runs the real self-contained apphost twice: `loom ask` and an unknown top-level command. Exact stdout, stderr, and exit expectations are pinned in `cases/X01/case.json`; captured bytes and apphost SHA-256 are in `baselines/X01/`. The runner reported both expected matches. This does not cover successful Ask start/result/wait or workflow AskUser.
+- Validation: registry checker reports 20 features / 14 cases / 1 captured .NET baseline; runner and comparator unit tests pass (6). No Windows/WSL host is available here.
+- Remaining: add the rest of D/S/W/X baseline operations, capture approved state/event/audit expectations and test negative controls, execute each target apphost, then add the Rust adapter and prove Rust results against these exact baselines.

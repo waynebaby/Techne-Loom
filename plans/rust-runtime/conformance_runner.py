@@ -65,7 +65,7 @@ def run_case(case_path: Path, workspace: Path, artifact_root: Path, apphost: Pat
     if source_inputs.exists():
         import shutil
         shutil.copytree(source_inputs, out_dir / "inputs")
-    evidence: dict[str, Any] = {"case_id": case_id, "apphost": str(apphost), "operations": []}
+    evidence: dict[str, Any] = {"case_id": case_id, "apphost_sha256": _digest(apphost), "platform": sys.platform, "operations": []}
     observe = execution.get("observe_paths", [])
     if not isinstance(observe, list) or not all(isinstance(x, str) for x in observe):
         raise CaseError("execution.observe_paths must be an array of workspace-relative strings")
@@ -90,9 +90,24 @@ def run_case(case_path: Path, workspace: Path, artifact_root: Path, apphost: Pat
         prefix = out_dir / f"operation-{index:02d}"
         (prefix.with_suffix(".stdout")).write_bytes(completed.stdout)
         (prefix.with_suffix(".stderr")).write_bytes(completed.stderr)
-        evidence["operations"].append({"argv": command, "exit_code": completed.returncode, "state_before": before, "state_after": after, "stdout_file": f"{prefix.name}.stdout", "stderr_file": f"{prefix.name}.stderr"})
+        recorded_argv = ["{apphost}" if index == 0 else value for index, value in enumerate(command)]
+        row = {"argv": recorded_argv, "exit_code": completed.returncode, "state_before": before, "state_after": after, "stdout_file": f"{prefix.name}.stdout", "stderr_file": f"{prefix.name}.stderr"}
+        expected = operation.get("expected")
+        if expected is not None:
+            mismatches = []
+            if "exit_code" in expected and expected["exit_code"] != completed.returncode:
+                mismatches.append("exit_code")
+            if "stdout" in expected and expected["stdout"].encode("utf-8") != completed.stdout:
+                mismatches.append("stdout")
+            if "stderr" in expected and expected["stderr"].encode("utf-8") != completed.stderr:
+                mismatches.append("stderr")
+            row["expected_match"] = not mismatches
+            row["mismatches"] = mismatches
+        evidence["operations"].append(row)
     evidence_path = out_dir / "evidence.json"
     evidence_path.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if any(not item.get("expected_match", True) for item in evidence["operations"]):
+        raise CaseError(f"observed output differs from pinned baseline; evidence saved to {evidence_path}")
     return evidence_path
 
 def main() -> int:

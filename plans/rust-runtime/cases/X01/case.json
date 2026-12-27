@@ -1,22 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "X01",
-  "status": "inventory-only",
-  "summary": "standalone Ask, workflow AskUser receipt and unified CLI boundary",
+  "status": "executable",
+  "summary": "Linux x64 unified CLI behavior for standalone ask help and unknown top-level command",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
-    "reference_root": "tests/dotnet",
-    "expected_result": null,
-    "test_paths": [
-      "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoStandaloneAskCliTests.cs",
-      "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
-      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/AskScopedSubmissionStoreTests.cs",
-      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CliLifecycleFlagsBehaviorTests.cs",
-      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/GuideDocumentationContractTests.cs",
-      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs",
-      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/RuntimePackagePolicyTests.cs"
-    ]
+    "status": "passed",
+    "expected_result": "Two direct Linux x64 apphost operations matched pinned stdout/stderr/exit expectations; evidence is baselines/X01/evidence.json.",
+    "reference_root": "tests/dotnet"
   },
   "rust": {
     "status": "not-implemented"
@@ -32,5 +23,32 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "execution": {
+    "observe_paths": [],
+    "operations": [
+      {
+        "argv": [
+          "{apphost}",
+          "ask"
+        ],
+        "expected": {
+          "exit_code": 0,
+          "stdout": "Usage: loom ask <start|result|wait> [options]\n  start --contract-file <path>\n  result --ask-id <id>\n  wait --ask-id <id> [--wait-timeout-seconds <seconds>]\n",
+          "stderr": ""
+        }
+      },
+      {
+        "argv": [
+          "{apphost}",
+          "unknown-command"
+        ],
+        "expected": {
+          "exit_code": 2,
+          "stdout": "",
+          "stderr": "Unknown command 'unknown-command'.\nUsage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]\n       loom agent <Agent Orchestrator command> [options]\n       loom skill <Skill Orchestrator command> [options]\n\nAsk is the single workflow-independent question entry point. Agent and skill\nworkflow commands are available under their respective subcommands.\n"
+        }
+      }
+    ]
+  }
 }

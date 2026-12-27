@@ -30,7 +30,7 @@ class RunnerTests(unittest.TestCase):
                 "status": "executable",
                 "execution": {
                     "observe_paths": ["state.json"],
-                    "operations": [{"argv": ["{apphost}", "{workspace}/state.json"]}],
+                    "operations": [{"argv": ["{apphost}", "{workspace}/state.json"], "expected": {"exit_code": 0, "stdout": "apphost ran\n", "stderr": "diagnostic\n"}}],
                 },
             }
             case_path = case_dir / "case.json"
@@ -56,6 +56,22 @@ class RunnerTests(unittest.TestCase):
             apphost.chmod(0o755)
             with self.assertRaisesRegex(CaseError, "inventory-only"):
                 run_case(case_path, root / "workspace", root / "artifacts", apphost)
+
+    def test_expected_mismatch_is_recorded_and_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            workspace = root / "workspace"
+            case_dir = root / "case"
+            workspace.mkdir(); case_dir.mkdir()
+            apphost = root / "loom"
+            apphost.write_text("#!/bin/sh\nprintf actual\n", encoding="utf-8")
+            apphost.chmod(0o755)
+            case_path = case_dir / "case.json"
+            case_path.write_text(json.dumps({"schema_version":"loom-conformance-case.v1","id":"T-02","status":"executable","execution":{"operations":[{"argv":["{apphost}"],"expected":{"exit_code":0,"stdout":"expected\n","stderr":""}}]}}), encoding="utf-8")
+            with self.assertRaisesRegex(CaseError, "differs from pinned baseline"):
+                run_case(case_path, workspace, root / "artifacts", apphost)
+            evidence = json.loads((root / "artifacts/T-02/evidence.json").read_text(encoding="utf-8"))
+            self.assertEqual(evidence["operations"][0]["mismatches"], ["stdout"])
 
 if __name__ == "__main__":
     unittest.main()
