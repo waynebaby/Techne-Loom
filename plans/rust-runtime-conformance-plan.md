@@ -132,8 +132,8 @@ CI 为每个 feature 记录 implemented / verified / planned / blocked / approve
 | ID | 阶段 | 验收门 | 状态 / 下一步 |
 |---|---|---|---|
 | R00 | 规划与基线 | development SHA 与隔离 worktree 可验证；计划包含决策及验收 | 完成：Git worktree 基线及本文；无进一步规划基础设施动作 |
-| R01 | 源码与功能盘点 | 现有 CLI、契约、全部 feature 与测试映射，定义 contract authority；形成开源候选评估及落地设计初稿，审核后冻结 | 未开始；逐模块 inventory、兼容分级、候选依赖评估 |
-| R02 | 对照验证框架 | .NET 基线能用真实 apphost 驱动；测试含正常和失败路线，规范化不隐藏语义问题 | 未开始；设计 fixtures 与 runner adapters |
+| R01 | 源码与功能盘点 | 现有 CLI、契约、全部 feature 与测试映射，定义 contract authority；形成开源候选评估及落地设计初稿，审核后冻结 | 静态盘点完成；候选依赖清单已建，实际锁文件与许可证闭环留至 R03/R08 |
+| R02 | 对照验证框架 | .NET 基线能用真实 apphost 驱动；测试含正常和失败路线，规范化不隐藏语义问题 | 进行中；R02.1–R02.3 工具骨架及单元测试通过，固定基线采集和完整案例仍待完成 |
 | R03 | Shared Lua Script Engine PoC | vendored Lua 构建、两端调用同一源码、类型、诊断、Build/Edit/Verify、资源限制及 C ABI 实测；先在 .NET host 证明 Lua 可用且 Roslyn regression 通过；记录包体和冷启动；单独评估 Native AOT | 未开始；确定依赖版本与原型边界 |
 | R04 | Rust runtime 核心 | shared models、AO/SO 独立执行、wait/resume、fan-out、持久化/恢复/审计通过 conformance | 未开始；按行为切片实现 |
 | R05 | 公共能力与技能适配 | 统一 CLI、MCP、XO Ask、API、fresh guide、代表 AO/SO 真实技能及显式 language/runtime binding 选择通过；旧 C# workflow 保持 .NET 恢复与执行 | 未开始；确定公共接口与锁策略 |

@@ -1,0 +1,35 @@
+# Open-source dependency and license assessment
+
+Status: R01.5 static assessment; no new dependency has been approved or added.
+
+Reviewed: 2026-12-26. Registry metadata is a screening snapshot only. Before lockfile creation and before packaging, regenerate a complete dependency inventory from exact resolved versions and inspect each downloaded package's license files, notices, source provenance, and enabled features. This document is not legal advice.
+
+## Repository baseline
+
+- The repository root `LICENSE` is MIT and gives copyright to Wayne Wang 韦恩卑鄙 (2026).
+- The reviewed C# direct package references are `Microsoft.CodeAnalysis.CSharp` 4.12.0 in `src/dotnet/Techne.Loom.Common/Techne.Loom.Common.csproj` and `Microsoft.Extensions.Hosting` 10.0.8 in `src/dotnet/Techne.Loom.AgentOrchestrator/Techne.Loom.AgentOrchestrator.csproj`. Their transitive package graph is not inventoried here and must be captured from the actual restore graph before shipping notices/SBOM.
+- The R08 deliverable remains a repository license plus third-party notices and machine-readable SBOM tied to every distributed runtime artifact. An empty or stale notice file is not evidence of closure.
+
+## Rust and script-engine candidates
+
+| Candidate | Screening evidence | Role considered | License / attribution | Decision |
+|---|---|---|---|---|
+| `mlua` 0.12.3 | crates.io lists MIT, MSRV 1.88 and Lua 5.1–5.5/Luau support | Rust binding to Lua; the plan's current prototype candidate | MIT metadata; inspect exact crate and enabled features at lock time | Candidate only; architecture conflict with existing C# authoring policy remains open |
+| `serde` 1.0.230 | crates.io lists MIT OR Apache-2.0, MSRV 1.71 | Rust serialization | Preserve chosen license texts/notices for exact resolved graph | Candidate only |
+| `serde_json` 1.0.157 | crates.io lists MIT OR Apache-2.0, MSRV 1.71 | JSON serialization | Preserve chosen license texts/notices for exact resolved graph | Candidate only |
+| `clap` 4.6.10 | crates.io lists MIT OR Apache-2.0, MSRV 1.85 | CLI parsing | Preserve chosen license texts/notices for exact resolved graph | Candidate only |
+| `cc` 1.15.0 | crates.io lists MIT OR Apache-2.0, MSRV 1.65 | Build-time C compiler integration if selected by dependency features | Build dependency still belongs in SBOM/provenance and license review | Candidate only |
+| `tokio` 1.55.0 | crates.io lists MIT, MSRV 1.85 | Async runtime if required by the implementation | Include MIT notice if present in the resolved build graph | Candidate only; requirement not yet established |
+| PUC-Rio Lua 5.4 | Lua upstream says Lua is distributed under its MIT license and requires copyright credit in product or documentation | Vendored/compiled Lua engine in the plan's current route | Ship the exact upstream copyright/license text and credit; record source archive/hash and local modifications | Candidate only; exact patch release/archive, vendor route and build flags are not frozen |
+
+Sources: [mlua crate](https://crates.io/crates/mlua), [serde crate](https://crates.io/crates/serde), [serde_json crate](https://crates.io/crates/serde_json), [clap crate](https://crates.io/crates/clap), [cc crate](https://crates.io/crates/cc), [tokio crate](https://crates.io/crates/tokio), [Lua license](https://www.lua.org/license.html), [Lua 5.4 README](https://lua.org/manual/5.4/readme.html).
+
+## Required checks before integration or distribution
+
+1. Resolve the R03 authoring-engine policy conflict before adopting Lua: the repository workflow instruction currently names C# as the only supported authoring language, while the migration plan proposes shared Lua and Rust/CEL. No dependency can settle that product-policy conflict by itself.
+2. Choose exact versions and source revisions; commit `Cargo.lock` for applications and record Rust toolchain, target triples, feature flags, vendored sources and hashes.
+3. Generate a complete direct/transitive inventory for each actual runtime and build target. Separate runtime, build, test and tooling dependencies, and identify statically linked/vendored/system components.
+4. Inspect each exact dependency's SPDX expression and bundled license/notice files. Record modifications/forks and satisfy all attribution and source obligations before artifacts are produced.
+5. Emit an SBOM per published package/archive (or a signed release-set SBOM with unambiguous artifact digests) and include the corresponding `THIRD-PARTY-NOTICES` and upstream license texts in package/release documentation.
+6. Run the repository's license-policy and vulnerability checks against the locked graph; record tool/version, database timestamp, exceptions, and results. No vulnerability conclusion is made in this screening document.
+7. Keep package version identity governed by the shared release set. Dependency version updates must not create an independent Rust product version line.

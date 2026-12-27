@@ -1,0 +1,31 @@
+{
+  "schema_version": "loom-conformance-case.v1",
+  "id": "W04",
+  "status": "inventory-only",
+  "summary": "whenAllPass settles every branch",
+  "baseline": {
+    "runtime": "dotnet",
+    "status": "pending",
+    "reference_root": "tests/dotnet",
+    "expected_result": null,
+    "test_paths": [
+      "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
+    ]
+  },
+  "rust": {
+    "status": "not-implemented"
+  },
+  "artifacts_required": [
+    "inputs",
+    "operations",
+    "expected",
+    "stdout",
+    "stderr",
+    "exit_code",
+    "state_before",
+    "state_after",
+    "events",
+    "audit"
+  ]
+}
