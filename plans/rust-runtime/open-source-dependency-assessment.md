@@ -6,9 +6,9 @@ Reviewed: 2026-12-26. Registry metadata is a screening snapshot only. Before loc
 
 ## Repository baseline
 
-- The repository root `LICENSE` is MIT and gives copyright to Wayne Wang 韦恩卑鄙 (2026).
+- The repository root `LICENSE` is MIT and gives copyright to Wayne Wang 韦恩卑鄙 (2026). Existing bilingual policy pages at `docs/en/governance/policies/license.md` and `docs/zh-cn/governance/policies/license.md` correctly identify the root file as canonical.
 - The reviewed C# direct package references are `Microsoft.CodeAnalysis.CSharp` 4.12.0 in `src/dotnet/Techne.Loom.Common/Techne.Loom.Common.csproj` and `Microsoft.Extensions.Hosting` 10.0.8 in `src/dotnet/Techne.Loom.AgentOrchestrator/Techne.Loom.AgentOrchestrator.csproj`. Their transitive package graph is not inventoried here and must be captured from the actual restore graph before shipping notices/SBOM.
-- The R08 deliverable remains a repository license plus third-party notices and machine-readable SBOM tied to every distributed runtime artifact. An empty or stale notice file is not evidence of closure.
+- No repository `THIRD-PARTY-NOTICES` or SBOM file currently exists. The R08 deliverable remains third-party notices/license text and machine-readable SBOM tied to every distributed runtime artifact. An empty or stale notice file is not evidence of closure.
 
 ## Rust and script-engine candidates
 
