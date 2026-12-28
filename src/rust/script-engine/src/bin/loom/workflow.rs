@@ -260,7 +260,9 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
     let s = strategy(&g)?;
     let e = &mut pending["entries"][index];
     if r.get("execution_error").is_some() {
-        if s == "firstPass" || r.get("payload").is_some() {
+        if s == "firstPass"
+            || (!r["payload"].is_null() && !r["payload"].as_object().is_some_and(|p| p.is_empty()))
+        {
             return Err("invalid execution_error".into());
         }
         let error = field(&r, "execution_error")?;
@@ -275,6 +277,9 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         e["passed"] = json!(false);
     } else {
         let payload = r["payload"].as_object().ok_or("missing payload")?;
+        if payload.is_empty() && tr["outputPath"].is_string() {
+            return Err("resume payload must provide a non-empty result for outputPath".into());
+        }
         project(w, &tr, &json!(payload))?;
         c.validate_data(&w["context"])?;
         e["passed"] = json!(predicate(&tr["passExpression"], c, w)?);

@@ -197,7 +197,7 @@ def main() -> int:
             path = build(apphost, root, version, strategy="whenAnyPass", max_retries=1)
             run(apphost, "skill", "run", "--workflow-file", str(path))
             first, second = entries(path)
-            resume(apphost, root, path, first, error="retry")
+            resume(apphost, root, path, first, error="retry", payload={})
             replacement = next(entry for entry in entries(path) if entry["transitionId"] == first["transitionId"])
             resume(apphost, root, path, first, error="stale", expect_success=False)
             if not any(entry["waitId"] == replacement["waitId"] for entry in entries(path)):

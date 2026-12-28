@@ -245,6 +245,10 @@ def main() -> int:
         if skill_workflow.read_bytes() != before_stale:
             raise AssertionError("stale resume changed the workflow file")
 
+        result_file.write_text(json.dumps({**resume_payload, "payload": {}}), encoding="utf-8")
+        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), expect_success=False)
+        if skill_workflow.read_bytes() != before_stale:
+            raise AssertionError("empty output changed the workflow file")
         result_file.write_text(json.dumps(resume_payload), encoding="utf-8")
         run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), "--operation-id", "s03-resume", "--audit-output", str(root / "audit"))
         succeeded = skill_workflow.read_bytes()
