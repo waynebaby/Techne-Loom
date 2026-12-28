@@ -379,7 +379,7 @@ jobs:
       - name: Verify router binding rejection behavior
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
+        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests' --nologo
       - name: Verify AO Lua authoring route
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
