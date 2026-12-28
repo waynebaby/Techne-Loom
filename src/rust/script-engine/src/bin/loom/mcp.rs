@@ -26,7 +26,25 @@ fn tool_definitions(module: &str) -> Vec<Value> {
         "required":["operation_id","workflow_file","result_file"],
         "additionalProperties":false
     });
+    let mut fragment = workflow_schema();
+    let mut events = workflow_schema();
+    for key in [
+        "max_array_items",
+        "max_object_properties",
+        "max_depth",
+        "max_bytes",
+    ] {
+        fragment["properties"][key] =
+            json!({"type":"integer","minimum":if key=="max_bytes" {128} else {1}});
+    }
+    fragment["properties"]["json_pointer"] = json!({"type":"string"});
+    events["properties"]["max_events"] = json!({"type":"integer","minimum":1});
+    events["properties"]["max_bytes"] = json!({"type":"integer","minimum":128});
     vec![
+        json!({"name":format!("{prefix}_capture_guide"),"description":"Locate the installed guide for this executable.","inputSchema":{"type":"object","properties":{"operation_id":{"type":"string"}},"required":["operation_id"],"additionalProperties":false}}),
+        json!({"name":format!("{prefix}_inspect_workflow_fragment"),"description":"Inspect a bounded workflow fragment or a status summary.","inputSchema":fragment}),
+        json!({"name":format!("{prefix}_inspect_workflow_events"),"description":"Inspect a bounded tail of embedded workflow history.","inputSchema":events}),
+        json!({"name":format!("{prefix}_list_workflow_artifacts"),"description":"List the workflow file and embedded history location.","inputSchema":workflow_schema()}),
         json!({
             "name":format!("{prefix}_compile_workflow"),
             "description":format!("Validate one disk-backed {} workflow using the native runtime.", module.to_uppercase()),
@@ -71,19 +89,25 @@ fn string_field<'a>(object: &'a Map<String, Value>, name: &str) -> Option<&'a st
 
 fn validate_tool_arguments<'a>(
     arguments: &'a Value,
-    required: &[&str],
+    schema: &Value,
 ) -> Result<&'a Map<String, Value>, &'static str> {
     let object = arguments
         .as_object()
         .ok_or("tools/call arguments must be an object")?;
-    if object.keys().any(|key| !required.contains(&key.as_str())) {
-        return Err("tools/call arguments contain an unsupported field");
+    let properties = schema["properties"].as_object().unwrap();
+    for (key, value) in object {
+        let spec = properties.get(key).ok_or("unsupported argument")?;
+        match spec["type"].as_str() {
+            Some("integer")
+                if value
+                    .as_u64()
+                    .is_some_and(|n| n >= spec["minimum"].as_u64().unwrap_or(0)) => {}
+            Some("string") if value.is_string() => (),
+            _ => return Err("invalid argument type or range"),
+        }
     }
-    if required
-        .iter()
-        .any(|name| string_field(object, name).is_none())
-    {
-        return Err("tools/call arguments are missing a required string field");
+    for key in schema["required"].as_array().unwrap() {
+        string_field(object, key.as_str().unwrap()).ok_or("missing required field")?;
     }
     let operation_id = string_field(object, "operation_id").ok_or("operation_id is required")?;
     if operation_id.len() > 128
@@ -92,6 +116,9 @@ fn validate_tool_arguments<'a>(
             .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
     {
         return Err("operation_id must be 1-128 ASCII letters, digits, '.', '_' or '-'");
+    }
+    if !properties.contains_key("workflow_file") {
+        return Ok(object);
     }
     let workflow_file = string_field(object, "workflow_file").ok_or("workflow_file is required")?;
     if workflow_file.trim_start().starts_with('{') || workflow_file.trim_start().starts_with('[') {
@@ -117,22 +144,14 @@ fn validate_tool_arguments<'a>(
 
 fn call_tool(module: &str, name: &str, arguments: &Value) -> Value {
     let prefix = if module == "agent" { "ao" } else { "so" };
-    let allowed_names = [
-        format!("{prefix}_compile_workflow"),
-        format!("{prefix}_run_workflow"),
-        format!("{prefix}_resume_workflow"),
-        format!("{prefix}_get_workflow_status"),
-    ];
-    if !allowed_names.iter().any(|allowed| allowed == name) {
+    let Some(tool) = tool_definitions(module)
+        .into_iter()
+        .find(|t| t["name"] == name)
+    else {
         return json!({"content":[{"type":"text","text":format!("Tool '{name}' was not found.")}],"isError":true});
-    }
-    let is_resume = name == format!("{prefix}_resume_workflow");
-    let required_fields = if is_resume {
-        vec!["operation_id", "workflow_file", "result_file"]
-    } else {
-        vec!["operation_id", "workflow_file"]
     };
-    let object = match validate_tool_arguments(arguments, &required_fields) {
+    let is_resume = name == format!("{prefix}_resume_workflow");
+    let object = match validate_tool_arguments(arguments, &tool["inputSchema"]) {
         Ok(object) => object,
         Err(message) => return json!({"content":[{"type":"text","text":message}],"isError":true}),
     };
@@ -152,12 +171,21 @@ fn call_tool(module: &str, name: &str, arguments: &Value) -> Value {
         command.push(object["operation_id"].as_str().unwrap().to_owned());
     }
     command.push("--workflow-file".to_owned());
-    command.push(object["workflow_file"].as_str().unwrap().to_owned());
+    if let Some(path) = string_field(object, "workflow_file") {
+        command.push(path.to_owned());
+    }
     if is_resume {
         command.push("--result-file".to_owned());
         command.push(object["result_file"].as_str().unwrap().to_owned());
     }
-    match super::run(&command) {
+    let outcome = if name.ends_with("_capture_guide") {
+        super::run(&["--guide".to_owned()])
+    } else if name.contains("_inspect_") || name.ends_with("_list_workflow_artifacts") {
+        inspect(module, name, object)
+    } else {
+        super::run(&command)
+    };
+    match outcome {
         Ok(result) => json!({"content":[{"type":"text","text":result.to_string()}]}),
         Err(error) => json!({"content":[{"type":"text","text":error.to_string()}],"isError":true}),
     }
@@ -235,7 +263,7 @@ fn handle_request(
                 PROTOCOL_VERSION
             };
             let product = if module == "agent" { "ao" } else { "so" };
-            json!({"protocolVersion":protocol,"capabilities":{"tools":{}},"serverInfo":{"name":format!("loom-{product}-{}", super::VERSION),"version":super::VERSION},"instructions":"Workflow and result inputs are path-only. Only native runtime workflow commands are exposed."})
+            json!({"protocolVersion":protocol,"capabilities":{"tools":{}},"serverInfo":{"name":format!("loom-{product}-{}", super::VERSION),"version":super::VERSION},"instructions":"Use fragment inspection by default. Workflow files and result files are path-only inputs."})
         }
         "notifications/initialized" => {
             if has_id {
@@ -357,4 +385,78 @@ pub fn serve(module: &str) -> super::Result<()> {
         }
     }
     Ok(())
+}
+
+fn inspect(module: &str, name: &str, args: &Map<String, Value>) -> super::Result<Value> {
+    let path = string_field(args, "workflow_file").ok_or("missing path")?;
+    let workflow = super::read(path)?;
+    super::workflow::validate(
+        &workflow,
+        if module == "agent" {
+            "rust-ao"
+        } else {
+            "rust-so"
+        },
+    )?;
+    let limit = |key: &str, default: u64, max: u64| {
+        args.get(key)
+            .and_then(Value::as_u64)
+            .unwrap_or(default)
+            .min(max) as usize
+    };
+    let max_bytes = limit("max_bytes", 8192, 65536);
+    let output = if name.ends_with("_list_workflow_artifacts") {
+        json!({"workflow_file":std::fs::canonicalize(path)?,"events_pointer":"/history"})
+    } else if name.ends_with("_inspect_workflow_events") {
+        let events = workflow["history"].as_array().ok_or("missing history")?;
+        let start = events.len().saturating_sub(limit("max_events", 16, 256));
+        json!({"events":&events[start..],"total":events.len()})
+    } else if let Some(pointer) = args.get("json_pointer").and_then(Value::as_str) {
+        if pointer
+            .split('~')
+            .skip(1)
+            .any(|s| !s.starts_with(['0', '1']))
+        {
+            return Err("invalid JSON pointer".into());
+        }
+        let value = workflow.pointer(pointer).ok_or("unknown JSON pointer")?;
+        let mut remaining = 1024;
+        bounded(
+            value,
+            limit("max_depth", 4, 16),
+            limit("max_array_items", 16, 256),
+            limit("max_object_properties", 16, 256),
+            &mut remaining,
+        )
+    } else {
+        json!({"status":workflow["status"],"currentNodeId":workflow["currentNodeId"],"instanceId":workflow["instanceId"]})
+    };
+    if serde_json::to_vec(&output)?.len() > max_bytes {
+        return Err("fragment exceeds max_bytes".into());
+    }
+    Ok(output)
+}
+
+fn bounded(
+    v: &Value,
+    depth: usize,
+    items: usize,
+    properties: usize,
+    remaining: &mut usize,
+) -> Value {
+    if *remaining == 0 || (depth == 0 && (v.is_array() || v.is_object())) {
+        return json!({"truncated":true});
+    }
+    *remaining -= 1;
+    let mut child = |x: &Value| bounded(x, depth.saturating_sub(1), items, properties, remaining);
+    match v {
+        Value::Array(a) => Value::Array(a.iter().take(items).map(child).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .take(properties)
+                .map(|(k, x)| (k.clone(), child(x)))
+                .collect(),
+        ),
+        x => x.clone(),
+    }
 }

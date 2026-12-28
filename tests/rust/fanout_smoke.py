@@ -96,7 +96,7 @@ def resume(apphost: Path, root: Path, path: Path, entry: dict[str, Any], *, payl
             result["payload"] = payload
     else:
         result["payload"] = payload or {"ok": True}
-    result_file = root / f"result-{entry['transitionId']}-{entry['waitId']}.json"
+    result_file = root / "resume-result.json"
     result_file.write_text(json.dumps(result), encoding="utf-8")
     run(apphost, "skill", "resume", "--workflow-file", str(path), "--result-file", str(result_file), expect_success=expect_success)
 

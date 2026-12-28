@@ -223,6 +223,8 @@ jobs:
         working-directory: src/rust
         run: cargo +1.90.0 fmt --all -- --check
       - name: Run Rust engine tests
+        env:
+          LOOM_VECTOR_RESULTS: ${{ github.workspace }}/rust-vectors.json
         working-directory: src/rust
         run: cargo +1.90.0 test --workspace --locked
       - name: Run Rust Clippy
@@ -238,8 +240,13 @@ jobs:
           dotnet-version: 9.0.x
       - name: Verify explicit .NET Lua route through the C ABI
         env:
+          LOOM_VECTOR_RESULTS: ${{ github.workspace }}/dotnet-vectors.json
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: dotnet run --project tests/rust/LuaInteropSmoke/LuaInteropSmoke.csproj -c Release
+      - name: Compare shared Lua outcomes
+        run: |
+          mkdir -p artifacts/regression
+          python3 plans/rust-runtime/compare_lua_vectors.py --rust rust-vectors.json --dotnet dotnet-vectors.json --report artifacts/regression/vectors.json
       - name: Verify router binding rejection behavior
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
@@ -252,12 +259,6 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: python3 plans/rust-runtime/run_matrix.py --workspace "$PWD" --apphost "$PWD/src/rust/target/release/loom" --artifacts "$PWD/artifacts/regression" --no-restore
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: runtime-regression
-          path: artifacts/regression
-          retention-days: 7
       - name: Build unified apphost for conformance baselines
         run: dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
       - name: Recheck pinned unified CLI and MCP baselines
@@ -267,3 +268,11 @@ jobs:
           python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
           python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
           python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
+      - name: Check common MCP contracts and record parameter differences
+        run: python3 plans/rust-runtime/compare_mcp.py --dotnet artifacts/r02-apphost/Techne.Loom --rust src/rust/target/release/loom --report artifacts/regression/mcp.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-regression
+          path: artifacts/regression
+          retention-days: 7

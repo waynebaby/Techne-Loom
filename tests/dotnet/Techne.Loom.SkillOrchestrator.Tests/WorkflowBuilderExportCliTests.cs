@@ -88,6 +88,35 @@ public sealed class WorkflowBuilderExportCliTests
     }
 
     [Fact]
+    public async Task LuaVerifierCannotClaimRuntimeEvidence()
+    {
+        var root = Directory.CreateTempSubdirectory("loom-so-lua-verifier-runtime-evidence-").FullName;
+        try
+        {
+            var demo = await WorkflowSchemaDemoExporter.WriteAsync(root, "dotnet-so", SkillCli.GetRuntimeVersion());
+            var editor = Path.Combine(root, "edit.lua");
+            var verifier = Path.Combine(root, "verify.lua");
+            var input = Path.Combine(root, "input.json");
+            var output = Path.Combine(root, "sample-skill--candidate.json");
+            var verification = Path.Combine(root, "verification.json");
+            await File.WriteAllTextAsync(editor, "local function Edit(workflow, input) return loom.object(workflow) end");
+            await File.WriteAllTextAsync(verifier, "local function Verify(actual, reference, model) return loom.object({passed=true, runtimeEvidenceObserved=true}) end");
+            await File.WriteAllTextAsync(input, "{\"runtimeBinding\":\"dotnet-so\",\"scriptBinding\":{\"language\":\"lua\",\"languageVersion\":\"5.4\"}}");
+
+            var result = await RunCliAsync($"--workflow-script --mode edit --script-file \"{editor}\" --input-file \"{input}\" --base-workflow-file \"{demo.DemoFile}\" --output-file \"{output}\" --verify-script \"{verifier}\" --reference-workflow-file \"{demo.DemoFile}\" --verification-output-file \"{verification}\"");
+
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("cannot claim runtime evidence", result.StdOut + result.StdErr, StringComparison.OrdinalIgnoreCase);
+            Assert.False(File.Exists(output));
+            Assert.False(File.Exists(verification));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExportMode_ProducesAndExecutesEditScriptAgainstExternalDraft()
     {
         var testDirectory = Path.Combine(Path.GetTempPath(), $"loom-so-builder-export-{Guid.NewGuid():N}");

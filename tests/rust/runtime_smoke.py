@@ -54,6 +54,7 @@ def write_builder(path: Path, guard: str, passed: str, include_no_pass: bool = F
         f"""local function Build(input)
     return loom.object({{
         instanceId = 'workflow.lua-native-smoke',
+        caseId = 'case.lua-native-smoke', runId = 'run.lua-native-smoke',
         runtimeBinding = input.runtimeBinding,
         runtimeVersion = input.runtimeVersion,
         expressionBinding = loom.object({{
@@ -135,6 +136,64 @@ def workflow_status(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def build_s01_fallback(apphost: Path, root: Path, version: str, *, first_guard: str, first_pass: str) -> Path:
+    script = root / f"s01-{first_guard.replace(' ', '-')}-{first_pass.replace(' ', '-')}.lua"
+    input_file = root / "s01-input.json"
+    output_file = root / f"{script.stem}.json"
+    script.write_text(
+        f"""local function Build(input)
+ return loom.object({{
+  instanceId='workflow.s01', runtimeBinding=input.runtimeBinding, runtimeVersion=input.runtimeVersion,
+  expressionBinding=loom.object({{language='lua', languageVersion='5.4', contractId='loom.expression.lua', contractVersion='1', requiredExpressionCapabilities=loom.array({{}}), compileFeedbackContract='detailedCompileFeedbackV1'}}),
+  startNodeId='start', currentNodeId='start', endNodeId='end', status='readyToStart', context=loom.object({{}}), history=loom.array({{}}), activeWaitGroups=loom.array({{}}),
+  nodes=loom.object({{
+   start=loom.object({{['$kind']='state', id='start', name='Start', groups=loom.array({{loom.object({{id='g', strategy='firstPass', transitionIds=loom.array({{'first','fallback'}})}})}})}}),
+   first=loom.object({{['$kind']='command', id='first', name='First', stepKind='waitResume', command=loom.object({{kind='tool',name='first'}}), targetNodeId='end', outputPath='first', guardExpression=loom.object({{source="{first_guard}"}}), passExpression=loom.object({{source="{first_pass}"}})}}),
+   fallback=loom.object({{['$kind']='command', id='fallback', name='Fallback', stepKind='waitResume', command=loom.object({{kind='tool',name='fallback'}}), targetNodeId='end', outputPath='fallback', guardExpression=loom.object({{source='return true'}}), passExpression=loom.object({{source='return true'}})}}),
+   ['end']=loom.object({{['$kind']='state',id='end',name='End',groups=loom.array({{}})}})
+  }})
+ }})
+end
+""",
+        encoding="utf-8",
+    )
+    input_file.write_text(json.dumps({"runtimeBinding": "rust-so", "runtimeVersion": version,
+                                      "scriptBinding": {"language": "lua", "languageVersion": "5.4"}}), encoding="utf-8")
+    run(apphost, "skill", "--workflow-script", "--mode", "build", "--script-file", str(script),
+        "--input-file", str(input_file), "--output-file", str(output_file))
+    return output_file
+
+
+def build_handoff(apphost: Path, root: Path, version: str, module: str) -> Path:
+    script = root / f"{module}-handoff.lua"
+    input_file = root / f"{module}-handoff-input.json"
+    output_file = root / f"{module}-handoff.json"
+    script.write_text(
+        """local function Build(input)
+ return loom.object({
+  instanceId='workflow.handoff', runtimeBinding=input.runtimeBinding, runtimeVersion=input.runtimeVersion,
+  expressionBinding=loom.object({language='lua',languageVersion='5.4',contractId='loom.expression.lua',contractVersion='1',requiredExpressionCapabilities=loom.array({}),compileFeedbackContract='detailedCompileFeedbackV1'}),
+  startNodeId='start',currentNodeId='start',endNodeId='end',status='readyToStart',context=loom.object({}),history=loom.array({}),activeWaitGroups=loom.array({}),
+  nodes=loom.object({
+   start=loom.object({['$kind']='state',id='start',name='Start',groups=loom.array({loom.object({id='g1',strategy='firstPass',transitionIds=loom.array({'decision'})})})}),
+   decision=loom.object({['$kind']='expr',id='decision',name='Decision',guardExpression=loom.object({source='return true'}),passExpression=loom.object({source='return true'}),targetNodeId='handoff'}),
+   handoff=loom.object({['$kind']='state',id='handoff',name='Handoff',groups=loom.array({loom.object({id='g2',strategy='firstPass',transitionIds=loom.array({'external'})})})}),
+   external=loom.object({['$kind']='command',id='external',name='External',stepKind='waitResume',command=loom.object({kind='tool',name='external'}),guardExpression=loom.object({source='return true'}),passExpression=loom.object({source='return true'}),targetNodeId='end',outputPath='answer'}),
+   ['end']=loom.object({['$kind']='state',id='end',name='End',groups=loom.array({})})
+  })
+ })
+end
+""",
+        encoding="utf-8",
+    )
+    input_file.write_text(json.dumps({"runtimeBinding": "rust-ao" if module == "agent" else "rust-so",
+                                      "runtimeVersion": version,
+                                      "scriptBinding": {"language": "lua", "languageVersion": "5.4"}}), encoding="utf-8")
+    run(apphost, module, "--workflow-script", "--mode", "build", "--script-file", str(script),
+        "--input-file", str(input_file), "--output-file", str(output_file))
+    return output_file
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit("usage: runtime_smoke.py <loom-apphost>")
@@ -164,7 +223,11 @@ def main() -> int:
         run(apphost, "skill", "run", "--workflow-file", str(false_guard))
         if workflow_status(false_guard).get("status") != "blocked":
             raise AssertionError("no eligible transition should block the workflow")
-        run(apphost, "skill", "run", "--workflow-file", str(skill_workflow))
+        run(apphost, "skill", "run", "--workflow-file", str(skill_workflow), "--operation-id", "s03-run")
+        after_run = skill_workflow.read_bytes()
+        run(apphost, "skill", "run", "--workflow-file", str(skill_workflow), "--operation-id", "s03-run")
+        if skill_workflow.read_bytes() != after_run:
+            raise AssertionError("replayed run operation changed workflow state")
         blocked = workflow_status(skill_workflow)
         active_groups = blocked.get("activeWaitGroups") or blocked.get("active_wait_groups") or []
         wait_id = active_groups[0]["entries"][0].get("waitId", active_groups[0]["entries"][0].get("wait_id"))
@@ -182,14 +245,50 @@ def main() -> int:
             raise AssertionError("stale resume changed the workflow file")
 
         result_file.write_text(json.dumps(resume_payload), encoding="utf-8")
-        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file))
+        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), "--operation-id", "s03-resume")
         succeeded = skill_workflow.read_bytes()
+        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), "--operation-id", "s03-resume")
+        if skill_workflow.read_bytes() != succeeded:
+            raise AssertionError("replayed resume operation changed workflow state")
         run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), expect_success=False)
         if skill_workflow.read_bytes() != succeeded:
             raise AssertionError("duplicate resume changed the workflow file")
         run(apphost, "skill", "status", "--workflow-file", str(skill_workflow))
         if workflow_status(skill_workflow).get("status") != "succeeded":
             raise AssertionError("workflow did not finish in Succeeded status")
+        final_workflow = workflow_status(skill_workflow)
+        if final_workflow.get("caseId") != "case.lua-native-smoke" or final_workflow.get("runId") != "run.lua-native-smoke":
+            raise AssertionError("caseId or runId changed across run/resume replay")
+
+        # S01: firstPass evaluates the next candidate when the first guard is false;
+        # a selected command whose pass expression is false fails without fallback.
+        false_first = build_s01_fallback(apphost, root, version, first_guard="return false", first_pass="return true")
+        run(apphost, "skill", "run", "--workflow-file", str(false_first))
+        if workflow_status(false_first)["activeWaitGroups"][0]["entries"][0]["transitionId"] != "fallback":
+            raise AssertionError("firstPass did not continue after a false first guard")
+        false_pass_first = build_s01_fallback(apphost, root, version, first_guard="return true", first_pass="return false")
+        run(apphost, "skill", "run", "--workflow-file", str(false_pass_first))
+        selected = workflow_status(false_pass_first)["activeWaitGroups"][0]["entries"][0]
+        if selected["transitionId"] != "first":
+            raise AssertionError("firstPass did not select the first eligible transition")
+        selected_result = root / "s01-selected-result.json"
+        selected_result.write_text(json.dumps({"transition_id": "first", "wait_id": selected["waitId"], "payload": {"ok": True}}), encoding="utf-8")
+        run(apphost, "skill", "resume", "--workflow-file", str(false_pass_first), "--result-file", str(selected_result))
+        failed = workflow_status(false_pass_first)
+        if failed.get("status") != "failed" or failed.get("activeWaitGroups"):
+            raise AssertionError("false pass expression fell through instead of failing")
+
+        # S02: AO returns after its decision transition; SO continues to the external wait.
+        agent_handoff = build_handoff(apphost, root, version, "agent")
+        run(apphost, "agent", "run", "--workflow-file", str(agent_handoff))
+        agent_state = workflow_status(agent_handoff)
+        if agent_state.get("currentNodeId") != "handoff" or agent_state.get("status") != "running":
+            raise AssertionError("AO did not hand off at its decision boundary")
+        skill_handoff = build_handoff(apphost, root, version, "skill")
+        run(apphost, "skill", "run", "--workflow-file", str(skill_handoff))
+        skill_state = workflow_status(skill_handoff)
+        if skill_state.get("status") != "waitingExternal" or not skill_state.get("activeWaitGroups"):
+            raise AssertionError("SO did not continue to its external wait")
 
         # A false pass result follows the group's no-pass route. A firstPass group
         # without that route must fail compilation.

@@ -430,7 +430,9 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
                 return Ok(());
             }
         } else {
-            let entries=ts.iter().enumerate().map(|(i,tr)|json!({"waitId":format!("{}-{}-{i}",w["instanceId"],w["version"]),"transitionId":tr["id"],"completed":false,"retry":0})).collect::<Vec<_>>();
+            let instance = field(w, "instanceId")?;
+            let generation = w["version"].as_u64().unwrap_or(0);
+            let entries=ts.iter().enumerate().map(|(i,tr)|json!({"waitId":format!("{instance}-{generation}-{i}"),"transitionId":tr["id"],"completed":false,"retry":0})).collect::<Vec<_>>();
             let pending = json!({"startedUnixMs":clock_ms()?,"instanceId":w["instanceId"],"concurrencyGroupId":g["id"],"originStrategy":strategy(g)?,"entries":entries});
             w["activeWaitGroups"] = json!([pending]);
             w["status"] = json!("waitingExternal");

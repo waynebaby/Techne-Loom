@@ -128,9 +128,14 @@ if (!authoringCancellationObserved)
 }
 
 var vectorRoot = Path.Combine(AppContext.BaseDirectory, "vectors");
-foreach (var caseId in new[] { "D01", "D02", "D03" })
+var emittedVectorChecks = new List<object>();
+var vectorSnapshots = new Dictionary<string, string>(StringComparer.Ordinal);
+var vectorIds = new[] { "D01", "D02", "D03" };
+foreach (var caseId in vectorIds)
 {
-    using var vectorDocument = JsonDocument.Parse(File.ReadAllText(Path.Combine(vectorRoot, $"{caseId}.json")));
+    var vectorText = File.ReadAllText(Path.Combine(vectorRoot, $"{caseId}.json"));
+    vectorSnapshots.Add(caseId, vectorText);
+    using var vectorDocument = JsonDocument.Parse(vectorText);
     foreach (var vectorCase in vectorDocument.RootElement.GetProperty("cases").EnumerateArray())
     {
         var caseName = vectorCase.GetProperty("name").GetString()!;
@@ -175,7 +180,7 @@ foreach (var caseId in new[] { "D01", "D02", "D03" })
         using var catalogDocumentForVector = JsonDocument.Parse(catalogJson);
         var vectorCatalog = ContextFieldCatalog.Parse(catalogDocumentForVector.RootElement, $"Lua vector {caseId}/{caseName}");
         var vectorContext = ToContext(vectorCase.GetProperty("context"));
-        foreach (var check in vectorCase.GetProperty("checks").EnumerateArray())
+        foreach (var (check, checkIndex) in vectorCase.GetProperty("checks").EnumerateArray().Select((check, index) => (check, index)))
         {
             var source = check.GetProperty("source").GetString()!;
             var expected = check.GetProperty("expected");
@@ -192,6 +197,15 @@ foreach (var caseId in new[] { "D01", "D02", "D03" })
                 }
                 catch (Exception exception) when (exception.Message.Contains(expected.GetProperty("contains").GetString()!, StringComparison.Ordinal))
                 {
+                    var diagnosticCode = expected.GetProperty("contains").GetString()!.Split(':', 2)[0];
+                    emittedVectorChecks.Add(new
+                    {
+                        case_id = caseId,
+                        case_name = caseName,
+                        check_index = checkIndex,
+                        kind = "error",
+                        diagnostic_code = diagnosticCode,
+                    });
                     continue;
                 }
                 throw new InvalidOperationException($"{caseId}/{caseName}: evaluation succeeded when a diagnostic was expected.");
@@ -204,12 +218,29 @@ foreach (var caseId in new[] { "D01", "D02", "D03" })
                     var actual = LuaScriptEngineNative.EvaluatePredicate(source, vectorCatalog, new ExpressionRuntimeContext(vectorContext));
                     if (actual != expected.GetProperty("value").GetBoolean())
                         throw new InvalidOperationException($"Expected {expected.GetProperty("value")} but received {actual}.");
+                    emittedVectorChecks.Add(new
+                    {
+                        case_id = caseId,
+                        case_name = caseName,
+                        check_index = checkIndex,
+                        kind = "boolean",
+                        value = actual,
+                    });
                 }
                 else if (expectedKind == "json")
                 {
                     var actual = LuaScriptEngineNative.EvaluateJson(source, vectorCatalog, new ExpressionRuntimeContext(vectorContext));
                     if (!string.Equals(actual, expected.GetProperty("value").GetString(), StringComparison.Ordinal))
                         throw new InvalidOperationException($"Expected {expected.GetProperty("value")} but received {actual}.");
+                    using var actualJson = JsonDocument.Parse(actual);
+                    emittedVectorChecks.Add(new
+                    {
+                        case_id = caseId,
+                        case_name = caseName,
+                        check_index = checkIndex,
+                        kind = "json",
+                        value = actualJson.RootElement.Clone(),
+                    });
                 }
                 else
                 {
@@ -222,6 +253,23 @@ foreach (var caseId in new[] { "D01", "D02", "D03" })
             }
         }
     }
+}
+var vectorResultsPath = Environment.GetEnvironmentVariable("LOOM_VECTOR_RESULTS");
+if (!string.IsNullOrWhiteSpace(vectorResultsPath))
+{
+    var fullVectorResultsPath = Path.GetFullPath(vectorResultsPath);
+    if (File.Exists(fullVectorResultsPath))
+        throw new InvalidOperationException($"Refusing to overwrite vector results: {fullVectorResultsPath}");
+    Directory.CreateDirectory(Path.GetDirectoryName(fullVectorResultsPath)!);
+    var vectorResults = new
+    {
+        schema_version = "loom.lua-vector-results.v1",
+        runtime = "dotnet-c-abi",
+        vector_ids = vectorIds,
+        vector_snapshots = vectorSnapshots,
+        checks = emittedVectorChecks,
+    };
+    File.WriteAllText(fullVectorResultsPath, JsonSerializer.Serialize(vectorResults, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
 }
 Console.WriteLine("Shared D01-D03 Lua conformance vectors passed in the .NET C ABI host.");
 
