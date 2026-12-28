@@ -27,7 +27,8 @@ if (!compiled.IsSuccess)
     throw new InvalidOperationException(compiled.Feedback.Message);
 }
 if (!string.Equals(compiled.Feedback.Status, "succeeded", StringComparison.Ordinal)
-    || !string.Equals(compiled.Feedback.DiagnosticCode, "LOOM.EXPR.OK", StringComparison.Ordinal))
+    || !string.Equals(compiled.Feedback.DiagnosticCode, "LOOM.EXPR.OK", StringComparison.Ordinal)
+    || !compiled.Feedback.ReferencedSymbols.Contains("ctx:get('ready')", StringComparer.Ordinal))
 {
     throw new InvalidOperationException("Lua compile feedback did not match the shared expression contract.");
 }

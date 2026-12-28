@@ -65,14 +65,28 @@ public sealed class LuaExpressionCompiler
                 "Remove the capability or use an explicitly supported Lua host capability.");
         }
 
-        var catalogViolation = FindUndeclaredContextLiteral(definition.Source, catalog);
+        var contextCalls = ReadStaticContextCalls(definition.Source);
+        var undeclaredContextCapability = contextCalls
+            .Select(static call => call.Method == "get"
+                ? ExpressionCapabilityIds.ContextGet
+                : ExpressionCapabilityIds.ContextHas)
+            .FirstOrDefault(capability => !binding.RequiredExpressionCapabilities.Contains(capability, StringComparer.Ordinal));
+        if (undeclaredContextCapability is not null)
+        {
+            return Failed(feedback, "LOOM.LUA.CAPABILITY.REQUIRED_MISSING",
+                $"The Lua source uses context capability '{undeclaredContextCapability}' but the root binding does not declare it.",
+                "Add the used context capability to requiredExpressionCapabilities and recompile.");
+        }
+
+        var catalogViolation = contextCalls.FirstOrDefault(call =>
+            call.Path is not null && !catalog.TryGetField(call.Path, out _));
         if (catalogViolation is not null)
         {
             var result = Failed(feedback, "LOOM.LUA.CONTEXT.FIELD_UNDECLARED",
                 $"Context path '{catalogViolation.Path}' is not declared by the owning context_fields catalog.",
                 "Declare this path in the root context_fields catalog or correct the Lua context path.");
-            result.Feedback.SourceSpan = catalogViolation.Span;
-            result.Feedback.Diagnostics[0].SourceSpan = catalogViolation.Span;
+            result.Feedback.SourceSpan = ToSourceSpan(definition.Source, catalogViolation.Start, catalogViolation.Length);
+            result.Feedback.Diagnostics[0].SourceSpan = result.Feedback.SourceSpan;
             return result;
         }
 
@@ -107,7 +121,16 @@ public sealed class LuaExpressionCompiler
         feedback.Message = "Lua 5.4 predicate source compiled successfully.";
         feedback.Kind = definition.Kind;
         feedback.ResultType = definition.ResultType;
-        feedback.Capabilities = [.. binding.RequiredExpressionCapabilities];
+        feedback.Capabilities = [.. contextCalls
+            .Select(static call => call.Method == "get"
+                ? ExpressionCapabilityIds.ContextGet
+                : ExpressionCapabilityIds.ContextHas)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(static capability => capability, StringComparer.Ordinal)];
+        feedback.ReferencedSymbols = [.. contextCalls
+            .Select(static call => call.Path is null ? $"ctx:{call.Method}" : $"ctx:{call.Method}('{call.Path}')")
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(static symbol => symbol, StringComparer.Ordinal)];
         feedback.DiagnosticCount = 0;
         feedback.Diagnostics = [];
         return ExpressionCompileResult.Succeeded(feedback, context =>
@@ -203,37 +226,44 @@ public sealed class LuaExpressionCompiler
         };
     }
 
-    private static StaticContextPathViolation? FindUndeclaredContextLiteral(
-        string source,
-        ContextFieldCatalog catalog)
+    private static List<StaticContextCall> ReadStaticContextCalls(string source)
     {
         if (source.Length > MaxStaticAnalysisSourceCharacters)
         {
-            return null;
+            return [];
         }
 
         var tokens = Tokenize(source);
-        for (var index = 0; index + 5 < tokens.Count; index++)
+        var calls = new List<StaticContextCall>();
+        for (var index = 0; index + 3 < tokens.Count; index++)
         {
             if (tokens[index] is not { Kind: LuaTokenKind.Identifier, Value: "ctx" }
+                || index > 0 && tokens[index - 1] is { Kind: LuaTokenKind.Symbol, Value: "." or ":" }
                 || tokens[index + 1] is not { Kind: LuaTokenKind.Symbol, Value: ":" }
                 || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" }
-                || tokens[index + 3] is not { Kind: LuaTokenKind.Symbol, Value: "(" }
-                || tokens[index + 4] is not { Kind: LuaTokenKind.String, IsPlain: true } pathToken
-                || tokens[index + 5] is not { Kind: LuaTokenKind.Symbol, Value: ")" })
+                || tokens[index + 3] is not { Kind: LuaTokenKind.Symbol, Value: "(" })
             {
                 continue;
             }
 
-            if (!catalog.TryGetField(pathToken.Value, out _))
+            var method = tokens[index + 2].Value;
+            if (index + 5 < tokens.Count
+                && tokens[index + 4] is { Kind: LuaTokenKind.String, IsPlain: true } pathToken
+                && tokens[index + 5] is { Kind: LuaTokenKind.Symbol, Value: ")" })
             {
-                return new StaticContextPathViolation(
+                calls.Add(new StaticContextCall(
+                    method,
                     pathToken.Value,
-                    ToSourceSpan(source, pathToken.Start, pathToken.Length));
+                    pathToken.Start,
+                    pathToken.Length));
+            }
+            else
+            {
+                calls.Add(new StaticContextCall(method, null, tokens[index].Start, tokens[index + 2].Start + tokens[index + 2].Length - tokens[index].Start));
             }
         }
 
-        return null;
+        return calls;
     }
 
     private static List<LuaToken> Tokenize(string source)
@@ -410,7 +440,7 @@ public sealed class LuaExpressionCompiler
         };
     }
 
-    private sealed record StaticContextPathViolation(string Path, ExpressionSourceSpan Span);
+    private sealed record StaticContextCall(string Method, string? Path, int Start, int Length);
 
     private sealed record LuaToken(LuaTokenKind Kind, string Value, int Start, int Length, bool IsPlain);
 

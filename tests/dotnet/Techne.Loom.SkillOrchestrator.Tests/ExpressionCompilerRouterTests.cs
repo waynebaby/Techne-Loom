@@ -103,4 +103,31 @@ public sealed class ExpressionCompilerRouterTests
         Assert.Equal(25, result.Feedback.SourceSpan?.EndColumn);
         Assert.Equal(result.Feedback.SourceSpan, result.Feedback.Diagnostics.Single().SourceSpan);
     }
+
+    [Fact]
+    public void LuaRequiresEachContextCapabilityDeclaredByTheRootBinding()
+    {
+        var binding = new ExpressionBinding
+        {
+            Language = ExpressionContract.LuaLanguage,
+            LanguageVersion = ExpressionContract.LuaLanguageVersion,
+            ContractId = ExpressionContract.LuaContractId,
+            ContractVersion = ExpressionContract.LuaContractVersion,
+            CompileFeedbackContract = ExpressionContract.DetailedCompileFeedbackContract,
+        };
+        using var document = JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[{"path":"ready","type":"boolean","nullable":false,"owner":"runtime","description":"test"}]}}
+            """);
+        var catalog = ContextFieldCatalog.Parse(document.RootElement, "test");
+
+        var result = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(
+            binding,
+            new ExpressionDefinition { Source = "return ctx:has('ready')" },
+            catalog);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("LOOM.LUA.CAPABILITY.REQUIRED_MISSING", result.Feedback.DiagnosticCode);
+        Assert.Equal("capability", result.Feedback.DiagnosticCategory);
+        Assert.Contains(ExpressionCapabilityIds.ContextHas, result.Feedback.Message, StringComparison.Ordinal);
+    }
 }
