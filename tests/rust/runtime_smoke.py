@@ -279,6 +279,22 @@ def main() -> int:
         if final_workflow.get("caseId") != "case.lua-native-smoke" or final_workflow.get("runId") != "run.lua-native-smoke":
             raise AssertionError("caseId or runId changed across run/resume replay")
 
+        projected = workflow_status(agent_workflow)
+        projected["nodes"]["go"]["command"]["parameters"] = {"resumeOutputKey": "decision.allowed"}
+        agent_workflow.write_text(json.dumps(projected), encoding="utf-8")
+        run(apphost, "agent", "run", "--workflow-file", str(agent_workflow))
+        pending = agent_workflow.read_bytes()
+        waiting = json.loads(pending)["activeWaitGroups"][0]["entries"][0]
+        for valid in (False, True):
+            payload = {"decision": {"allowed": False}} if valid else {"decision": {}}
+            result_file.write_text(json.dumps({"transition_id": "go", "wait_id": waiting["waitId"],
+                                               "payload": payload}), encoding="utf-8")
+            run(apphost, "agent", "resume", "--workflow-file", str(agent_workflow),
+                "--result-file", str(result_file), expect_success=valid)
+            if not valid:
+                assert agent_workflow.read_bytes() == pending
+        assert workflow_status(agent_workflow)["context"]["answer"] is False
+
         # S01: firstPass evaluates the next candidate when the first guard is false;
         # a selected command whose pass expression is false fails without fallback.
         false_first = build_s01_fallback(apphost, root, version, first_guard="return false", first_pass="return true")

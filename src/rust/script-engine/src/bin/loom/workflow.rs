@@ -233,7 +233,17 @@ fn project(w: &mut V, tr: &V, payload: &V) -> Result<()> {
                 .entry(part)
                 .or_insert(json!({}));
         }
-        *obj = payload.clone();
+        let parameters = &tr["command"]["parameters"];
+        let mut value = payload;
+        if parameters.get("resumeOutputKey").is_some() {
+            for key in field(parameters, "resumeOutputKey")?.split('.') {
+                value = value
+                    .get(key)
+                    .filter(|v| !key.is_empty() && !v.is_null())
+                    .ok_or("missing resumeOutputKey in result")?;
+            }
+        }
+        *obj = value.clone();
     }
     Ok(())
 }
