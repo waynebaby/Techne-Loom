@@ -24,6 +24,8 @@ on:
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
+      - 'src/dotnet/Techne.Loom.Common/Runtime/LoomRuntimePackageValidator.cs'
+      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptVerificationResultMerger.cs'
@@ -57,6 +59,8 @@ on:
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
+      - 'src/dotnet/Techne.Loom.Common/Runtime/LoomRuntimePackageValidator.cs'
+      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptVerificationResultMerger.cs'
@@ -415,7 +419,7 @@ jobs:
       - name: Verify router binding rejection behavior
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
+        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~LoomRuntimePackageTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
       - name: Verify AO Lua authoring route
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
