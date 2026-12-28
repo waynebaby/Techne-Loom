@@ -4,6 +4,7 @@ use techne_loom_script_engine::{
     ContextCatalog, EvalLimits, compile_source, eval_authoring_json, eval_bool_with_context,
 };
 mod ask;
+mod events;
 mod mcp;
 mod offline;
 mod progress;
@@ -33,17 +34,26 @@ fn field<'a>(v: &'a V, key: &str) -> Result<&'a str> {
         .ok_or_else(|| format!("missing or invalid {key}").into())
 }
 fn save(path: &Path, v: &V, new: bool) -> Result<()> {
-    let temp = path.with_extension(format!("loom-{}.tmp", std::process::id()));
-    let mut file = fs::File::create_new(&temp)?;
-    let result = (|| -> Result<()> {
-        serde_json::to_writer_pretty(&mut file, v)?;
+    replace(path, new, |file| {
+        serde_json::to_writer_pretty(&mut *file, v)?;
         file.write_all(b"\n")?;
+        Ok(())
+    })
+}
+
+fn replace(path: &Path, new: bool, write: impl FnOnce(&mut fs::File) -> Result<()>) -> Result<()> {
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!(".loom-{}.tmp", std::process::id()));
+    let temp = Path::new(&name);
+    let mut file = fs::File::create_new(temp)?;
+    let result = (|| -> Result<()> {
+        write(&mut file)?;
         file.sync_all()?;
         drop(file);
         if new {
-            fs::hard_link(&temp, path)?;
+            fs::hard_link(temp, path)?;
         } else {
-            fs::rename(&temp, path)?;
+            fs::rename(temp, path)?;
         }
         Ok(())
     })();
@@ -142,12 +152,13 @@ fn run(args: &[String]) -> Result<V> {
                     | "--ask-id"
                     | "--wait-for-ask"
                     | "--wait-timeout-seconds"
+                    | "--audit-output"
                     | "--result-file"
                     | "--operation-id"
             ),
             "run" => matches!(
                 key.as_str(),
-                "--workflow-file" | "--operation-id" | "--context-file"
+                "--workflow-file" | "--operation-id" | "--context-file" | "--audit-output"
             ),
             "compile" => matches!(
                 key.as_str(),
@@ -388,6 +399,10 @@ fn run(args: &[String]) -> Result<V> {
                 None
             };
             let operation = options.get("--operation-id").copied();
+            let audit = options
+                .get("--audit-output")
+                .map(|directory| events::audit_path(directory, operation.unwrap_or_default()))
+                .transpose()?;
             let request = json!({"command":cmd,"result":result,"context":context_delta,"askId":ask_id,"offline":offline_input});
             if let Some(id) = operation {
                 if id.trim().is_empty() || id.len() > 128 {
@@ -397,8 +412,21 @@ fn run(args: &[String]) -> Result<V> {
                     if prior["request"] != request {
                         return Err("operation id used for different input".into());
                     }
+                    events::project(path, &w)?;
+                    if let Some(output) = &audit {
+                        let event = w["executionEvents"]
+                            .as_array()
+                            .and_then(|events| {
+                                events.iter().find(|event| event["operation_id"] == id)
+                            })
+                            .ok_or("operation predates execution audits")?;
+                        events::audit(output, event)?;
+                    }
                     return Ok(prior["response"].clone());
                 }
+            }
+            if audit.as_ref().is_some_and(|p| p.exists()) {
+                return Err("operation audit already exists".into());
             }
             if let Some(id) = ask_id {
                 result = Some(ask::workflow_result(&w, path, id)?);
@@ -431,7 +459,16 @@ fn run(args: &[String]) -> Result<V> {
                 if read(get("--workflow-file")?)? != before {
                     return Err("workflow changed".into());
                 }
+                events::append(&mut w, &before, path, operation)?;
                 save(path, &w, false)?;
+                events::project(path, &w)?;
+                if let Some(output) = &audit {
+                    let event = w["executionEvents"]
+                        .as_array()
+                        .and_then(|events| events.last())
+                        .ok_or("missing execution audit")?;
+                    events::audit(output, event)?;
+                }
             }
         }
         _ => return Err("unsupported command".into()),
@@ -535,4 +572,19 @@ fn dispatch(args: &[String]) -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+#[test]
+fn interrupted_write_preserves_previous_generation() {
+    let path = env::temp_dir().join(format!("loom-interruption-{}.json", std::process::id()));
+    save(&path, &json!({"version":1}), true).unwrap();
+    let failure = replace(&path, false, |file| {
+        file.write_all(b"{")?;
+        file.sync_all()?;
+        Err("simulated interruption".into())
+    });
+    assert!(failure.is_err());
+    assert_eq!(read(path.to_str().unwrap()).unwrap(), json!({"version":1}));
+    save(&path, &json!({"version":2}), false).unwrap();
+    fs::remove_file(path).unwrap();
 }

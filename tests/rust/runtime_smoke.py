@@ -246,11 +246,25 @@ def main() -> int:
             raise AssertionError("stale resume changed the workflow file")
 
         result_file.write_text(json.dumps(resume_payload), encoding="utf-8")
-        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), "--operation-id", "s03-resume")
+        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), "--operation-id", "s03-resume", "--audit-output", str(root / "audit"))
         succeeded = skill_workflow.read_bytes()
-        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), "--operation-id", "s03-resume")
+        sidecar = Path(str(skill_workflow) + ".events.jsonl")
+        original = sidecar.read_bytes()
+        events = [json.loads(line) for line in original.splitlines()]
+        assert events == json.loads(succeeded)["executionEvents"]
+        assert [e["operation_id"] for e in events] == ["s03-run", "s03-resume"]
+        assert [e["to_status"] for e in events] == ["waitingExternal", "succeeded"]
+        assert events[0]["wait_id"] == wait_id
+        # Simulate losing the derived view after the canonical commit.
+        audit = root / "audit/s03-resume.execution.json"
+        assert json.loads(audit.read_bytes()) == events[-1]
+        audit.unlink()
+        sidecar.write_bytes(b'{"interrupted":')
+        run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), "--operation-id", "s03-resume", "--audit-output", str(root / "audit"))
         if skill_workflow.read_bytes() != succeeded:
             raise AssertionError("replayed resume operation changed workflow state")
+        assert json.loads(audit.read_bytes()) == events[-1]
+        assert sidecar.read_bytes() == original, "replay did not repair event projection"
         run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), expect_success=False)
         if skill_workflow.read_bytes() != succeeded:
             raise AssertionError("duplicate resume changed the workflow file")
