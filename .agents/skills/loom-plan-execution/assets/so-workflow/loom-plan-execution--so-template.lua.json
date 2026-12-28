@@ -400,7 +400,7 @@
       "maxRetries": 3,
       "id": "transition.reacquire_runtime",
       "name": "Acquire exact locked Rust SO RID package",
-      "description": "This workflow is already bound to `rust-so`; reacquire only the exact `Techne.Loom.Runtime.Rust.<rid>` package at the locked version and detected RID. Runtime implementation selection, including any same-version .NET fallback after confirmed Rust absence, happens before this workflow is created. Never switch an active workflow to .NET or another version. Treat source errors, timeouts, blocked requests, integrity or validation failures as resumable blockers, not evidence that Rust is absent. Return package/apphost evidence before the first runtime command. Require exact identity/version/RID, source-specific SHA-512, Rust manifest/archive safety, safe extraction, and direct apphost checks before guide capture.",
+      "description": "This workflow is already bound to \u0060rust-so\u0060; reacquire only the exact \u0060Techne.Loom.Runtime.Rust.\u003Crid\u003E\u0060 package at the locked version and detected RID. Runtime implementation selection, including any same-version .NET fallback after confirmed Rust absence, happens before this workflow is created. Never switch an active workflow to .NET or another version. Treat source errors, timeouts, blocked requests, integrity or validation failures as resumable blockers, not evidence that Rust is absent. Return package/apphost evidence before the first runtime command. Require exact identity/version/RID, source-specific SHA-512, Rust manifest/archive safety, safe extraction, and direct apphost checks before guide capture.",
       "targetNodeId": "state.capture_guide",
       "outputPath": "resolved_so_runtime",
       "priority": 100,
@@ -1783,14 +1783,14 @@
           "evidenceReferences": [
             {
               "path": "SKILL.md",
-              "startLine": 112,
-              "endLine": 112,
+              "startLine": 128,
+              "endLine": 128,
               "quote": "7. Run Loom Agent Plan-Execution Orchestrator with that same external WorkflowInstance copy; every later `resume` must reuse its persisted runtime state."
             },
             {
               "path": "SKILL.md",
-              "startLine": 114,
-              "endLine": 114,
+              "startLine": 130,
+              "endLine": 130,
               "quote": "9. When the current route is confirmed blocked, persist the current workflow state, blocker report, all attempted remedies and their outcomes, and the relevant event/audit references before asking the AO planner to replan."
             }
           ]
@@ -1874,8 +1874,8 @@
           "evidenceReferences": [
             {
               "path": "SKILL.md",
-              "startLine": 346,
-              "endLine": 346,
+              "startLine": 130,
+              "endLine": 130,
               "quote": "9. When the current route is confirmed blocked, persist the current workflow state, blocker report, all attempted remedies and their outcomes, and the relevant event/audit references before asking the AO planner to replan."
             }
           ]

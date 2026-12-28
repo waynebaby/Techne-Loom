@@ -699,7 +699,7 @@
       "maxRetries": 10,
       "id": "transition.reacquire_runtime",
       "name": "Acquire exact locked Rust SO RID package",
-      "description": "This workflow is already bound to `rust-so`; reacquire only the exact `Techne.Loom.Runtime.Rust.<rid>` package at the locked version and detected RID. Runtime implementation selection, including any same-version .NET fallback after confirmed Rust absence, happens before this workflow is created. Never switch an active workflow to .NET or another version. Treat source errors, timeouts, blocked requests, integrity or validation failures as resumable blockers, not evidence that Rust is absent. Follow the L0-L6 source and approval rules for the bound exact package in reference/execution-contract.md. Return package/apphost evidence before the first runtime call, and set runtime_preflight_result to ready only after exact Rust package identity/version/RID, SHA-512, manifest/archive, safe extraction, and apphost checks pass; failures cannot reach guide capture.",
+      "description": "This workflow is already bound to \u0060rust-so\u0060; reacquire only the exact \u0060Techne.Loom.Runtime.Rust.\u003Crid\u003E\u0060 package at the locked version and detected RID. Runtime implementation selection, including any same-version .NET fallback after confirmed Rust absence, happens before this workflow is created. Never switch an active workflow to .NET or another version. Treat source errors, timeouts, blocked requests, integrity or validation failures as resumable blockers, not evidence that Rust is absent. Follow the L0-L6 source and approval rules for the bound exact package in reference/execution-contract.md. Return package/apphost evidence before the first runtime call, and set runtime_preflight_result to ready only after exact Rust package identity/version/RID, SHA-512, manifest/archive, safe extraction, and apphost checks pass; failures cannot reach guide capture.",
       "targetNodeId": "state.capture_guide",
       "outputPath": "resolved_so_runtime",
       "priority": 100,
@@ -2640,8 +2640,8 @@
           "evidenceReferences": [
             {
               "path": "SKILL.md",
-              "startLine": 59,
-              "endLine": 59,
+              "startLine": 70,
+              "endLine": 70,
               "quote": "Enter plan mode before editing deliverables of the skill being enhanced."
             },
             {
@@ -2689,26 +2689,26 @@
           "evidenceReferences": [
             {
               "path": "reference/execution-contract.md",
-              "startLine": 68,
-              "endLine": 68,
+              "startLine": 69,
+              "endLine": 69,
               "quote": "- For NuGet, compare downloaded `.nupkg` bytes only with `packageHash` from the exact locked version registration `catalogEntry`; do not require or fetch a separate NuGet `.nupkg.sha512` sidecar. For GitHub fallback, use the exact-version `.nupkg.sha512` link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through `gh` CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
             },
             {
               "path": "reference/execution-contract.md",
-              "startLine": 84,
-              "endLine": 84,
+              "startLine": 85,
+              "endLine": 85,
               "quote": "- **L6 — general-purpose network CLI; explicit approval required.** Only after L0-L5 are exhausted, obtain user approval for this single operation. PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`, `curl`, `gh`, `wget`, BITS, and all other first- or third-party shell/network CLIs are L6; `nuget.exe` is the sole earlier CLI exception. A direct in-process .NET `HttpClient` call from PowerShell is L3; its web cmdlets are L6. Approval must name the exact tool, source/host, artifact and version, destination, and purpose; it is not reusable for another operation. If approved PowerShell 5.1 web cmdlets are used, add `-UseBasicParsing`; this does not change the L6 approval requirement."
             },
             {
               "path": "reference/execution-contract.md",
-              "startLine": 86,
-              "endLine": 86,
+              "startLine": 87,
+              "endLine": 87,
               "quote": "After any failed request, do not automatically switch transports to repeat the same artifact/source. A nonblocked source may be retried only as an explicit L6 operation after L0-L5 are exhausted and the user approves that exact CLI action. If the source or request is explicitly blocked or denied by network/security policy, stop all attempts to that source through every transport; continue only with an independently configured and approved fallback source, otherwise stop and report the blocker. If the user denies CLI approval, stop and do not switch tools or sources to evade that decision. Never install a runtime or downloader solely to acquire a dependency. These instructions do not replace or override operating-system, endpoint, proxy, network, or EDR/SOC controls and cannot guarantee that security alerts will stop. A security block is a stop condition, not permission to probe another transport."
             },
             {
               "path": "reference/execution-contract.md",
-              "startLine": 68,
-              "endLine": 68,
+              "startLine": 69,
+              "endLine": 69,
               "quote": "- For NuGet, compare downloaded `.nupkg` bytes only with `packageHash` from the exact locked version registration `catalogEntry`; do not require or fetch a separate NuGet `.nupkg.sha512` sidecar. For GitHub fallback, use the exact-version `.nupkg.sha512` link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through `gh` CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
             }
           ]
@@ -2738,8 +2738,8 @@
           "evidenceReferences": [
             {
               "path": "reference/execution-contract.md",
-              "startLine": 72,
-              "endLine": 72,
+              "startLine": 73,
+              "endLine": 73,
               "quote": "Run `loom.exe --guide` on Windows or `loom --guide` on Unix immediately after extraction. Validate the returned exact version, absolute docs/guide paths, containment, and readability before any downstream work."
             }
           ]
@@ -2836,8 +2836,8 @@
             },
             {
               "path": "reference/execution-contract.md",
-              "startLine": 130,
-              "endLine": 130,
+              "startLine": 131,
+              "endLine": 131,
               "quote": "- For every full-delivery enhancement or re-enhancement under Loom Skill Orchestrator governance, direct apphost `loom.exe skill compile`/`loom skill compile` is a validation checkpoint, not an end state."
             }
           ]
@@ -2888,8 +2888,8 @@
           "evidenceReferences": [
             {
               "path": "reference/execution-contract.md",
-              "startLine": 132,
-              "endLine": 132,
+              "startLine": 133,
+              "endLine": 133,
               "quote": "- If `run` returns a runtime-owned block, pass its boundary check and continue with direct apphost `resume` against that same copy. Preserve recoverable failure history and evidence; continue until final `Done`. A blocked payload alone is never completion."
             },
             {
@@ -2983,8 +2983,8 @@
           "evidenceReferences": [
             {
               "path": "reference/execution-contract.md",
-              "startLine": 131,
-              "endLine": 131,
+              "startLine": 132,
+              "endLine": 132,
               "quote": "- After fresh package acquisition and guide validation, create or reuse one external runtime workflow copy and record its immutable instance identity, workflow-file path, and persisted runtime-state/session path. Compile that exact copy with the same apphost, pass the compile-boundary check, then immediately dispatch the public `loom.exe skill run`/`loom skill run` command against that copy. Every later `resume` reuses the same apphost, workflow copy, and persisted state."
             },
             {

@@ -82,6 +82,20 @@ class SkillRuntimeSelectionTests(unittest.TestCase):
                 self.assertTrue(all(step == "waitResume" for _, step in hosts.values()))
                 self.assertIn('hostStepKind: "askUser"', (SKILLS / slug / "SKILL.md").read_text(encoding="utf-8"))
 
+    def test_prebound_rust_templates_acquire_only_rust_and_do_not_switch(self) -> None:
+        for slug, stem, transition_id in (
+            ("loom-plan-execution", "loom-plan-execution", "transition.reacquire_runtime"),
+            ("loom-skill-enhancement", "loom-skill-enhancement", "transition.reacquire_runtime"),
+        ):
+            with self.subTest(skill=slug):
+                path = SKILLS / slug / "assets/so-workflow" / f"{stem}--so-template.lua.json"
+                workflow = json.loads(path.read_text(encoding="utf-8"))
+                text = workflow["nodes"][transition_id]["description"]
+                self.assertIn("already bound to `rust-so`", text)
+                self.assertIn("Techne.Loom.Runtime.Rust.<rid>", text)
+                self.assertIn("Never switch an active workflow to .NET", text)
+                self.assertIn("not evidence that Rust is absent", text)
+
     def test_skill_instructions_bind_external_copy_and_avoid_implicit_host_execution(self) -> None:
         for slug in ("loom-flow-weaver", "loom-plan-execution", "loom-skill-enhancement"):
             with self.subTest(skill=slug):
@@ -89,7 +103,8 @@ class SkillRuntimeSelectionTests(unittest.TestCase):
                 self.assertIn("Copy it to an external workflow file", text)
                 self.assertIn("contractBinding.assetRootPath", text)
                 self.assertIn("do not assume unsupported command kinds execute internally", text)
-                self.assertIn("command.parameters.hostStepKind: \"askUser\"", text)
+                self.assertIn('command.parameters.hostStepKind: "askUser"', text)
+                self.assertIn("scripts/ResolveLoomRuntime.py", text)
 
 
 if __name__ == "__main__":

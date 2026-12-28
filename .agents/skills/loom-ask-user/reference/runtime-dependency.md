@@ -19,6 +19,9 @@ For a new beta SO workflow, copy the matching `*.lua.json` SO template into the 
 
 Keep workflow session identity pinned. C# scripts and legacy .NET workflow sessions use the exact .NET apphost/version that authored or started them, including all later resumes. Never silently resume or migrate a recorded session with Rust. A new Rust workflow is pinned to its Rust apphost/version. MCP stays optional and must launch the selected apphost through `agent mcp stdio` or `skill mcp stdio`.
 
+
+Repository convenience only: when this checkout's helper is available, `python3 scripts/ResolveLoomRuntime.py --version <exact-version> --implementation auto` prints the selected apphost path; `--mcp agent` or `--mcp skill` prints stdio MCP configuration JSON. Pass `--workflow-file <path>` for an existing workflow so its recorded implementation and version remain pinned. This helper is optional; standalone skill installs use their exact lock/version and the package acquisition rules above.
+
 ## Dependency Acquisition Fallback Policy
 
 Use the first available, integrity-checked capability for the exact locked runtime package. Never install a runtime, downloader, or package client solely to acquire it.
