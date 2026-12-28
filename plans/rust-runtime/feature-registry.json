@@ -367,7 +367,8 @@
       "required_for_stable": true,
       "case_ids": [
         "X01",
-        "X02"
+        "X02",
+        "X03"
       ],
       "evidence_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
@@ -704,6 +705,21 @@
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/McpStdioServerTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/RuntimePackagePolicyTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SoMcpStdioCliTests.cs"
+      ]
+    },
+    {
+      "id": "X03",
+      "fixture": "cases/X03/case.json",
+      "summary": "Unified CLI AO and SO help routing on a real Linux x64 .NET apphost",
+      "dotnet_reference_root": "tests/dotnet",
+      "baseline": "captured-linux-x64",
+      "rust": "not-implemented",
+      "dotnet_test_paths": [
+        "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
+        "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SkillOrchestratorCliBehaviorTests.cs"
+      ],
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/X03/evidence.json"
       ]
     }
   ]
