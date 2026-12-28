@@ -59,6 +59,12 @@ class ConsumerTests(unittest.TestCase):
         self.assertIn(f"https://api.nuget.org/v3-flatcontainer/{ID.lower()}/{VERSION}/", fetch.call_args.args[0])
         self.assertIsNone(runtime.acquire(None, self.root, ID, "0.5.13-beta", True))
 
+    @patch.object(runtime, "acquire", return_value=None)
+    def test_offline_miss_cannot_establish_absence(self, acquire):
+        with self.assertRaisesRegex(FileNotFoundError, "offline cache miss"):
+            runtime.resolve(VERSION, runtime.host_rid(), self.root, offline=True)
+        self.assertEqual(acquire.call_count, 1)
+
     def test_bad_package_cannot_trigger_fallback(self):
         rid = runtime.host_rid()
         path = runtime.packages.package_path(self.root, "Techne.Loom.Runtime.Rust." + rid, VERSION)

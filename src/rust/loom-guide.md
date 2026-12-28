@@ -1,4 +1,10 @@
-# Loom Rust candidate
+# Loom Rust beta runtime
+
+Start with `loom --guide` and use its exact version and absolute English guide path. This package owns Rust CLI and stdio MCP operations for one RID. In an unbound beta session select the matching Rust package first. Use the same-version .NET package only for C# or when the selected feed confirms the Rust package is absent. Never switch on an integrity error, command error or a pending session.
+
+For the two governed skills, copy the owning `assets/so-workflow/<skill>--so-template.lua.json` to a fresh external workflow, bind `runtimeVersion` to this package, keep `runtimeBinding` equal to `rust-so`, and set `contractBinding.assetRootPath` to the absolute owning skill directory. From a checkout, `python3 scripts/StartLoomSkill.py loom-plan-execution ./workflow.json` performs selection, preparation, compilation and the initial run using the skill lock. Use `loom-skill-enhancement` for the other template. For an isolated candidate supply both `--feed DIR` and `--version VERSION`.
+
+A `waitResume` transition with `command.parameters.hostStepKind` requires a host result. Obtain real human input for `askUser`, execute other requested work through the host and submit only the declared payload. The runtime projects the selected `resumeOutputKey` and explicitly mapped SO payload fields. Lua predicates read catalogued fields with `ctx:has("path")` and `ctx:get("path")`. Use `ctx:nonblank("path")` for a string containing non-whitespace characters.
 
 Run `loom --version` to identify this build. Select `loom agent` for rust-ao or `loom skill` for rust-so. Use a separate directory for each implementation and version.
 

@@ -147,6 +147,9 @@ def resolve(version, rid, cache, feed=None, offline=False, implementation="auto"
         identity = "Techne.Loom.Runtime." + ("Rust." if runtime == "rust" else "") + rid
         artifact = acquire(feed, cache / "packages", identity, version, offline)
         if artifact is None:
+            if offline and feed is None and runtime == "rust" and len(order) > 1:
+                raise FileNotFoundError("offline cache miss cannot establish Rust package absence; "
+                                        "select --implementation dotnet explicitly for a cached .NET host")
             continue
         directory, pin = artifact
         app = install(directory, cache / "hosts", runtime, rid, version, pin, consumer=True)

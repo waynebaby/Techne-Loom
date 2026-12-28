@@ -96,7 +96,7 @@
       "$kind": "state",
       "id": "state.refresh_runtime",
       "name": "Refresh Runtime",
-      "description": "Reacquire the exact locked unified Techne.Loom.Runtime.<rid> package for Skill Orchestrator before analysis.",
+      "description": "Reacquire the exact locked Techne.Loom.Runtime.Rust.<rid> package for Skill Orchestrator before analysis.",
       "workflowPhase": "03 Runtime Proof",
       "groups": [
         {
@@ -636,7 +636,9 @@
             "reference/review-and-evidence-contract.md",
             "assets/agents/workflow-designer-01-authority.md",
             "assets/agents/workflow-designer-02-runtime.md",
-            "assets/agents/workflow-designer-05-validation.md"
+            "assets/agents/workflow-designer-05-validation.md",
+            "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
+            "assets/so-workflow/contract.lua.json"
           ],
           "documentCopyManifestPath": "",
           "nodeToFileMapPath": "assets/so-workflow/node-to-file-map.md",
@@ -699,7 +701,7 @@
       "maxRetries": 10,
       "id": "transition.reacquire_runtime",
       "name": "Acquire exact locked Rust SO RID package",
-      "description": "This workflow is already bound to \u0060rust-so\u0060; reacquire only the exact \u0060Techne.Loom.Runtime.Rust.\u003Crid\u003E\u0060 package at the locked version and detected RID. Runtime implementation selection, including any same-version .NET fallback after confirmed Rust absence, happens before this workflow is created. Never switch an active workflow to .NET or another version. Treat source errors, timeouts, blocked requests, integrity or validation failures as resumable blockers, not evidence that Rust is absent. Follow the L0-L6 source and approval rules for the bound exact package in reference/execution-contract.md. Return package/apphost evidence before the first runtime call, and set runtime_preflight_result to ready only after exact Rust package identity/version/RID, SHA-512, manifest/archive, safe extraction, and apphost checks pass; failures cannot reach guide capture.",
+      "description": "This workflow is already bound to `rust-so`; reacquire only the exact `Techne.Loom.Runtime.Rust.<rid>` package at the locked version and detected RID. Runtime implementation selection, including any same-version .NET fallback after confirmed Rust absence, happens before this workflow is created. Never switch an active workflow to .NET or another version. Treat source errors, timeouts, blocked requests, integrity or validation failures as resumable blockers, not evidence that Rust is absent. Follow the L0-L6 source and approval rules for the bound exact package in reference/execution-contract.md. Return package/apphost evidence before the first runtime call, and set runtime_preflight_result to ready only after exact Rust package identity/version/RID, SHA-512, manifest/archive, safe extraction, and apphost checks pass; failures cannot reach guide capture.",
       "targetNodeId": "state.capture_guide",
       "outputPath": "resolved_so_runtime",
       "priority": 100,
@@ -947,7 +949,9 @@
             "assets/so-workflow/contract.json",
             "reference/so-skill-reference.md",
             "assets/so-workflow/loom-skill-enhancement--so-template.json",
-            "assets/so-workflow/so-package-lock.json"
+            "assets/so-workflow/so-package-lock.json",
+            "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
+            "assets/so-workflow/contract.lua.json"
           ],
           "requiredInputs": [
             "result",
@@ -1798,7 +1802,9 @@
             "reference/review-and-evidence-contract.md",
             "assets/agents/workflow-designer-01-authority.md",
             "assets/agents/workflow-designer-02-runtime.md",
-            "assets/agents/workflow-designer-05-validation.md"
+            "assets/agents/workflow-designer-05-validation.md",
+            "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
+            "assets/so-workflow/contract.lua.json"
           ],
           "keys": [
             "target_skill_path",
