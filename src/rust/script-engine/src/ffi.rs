@@ -241,6 +241,83 @@ mod tests {
     }
 
     #[test]
+    fn compile_abi_returns_invalid_utf8_as_a_script_error() {
+        let source = [0xff];
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_compile_v1(
+                source.as_ptr(),
+                source.len(),
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_SCRIPT_ERROR);
+        assert!(
+            std::str::from_utf8(&error[..error_len])
+                .unwrap()
+                .contains("LOOM.LUA.SOURCE.INVALID_UTF8")
+        );
+    }
+
+    #[test]
+    fn abi_reports_full_error_length_when_caller_buffer_is_short() {
+        let source = b"return 1";
+        let mut result = 255u8;
+        let mut error = [0u8; 4];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_bool_v1(
+                source.as_ptr(),
+                source.len(),
+                &mut result,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_SCRIPT_ERROR);
+        assert_eq!(error, *b"LOOM");
+        assert!(error_len > error.len());
+    }
+
+    #[test]
+    fn abi_supports_concurrent_independent_calls() {
+        let workers = (0..8)
+            .map(|index| {
+                std::thread::spawn(move || {
+                    let source = if index % 2 == 0 {
+                        b"return true".as_slice()
+                    } else {
+                        b"return false".as_slice()
+                    };
+                    let mut result = 255u8;
+                    let mut error = [0u8; 64];
+                    let mut error_len = 0usize;
+                    let status = unsafe {
+                        loom_lua_eval_bool_v1(
+                            source.as_ptr(),
+                            source.len(),
+                            &mut result,
+                            error.as_mut_ptr(),
+                            error.len(),
+                            &mut error_len,
+                        )
+                    };
+                    assert_eq!(status, STATUS_OK);
+                    assert_eq!(result, u8::from(index % 2 == 0));
+                    assert_eq!(error_len, 0);
+                })
+            })
+            .collect::<Vec<_>>();
+        for worker in workers {
+            worker.join().unwrap();
+        }
+    }
+
+    #[test]
     fn abi_rejects_null_nonempty_input_and_empty_output_is_valid() {
         let mut error_len = 7usize;
         let status = unsafe {
