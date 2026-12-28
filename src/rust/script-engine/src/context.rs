@@ -55,6 +55,8 @@ pub enum ContextError {
     TooDeep(String),
 }
 
+impl std::error::Error for ContextError {}
+
 impl std::fmt::Display for ContextError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

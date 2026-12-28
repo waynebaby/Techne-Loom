@@ -1,0 +1,341 @@
+use super::*;
+use std::collections::HashSet;
+fn list<'a>(v: &'a V, key: &str) -> Result<&'a [V]> {
+    match v.get(key) {
+        None => Ok(&[]),
+        Some(V::Array(a)) => Ok(a),
+        _ => Err(format!("expected array {key}").into()),
+    }
+}
+fn source(v: &V) -> Result<&str> {
+    field(v, "source")
+}
+fn strategy(g: &V) -> Result<&str> {
+    if g.get("strategy").is_none() {
+        Ok("firstPass")
+    } else {
+        field(g, "strategy")
+    }
+}
+pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
+    field(w, "instanceId")?;
+    if w["runtimeBinding"] != binding || w["runtimeVersion"] != VERSION {
+        return Err("incompatible workflow runtime".into());
+    }
+    let b = &w["expressionBinding"];
+    if b["language"] != "lua"
+        || b["languageVersion"] != "5.4"
+        || b["contractId"] != "loom.expression.lua"
+        || b["contractVersion"] != "1"
+    {
+        return Err("LOOM.EXPR.ROUTER.UNSUPPORTED_LANGUAGE".into());
+    }
+    let nodes = w["nodes"].as_object().ok_or("missing nodes")?;
+    let state = |id: &str| -> Result<()> {
+        if nodes.get(id).is_none_or(|n| n["$kind"] != "state") {
+            return Err(format!("unknown state {id}").into());
+        }
+        Ok(())
+    };
+    for key in ["startNodeId", "currentNodeId", "endNodeId"] {
+        state(field(w, key)?)?;
+    }
+    if !matches!(
+        field(w, "status")?,
+        "readyToStart" | "drafting" | "running" | "waitingExternal" | "succeeded" | "failed"
+    ) || !w["context"].is_object()
+    {
+        return Err("invalid workflow status or context".into());
+    }
+    list(w, "history")?;
+    let waits = list(w, "activeWaitGroups")?;
+    if waits.len() > 1 || (w["status"] == "waitingExternal") == waits.is_empty() {
+        return Err("inconsistent pending waits".into());
+    }
+    let mut owned = HashSet::new();
+    for (id, n) in nodes {
+        if field(n, "id")? != id {
+            return Err("node id mismatch".into());
+        }
+        match field(n, "$kind")? {
+            "state" => {
+                let mut ids = HashSet::new();
+                for g in list(n, "groups")? {
+                    if !ids.insert(field(g, "id")?) {
+                        return Err("duplicate group".into());
+                    }
+                    let s = strategy(g)?;
+                    match s {
+                        "firstPass" => {
+                            if g.get("noPassTargetStateId").is_some() {
+                                return Err("firstPass rejects noPassTargetStateId".into());
+                            }
+                        }
+                        "whenAnyResponse" | "whenAllPass" | "whenAnyPass" | "whenExpression" => {
+                            state(field(g, "joinTargetStateId")?)?;
+                            if s == "whenExpression" {
+                                compile_source(source(&g["passExpression"])?.as_bytes())?;
+                            }
+                        }
+                        _ => return Err("unsupported strategy".into()),
+                    }
+                    for key in [
+                        "noPassTargetStateId",
+                        "errorHandlingTargetStateId",
+                        "timeoutTargetStateId",
+                    ] {
+                        if g.get(key).is_some() {
+                            state(field(g, key)?)?;
+                        }
+                    }
+                    let mut outputs: Vec<&str> = vec![];
+                    for t in list(g, "transitionIds")? {
+                        let tid = t.as_str().ok_or("invalid transition id")?;
+                        let tr = nodes.get(tid).ok_or("missing transition")?;
+                        if !owned.insert(tid) || tr["$kind"] == "state" {
+                            return Err("invalid transition ownership".into());
+                        }
+                        if s != "firstPass" {
+                            if tr["$kind"] != "command" || !list(tr, "contractRefs")?.is_empty() {
+                                return Err(
+                                    "fan-out requires external commands without contractRefs"
+                                        .into(),
+                                );
+                            }
+                            let path = field(tr, "outputPath")?;
+                            if outputs.iter().any(|p| {
+                                *p == path
+                                    || p.starts_with(&format!("{path}."))
+                                    || path.starts_with(&format!("{p}."))
+                            }) {
+                                return Err("overlapping outputs".into());
+                            }
+                            outputs.push(path);
+                        }
+                    }
+                }
+            }
+            "command" | "expr" => {
+                if n["$kind"] == "command"
+                    && !matches!(
+                        field(n, "stepKind")?,
+                        "waitResume" | "subagentCall" | "modelThink" | "mcpCall"
+                    )
+                {
+                    return Err("unsupported command step".into());
+                }
+                state(field(n, "targetNodeId")?)?;
+                for key in ["guardExpression", "passExpression"] {
+                    compile_source(source(&n[key])?.as_bytes())?;
+                }
+            }
+            _ => return Err("unsupported node kind".into()),
+        }
+    }
+    if nodes
+        .iter()
+        .any(|(id, n)| n["$kind"] != "state" && !owned.contains(id.as_str()))
+    {
+        return Err("orphan transition".into());
+    }
+    let catalog = if let Some(contract) = w.get("contractBinding") {
+        let root = Path::new(field(contract, "assetRootPath")?).canonicalize()?;
+        let path = root.join(field(contract, "path")?).canonicalize()?;
+        if !path.starts_with(root) {
+            return Err("contract outside root".into());
+        }
+        let doc: V = serde_json::from_reader(fs::File::open(path)?)?;
+        ContextCatalog::from_json(&doc["context_fields"]["fields"].to_string())?
+    } else {
+        ContextCatalog::default()
+    };
+    catalog.validate_data(&w["context"])?;
+    Ok(catalog)
+}
+fn predicate(e: &V, c: &ContextCatalog, w: &V) -> Result<bool> {
+    Ok(eval_bool_with_context(
+        source(e)?,
+        c.clone(),
+        &w["context"].to_string(),
+        EvalLimits::default(),
+    )?)
+}
+fn record(w: &mut V, event: V) -> Result<()> {
+    let next = w
+        .get("version")
+        .map_or(Some(0), V::as_u64)
+        .and_then(|n| n.checked_add(1))
+        .ok_or("invalid version")?;
+    w["version"] = json!(next);
+    if w.get("history").is_none() {
+        w["history"] = json!([])
+    }
+    w["history"]
+        .as_array_mut()
+        .ok_or("invalid history")?
+        .push(event);
+    Ok(())
+}
+fn project(w: &mut V, tr: &V, payload: &V) -> Result<()> {
+    if let Some(path) = tr.get("outputPath") {
+        let mut obj = &mut w["context"];
+        for part in path.as_str().ok_or("invalid output path")?.split('.') {
+            if part.is_empty() {
+                return Err("empty output segment".into());
+            }
+            obj = obj
+                .as_object_mut()
+                .ok_or("output path collision")?
+                .entry(part)
+                .or_insert(json!({}));
+        }
+        *obj = payload.clone();
+    }
+    Ok(())
+}
+fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
+    let tid = field(&r, "transition_id")?;
+    let wait = field(&r, "wait_id")?;
+    if list(w, "fanoutCancellationSignals")?
+        .iter()
+        .any(|x| x["waitId"] == wait && x["transitionId"] == tid)
+    {
+        return Ok(());
+    }
+    let mut pending = w["activeWaitGroups"][0].clone();
+    let index = list(&pending, "entries")?
+        .iter()
+        .position(|e| e["transitionId"] == tid && e["waitId"] == wait && e["completed"] == false)
+        .ok_or("unknown or stale wait_id")?;
+    let tr = w["nodes"][tid].clone();
+    let g = list(&w["nodes"][field(w, "currentNodeId")?], "groups")?
+        .iter()
+        .find(|g| g["id"] == pending["concurrencyGroupId"])
+        .ok_or("unknown pending group")?
+        .clone();
+    let s = strategy(&g)?;
+    let e = &mut pending["entries"][index];
+    if r.get("execution_error").is_some() {
+        if s == "firstPass" || r.get("payload").is_some() {
+            return Err("invalid execution_error".into());
+        }
+        let error = field(&r, "execution_error")?;
+        let retries = e["retry"].as_u64().ok_or("invalid retry")?;
+        if retries < tr["maxRetries"].as_u64().unwrap_or(10) {
+            e["retry"] = json!(retries + 1);
+            e["waitId"] = json!(format!("{wait}-retry"));
+            w["activeWaitGroups"][0] = pending;
+            return record(w, json!({"transitionId":tid,"error":error,"waitId":wait}));
+        }
+        e["error"] = json!(error);
+        e["passed"] = json!(false);
+    } else {
+        let payload = r["payload"].as_object().ok_or("missing payload")?;
+        project(w, &tr, &json!(payload))?;
+        c.validate_data(&w["context"])?;
+        e["passed"] = json!(predicate(&tr["passExpression"], c, w)?);
+    }
+    e["completed"] = json!(true);
+    record(
+        w,
+        json!({"transitionId":tid,"waitId":wait,"passed":e["passed"]}),
+    )?;
+    let entries = list(&pending, "entries")?;
+    let all = entries.iter().all(|v| v["completed"] == true);
+    let error = entries.iter().any(|v| v.get("error").is_some());
+    let passed = match s {
+        "whenExpression" => predicate(&g["passExpression"], c, w)?,
+        "whenAllPass" => entries.iter().all(|v| v["passed"] == true),
+        _ => entries.iter().any(|v| v["passed"] == true),
+    };
+    if !all && !passed && s != "whenAnyResponse" {
+        w["activeWaitGroups"][0] = pending;
+        return Ok(());
+    }
+    for loser in entries.iter().filter(|v| v["completed"] == false) {
+        if w.get("fanoutCancellationSignals").is_none() {
+            w["fanoutCancellationSignals"] = json!([])
+        }
+        w["fanoutCancellationSignals"].as_array_mut().ok_or("invalid cancellation list")?.push(json!({"waitId":loser["waitId"],"transitionId":loser["transitionId"],"cancelRequested":g["cancelLosers"]!=false}));
+    }
+    w["activeWaitGroups"] = json!([]);
+    let target = if passed && s == "firstPass" {
+        &tr["targetNodeId"]
+    } else if passed {
+        &g["joinTargetStateId"]
+    } else if error {
+        &g["errorHandlingTargetStateId"]
+    } else {
+        &g["noPassTargetStateId"]
+    };
+    if target.is_string() {
+        w["currentNodeId"] = target.clone();
+        w["status"] = json!("running")
+    } else {
+        w["status"] = json!("failed")
+    }
+    Ok(())
+}
+pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
+    if let Some(r) = result {
+        resume(w, &c, r)?;
+        if w["status"] != "running" {
+            return Ok(());
+        }
+    } else if !matches!(field(w, "status")?, "running" | "readyToStart") {
+        return Err("workflow not runnable".into());
+    }
+    for _ in 0..64 {
+        if w["currentNodeId"] == w["endNodeId"] {
+            w["status"] = json!("succeeded");
+            return Ok(());
+        }
+        let state = &w["nodes"][field(w, "currentNodeId")?];
+        let mut selected = None;
+        for group in list(state, "groups")? {
+            let mut eligible = vec![];
+            for t in list(group, "transitionIds")? {
+                let tr = &w["nodes"][t.as_str().ok_or("invalid transition")?];
+                if predicate(&tr["guardExpression"], &c, w)? {
+                    eligible.push(tr);
+                    if strategy(group)? == "firstPass" {
+                        break;
+                    }
+                }
+            }
+            if !eligible.is_empty() {
+                selected = Some((group, eligible));
+                break;
+            }
+        }
+        let Some((g, ts)) = selected else {
+            return Err("blocked: no eligible transition".into());
+        };
+        let t = ts[0];
+        if t["$kind"] == "expr" {
+            let passed = predicate(&t["passExpression"], &c, w)?;
+            let id = t["id"].clone();
+            let target = t["targetNodeId"].clone();
+            record(w, json!({"transitionId":id,"passed":passed}))?;
+            if !passed {
+                w["status"] = json!("failed");
+                return Ok(());
+            }
+            w["currentNodeId"] = target;
+            w["status"] = json!("running");
+            if w["runtimeBinding"] == "rust-ao" && w["currentNodeId"] != w["endNodeId"] {
+                return Ok(());
+            }
+        } else {
+            let entries=ts.iter().enumerate().map(|(i,tr)|json!({"waitId":format!("{}-{}-{i}",w["instanceId"],w["version"]),"transitionId":tr["id"],"completed":false,"retry":0})).collect::<Vec<_>>();
+            let pending = json!({"instanceId":w["instanceId"],"concurrencyGroupId":g["id"],"originStrategy":strategy(g)?,"entries":entries});
+            w["activeWaitGroups"] = json!([pending]);
+            w["status"] = json!("waitingExternal");
+            return record(
+                w,
+                json!({"status":"waitingExternal","state":w["currentNodeId"]}),
+            );
+        }
+    }
+    Err("workflow tick budget exceeded".into())
+}

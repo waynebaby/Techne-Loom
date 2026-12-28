@@ -452,3 +452,6 @@ demos/**/assets/so-workflow/*.lock
 /output/
 # Rust build output
 /src/rust/target/
+
+!src/rust/script-engine/src/bin/loom/
+!src/rust/script-engine/src/bin/loom/*.rs
