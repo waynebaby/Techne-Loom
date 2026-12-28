@@ -79,7 +79,7 @@ def write_builder(path: Path, guard: str, passed: str, include_no_pass: bool = F
             go = loom.object({{
                 ['$kind'] = 'command', id = 'go', name = 'Wait for result',
                 description = 'Lua native runtime smoke wait', workflowPhase = 'phase.01',
-                stepKind = 'waitResume', command = loom.object({{kind = 'external', name = 'smoke'}}),
+                stepKind = 'waitResume', command = loom.object({{kind = 'tool', name = 'smoke'}}),
                 guardExpression = loom.object({{kind = 'predicate', source = '{guard}', resultType = 'bool'}}),
                 passExpression = loom.object({{kind = 'predicate', source = '{passed}', resultType = 'bool'}}),
                 targetNodeId = 'end', outputPath = 'answer'

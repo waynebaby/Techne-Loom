@@ -147,10 +147,12 @@ fn run(args: &[String]) -> Result<V> {
                 && report
                     .get("failures")
                     .is_none_or(|x| x.as_array().is_some_and(Vec::is_empty))
-                && report.get("testCases").is_none_or(|x| {
+                && report.get("testCases").is_some_and(|x| {
                     x.as_array().is_some_and(|a| {
                         a.iter()
-                            .all(|t| t["passed"] == true || t["skipped"] == true)
+                            .any(|t| t["skipped"] != true && t["passed"] == true)
+                            && a.iter()
+                                .all(|t| t["passed"] == true || t["skipped"] == true)
                     })
                 });
             let verification = get("--verification-output-file")?;
@@ -170,7 +172,19 @@ fn run(args: &[String]) -> Result<V> {
         return Ok(json!({"workflow_file":output,"status":w["status"]}));
     }
     let path = Path::new(get("--workflow-file")?);
-    let mut w = read(get("--workflow-file")?)?;
+    // Lock the current generation before reading. A second writer opening the
+    // replacement file sees the completed generation, never a partial write.
+    let writer = if matches!(cmd.as_str(), "run" | "resume") {
+        let file = fs::OpenOptions::new().read(true).write(true).open(path)?;
+        file.try_lock()?;
+        Some(file)
+    } else {
+        None
+    };
+    let mut w = match &writer {
+        Some(file) => serde_json::from_reader(file)?,
+        None => read(get("--workflow-file")?)?,
+    };
     let catalog = workflow::validate(&w, binding)?;
     match cmd.as_str() {
         "compile" | "status" => {}
@@ -183,6 +197,8 @@ fn run(args: &[String]) -> Result<V> {
             let before = w.clone();
             workflow::advance(&mut w, catalog, result)?;
             if before != w {
+                workflow::validate(&w, binding)?;
+                #[cfg(not(windows))]
                 if read(get("--workflow-file")?)? != before {
                     return Err("workflow changed".into());
                 }

@@ -10,6 +10,35 @@ fn list<'a>(v: &'a V, key: &str) -> Result<&'a [V]> {
 fn source(v: &V) -> Result<&str> {
     field(v, "source")
 }
+fn clock_ms() -> Result<u64> {
+    Ok(std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_millis()
+        .try_into()?)
+}
+
+fn timeout_ms(group: &V) -> Result<Option<u64>> {
+    if group.get("groupTimeout").is_none() {
+        return Ok(None);
+    }
+    field(group, "timeoutTargetStateId")?;
+    let value = field(group, "groupTimeout")?;
+    let mut parts = value.split(':');
+    let mut total = 0u64;
+    for limit in [24, 60, 60] {
+        let text = parts.next().ok_or("invalid groupTimeout")?;
+        let n = text.parse::<u64>()?;
+        if text.len() != 2 || n >= limit {
+            return Err("invalid groupTimeout".into());
+        }
+        total = total * 60 + n;
+    }
+    if total == 0 || parts.next().is_some() {
+        return Err("invalid groupTimeout".into());
+    }
+    Ok(Some(total * 1000))
+}
+
 fn strategy(g: &V) -> Result<&str> {
     if g.get("strategy").is_none() {
         Ok("firstPass")
@@ -64,6 +93,7 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                     if !ids.insert(field(g, "id")?) {
                         return Err("duplicate group".into());
                     }
+                    timeout_ms(g)?;
                     let s = strategy(g)?;
                     match s {
                         "firstPass" => {
@@ -96,7 +126,10 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                             return Err("invalid transition ownership".into());
                         }
                         if s != "firstPass" {
-                            if tr["$kind"] != "command" || !list(tr, "contractRefs")?.is_empty() {
+                            if tr["$kind"] != "command"
+                                || tr["command"]["kind"] != "tool"
+                                || !list(tr, "contractRefs")?.is_empty()
+                            {
                                 return Err(
                                     "fan-out requires external commands without contractRefs"
                                         .into(),
@@ -277,6 +310,49 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
     Ok(())
 }
 pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
+    if w["status"] == "waitingExternal" {
+        let pending = &w["activeWaitGroups"][0];
+        let group = list(&w["nodes"][field(w, "currentNodeId")?], "groups")?
+            .iter()
+            .find(|g| g["id"] == pending["concurrencyGroupId"])
+            .ok_or("unknown pending group")?;
+        let entries = list(pending, "entries")?;
+        let ids = list(group, "transitionIds")?;
+        let mut seen = HashSet::new();
+        if entries.is_empty()
+            || entries.iter().any(|e| {
+                !ids.contains(&e["transitionId"])
+                    || !seen.insert(&e["transitionId"])
+                    || e["waitId"].as_str().is_none_or(str::is_empty)
+            })
+        {
+            return Err("invalid wait entries".into());
+        }
+        if let Some(duration) = timeout_ms(group)? {
+            let started = pending["startedUnixMs"]
+                .as_u64()
+                .ok_or("invalid wait start")?;
+            if clock_ms()?.saturating_sub(started) >= duration {
+                let target = group["timeoutTargetStateId"].clone();
+                let signals=entries.iter().filter(|e|e["completed"]==false).map(|e|json!({"waitId":e["waitId"],"transitionId":e["transitionId"],"cancelRequested":group["cancelLosers"]!=false})).collect::<Vec<_>>();
+                if w.get("fanoutCancellationSignals").is_none() {
+                    w["fanoutCancellationSignals"] = json!([])
+                }
+                w["fanoutCancellationSignals"]
+                    .as_array_mut()
+                    .ok_or("invalid cancellation list")?
+                    .extend(signals);
+                w["currentNodeId"] = target;
+                w["activeWaitGroups"] = json!([]);
+                w["status"] = json!("running");
+                record(w, json!({"timedOut":true}))?;
+                return advance(w, c, None);
+            }
+        }
+        if result.is_none() {
+            return Ok(());
+        }
+    }
     if let Some(r) = result {
         resume(w, &c, r)?;
         if w["status"] != "running" {
@@ -328,7 +404,7 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
             }
         } else {
             let entries=ts.iter().enumerate().map(|(i,tr)|json!({"waitId":format!("{}-{}-{i}",w["instanceId"],w["version"]),"transitionId":tr["id"],"completed":false,"retry":0})).collect::<Vec<_>>();
-            let pending = json!({"instanceId":w["instanceId"],"concurrencyGroupId":g["id"],"originStrategy":strategy(g)?,"entries":entries});
+            let pending = json!({"startedUnixMs":clock_ms()?,"instanceId":w["instanceId"],"concurrencyGroupId":g["id"],"originStrategy":strategy(g)?,"entries":entries});
             w["activeWaitGroups"] = json!([pending]);
             w["status"] = json!("waitingExternal");
             return record(

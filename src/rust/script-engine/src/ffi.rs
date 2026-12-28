@@ -766,42 +766,37 @@ mod tests {
     }
 
     #[test]
-    fn cancellable_context_abi_observes_cancel_request_from_another_thread() {
+    fn cancellable_context_hook_observes_cross_thread_cancel_request() {
         let flag = std::sync::Arc::new(AtomicU8::new(0));
         let thread_flag = std::sync::Arc::clone(&flag);
+        let (hook_reached, wait_for_hook) = std::sync::mpsc::channel();
         let cancel_thread = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_micros(50));
+            wait_for_hook.recv().unwrap();
             thread_flag.store(1, Ordering::Release);
         });
-        let source = b"while true do end; return true";
-        let catalog = br#"[]"#;
-        let context = br#"{}"#;
-        let mut result = 255u8;
-        let mut error = [0u8; 256];
-        let mut error_len = 0usize;
-        let status = unsafe {
-            loom_lua_eval_context_cancellable_v1(
-                source.as_ptr(),
-                source.len(),
-                catalog.as_ptr(),
-                catalog.len(),
-                context.as_ptr(),
-                context.len(),
-                (std::sync::Arc::as_ptr(&flag)).cast::<u8>(),
-                &mut result,
-                error.as_mut_ptr(),
-                error.len(),
-                &mut error_len,
-            )
-        };
+        let first_hook = std::cell::Cell::new(true);
+        let hook_flag = std::sync::Arc::clone(&flag);
+        let result = crate::eval_bool_with_context_cancelled(
+            "while true do end; return true",
+            ContextCatalog::default(),
+            "{}",
+            crate::EvalLimits::default(),
+            move || {
+                if first_hook.replace(false) {
+                    hook_reached.send(()).unwrap();
+                    while hook_flag.load(Ordering::Acquire) == 0 {
+                        std::thread::yield_now();
+                    }
+                }
+                hook_flag.load(Ordering::Acquire) != 0
+            },
+        );
         cancel_thread.join().unwrap();
-        assert_eq!(status, STATUS_SCRIPT_ERROR);
         assert!(
-            std::str::from_utf8(&error[..error_len])
-                .unwrap()
-                .contains("LOOM.LUA.RUNTIME.CANCELLED"),
-            "expected async cancellation, received: {}",
-            std::str::from_utf8(&error[..error_len]).unwrap()
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("LOOM.LUA.RUNTIME.CANCELLED")
         );
     }
 

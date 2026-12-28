@@ -101,7 +101,7 @@ def nuspec(package_id: str, version: str, title: str) -> bytes:
     return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def content_types(package_id: str) -> bytes:
+def content_types(package_id: str, files=()) -> bytes:
     root = ElementTree.Element("Types", {"xmlns": "http://schemas.openxmlformats.org/package/2006/content-types"})
     for extension, content_type in (
         ("rels", "application/vnd.openxmlformats-package.relationships+xml"),
@@ -113,6 +113,8 @@ def content_types(package_id: str) -> bytes:
         "Override",
         {"PartName": f"/{package_id}.nuspec", "ContentType": "application/octet"},
     )
+    for path in files:
+        ElementTree.SubElement(root, "Override", {"PartName": f"/{path}", "ContentType": "application/octet"})
     return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -229,7 +231,7 @@ def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
     if target.exists():
         raise FileExistsError(f"Refusing to overwrite candidate package: {target}")
     with zipfile.ZipFile(target, "x", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("[Content_Types].xml", content_types(package_id))
+        archive.writestr("[Content_Types].xml", content_types(package_id, entries))
         archive.writestr("_rels/.rels", root_relationships(package_id))
         archive.writestr(f"{package_id}.nuspec", nuspec(package_id, version, f"Techne Loom Rust runtime for {rid}"))
         for name, data in entries.items():
@@ -269,7 +271,10 @@ def read_package_identity(path: Path) -> tuple[str, str, dict[str, bytes]]:
     part_names = {node.attrib.get("PartName") for node in types_root if node.tag.split("}")[-1] == "Override"}
     rels = [node for node in relationships_root if node.tag.split("}")[-1] == "Relationship"]
     manifest_rels = [node for node in rels if node.attrib.get("Type") == "http://schemas.microsoft.com/packaging/2010/07/manifest"]
-    if f"/{nuspec_names[0]}" not in part_names or len(manifest_rels) != 1 or manifest_rels[0].attrib.get("Target", "").lstrip("/") != nuspec_names[0]:
+    has_default = any(node.tag.split("}")[-1] == "Default"
+                      and node.attrib.get("Extension", "").lower() == "nuspec"
+                      and node.attrib.get("ContentType") == "application/octet" for node in types_root)
+    if (not has_default and f"/{nuspec_names[0]}" not in part_names) or len(manifest_rels) != 1 or manifest_rels[0].attrib.get("Target", "").lstrip("/") != nuspec_names[0]:
         raise ValueError(f"{path.name} has invalid NuGet OPC manifest metadata")
     return values["id"], values["version"], files
 
@@ -337,6 +342,9 @@ def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[
         or manifest.get("rid") != rid
     ):
         raise ValueError(f"{package_id} runtime.json identity/version metadata does not match the package")
+    entrypoint = manifest.get("entrypoint")
+    if not isinstance(entrypoint, str) or f"tools/{rid}/{entrypoint}" not in files:
+        raise ValueError(f"{package_id} runtime.json entrypoint is missing from the package")
 
 
 def validate(version: str, output_dir: Path) -> list[Path]:

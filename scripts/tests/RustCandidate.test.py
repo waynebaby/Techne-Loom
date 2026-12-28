@@ -22,7 +22,7 @@ SPEC.loader.exec_module(MODULE)
 def write_nupkg(path: Path, package_id: str, version: str, files: dict[str, bytes]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("[Content_Types].xml", MODULE.content_types(package_id))
+        archive.writestr("[Content_Types].xml", b'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="nuspec" ContentType="application/octet"/></Types>')
         archive.writestr("_rels/.rels", MODULE.root_relationships(package_id))
         archive.writestr(f"{package_id}.nuspec", MODULE.nuspec(package_id, version, "test package"))
         for name, data in files.items():
@@ -72,7 +72,10 @@ class RustCandidateTests(unittest.TestCase):
                 MODULE.package_path(self.output, package_id, self.version),
                 package_id,
                 self.version,
-                {f"tools/{rid}/runtime.json": json.dumps(manifest).encode(), f"tools/{rid}/loom": b"dotnet host"},
+                {
+                    f"tools/{rid}/runtime.json": (b"\xef\xbb\xbf" if rid == "win-x64" else b"") + json.dumps(manifest).encode(),
+                    f"tools/{rid}/{manifest['entrypoint']}": b"dotnet host",
+                },
             )
         write_nupkg(
             MODULE.package_path(self.output, MODULE.LIBRARY_ID, self.version),
