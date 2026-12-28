@@ -16,6 +16,7 @@ on:
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
       - 'tests/rust/**'
       - 'plans/rust-runtime/validate-rust-notices.py'
+      - 'plans/rust-runtime/**'
       - 'src/rust/THIRD-PARTY-NOTICES.md'
       - 'src/rust/Cargo.lock'
       - '.github/workflows/rust-runtime-ci.yml'
@@ -34,6 +35,7 @@ on:
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
       - 'tests/rust/**'
       - 'plans/rust-runtime/validate-rust-notices.py'
+      - 'plans/rust-runtime/**'
       - 'src/rust/THIRD-PARTY-NOTICES.md'
       - 'src/rust/Cargo.lock'
       - '.github/workflows/rust-runtime-ci.yml'
@@ -73,3 +75,11 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests' --nologo
+      - name: Build unified apphost for conformance baselines
+        run: dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
+      - name: Recheck pinned unified CLI and MCP baselines
+        run: |
+          mkdir -p artifacts/r02-conformance
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
