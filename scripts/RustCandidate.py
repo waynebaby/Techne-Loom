@@ -96,7 +96,7 @@ def nuspec(package_id: str, version: str, title: str) -> bytes:
         ("authors", "Techne Loom"),
         ("description", title),
         ("requireLicenseAcceptance", "false"),
-        ("licenseUrl", "https://licenses.nuget.org/MIT"),
+        ("licenseUrl", "https://aka.ms/deprecateLicenseUrl"),
     ):
         ElementTree.SubElement(metadata, name).text = value
     license_node = ElementTree.SubElement(metadata, "license", {"type": "file"})
