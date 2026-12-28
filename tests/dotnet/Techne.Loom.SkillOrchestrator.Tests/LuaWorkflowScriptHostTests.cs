@@ -1,0 +1,117 @@
+using System.Text.Json;
+using Techne.Loom.Common.TaskTracking.Runtime;
+
+namespace Techne.Loom.SkillOrchestrator.Tests;
+
+public sealed class LuaWorkflowScriptHostTests
+{
+    [Fact]
+    public async Task BuilderExecutesLocalLuaEntryPointAndReturnsCanonicalTypedJson()
+    {
+        var (catalog, context) = CreateContext();
+        const string source = """
+            local function Build(input)
+                return loom.object({
+                    runtimeBinding = input.runtimeBinding,
+                    runtimeVersion = input.runtimeVersion,
+                    states = loom.array({})
+                })
+            end
+            """;
+        var scriptFile = Path.Combine(Path.GetTempPath(), $"loom-lua-builder-{Guid.NewGuid():N}.lua");
+        await File.WriteAllTextAsync(scriptFile, source);
+        try
+        {
+            var result = await new LuaWorkflowScriptHost().ExecuteBuilderAsync(scriptFile, catalog, context);
+
+            Assert.True(result.IsSuccess, result.Feedback.Error);
+            Assert.Equal("Build", result.Feedback.EntryPoint);
+            Assert.Equal(
+                "{\"runtimeBinding\":\"rust-so\",\"runtimeVersion\":\"1.2.3\",\"states\":[]}",
+                result.Value);
+        }
+        finally
+        {
+            File.Delete(scriptFile);
+        }
+    }
+
+    [Fact]
+    public async Task EditorAndVerifierExecuteTheirNamedLuaEntryPoints()
+    {
+        var (catalog, context) = CreateContext();
+        var editScript = Path.Combine(Path.GetTempPath(), $"loom-lua-editor-{Guid.NewGuid():N}.lua");
+        var verifyScript = Path.Combine(Path.GetTempPath(), $"loom-lua-verifier-{Guid.NewGuid():N}.lua");
+        await File.WriteAllTextAsync(editScript, """
+            local function Edit(workflow, input)
+                workflow.runtimeBinding = input.runtimeBinding
+                return loom.object(workflow)
+            end
+            """);
+        await File.WriteAllTextAsync(verifyScript, """
+            local function Verify(actual, reference, model)
+                local passed = actual.score == reference.score and actual.score == model.expectedScore
+                return loom.object({passed=passed, checks=loom.array({'score'})})
+            end
+            """);
+
+        try
+        {
+            var host = new LuaWorkflowScriptHost();
+            var edited = await host.ExecuteEditorAsync(editScript, catalog, context);
+            var verified = await host.ExecuteVerifierAsync(verifyScript, catalog, context);
+
+            Assert.True(edited.IsSuccess, edited.Feedback.Error);
+            Assert.Equal("Edit", edited.Feedback.EntryPoint);
+            Assert.Equal("{\"runtimeBinding\":\"rust-so\"}", edited.Value);
+            Assert.True(verified.IsSuccess, verified.Feedback.Error);
+            Assert.Equal("Verify", verified.Feedback.EntryPoint);
+            Assert.Equal("{\"checks\":[\"score\"],\"passed\":true}", verified.Value);
+        }
+        finally
+        {
+            File.Delete(editScript);
+            File.Delete(verifyScript);
+        }
+    }
+
+    private static (ContextFieldCatalog Catalog, ExpressionRuntimeContext Context) CreateContext()
+    {
+        using var contract = JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[
+              {"path":"script","type":"object","nullable":false,"owner":"runtime","description":"Lua host input","valueType":"object"},
+              {"path":"script.input","type":"object","nullable":false,"owner":"runtime","description":"Builder input","valueType":"object"},
+              {"path":"script.input.runtimeBinding","type":"string","nullable":false,"owner":"runtime","description":"Runtime binding"},
+              {"path":"script.input.runtimeVersion","type":"string","nullable":true,"owner":"runtime","description":"Runtime version"},
+              {"path":"script.workflow","type":"object","nullable":false,"owner":"runtime","description":"Workflow edit input","valueType":"object"},
+              {"path":"script.workflow.runtimeBinding","type":"string","nullable":false,"owner":"runtime","description":"Runtime binding"},
+              {"path":"script.actual","type":"object","nullable":false,"owner":"runtime","description":"Actual result","valueType":"object"},
+              {"path":"script.actual.score","type":"integer","nullable":false,"owner":"runtime","description":"Actual score"},
+              {"path":"script.reference","type":"object","nullable":false,"owner":"runtime","description":"Reference result","valueType":"object"},
+              {"path":"script.reference.score","type":"integer","nullable":false,"owner":"runtime","description":"Reference score"},
+              {"path":"script.model","type":"object","nullable":false,"owner":"runtime","description":"Verifier model","valueType":"object"},
+              {"path":"script.model.expectedScore","type":"integer","nullable":false,"owner":"runtime","description":"Expected score"}
+            ]}}
+            """);
+        var catalog = ContextFieldCatalog.Parse(contract.RootElement, "Lua host test");
+        var context = new ExpressionRuntimeContext(new Dictionary<string, object?>
+        {
+            ["script"] = new Dictionary<string, object?>
+            {
+                ["input"] = new Dictionary<string, object?>
+                {
+                    ["runtimeBinding"] = "rust-so",
+                    ["runtimeVersion"] = "1.2.3",
+                },
+                ["workflow"] = new Dictionary<string, object?>
+                {
+                    ["runtimeBinding"] = "dotnet-so",
+                },
+                ["actual"] = new Dictionary<string, object?> { ["score"] = 7 },
+                ["reference"] = new Dictionary<string, object?> { ["score"] = 7 },
+                ["model"] = new Dictionary<string, object?> { ["expectedScore"] = 7 },
+            },
+        });
+        return (catalog, context);
+    }
+}
