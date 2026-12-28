@@ -106,7 +106,9 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
             raise AssertionError("Missing history artifact")
         if not responses[6]["result"].get("isError"):
             raise AssertionError("compile feedback collision unexpectedly overwrote its existing artifact")
-        if not all(r["result"].get("isError") for r in responses[10:15]):
+        if responses[10].get("error", {}).get("code") != -32602:
+            raise AssertionError("unknown MCP tool did not return invalid params")
+        if not all(r["result"].get("isError") for r in responses[11:15]):
             raise AssertionError("Unsupported tool or invalid arguments accepted")
         failed_compile = value(responses[15])
         failed_feedback_file = failed_compile.get("artifact_manifest", {}).get("compile_feedback_file")

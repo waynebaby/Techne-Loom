@@ -157,7 +157,9 @@ fn validate_tool_arguments<'a>(
     }
     let workflow_file = string_field(object, "workflow_file").ok_or("workflow_file is required")?;
     if workflow_file.trim_start().starts_with('{') || workflow_file.trim_start().starts_with('[') {
-        return Err("workflow_file accepts a file path only; inline JSON is not supported");
+        return Err(
+            "The 'workflow_file' argument accepts a file path only; inline JSON is not supported.",
+        );
     }
     if !std::path::Path::new(workflow_file).is_file() {
         return Err("workflow_file was not found");
@@ -209,14 +211,8 @@ fn validate_tool_arguments<'a>(
     Ok(object)
 }
 
-fn call_tool(module: &str, name: &str, arguments: &Value) -> Value {
+fn call_tool(module: &str, name: &str, arguments: &Value, tool: &Value) -> Value {
     let prefix = if module == "agent" { "ao" } else { "so" };
-    let Some(tool) = tool_definitions(module)
-        .into_iter()
-        .find(|t| t["name"] == name)
-    else {
-        return json!({"content":[{"type":"text","text":format!("Tool '{name}' was not found.")}],"isError":true});
-    };
     let is_resume = name == format!("{prefix}_resume_workflow");
     let object = match validate_tool_arguments(arguments, &tool["inputSchema"]) {
         Ok(object) => object,
@@ -436,7 +432,18 @@ fn handle_request(
                     "tools/call arguments must be an object.",
                 );
             }
-            call_tool(module, name, arguments)
+            let Some(tool) = tool_definitions(module)
+                .into_iter()
+                .find(|t| t["name"] == name)
+            else {
+                return request_error(
+                    has_id,
+                    response_id,
+                    -32602,
+                    &format!("Tool '{name}' was not found."),
+                );
+            };
+            call_tool(module, name, arguments, &tool)
         }
         _ => {
             return request_error(
