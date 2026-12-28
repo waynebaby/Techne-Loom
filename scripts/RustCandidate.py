@@ -80,7 +80,7 @@ def runtime_manifest(package_id: str, rid: str, version: str, entrypoint: str) -
             "builder_source_language": "lua",
         },
         "provenance": {
-            "kind": "local-candidate",
+            "kind": "nuget",
             "cargo_lock": f"tools/{rid}/Cargo.lock",
             "sbom": f"tools/{rid}/sbom.spdx.json",
         },
@@ -270,6 +270,8 @@ def read_package_identity(path: Path) -> tuple[str, str, dict[str, bytes]]:
     try:
         with zipfile.ZipFile(path, "r") as archive:
             names = archive.namelist()
+            if len(names) > 10000 or sum(item.file_size for item in archive.infolist()) > 512 * 1024**2:
+                raise ValueError(f"{path.name} exceeds runtime package limits")
             if len({name.casefold() for name in names}) != len(names):
                 raise ValueError(f"{path.name} has duplicate package members")
             nuspec_names = [name for name in names if name.lower().endswith(".nuspec")]
@@ -440,12 +442,12 @@ def managed_sbom(package_id: str, version: str, rid: str, binary: bytes,
     return doc
 
 
-def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[str, bytes]) -> None:
+def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[str, bytes], *, consumer=False) -> None:
     rid = package_id.removeprefix("Techne.Loom.Runtime.")
     for name in ("THIRD-PARTY-NOTICES.md", "THIRD-PARTY-LICENSES.txt", "Cargo.lock"):
-        expected = (REPOSITORY_ROOT / "src/rust" / name).read_bytes()
         supplied = files.get(f"tools/{rid}/{name}", b"")
-        if supplied.replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n"):
+        expected = supplied if consumer else (REPOSITORY_ROOT / "src/rust" / name).read_bytes()
+        if not supplied or supplied.replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n"):
             raise ValueError(f"{package_id} missing or inconsistent Lua dependency record {name}")
     manifest_path = f"tools/{rid}/runtime.json"
     if manifest_path not in files:

@@ -9,7 +9,7 @@ import tempfile
 import RustCandidate as packages
 
 
-def install(feed, cache, implementation, rid, version, pin):
+def install(feed, cache, implementation, rid, version, pin, *, consumer=False):
     if implementation not in ("dotnet", "rust") or rid not in packages.RIDS:
         raise ValueError("unsupported candidate implementation or RID")
     packages.validate_version(version)
@@ -25,15 +25,22 @@ def install(feed, cache, implementation, rid, version, pin):
         actual, found_version, files = packages.read_package_identity(snapshot)
     if (actual, found_version) != (identity, version):
         raise ValueError("wrong package identity")
-    if implementation == "rust":
-        packages.validate_rust_metadata(identity, rid, version, files)
-    else:
-        packages.validate_dotnet_runtime_metadata(identity, version, files)
     root = f"tools/{rid}/"
     manifest = json.loads(files[root + "runtime.json"].decode("utf-8-sig"))
     entry = "loom.exe" if rid.startswith("win-") else "loom"
-    if manifest["entrypoint"] != entry:
-        raise ValueError("unexpected entrypoint")
+    guide = "loom-guide.md" if implementation == "rust" else "guides/loom-guide.md"
+    required = {"schema": "techne-loom-runtime-v1", "product": "loom", "package_id": identity,
+                "rid": rid, "version": version, "entrypoint": entry,
+                "docs_root": root + "docs/en", "guide_path": guide}
+    if any(manifest.get(key) != value for key, value in required.items()):
+        raise ValueError("unexpected runtime manifest")
+    if not files.get(root + entry) or not files.get(root + "docs/en/" + guide):
+        raise ValueError("missing apphost or English guide")
+    if implementation == "rust":
+        packages.validate_rust_metadata(identity, rid, version, files)
+    elif not consumer or root + "sbom.spdx.json" in files:
+        # Older published .NET packages predate the dual-runtime dependency inventory.
+        packages.validate_dotnet_runtime_metadata(identity, version, files, consumer=consumer)
     selected = {}
     for name, data in files.items():
         if not name.startswith(root):
