@@ -18,6 +18,14 @@ Evidence: `plans/rust-runtime/open-source-dependency-assessment.md`; plan §9 an
 
 ## D03 — Shared expression and authoring engine
 
-Status: unresolved; blocks R03 implementation.
+Status: resolved by D04; R03 remains gated on implementation evidence.
 
-The migration plan's Lua candidate conflicts with the current workflow instruction that supports C# authoring only and states the Rust route as CEL. R01 may continue collecting independent evidence, but implementation of the shared script engine must wait until the policy is reconciled and the appropriate repository instructions and bilingual docs are updated.
+The migration plan is the branch architecture baseline. Lua is approved as the shared-engine target, while C# remains the .NET compatibility default. The old repository wording is being revised; Lua is not yet implemented.
+
+## D04 — Branch rule baseline follows the new dual-runtime plan
+
+Status: authorized and in progress by the user's instruction on 2026-12-27.
+
+This branch's normative rules must follow `plans/rust-runtime-conformance-plan.md`: preserve C# and Roslyn as the .NET compatibility default, introduce Lua 5.4 through one shared Loom Script Engine, use that engine from Rust through the Rust API and from .NET through a versioned C ABI, and keep language/runtime selection explicit at the root binding. The former C#-only and Rust+CEL route statements are superseded for this branch. Lua must still be marked planned until the R03 prototype and contract gates pass. This rule decision does not approve a release, package publication, default-runtime switch, or removal of existing C# support.
+
+Required scope: `.github/instructions/loom-workflow.instructions.md`, relevant AO/SO skill authoring references and agent prompts, bilingual runtime/roadmap/governance docs, and executable templates/fixtures as implementation proceeds. Retain C#-specific analyzer rules as C#-specific rules; do not apply them as a Lua API policy.

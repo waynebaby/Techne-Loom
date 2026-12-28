@@ -40,7 +40,7 @@ Every enhancement pass follows this bootstrap:
 5. Directly run `loom.exe --guide` on Windows or `loom --guide` on Unix. Validate the JSON version, absolute docs and guide paths, containment, and readability. For workflow design, also require same-version absolute `contract_docs_root`, `contract_index_path`, and `builder_template_path`; verify the index and its links before using them. Use this fresh guide to continue into planning, authoring, validation, compile, run, or resume on the same apphost.
 
 Every enhancement pass must prove that the exact locked published `Techne.Loom.Runtime.<rid>` package apphost is runnable before downstream work.
-For contract authority and the C# builder route, follow [Version-Matched Abstractions And C# Builder](./so-skill-reference.md#version-matched-abstractions-and-c-builder). It defines the exact `--guide` document fields, `.cs.md`/`.csx.md` rules, `Build` for new workflows, `Edit` for revisions, and the apphost-owned JSON boundary.
+For contract authority and the current C# builder route, follow [Version-Matched Abstractions And C# Builder](./so-skill-reference.md#version-matched-abstractions-and-c-builder). The shared Lua route is a planned explicit binding until its R03 apphost guide and compile gates pass. It defines the exact `--guide` document fields, `.cs.md`/`.csx.md` rules, `Build` for new workflows, `Edit` for revisions, and the apphost-owned JSON boundary.
 
 ## Named Agent Resolution
 

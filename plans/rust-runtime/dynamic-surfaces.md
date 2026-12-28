@@ -48,6 +48,6 @@ Expression failure families: `LOOM.EXPR.ROUTER.UNSUPPORTED_LANGUAGE`, `CONTRACT.
 - Identity/output: AO/SO `WorkflowScriptRuntimeVersionTests` and `WorkflowScriptOutputMetadataTests` cover pre-execution version rejection and missing output binding/version.
 - Export: `WorkflowJsonToCSharpBuilderExporterTests.GeneratedEditor_ExecutesThroughRoslynWithoutEmbeddingWorkflowJson` and export rejection tests.
 
-## Policy conflict to resolve before R03
+## Rule baseline and remaining R03 gates
 
-The current `.github/instructions/loom-workflow.instructions.md` says only C# is supported and describes Rust+CEL as the future canonical expression route, explicitly excluding a Lua scheme. The Rust migration plan currently proposes a Lua 5.4 / `mlua` shared engine for Rust and .NET. The user authorized the Rust/.NET migration and PR, but no explicit choice between these conflicting script/expression contracts is recorded. R03 must not begin until the applicable policy and plan are reconciled; R01 inventory and R02 conformance design are independent.
+The user has authorized this branch to follow the Rust/.NET migration plan. The rule baseline now preserves C# as the existing .NET default and names Lua 5.4 as the shared-engine target; the former C#-only and Rust+CEL statements are superseded here. R03 is still gated on proving the exact engine, binding, feedback semantics, resource limits, ABI lifecycle, and C# regression behavior. Policy authorization does not count as implementation evidence.

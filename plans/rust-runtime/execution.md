@@ -65,7 +65,7 @@
 - Source commit: `a6aef209b1cf33707e3503a72d1bc79d1390a28b` on `feature/rust-runtime`; base `origin/development` = `de44457b3218b4fbdb0442a978edd809d6536b74`.
 - Scope: read-only inventory of script host, expression compiler/router/cache, built-in verifier and result merger, AO/SO invocation seams and tests.
 - Output: `plans/rust-runtime/dynamic-surfaces.md` records exact method parameter order/return types, capability and file boundaries, feedback/error families, cache key and eviction behavior, evidence tests, and current limitations.
-- Key finding: .NET currently supports C# 12 builders and C# predicate expressions. `loom-workflow.instructions.md` explicitly says only C# and Rust+CEL, while the plan proposes Lua 5.4/`mlua`; this contract conflict must be resolved before R03. R01.3 and R02 design can proceed independently.
+- Key finding: .NET currently supports C# 12 builders and C# predicate expressions. The user has now authorized this branch to revise the C#-only / Rust+CEL rule baseline to the new plan: C# remains the .NET default, Lua 5.4 is the shared-engine target, and Lua remains unavailable until R03 proves it. Normative instructions and bilingual docs are being updated under D04.
 - Commands: targeted source/test `rg` and `sed` reads exited 0. No tests run.
 - Next: R01.4 feature-to-test inventory; R01.5 will consolidate the scripting architecture and license/version decisions.
 
@@ -83,7 +83,7 @@
 
 - Status: complete for static screening; exact Rust dependency graph and license closure remain pending actual implementation.
 - Added `open-source-dependency-assessment.md` covering repository license baseline, screened Rust/Lua candidates, official source links, required lock-time and distribution checks, and the explicit no-dependency-approved status.
-- Added `decisions.md` recording the user-required shared development version/release-set parity, OSS/SBOM requirements, and unresolved authoring-engine policy conflict.
+- Added `decisions.md` recording the user-required shared development version/release-set parity and OSS/SBOM requirements. The authoring-engine decision is now resolved by D04, with R03 implementation gates still pending.
 - CI baseline: development validates the `development` branch and GitVersion `beta` metadata, then resolves a monotonic shared beta version from `release-set.json`. Existing runtime and Abstractions packages receive the same `Version`, `PackageVersion`, and `InformationalVersion`, and a release-set validator checks exact closure before publication. Planned Rust integration must join that same shared output and validator; it must not establish an independent version line.
 - No tests were run in this static inventory slice. No package or source dependency was added.
 
@@ -111,3 +111,21 @@
 - X01 runs the real self-contained apphost twice: `loom ask` and an unknown top-level command. Exact stdout, stderr, and exit expectations are pinned in `cases/X01/case.json`; captured bytes and apphost SHA-256 are in `baselines/X01/`. The runner reported both expected matches. This does not cover successful Ask start/result/wait or workflow AskUser.
 - Validation: registry checker reports 20 features / 14 cases / 1 captured .NET baseline; runner and comparator unit tests pass (6). No Windows/WSL host is available here.
 - Remaining: add the rest of D/S/W/X baseline operations, capture approved state/event/audit expectations and test negative controls, execute each target apphost, then add the Rust adapter and prove Rust results against these exact baselines.
+
+## D04 — New plan adopted as branch rule baseline
+
+- Status: in progress. The user explicitly instructed this new attempt to comprehensively modify branch rules according to the new plan.
+- Updated `.github/instructions/loom-workflow.instructions.md` to specify C# .NET compatibility default, planned Lua 5.4 shared engine, root-only explicit bindings, typed host boundaries, strict booleans, feedback contract, and no second evaluator/CEL route.
+- Updated `.github/instructions/loom-runtime.instructions.md` with the target 17-package closure and shared development version/channel requirement, while retaining current nine-package set until the target closure validates.
+- Replaced both bilingual Rust+CEL architecture pages with the Rust/.NET shared-Lua target and its actual unimplemented status. Updated bilingual roadmap and SO expression-governance pages. Updated AO/SO skill rules and workflow-designer prompts to allow Lua only behind a verified root binding and exact package guide.
+- Validation pending in this slice: scan for obsolete normative statements, validate reciprocal links/Markdown and rerun registry/unit tests. No implementation capability is being claimed by these rule edits.
+
+## D04 — Normative rule baseline updated
+
+- Status: baseline edits in progress; implementation remains explicitly unclaimed.
+- Changed the core workflow instruction to C# as the .NET compatibility default and Lua 5.4 as the shared-engine target, with one root binding, strict runtime rejection, typed/read-only host boundaries, strict boolean predicates, detailed compile feedback, resource constraints, and no separate CEL evaluator.
+- Changed runtime instructions to require one shared development version/channel for the planned 17-package closure. Kept today's nine published packages authoritative until all 17 candidate artifacts and validation surfaces exist.
+- Replaced the bilingual Rust+CEL architecture pages with the dual-runtime shared-Lua architecture and updated bilingual roadmaps and AO/SO expression-governance/CLI notes. Updated AO/SO skill references, designer prompts, validators, and review contracts to select source language from the root binding while keeping C# as the current default and requiring a verified package guide before Lua use.
+- Updated `decisions.md` D03/D04 and the plan's §8/§12/R05.3 text to record the user's rule-baseline authorization and remove the old policy-conflict stop.
+- Validation: conflict scan found no remaining Rust+CEL policy or C#-only route in active workflow/rule docs; English/Chinese architecture, roadmap, CLI and expression-governance pages have reciprocal links; Markdown link/whitespace checks passed across changed docs; registry checker passed (20 features / 14 cases / 1 .NET baseline); Python runner/comparator tests passed (6). `git diff --check` passed.
+- Remaining: finish the branch-wide rule baseline review for any applicable skill references, commit this rule slice, then implement R03 and the shared package/CI closure. No Rust/Lua capability is claimed yet.

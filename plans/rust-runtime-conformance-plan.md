@@ -134,7 +134,7 @@ CI 为每个 feature 记录 implemented / verified / planned / blocked / approve
 | R00 | 规划与基线 | development SHA 与隔离 worktree 可验证；计划包含决策及验收 | 完成：Git worktree 基线及本文；无进一步规划基础设施动作 |
 | R01 | 源码与功能盘点 | 现有 CLI、契约、全部 feature 与测试映射，定义 contract authority；形成开源候选评估及落地设计初稿，审核后冻结 | 静态盘点完成；候选依赖清单已建，实际锁文件与许可证闭环留至 R03/R08 |
 | R02 | 对照验证框架 | .NET 基线能用真实 apphost 驱动；测试含正常和失败路线，规范化不隐藏语义问题 | 进行中；工具骨架已测，X01 已采集 Linux x64 .NET 基线，其余 13 案例/平台及 Rust 对照仍待完成 |
-| R03 | Shared Lua Script Engine PoC | vendored Lua 构建、两端调用同一源码、类型、诊断、Build/Edit/Verify、资源限制及 C ABI 实测；先在 .NET host 证明 Lua 可用且 Roslyn regression 通过；记录包体和冷启动；单独评估 Native AOT | 未开始；确定依赖版本与原型边界 |
+| R03 | Shared Lua Script Engine PoC | vendored Lua 构建、两端调用同一源码、类型、诊断、Build/Edit/Verify、资源限制及 C ABI 实测；先在 .NET host 证明 Lua 可用且 Roslyn regression 通过；记录包体和冷启动；单独评估 Native AOT | 规则基线已按本阶段新计划授权更新；实现未开始，待固定依赖版本与原型边界 |
 | R04 | Rust runtime 核心 | shared models、AO/SO 独立执行、wait/resume、fan-out、持久化/恢复/审计通过 conformance | 未开始；按行为切片实现 |
 | R05 | 公共能力与技能适配 | 统一 CLI、MCP、XO Ask、API、fresh guide、代表 AO/SO 真实技能及显式 language/runtime binding 选择通过；旧 C# workflow 保持 .NET 恢复与执行 | 未开始；确定公共接口与锁策略 |
 | R06 | 八平台与发布候选 | 八种现有 RID 均构建、真实目标平台 smoke + 恢复测试、包校验/提取、CLI guide 和开源声明验证；产物机器架构/libc、包体及性能数据可核查；失败平台标 blocked 不冒充通过 | 未开始；按 §11 CI matrix 构建验证、NuGet packing 与发布候选 |
@@ -144,7 +144,7 @@ CI 为每个 feature 记录 implemented / verified / planned / blocked / approve
 ## 8. 已确认的方向及仍需实施审批的决策
 
 - 方向已确认：Rust-first、.NET 兼容、统一 Lua 动态执行、不开发其他独立 runtime、NuGet 为主及 GitHub fallback、八种 RID 正式覆盖、单仓库单品牌。具体 Lua/依赖 patch 与 ABI 由原型证据冻结，不因方向获批就宣称技术可行。
-- 门限尚需确认：preview 的公开发布范围、首次 stable 的批准差异、现有 C# 迁移批次和 Roslyn support policy、技能默认 runtime 切换时点、.NET CLI/SDK 的未来生命周期及共享 Rust Core ABI 是否扩展。不得先删除 Roslyn 或 C# 支持再请求批准。
+- 用户已授权本分支按本计划更新仓库规则和双语文档：C# 继续作为 .NET 默认兼容路线；Lua 5.4 作为共享引擎目标，Rust-first，.NET 经版本化 C ABI 接入。未通过 R03 前不得宣称 Lua 可用。尚需单独决定的门限包括 preview 公开范围、首次 stable 差异、C# 迁移批次、技能默认 runtime 切换时点、.NET CLI/SDK 生命周期及 Rust Core ABI 是否扩展。不得删除 Roslyn 或 C# 支持。
 - 发布前核实包名所有权、通道/版号与锁方案；17 包为正式兼容过渡期的目标，不修改现有九包 closure，直到新的 release set 及验证通过并获准。
 
 ## 9. 开源引用评估与落地文档（必交付）
@@ -235,7 +235,7 @@ git diff --name-status
 git diff --cached --name-status
 ```
 
-- 仓库根规则必读。源码与测试读 `.github/instructions/loom-validation.instructions.md`，workflow 读 `loom-workflow.instructions.md`，包与 CI 读 `loom-runtime.instructions.md`，技能读 `loom-skill-governance.instructions.md`，公开文档读 `loom-documentation.instructions.md`，后四份同目录。当前计划不授权突破 C# builder 规则。Lua 原型先用隔离测试，正式 authoring 前同步修订适用规则与双语文档并评审。
+- 仓库根规则必读。源码与测试读 `.github/instructions/loom-validation.instructions.md`，workflow 读 `loom-workflow.instructions.md`，包与 CI 读 `loom-runtime.instructions.md`，技能读 `loom-skill-governance.instructions.md`，公开文档读 `loom-documentation.instructions.md`，后四份同目录。用户已明确授权以本计划重设本分支规则基线。现需同步更新适用指令、技能规则与双语架构/指南；这些文件描述目标与门限，不能把尚未实现的 Lua 能力写成当前运行事实。
 - 每个阶段依赖上一阶段通过。卡按编号执行，除非明确说明可独立。卡内枚举多个模块、平台或案例时逐项调用，每次写明当前项和剩余项。首个失败只修复该层，变更后重跑受影响项。前置缺失、契约冲突、未授权的外部动作或不可用平台记受阻，说明恢复条件。不得擅自更新基准、禁用检查或用 mock 冒充运行证据。
 - 默认写入范围只含卡中列出的交付物及配套测试。运行输出在仓库外独立目录按卡号、运行标识分开。禁止修改 live workflow、发布锁、生成索引、远端分支或密钥来让本地用例通过。R01 仅可写规划资料，R02 仅可写 conformance 工具和测试，R03–05 按卡内模块隔离，R06–07 在无发布权限环境演练，R08 更新交付材料。
 - 拟议连续记录位置为 `plans/rust-runtime/execution.md`。获准实施后创建，按卡追加证据并同步 §7 状态，不能只改状态。开发机临时路径对其他主机无效，交接时提供可访问的仓库路径或 CI artifact 标识及复现方法。换模型后先读最后记录，对照 HEAD、输入、差异和实际报告。证据过期则重跑受影响项。
@@ -297,7 +297,7 @@ git ls-files '*Ask*Tests.cs' '*Ask*Command*.cs'
 | R04.4 | 先单分支等待与超时，再 fan-out 的四种 join 策略，最后 retry/cancel/late result。每一策略单独跑成功和失败顺序 | §14 W01–W06 全部通过。用可控输入顺序和时钟，不能依赖线程碰巧先完成 |
 | R05.1 | 逐路由补齐 loom agent、loom skill、顶层 ask、progress append、help 和 guide，另列拟新增的 version。按 R01.1 核对，单独检查 export、prompt-plan、prompt-replan | 对照 stdout/stderr、机器 JSON、退出码、文件副作用和绑定。未实现命令不能返回成功或出现在能力清单 |
 | R05.2 | XO Ask 独立会话、浏览器交互、receipt、工作流节点依次验证。另测 MCP stdio 与工具边界 | §14 X01–X02。引用 AoMcpStdioCliTests.cs、SoMcpStdioCliTests.cs、McpWorkflowToolBoundaryTests.cs 和实际 Ask 测试。保留协议通道纯净 |
-| R05.3 | 先草拟两端 authoring 规则变更，明确 C# 默认兼容与 Lua opt-in。批准后分别在隔离副本验证 plan-execution、skill-enhancement、ask-user | 取得真实 apphost fresh guide 与 compile/run/resume 证据，standalone ask 单独测。C# 原件、Lua 迁移证据、不可用时的明确错误均保留。旧规则仍有效时只做隔离原型 |
+| R05.3 | 已更新两端 authoring 规则基线，明确 C# 默认兼容与 Lua opt-in；分别在隔离副本验证 plan-execution、skill-enhancement、ask-user | 取得真实 apphost fresh guide 与 compile/run/resume 证据，standalone ask 单独测。C# 原件、Lua 迁移证据、不可用时的明确错误均保留；Lua 在 R03 通过前不能标作运行能力 |
 
 ### R06–R08 交付与回退
 

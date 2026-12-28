@@ -14,7 +14,7 @@ Reviewed: 2026-12-26. Registry metadata is a screening snapshot only. Before loc
 
 | Candidate | Screening evidence | Role considered | License / attribution | Decision |
 |---|---|---|---|---|
-| `mlua` 0.12.3 | crates.io lists MIT, MSRV 1.88 and Lua 5.1–5.5/Luau support | Rust binding to Lua; the plan's current prototype candidate | MIT metadata; inspect exact crate and enabled features at lock time | Candidate only; architecture conflict with existing C# authoring policy remains open |
+| `mlua` 0.12.3 | crates.io lists MIT, MSRV 1.88 and Lua 5.1–5.5/Luau support | Rust binding to Lua; the plan's current prototype candidate | MIT metadata; inspect exact crate and enabled features at lock time | Candidate only; shared-Lua branch policy is authorized, while exact version/features and the implementation gate remain open |
 | `serde` 1.0.230 | crates.io lists MIT OR Apache-2.0, MSRV 1.71 | Rust serialization | Preserve chosen license texts/notices for exact resolved graph | Candidate only |
 | `serde_json` 1.0.157 | crates.io lists MIT OR Apache-2.0, MSRV 1.71 | JSON serialization | Preserve chosen license texts/notices for exact resolved graph | Candidate only |
 | `clap` 4.6.10 | crates.io lists MIT OR Apache-2.0, MSRV 1.85 | CLI parsing | Preserve chosen license texts/notices for exact resolved graph | Candidate only |
@@ -26,7 +26,7 @@ Sources: [mlua crate](https://crates.io/crates/mlua), [serde crate](https://crat
 
 ## Required checks before integration or distribution
 
-1. Resolve the R03 authoring-engine policy conflict before adopting Lua: the repository workflow instruction currently names C# as the only supported authoring language, while the migration plan proposes shared Lua and Rust/CEL. No dependency can settle that product-policy conflict by itself.
+1. Follow D04: the branch authoring target is shared Lua while C# remains the .NET default. The prior C#-only and Rust+CEL wording is being replaced. Adoption still requires exact lock-time license and provenance checks; policy authorization does not prove Lua can satisfy the R03 semantic, security, ABI, and performance gates.
 2. Choose exact versions and source revisions; commit `Cargo.lock` for applications and record Rust toolchain, target triples, feature flags, vendored sources and hashes.
 3. Generate a complete direct/transitive inventory for each actual runtime and build target. Separate runtime, build, test and tooling dependencies, and identify statically linked/vendored/system components.
 4. Inspect each exact dependency's SPDX expression and bundled license/notice files. Record modifications/forks and satisfy all attribution and source obligations before artifacts are produced.
