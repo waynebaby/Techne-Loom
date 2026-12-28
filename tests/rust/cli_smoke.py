@@ -16,10 +16,22 @@ def check(app):
         result = dict(exit_code=proc.returncode, stdout=proc.stdout, stderr=proc.stderr)
         if result != op["expected"]:
             raise AssertionError(result)
-    for module in ("agent", "skill"):
+    help_case = json.loads((cases / "X03/case.json").read_text(encoding="utf8"))
+    for operation in help_case["execution"]["operations"]:
+        module = operation["argv"][1]
         response = run(app, module, "--help")
         if not response.stdout.startswith(f"Usage: loom {module} ") or response.stderr:
             raise AssertionError(response)
+        baseline = operation["expected"]
+        shared = ["mcp stdio", "--workflow-script --mode build|edit", "compile --workflow-file",
+                  "run --workflow-file", "--context-file", "resume --workflow-file", "--result-file",
+                  "--ask-id", "--offline-submission-file", "--operation-id", "--audit-output",
+                  "status --workflow-file", "--wait-for-ask", "--wait-timeout-seconds"]
+        if response.returncode != baseline["exit_code"] or response.stderr != baseline["stderr"]:
+            raise AssertionError(f"{module} help channel mismatch")
+        for option in shared:
+            if option not in response.stdout or option not in baseline["stdout"]:
+                raise AssertionError(f"{module} missing shared help option {option}")
         nested = run(app, module, "ask", expect_success=False)
         if nested.returncode != 2 or "top-level 'loom ask'" not in nested.stderr:
             raise AssertionError(nested)

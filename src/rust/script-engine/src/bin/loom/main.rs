@@ -538,7 +538,8 @@ fn main() -> ExitCode {
             }
         },
         "agent" | "skill" if help => println!(
-            "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit [options] | compile|run|status|resume --workflow-file <path> [options]"
+            "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit --input-file <path> --output-file <path> --script-file <path> [--base-workflow-file <path>] | compile --workflow-file <path> | run --workflow-file <path> [--context-file <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask true|false] [--wait-timeout-seconds <seconds>] | status --workflow-file <path>
+compile, run and resume accept [--operation-id <id> [--audit-output <path>]]."
         ),
         "agent" | "skill" | "--version" | "--guide" | "ask" => return dispatch(&args),
         _ => {
