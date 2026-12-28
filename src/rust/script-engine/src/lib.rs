@@ -176,6 +176,35 @@ pub fn eval_json_with_context(
     context_json: &str,
     limits: EvalLimits,
 ) -> Result<String, ScriptError> {
+    eval_json_with_context_controlled(source, catalog, context_json, limits, None)
+}
+
+pub fn eval_json_with_context_cancelled<F>(
+    source: &str,
+    catalog: ContextCatalog,
+    context_json: &str,
+    limits: EvalLimits,
+    is_cancelled: F,
+) -> Result<String, ScriptError>
+where
+    F: Fn() -> bool + 'static,
+{
+    eval_json_with_context_controlled(
+        source,
+        catalog,
+        context_json,
+        limits,
+        Some(Box::new(is_cancelled)),
+    )
+}
+
+fn eval_json_with_context_controlled(
+    source: &str,
+    catalog: ContextCatalog,
+    context_json: &str,
+    limits: EvalLimits,
+    cancellation: Option<Box<dyn Fn() -> bool>>,
+) -> Result<String, ScriptError> {
     if context_json.len() > limits.context_bytes_limit {
         return Err(ScriptError::ResourceLimit(
             "context input exceeds configured byte limit".to_owned(),
@@ -187,7 +216,7 @@ pub fn eval_json_with_context(
         source,
         limits,
         Some((catalog, context)),
-        None,
+        cancellation,
         true,
         |value| {
             let json = json_value::to_json(value).map_err(ScriptError::Evaluation)?;

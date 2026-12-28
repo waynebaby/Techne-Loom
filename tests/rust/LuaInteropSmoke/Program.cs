@@ -89,5 +89,22 @@ if (!cancellationObserved)
 {
     throw new InvalidOperationException("Lua evaluation did not observe .NET cancellation.");
 }
+var authoringCancellationObserved = false;
+try
+{
+    LuaScriptEngineNative.EvaluateJson(
+        "while true do end; return loom.object({})",
+        catalog,
+        new ExpressionRuntimeContext(new Dictionary<string, object?> { ["ready"] = true }),
+        cancellation.Token);
+}
+catch (OperationCanceledException exception) when (exception.CancellationToken == cancellation.Token)
+{
+    authoringCancellationObserved = true;
+}
+if (!authoringCancellationObserved)
+{
+    throw new InvalidOperationException("Lua authoring evaluation did not observe .NET cancellation.");
+}
 
-Console.WriteLine("Lua 5.4 .NET C ABI interop passed: typed predicates, diagnostics, and cancellation matched.");
+Console.WriteLine("Lua 5.4 .NET C ABI interop passed: predicates, authoring JSON, diagnostics, and cancellation matched.");

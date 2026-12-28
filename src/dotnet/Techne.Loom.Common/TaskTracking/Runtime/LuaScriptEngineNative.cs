@@ -92,7 +92,8 @@ public static class LuaScriptEngineNative
     public static string EvaluateJson(
         string source,
         ContextFieldCatalog catalog,
-        ExpressionRuntimeContext context)
+        ExpressionRuntimeContext context,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -112,25 +113,51 @@ public static class LuaScriptEngineNative
         var contextBytes = Encoding.UTF8.GetBytes(context.SerializeForLua());
         var output = new byte[JsonOutputCapacity];
         var error = new byte[ErrorCapacity];
-        var status = NativeMethods.EvaluateContextJson(
-            sourceBytes,
-            (nuint)sourceBytes.Length,
-            catalogBytes,
-            (nuint)catalogBytes.Length,
-            contextBytes,
-            (nuint)contextBytes.Length,
-            output,
-            (nuint)output.Length,
-            out var outputLength,
-            error,
-            (nuint)error.Length,
-            out var errorLength);
-        EnsureStatus(status, error, errorLength);
-        if (outputLength > (nuint)output.Length)
+        var cancellationFlag = Marshal.AllocHGlobal(1);
+        if (cancellationFlag == 0)
         {
-            throw new InvalidOperationException("LOOM.LUA.ABI.OUTPUT_LENGTH_INVALID: engine returned an invalid output length.");
+            throw new OutOfMemoryException("Could not allocate the Lua cancellation flag.");
         }
-        return Encoding.UTF8.GetString(output, 0, (int)outputLength);
+
+        try
+        {
+            EnsureStatus(NativeMethods.InitializeCancelFlag(cancellationFlag), [], 0);
+            using var registration = cancellationToken.Register(
+                static state => _ = NativeMethods.RequestCancel((nint)state!),
+                cancellationFlag);
+            var status = NativeMethods.EvaluateContextJsonCancellable(
+                sourceBytes,
+                (nuint)sourceBytes.Length,
+                catalogBytes,
+                (nuint)catalogBytes.Length,
+                contextBytes,
+                (nuint)contextBytes.Length,
+                cancellationFlag,
+                output,
+                (nuint)output.Length,
+                out var outputLength,
+                error,
+                (nuint)error.Length,
+                out var errorLength);
+            try
+            {
+                EnsureStatus(status, error, errorLength);
+            }
+            catch (InvalidOperationException exception) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException("Lua authoring evaluation was cancelled.", exception, cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (outputLength > (nuint)output.Length)
+            {
+                throw new InvalidOperationException("LOOM.LUA.ABI.OUTPUT_LENGTH_INVALID: engine returned an invalid output length.");
+            }
+            return Encoding.UTF8.GetString(output, 0, (int)outputLength);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(cancellationFlag);
+        }
     }
 
     private static void EnsureStatus(int status, byte[] errorBuffer, nuint errorLength)
@@ -190,14 +217,15 @@ public static class LuaScriptEngineNative
             nuint errorCapacity,
             out nuint errorLength);
 
-        [DllImport(LibraryName, EntryPoint = "loom_lua_eval_context_json_v1", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int EvaluateContextJson(
+        [DllImport(LibraryName, EntryPoint = "loom_lua_eval_context_json_cancellable_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int EvaluateContextJsonCancellable(
             [In] byte[] source,
             nuint sourceLength,
             [In] byte[] catalog,
             nuint catalogLength,
             [In] byte[] context,
             nuint contextLength,
+            nint cancelFlag,
             [Out] byte[] output,
             nuint outputCapacity,
             out nuint outputLength,

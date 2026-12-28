@@ -275,6 +275,97 @@ pub unsafe extern "C" fn loom_lua_eval_context_json_v1(
     error_capacity: usize,
     error_len_ptr: *mut usize,
 ) -> i32 {
+    unsafe {
+        eval_context_json_v1_impl(
+            JsonEvalCall {
+                source_ptr,
+                source_len,
+                catalog_ptr,
+                catalog_len,
+                context_ptr,
+                context_len,
+                output_ptr,
+                output_capacity,
+                output_len_ptr,
+                error_ptr,
+                error_capacity,
+                error_len_ptr,
+            },
+            std::ptr::null(),
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_lua_eval_context_json_cancellable_v1(
+    source_ptr: *const u8,
+    source_len: usize,
+    catalog_ptr: *const u8,
+    catalog_len: usize,
+    context_ptr: *const u8,
+    context_len: usize,
+    cancel_flag_ptr: *const u8,
+    output_ptr: *mut u8,
+    output_capacity: usize,
+    output_len_ptr: *mut usize,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+) -> i32 {
+    if cancel_flag_ptr.is_null() {
+        return STATUS_INVALID_ARGUMENT;
+    }
+    unsafe {
+        eval_context_json_v1_impl(
+            JsonEvalCall {
+                source_ptr,
+                source_len,
+                catalog_ptr,
+                catalog_len,
+                context_ptr,
+                context_len,
+                output_ptr,
+                output_capacity,
+                output_len_ptr,
+                error_ptr,
+                error_capacity,
+                error_len_ptr,
+            },
+            cancel_flag_ptr,
+        )
+    }
+}
+
+struct JsonEvalCall {
+    source_ptr: *const u8,
+    source_len: usize,
+    catalog_ptr: *const u8,
+    catalog_len: usize,
+    context_ptr: *const u8,
+    context_len: usize,
+    output_ptr: *mut u8,
+    output_capacity: usize,
+    output_len_ptr: *mut usize,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+}
+
+unsafe fn eval_context_json_v1_impl(call: JsonEvalCall, cancel_flag_ptr: *const u8) -> i32 {
+    let JsonEvalCall {
+        source_ptr,
+        source_len,
+        catalog_ptr,
+        catalog_len,
+        context_ptr,
+        context_len,
+        output_ptr,
+        output_capacity,
+        output_len_ptr,
+        error_ptr,
+        error_capacity,
+        error_len_ptr,
+    } = call;
     let result = catch_unwind(AssertUnwindSafe(|| {
         let source = unsafe { input_slice(source_ptr, source_len)? };
         let catalog_json = unsafe { input_slice(catalog_ptr, catalog_len)? };
@@ -297,7 +388,20 @@ pub unsafe extern "C" fn loom_lua_eval_context_json_v1(
                 .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
             let context_json =
                 std::str::from_utf8(context_json).map_err(|_| ScriptError::InvalidUtf8)?;
-            eval_json_with_context(source, catalog, context_json, crate::EvalLimits::default())
+            if cancel_flag_ptr.is_null() {
+                eval_json_with_context(source, catalog, context_json, crate::EvalLimits::default())
+            } else {
+                let flag_address = cancel_flag_ptr as usize;
+                crate::eval_json_with_context_cancelled(
+                    source,
+                    catalog,
+                    context_json,
+                    crate::EvalLimits::default(),
+                    move || unsafe {
+                        (&*(flag_address as *const AtomicU8)).load(Ordering::Acquire) != 0
+                    },
+                )
+            }
         })();
         match evaluation {
             Ok(json) => {
@@ -705,6 +809,42 @@ mod tests {
             std::str::from_utf8(&error[..error_len])
                 .unwrap()
                 .contains("OUTPUT_BUFFER_TOO_SMALL")
+        );
+    }
+
+    #[test]
+    fn cancellable_json_abi_stops_during_authoring_evaluation() {
+        let flag = AtomicU8::new(1);
+        let source = b"while true do end; return loom.object({})";
+        let catalog = br#"[]"#;
+        let context = br#"{}"#;
+        let mut output = [0u8; 64];
+        let mut output_len = usize::MAX;
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_context_json_cancellable_v1(
+                source.as_ptr(),
+                source.len(),
+                catalog.as_ptr(),
+                catalog.len(),
+                context.as_ptr(),
+                context.len(),
+                (&flag as *const AtomicU8).cast::<u8>(),
+                output.as_mut_ptr(),
+                output.len(),
+                &mut output_len,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_SCRIPT_ERROR);
+        assert_eq!(output_len, 0);
+        assert!(
+            std::str::from_utf8(&error[..error_len])
+                .unwrap()
+                .contains("LOOM.LUA.RUNTIME.CANCELLED")
         );
     }
 }

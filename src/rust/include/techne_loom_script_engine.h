@@ -49,6 +49,14 @@ int32_t loom_lua_eval_context_json_v1(
     uint8_t *output, size_t output_capacity, size_t *output_len,
     uint8_t *error, size_t error_capacity, size_t *error_len);
 
+int32_t loom_lua_eval_context_json_cancellable_v1(
+    const uint8_t *source, size_t source_len,
+    const uint8_t *catalog_json, size_t catalog_len,
+    const uint8_t *context_json, size_t context_len,
+    const uint8_t *cancel_flag,
+    uint8_t *output, size_t output_capacity, size_t *output_len,
+    uint8_t *error, size_t error_capacity, size_t *error_len);
+
 #ifdef __cplusplus
 }
 #endif

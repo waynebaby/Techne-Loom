@@ -44,6 +44,8 @@ the call returns.
   arrays must have contiguous one-based integer keys, object keys must be
   strings, and cycles/unsupported values are rejected. On status `4`,
   `output_len` reports the required capacity and no partial JSON is returned.
+- `loom_lua_eval_context_json_cancellable_v1` adds the initialized cancellation
+  flag to that JSON-output call and uses the same instruction-hook polling.
 
 The current ABI v1 API is a prototype. The shipped API must also map the full
 `detailedCompileFeedbackV1` diagnostics and approved script/resource context.
@@ -61,6 +63,7 @@ been implemented.
 
 Rust `rlib` callers use the same predicate, context, and JSON-value functions
 directly. The .NET adapter is connected to the explicit Lua expression route,
-passes cancellation through the C ABI, and can request JSON output. The
+passes cancellation through the C ABI for predicates and JSON authoring output,
+and can request JSON output. The
 workflow Build/Edit/Verify host route is still unimplemented; Native AOT and all
 non-Linux targets are unverified.
