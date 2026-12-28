@@ -314,8 +314,18 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
             return Err("resume payload must provide a non-empty result for outputPath".into());
         }
         if s == "firstPass" {
+            let bindings = &tr["command"]["parameters"]["outputBindings"];
             for (key, value) in payload {
-                if c.is_caller_input(key) {
+                // Only explicitly mapped, catalogued SO result fields may supplement outputPath.
+                let mapped = w["runtimeBinding"] == "rust-so"
+                    && c.declares(key)
+                    && !key.contains('.')
+                    && bindings
+                        .get(key)
+                        .and_then(V::as_str)
+                        .and_then(|s| s.strip_prefix("$payload:"))
+                        == Some(key.as_str());
+                if c.is_caller_input(key) || mapped {
                     w["context"][key] = value.clone();
                 }
             }

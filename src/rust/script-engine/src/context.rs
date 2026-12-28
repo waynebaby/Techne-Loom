@@ -167,6 +167,10 @@ impl ContextCatalog {
         Ok(catalog)
     }
 
+    pub fn declares(&self, path: &str) -> bool {
+        self.fields.contains_key(path)
+    }
+
     pub fn is_caller_input(&self, path: &str) -> bool {
         self.caller_inputs.contains(path)
     }
@@ -299,6 +303,13 @@ struct ContextView {
 
 impl UserData for ContextView {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
+        methods.add_method("nonblank", |_, this, path: String| {
+            match this.catalog.check(&path, &this.data) {
+                Ok(Some(Value::String(text))) => Ok(!text.trim().is_empty()),
+                Ok(_) | Err(ContextError::MissingValue(_)) => Ok(false),
+                Err(error) => Err(mlua::Error::RuntimeError(error.to_string())),
+            }
+        });
         methods.add_method("has", |_, this, path: String| {
             match this.catalog.check(&path, &this.data) {
                 Ok(Some(_)) => Ok(true),
