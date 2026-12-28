@@ -155,8 +155,7 @@
 - Numeric policy: signed `i64` maps exactly to Lua integer; `u64 > i64::MAX` returns `INTEGER_OUT_OF_RANGE`; JSON decimals return `DECIMAL_UNSUPPORTED`. No floating-point coercion or silent rounding is performed. Deep values fail after 32 levels. These choices are prototype policy, not yet the frozen cross-runtime contract.
 - Dependencies: added direct `serde_json 1.0.157`, updated Cargo.lock, and added it to the exact dependency assessment. The full locked prototype dependency graph must still feed an R08 SPDX notice/SBOM.
 - Validation at this checkpoint: Rust unit suite had 22 tests, all passed under pinned Rust 1.90.0 Linux x64. The later ABI regression fix and added tests are recorded in the latest R03.5/R03.6 entry below.
-- Not covered: D01–D03 remain inventory-only; verifier/model ownership integration, full array/object schema validation, static condition analysis, and cross-runtime fixture comparison are not complete.
-- Next: implement the full D01–D03 host mapping and typed feedback before advancing to R03.3.
+- Superseded checkpoint: this 22-test snapshot predates the later .NET interop, ABI, diagnostic, and static literal-path work. Full D01–D03 shared host mapping, Build/Edit/Verify and type analysis remain open.
 
 ## R03.5/R03.6 — Resource limits and first .NET C ABI proof
 
@@ -174,3 +173,11 @@
 - R03.3 partial: added a bounded Lua token scan in `LuaExpressionCompiler` that finds direct `ctx:get/has` calls with unescaped short strings or Lua long-string literals and rejects catalog-undeclared paths before native compilation. It skips short/long comments and string bodies, and returns the quoted path source span. Runtime validation remains authoritative for dynamic paths and nested/object value checks; this is not a general Lua semantic/type analyzer.
 - Validation: focused .NET `ExpressionCompilerRouterTests` — 4 passed, including long-comment/long-string decoys and an undeclared direct literal path with an exact span; no native library is needed for this preflight error case. Existing unrelated xUnit2012 warnings remain in two other tests.
 - Remaining: full `detailedCompileFeedbackV1` source-span/symbol mapping; callback cancellation and additional buffer-lifecycle coverage; full script host Build/Edit/Verify; Rust and .NET CI package closure/version parity; Native AOT and the seven other RIDs.
+
+## R03.2/R03.3 — Context environment and literal path preflight
+
+- Status: prototype gate expanded; static literal path checking is implemented, while general Lua semantic/type analysis remains incomplete.
+- Rust runtime changes: context-aware chunks use a restricted environment proxy exposing `ctx` and rejecting ordinary global writes. The instruction/time hook remains active for both context-enabled and context-free evaluation. Rust tests cover attempted `ctx` reassignment and an infinite loop with context enabled.
+- .NET compiler changes: a bounded tokenizer skips short/long comments and strings, then checks direct `ctx:get/has` calls with unescaped short-string or long-string literal paths against the root catalog. An undeclared literal fails before native compilation with `LOOM.LUA.CONTEXT.FIELD_UNDECLARED` and a source span. Dynamic paths remain runtime-checked.
+- Validation: Rust locked tests — 28 passed; Clippy `-D warnings` — passed; release build and .NET interop smoke — passed. Focused .NET router tests — 4 passed, including long comment/string decoys and exact path-span mapping. Two unrelated existing xUnit2012 warnings remain.
+- Limits: this does not prove a hostile-code sandbox; `_ENV` reassignment is not blocked. The tokenizer does not infer types or symbols, and dynamic path expressions plus object/array member semantics remain checked by the Rust host.
