@@ -120,6 +120,45 @@ class ResolveSharedPackageVersionTests(unittest.TestCase):
         self.assertNotIn("Techne.Loom.Common", package_ids)
         self.assertEqual(["0.3.321", "0.3.320-beta"], high_water_versions)
 
+    def test_opt_in_rust_candidate_expands_high_water_query_to_seventeen_packages(self) -> None:
+        manifest = {
+            "packages": {
+                "runtime": {
+                    "products": list(MODULE.EXPECTED_PRODUCTS),
+                    "rids": list(MODULE.EXPECTED_RIDS),
+                },
+                "libraries": [MODULE.EXPECTED_LIBRARY_PACKAGE],
+            },
+            "retired_package_high_water": {
+                "package_ids": list(MODULE.EXPECTED_RETIRED_PACKAGE_IDS),
+                "released": "0.3.321",
+                "beta": "0.3.320-beta",
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "release-set.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            active_package_ids = MODULE.package_ids_from_release_set(path)
+            rust_candidate_ids = MODULE.rust_candidate_package_ids()
+
+        self.assertEqual(9, len(active_package_ids))
+        self.assertEqual(8, len(rust_candidate_ids))
+        self.assertEqual(17, len(active_package_ids + rust_candidate_ids))
+        self.assertEqual(
+            [f"Techne.Loom.Runtime.Rust.{rid}" for rid in MODULE.EXPECTED_RIDS],
+            rust_candidate_ids,
+        )
+
+        queried: list[str] = []
+
+        def fetch(package_id: str) -> list[str]:
+            queried.append(package_id)
+            return [] if package_id.startswith("Techne.Loom.Runtime.") else ["0.5.13"]
+
+        MODULE.collect_published_versions(active_package_ids + rust_candidate_ids, fetch)
+        self.assertEqual(17, len(queried))
+        self.assertEqual(8, sum(package_id.startswith("Techne.Loom.Runtime.Rust.") for package_id in queried))
+
     def test_release_set_rejects_rid_specific_library_package(self) -> None:
         library = dict(MODULE.EXPECTED_LIBRARY_PACKAGE, runtime_identifier="win-x64")
         manifest = {

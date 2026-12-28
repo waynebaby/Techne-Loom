@@ -1,0 +1,7 @@
+Unknown command 'unknown-command'.
+Usage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]
+       loom agent <Agent Orchestrator command> [options]
+       loom skill <Skill Orchestrator command> [options]
+
+Ask is the single workflow-independent question entry point. Agent and skill
+workflow commands are available under their respective subcommands.

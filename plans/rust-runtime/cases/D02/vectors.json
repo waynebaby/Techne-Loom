@@ -1,0 +1,188 @@
+{
+  "schema_version": "loom.lua-vectors.v1",
+  "id": "D02",
+  "cases": [
+    {
+      "name": "empty-array-object-and-nested-null",
+      "fields": [
+        {
+          "path": "items",
+          "kind": "array",
+          "nullable": false,
+          "itemType": "string"
+        },
+        {
+          "path": "record",
+          "kind": "object",
+          "nullable": false
+        },
+        {
+          "path": "record.child",
+          "kind": "string",
+          "nullable": true
+        }
+      ],
+      "context": {
+        "items": [],
+        "record": {
+          "child": null
+        }
+      },
+      "checks": [
+        {
+          "source": "return loom.object({items=loom.array(ctx:get('items')), child=loom.null})",
+          "expected": {
+            "kind": "json",
+            "value": "{\"child\":null,\"items\":[]}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "sparse-array",
+      "fields": [
+        {
+          "path": "items",
+          "kind": "array",
+          "nullable": false,
+          "itemType": "string"
+        }
+      ],
+      "context": {
+        "items": [
+          "a",
+          null,
+          "c"
+        ]
+      },
+      "checks": [
+        {
+          "source": "return ctx:get('items')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.TYPE_MISMATCH: items[2]"
+          },
+          "operation": "predicate"
+        }
+      ]
+    },
+    {
+      "name": "mixed-array-kind",
+      "fields": [
+        {
+          "path": "items",
+          "kind": "array",
+          "nullable": false,
+          "itemType": "integer"
+        }
+      ],
+      "context": {
+        "items": [
+          1,
+          "two"
+        ]
+      },
+      "checks": [
+        {
+          "source": "return ctx:get('items')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.TYPE_MISMATCH: items[2]"
+          },
+          "operation": "predicate"
+        }
+      ]
+    },
+    {
+      "name": "integer-out-of-range",
+      "fields": [
+        {
+          "path": "count",
+          "kind": "integer",
+          "nullable": false
+        }
+      ],
+      "context": {
+        "count": 9223372036854776000
+      },
+      "checks": [
+        {
+          "source": "return ctx:get('count')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.INTEGER_OUT_OF_RANGE: count"
+          },
+          "operation": "predicate"
+        }
+      ]
+    },
+    {
+      "name": "decimal-rejected",
+      "fields": [
+        {
+          "path": "ratio",
+          "kind": "number",
+          "nullable": false
+        }
+      ],
+      "context": {
+        "ratio": 1.25
+      },
+      "checks": [
+        {
+          "source": "return ctx:get('ratio')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.DECIMAL_UNSUPPORTED: ratio"
+          },
+          "operation": "predicate"
+        }
+      ]
+    },
+    {
+      "name": "lua-sparse-array",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "operation": "json",
+          "source": "return loom.array({[1]='a',[3]='c'})",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.OUTPUT.ARRAY_SPARSE"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lua-self-reference",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "operation": "json",
+          "source": "local value={}; value.self=value; return loom.object(value)",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.OUTPUT.CYCLE"
+          }
+        }
+      ]
+    },
+    {
+      "name": "non-finite-output-number",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "operation": "json",
+          "source": "return loom.object({value=0/0})",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.OUTPUT.NUMBER_INVALID"
+          }
+        }
+      ]
+    }
+  ]
+}

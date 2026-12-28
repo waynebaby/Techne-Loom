@@ -27,6 +27,17 @@ Keep this entrypoint at or below 200 lines. Read the directly linked contract be
 - Before multi-turn collaboration, fan-out, input/output ownership, or diff review: [Collaboration and Ownership](./reference/collaboration-and-ownership.md).
 - Before runtime/dependency acquisition or AO/SO technical documentation lookup: [Runtime and Acquisition](./reference/runtime-and-acquisition.md).
 
+## Beta Runtime Selection
+
+For an officially supported beta release, bind the exact version and host RID before choosing an implementation. For new CLI and local MCP operations, prefer the matching exact-version Rust package `Techne.Loom.Runtime.Rust.<rid>` when its publication is confirmed. If that exact Rust package is confirmed absent from the selected authoritative feed, use only the .NET package `Techne.Loom.Runtime.<rid>` at the same exact version. A timeout, blocked source, hash failure, invalid package, or ambiguous lookup is not proof of absence and must not trigger fallback. If this checkout includes `scripts/ResolveLoomRuntime.py`, it is an optional convenience for printing the selected apphost or MCP configuration; installed copies do not depend on it. Pass `--workflow-file` for recorded sessions. Never mix versions, float to `latest`, or replace a corrupt candidate with .NET.
+
+Preserve implementation identity for workflow sessions. C# workflow scripts, legacy .NET workflows, and any recorded session remain bound to the .NET apphost and exact version that created them; resume with that same validated implementation and version. New Rust-backed workflows use their Rust binding and likewise stay on that apphost/version. Keep CLI/MCP implementation selection separate from workflow session migration. MCP configuration must launch the exact selected apphost with the owning route (`agent mcp stdio` or `skill mcp stdio`), and MCP remains optional.
+
+
+For a new beta SO workflow, use the matching checked-in Lua template when the caller binds a supported beta Rust runtime. Copy it to an external workflow file, set `runtimeBinding` to `rust-so`, set `runtimeVersion` from the exact bound lock/version, and set `contractBinding.assetRootPath` to the absolute root that owns the bound contract file. Keep the checked-in template immutable. Use the existing C# JSON template only for the pinned .NET path, including legacy workflows and same-version .NET fallback. Resume every existing workflow with the same implementation and exact version recorded in that external copy. For Rust workflows, model tool, MCP, agent, and other externally produced results as explicit wait/resume boundaries; do not assume unsupported command kinds execute internally.
+
+The Rust Lua templates keep host operations at explicit wait/resume boundaries: `command.parameters.hostStepKind: "askUser"` requires a real external human response; memory, state update, artifact, tool, MCP, and similar host steps require host-provided results or a documented host path. Do not treat those labels as work the Rust CLI executes implicitly.
+
 ## V1 procedure
 
 1. Confirm the task mode, caller, owner, owning module, source/baseline, requested outputs, ownership, and acceptance checks. The confirmed caller order is `/loom-skill-enhancement` before AO Planner; keep their contracts separate.

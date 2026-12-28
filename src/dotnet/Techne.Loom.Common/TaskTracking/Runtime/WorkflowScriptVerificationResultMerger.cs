@@ -9,6 +9,10 @@ public static class WorkflowScriptVerificationResultMerger
         WorkflowScriptVerificationResult? custom)
     {
         ArgumentNullException.ThrowIfNull(builtIn);
+        if (custom?.RuntimeEvidenceObserved == true)
+        {
+            throw new InvalidOperationException("Workflow verifier scripts cannot claim runtime evidence.");
+        }
 
         var sources = custom is null
             ? new[] { (Name: "builtIn", Result: builtIn) }
@@ -83,7 +87,7 @@ public static class WorkflowScriptVerificationResultMerger
             PassedChecks = cases.Count(static item => item.Passed && !item.Skipped),
             FailedChecks = cases.Count(static item => !item.Passed && !item.Skipped),
             SkippedChecks = cases.Count(static item => item.Skipped),
-            RuntimeEvidenceObserved = sources.Any(static source => source.Result.RuntimeEvidenceObserved),
+            RuntimeEvidenceObserved = builtIn.RuntimeEvidenceObserved,
             NormalizedDiff = normalizedDiff,
             EvidenceReferences = duplicateFreeEvidence,
         };

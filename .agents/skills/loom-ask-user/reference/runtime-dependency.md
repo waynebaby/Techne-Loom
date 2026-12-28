@@ -1,6 +1,6 @@
 # XO Ask Runtime Dependency
 
-`/loom-ask-user` requires an exact published `Techne.Loom.Runtime.<rid>` self-contained package and the unified `loom` apphost, but it does not require a workflow or workflow-owned wait. AO and SO are implementation modules with routes on that apphost. `XO Ask` means the shared ask capability, not a third product or package family.
+`/loom-ask-user` requires an exact published unified Loom self-contained package and the `loom` apphost, but it does not require a workflow or workflow-owned wait. AO and SO are implementation modules with routes on that apphost. `XO Ask` means the shared ask capability, not a third product or package family.
 
 ## Version and Product Selection
 
@@ -8,8 +8,19 @@
 - Detect the host OS, architecture, and Linux libc, then select exactly one supported RID: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `linux-musl-arm64`, `osx-x64`, or `osx-arm64`.
 - Resolve the current user's OS temporary directory through a host-native API. Share `<OS-temp>/TechneLoom/runtime-cache/` across Loom agent and skill routes; the exact skill version block and detected RID remain authoritative.
 - Reuse only a verified unified Loom runtime generation at that exact version and RID. Its immutable identity is package ID, exact version, RID, and full verified `.nupkg` SHA-512 hex; four hex characters are only an initial directory abbreviation and must extend on collision. Recheck package hash, identity, nuspec, manifest, archive safety, apphost, and guide files before reuse.
-- If no valid unified runtime generation exists, check the standard NuGet global-packages cache as L0, then acquire only the exact `Techne.Loom.Runtime.<rid>` package through the acquisition order below. AO and SO are routes on the same apphost and do not have separate packages. Never change versions or RIDs, resolve a floating `latest`, or substitute a local/test build as release authority.
+- If no valid generation exists, check the standard NuGet global-packages cache as L0. For a supported beta, resolve the exact `Techne.Loom.Runtime.Rust.<rid>` package first; use `Techne.Loom.Runtime.<rid>` only after the exact Rust package is confirmed absent in the selected authoritative source. Apply the acquisition order below to the selected package. AO and SO are routes on the same apphost and do not have separate packages. Never change versions or RIDs, resolve a floating `latest`, or substitute a local/test build as release authority.
 - The selected apphost must expose the standalone `ask` entry point before the skill can start an ask. Confirm this from the fresh package's help/guide instead of assuming that an `AskUser` workflow node implies standalone support.
+
+## Beta Runtime Implementation Selection
+
+For a supported beta version, bind one exact version and detected host RID. New CLI and local MCP operations prefer `Techne.Loom.Runtime.Rust.<rid>` only after the exact same-version Rust package is confirmed published in the authoritative source. Fall back to `Techne.Loom.Runtime.<rid>` only when the exact Rust package is confirmed absent there. A source error, timeout, policy denial, redirect, integrity failure, or malformed package is a blocker, not absence; do not fallback around it. Both candidates must pass their own exact identity, RID, manifest, archive safety, apphost, and guide checks.
+
+For a new beta SO workflow, copy the matching `*.lua.json` SO template into the external workflow area, set `runtimeBinding` to `rust-so` and `runtimeVersion` to the exact bound version, and set `contractBinding.assetRootPath` to the absolute owning skill root. Keep the checked-in template unchanged. Run compile/run/resume through that exact selected Rust apphost. Preserve the existing C# JSON template as the .NET fallback and legacy path; its runtime binding stays `dotnet-so`. A workflow copy or recorded session never changes implementations during resume.
+
+Keep workflow session identity pinned. C# scripts and legacy .NET workflow sessions use the exact .NET apphost/version that authored or started them, including all later resumes. Never silently resume or migrate a recorded session with Rust. A new Rust workflow is pinned to its Rust apphost/version. MCP stays optional and must launch the selected apphost through `agent mcp stdio` or `skill mcp stdio`.
+
+
+Repository convenience only: when this checkout's helper is available, `python3 scripts/ResolveLoomRuntime.py --version <exact-version> --implementation auto` prints the selected apphost path; `--mcp agent` or `--mcp skill` prints stdio MCP configuration JSON. Pass `--workflow-file <path>` for an existing workflow so its recorded implementation and version remain pinned. This helper is optional; standalone skill installs use their exact lock/version and the package acquisition rules above.
 
 ## Dependency Acquisition Fallback Policy
 

@@ -1,0 +1,61 @@
+{
+  "schema_version": "loom-conformance-case.v1",
+  "id": "X05",
+  "status": "executable",
+  "summary": "AO MCP stdio initialize and tools/list framing over the unified Linux x64 apphost",
+  "baseline": {
+    "runtime": "dotnet",
+    "status": "passed",
+    "reference_root": "src/dotnet/Techne.Loom",
+    "expected_result": "Linux x64 initialize and tools/list frames captured in baselines/X05/evidence.json. compare_mcp.py checks the shared tool and parameter inventory.",
+    "test_paths": [
+      "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs"
+    ]
+  },
+  "rust": {
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/cases/X05/case.json",
+      "plans/rust-runtime/compare_mcp.py",
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/mcp.rs",
+      "tests/rust/mcp_smoke.py"
+    ],
+    "coverage": [
+      "Native MCP smoke covers AO framing/tool calls; compare_mcp.py provides schema comparison checks."
+    ],
+    "limitations": [
+      "Tool schemas are compared selectively; invocation side effects and full MCP parity are not established."
+    ],
+    "parity_claim": false
+  },
+  "artifacts_required": [
+    "inputs",
+    "operations",
+    "expected",
+    "stdout",
+    "stderr",
+    "exit_code",
+    "state_before",
+    "state_after"
+  ],
+  "execution": {
+    "observe_paths": [],
+    "operations": [
+      {
+        "argv": [
+          "{apphost}",
+          "agent",
+          "mcp",
+          "stdio"
+        ],
+        "stdin_file": "inputs/requests.jsonl",
+        "expected": {
+          "exit_code": 0,
+          "stdout": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"loom-ao-0.1.0\",\"version\":\"0.1.0\"},\"instructions\":\"Use fragment inspection by default. Workflow files and result files are path-only inputs.\"}}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"ao_capture_guide\",\"description\":\"Capture the current self-contained apphost\\u0027s fresh, version-matched guide surface.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\"}},\"required\":[\"operation_id\"],\"additionalProperties\":false}},{\"name\":\"ao_inspect_workflow_fragment\",\"description\":\"Return a bounded workflow summary or JSON Pointer fragment. Full workflow values are never returned by default.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"Unique id for this MCP operation.\"},\"workflow_file\":{\"type\":\"string\",\"description\":\"Existing workflow instance file path.\"},\"json_pointer\":{\"type\":\"string\",\"description\":\"Optional RFC 6901 JSON Pointer.\"},\"max_bytes\":{\"type\":\"integer\",\"minimum\":128},\"max_array_items\":{\"type\":\"integer\",\"minimum\":1},\"max_object_properties\":{\"type\":\"integer\",\"minimum\":1},\"max_depth\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"operation_id\",\"workflow_file\"],\"additionalProperties\":false}},{\"name\":\"ao_inspect_workflow_events\",\"description\":\"Return a bounded tail of the workflow event sidecar without returning the full event log.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"Unique id for this MCP operation.\"},\"workflow_file\":{\"type\":\"string\",\"description\":\"Existing workflow instance file path.\"},\"max_events\":{\"type\":\"integer\",\"minimum\":1},\"max_bytes\":{\"type\":\"integer\",\"minimum\":128}},\"required\":[\"operation_id\",\"workflow_file\"],\"additionalProperties\":false}},{\"name\":\"ao_list_workflow_artifacts\",\"description\":\"Return the canonical workflow and known event-sidecar artifact manifest without reading full workflow values.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"Unique id for this MCP operation.\"},\"workflow_file\":{\"type\":\"string\",\"description\":\"Existing workflow instance file path.\"}},\"required\":[\"operation_id\",\"workflow_file\"],\"additionalProperties\":false}},{\"name\":\"ao_run_workflow\",\"description\":\"Run a disk-backed workflow until it completes or reaches a required external result boundary.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"Unique id for this MCP operation.\"},\"workflow_file\":{\"type\":\"string\",\"description\":\"Existing workflow instance file path.\"},\"context_file\":{\"type\":\"string\",\"description\":\"Optional existing JSON context file path.\"}},\"required\":[\"operation_id\",\"workflow_file\"],\"additionalProperties\":false}},{\"name\":\"ao_resume_workflow\",\"description\":\"Resume a workflow from exactly one external result, stored AskUser receipt, or offline AskUser submission. The MCP operation_id identifies this call; receipt-based resumes use their persisted workflow operation id.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"Unique id for this MCP invocation; result-file resumes also use it for workflow replay.\"},\"workflow_file\":{\"type\":\"string\",\"description\":\"Existing workflow instance file path.\"},\"result_file\":{\"type\":\"string\",\"description\":\"Existing structured result envelope file path.\"},\"ask_id\":{\"type\":\"string\",\"description\":\"ID of a submitted AskUser receipt in the local ask store.\"},\"wait_for_ask\":{\"type\":\"boolean\",\"description\":\"Wait for this ask_id to be submitted before resuming; does not hold the workflow file lock while waiting.\"},\"wait_timeout_seconds\":{\"type\":\"integer\",\"minimum\":0,\"description\":\"Initial wait duration before periodic receipt checks; requires wait_for_ask.\"},\"offline_submission_file\":{\"type\":\"string\",\"description\":\"Existing versioned offline AskUser submission JSON file path.\"}},\"required\":[\"operation_id\",\"workflow_file\"],\"oneOf\":[{\"required\":[\"result_file\"]},{\"required\":[\"ask_id\"]},{\"required\":[\"offline_submission_file\"]}],\"additionalProperties\":false}},{\"name\":\"ao_get_workflow_status\",\"description\":\"Return the current status projection for a disk-backed workflow without reading or returning its full contents.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\",\"description\":\"Unique id for this MCP operation.\"},\"workflow_file\":{\"type\":\"string\",\"description\":\"Existing workflow instance file path.\"}},\"required\":[\"operation_id\",\"workflow_file\"],\"additionalProperties\":false}},{\"name\":\"ao_compile_workflow\",\"description\":\"Validate one disk-backed AO workflow and return structured compile feedback.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"operation_id\":{\"type\":\"string\"},\"workflow_file\":{\"type\":\"string\"},\"audit_output\":{\"type\":\"string\"}},\"required\":[\"operation_id\",\"workflow_file\"],\"additionalProperties\":false}}]}}\n",
+          "stderr": ""
+        }
+      }
+    ]
+  }
+}

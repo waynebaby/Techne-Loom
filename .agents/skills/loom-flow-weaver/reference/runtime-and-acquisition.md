@@ -2,6 +2,20 @@
 
 This contract applies whenever this skill or a declared local agent acquires a runtime, dependency, or external artifact. It does not grant network access or override host, OS, proxy, Zscaler, EDR, or other security controls.
 
+## Beta Runtime Implementation Selection
+
+For a supported beta version, bind one exact version and detected host RID. New CLI and local MCP operations prefer `Techne.Loom.Runtime.Rust.<rid>` only after the exact same-version Rust package is confirmed published in the authoritative source. Fall back to `Techne.Loom.Runtime.<rid>` only when the exact Rust package is confirmed absent there. A source error, timeout, policy denial, redirect, integrity failure, or malformed package is a blocker, not absence; do not fallback around it. Both candidates must pass their own exact identity, RID, manifest, archive safety, apphost, and guide checks.
+
+For a new beta SO workflow, copy the matching `*.lua.json` SO template into the external workflow area, set `runtimeBinding` to `rust-so` and `runtimeVersion` to the exact bound version, and set `contractBinding.assetRootPath` to the absolute owning skill root. Keep the checked-in template unchanged. Run compile/run/resume through that exact selected Rust apphost. Preserve the existing C# JSON template as the .NET fallback and legacy path; its runtime binding stays `dotnet-so`. A workflow copy or recorded session never changes implementations during resume.
+
+Keep workflow session identity pinned. C# scripts and legacy .NET workflow sessions use the exact .NET apphost/version that authored or started them, including all later resumes. Never silently resume or migrate a recorded session with Rust. A new Rust workflow is pinned to its Rust apphost/version. MCP stays optional and must launch the selected apphost through `agent mcp stdio` or `skill mcp stdio`.
+
+
+For Rust Lua workflows, host effects remain external at explicit wait/resume boundaries. `command.parameters.hostStepKind: "askUser"` means a real external human response is required and must not be synthesized as approval. `memoryRead`, `memoryWrite`, `stateUpdate`, `artifactEmit`, tool, MCP, and similar host kinds need a documented host result/path; their labels do not mean the Rust CLI performs them implicitly.
+
+
+Repository convenience only: when this checkout's helper is available, `python3 scripts/ResolveLoomRuntime.py --version <exact-version> --implementation auto` prints the selected apphost path; `--mcp agent` or `--mcp skill` prints stdio MCP configuration JSON. Pass `--workflow-file <path>` for an existing workflow so its recorded implementation and version remain pinned. This helper is optional; standalone skill installs use their exact lock/version and the package acquisition rules above.
+
 ## Ordered acquisition policy
 
 Use the first available integrity-checked capability, without installing a runtime, downloader, or package client solely for acquisition:

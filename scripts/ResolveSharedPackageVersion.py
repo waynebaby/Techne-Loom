@@ -139,6 +139,11 @@ def package_ids_from_release_set(manifest_path: Path) -> list[str]:
     return package_ids
 
 
+def rust_candidate_package_ids() -> list[str]:
+    """Return the eight Rust runtime IDs for the opt-in 17-package candidate."""
+    return [f"Techne.Loom.Runtime.Rust.{rid}" for rid in EXPECTED_RIDS]
+
+
 def retired_package_high_water_versions_from_release_set(manifest_path: Path) -> list[str]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     retired = manifest.get("retired_package_high_water", {})
@@ -192,9 +197,16 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--release-set-file", type=Path, required=True)
     parser.add_argument("--channel", choices=("beta", "released"), required=True)
+    parser.add_argument(
+        "--include-rust-candidate",
+        action="store_true",
+        help="include the eight Rust RID packages in the shared 17-package version high-water check",
+    )
     args = parser.parse_args()
 
     package_ids = package_ids_from_release_set(args.release_set_file)
+    if args.include_rust_candidate:
+        package_ids.extend(rust_candidate_package_ids())
     published_versions = collect_published_versions(package_ids)
     retired_high_water_versions = retired_package_high_water_versions_from_release_set(args.release_set_file)
     version_floor = version_floor_from_release_set(args.release_set_file)

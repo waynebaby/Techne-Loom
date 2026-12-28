@@ -1,0 +1,2223 @@
+{
+  "context_fields": {
+    "schemaVersion": "loom.context-fields.v1",
+    "fields": [
+      {
+        "path": "aggregated_plan_findings",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.package_index_links_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.plan",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.plan.evidence_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.plan.route_gate_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.resolved_guide_surface_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.review_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.scope_analysis",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.skill_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.evidenceQuoteVerified",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.autopilotAskPolicyVerified",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.autopilotAskSurfacesVerified",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.aggregation_mode",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.shared_context_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.workflow_copy_identity",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_post_fix_validation.expected_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_post_fix_validation.received_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_post_fix_validation.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_post_fix_validation.preserved_strengths",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_post_fix_validation.accepted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_post_fix_validation.rebutted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_post_fix_validation.needs_validation_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_post_fix_validation.missing_or_duplicate_results",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_reenhancement_findings",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.reenhancement_package_lock_gap_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.reenhancement_skill_markdown_gap_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.reenhancement_workflow_gap_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_review_findings",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_review_findings.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_review_findings.aggregation_mode",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_review_findings.shared_context_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_review_findings.workflow_copy_identity",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_review_findings.expected_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_review_findings.received_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_review_findings.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_review_findings.preserved_strengths",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_review_findings.accepted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_review_findings.rebutted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_review_findings.needs_validation_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_review_findings.missing_or_duplicate_results",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "approval_decision",
+        "type": "string",
+        "nullable": false,
+        "owner": "user"
+      },
+      {
+        "path": "audit_output",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "batch_migration_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence.aggregated_review_findings_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence.shared_review_context_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence.changed_files",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "batch_repair_evidence.finding_to_change_mapping",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "batch_repair_evidence.aggregate_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence.shared_context_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence.preserved_strengths",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "batch_repair_evidence.residual_blockers",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "batch_repair_evidence.resulting_hashes",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "batch_repair_evidence.post_fix_review_sources_file",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "channel",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "checked_in_package_lock_asset",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "checked_in_skill_markdown_asset",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "commit_report_ready",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "commit_report_ready.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "completion_manifest_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "completion_manifest_reference",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "context_file",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "decision_evidence_manifest",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "event_log_file",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "existing_package_lock_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "existing_skill_markdown_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "expression_audit",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "expression_binding",
+        "type": "object",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "feedback_notes",
+        "type": "string",
+        "nullable": true,
+        "owner": "user"
+      },
+      {
+        "path": "gate_failure_guidance_contract",
+        "type": "object",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "gate_failure_guidance_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "gate_producer_route_matrix",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "gate_outputs_present",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "goal",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "governance_notes_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "governance_state",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "internal_document_evidence.checkedInAssetRoot",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.checkedInAssets",
+        "type": "array",
+        "itemType": "object",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.target_skill_contract_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.target_skill_contract_evidence.parsed",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "layered_static_validation",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "mermaid_delivery",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "mermaid_delivery.artifact_generated",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "mermaid_delivery.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "node_to_file_map",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "package_index_links_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "plan",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "plan.evidence_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "plan.route_gate_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_evidence_node_map_validation",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_package_lock_validation",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.evidence.quote",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.missingRequirements",
+        "type": "array",
+        "itemType": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.autopilot_ask_surfaces",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_evidence_node_map_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_package_lock_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.evidence.startLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.evidence.endLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.evidence.quote",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.missingRequirements",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.runtime_doc_resolution_policy.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.evidence.startLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.evidence.endLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.evidence.quote",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.missingRequirements",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.autopilot_ask_policy.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.evidence.startLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.evidence.endLine",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.evidence.quote",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.missingRequirements",
+        "type": "array",
+        "itemType": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.selective_json_policy.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.autopilot_ask_surfaces",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "previous_runnable_reference",
+        "type": "object",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "previous_runnable_reference_disposition",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "projection_matrix",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "published_package_workflow_evidence",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_package_lock_gap_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_skill_markdown_gap_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_change_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_change_strategy",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_strategy_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_strategy_review.strategy",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_workflow_gap_review",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_authority_decision",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_manifest",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_manifest.generationSetId",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_manifest.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_manifest.runtimeVersion",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_manifest.schemaVersion",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_manifest.sha256",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_manifest.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reference_pack_manifest",
+        "type": "object",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "requested_target_skill_changes",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "resolved_guide_surface",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_guide_surface_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "resolved_runtime_version_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "resolved_so_runtime",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_so_runtime.published_package_workflow_evidence",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_so_runtime.runtime_preflight_result",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_so_runtime.resolved_runtime_version_ref",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_so_runtime.runtime_bundle_packages_ref",
+        "type": "array",
+        "itemType": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_so_runtime.unified_runtime_directory_ref",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_so_runtime.resolved_runtime_version",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "resolved_so_runtime.runtime_bundle_packages",
+        "type": "array",
+        "itemType": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "result",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "review_fix_loop_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "review_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "runtime_bundle_packages_ref",
+        "type": "array",
+        "nullable": true,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "runtime_preflight_result",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "runtime_semantic_probe_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input",
+        "type": "object",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "schema_demo_input.demoCompileAudit",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.demoFile",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.demoSha256",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.generationSetId",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.runtime",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.runtimeBinding",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.runtimeVersion",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.schemaFile",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "schema_demo_input.schemaSha256",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "scope_analysis",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "scope_analysis.internal_document_evidence",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "scope_analysis.package_index_links_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "scope_analysis.resolved_guide_surface_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "scope_analysis.review_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "scope_analysis.skill_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "semantic_probe_report",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "semantic_probe_report.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "semantic_probe_report.runtimeVersion",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "semantic_probe_report.schemaVersion",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "semantic_probe_report.sha256",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "semantic_probe_report.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.batch_migration_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.commit_report_ready",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.decision_evidence_manifest",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.review_fix_loop_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.runtime_semantic_probe_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "shared_review_context",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "shared_review_context.bounded",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "shared_review_context.context_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "shared_review_context.source_manifest",
+        "type": "array",
+        "nullable": true,
+        "owner": "runtime",
+        "itemType": "object"
+      },
+      {
+        "path": "SKILL",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "skill_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "SKILL.md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "static_contract_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "static_contract_review.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "static_contract_review.runtimeVersion",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "static_contract_review.schemaVersion",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "static_contract_review.sha256",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "static_contract_review.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "summary",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "target_skill_contract_path",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "target_skill_path",
+        "type": "string",
+        "nullable": true,
+        "owner": "user"
+      },
+      {
+        "path": "target_skill_subagent_assets",
+        "type": "array",
+        "nullable": true,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "target_skill_subagent_link_updates",
+        "type": "array",
+        "nullable": true,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "unified_runtime_directory_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "weave_out_subagent_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "workflow_analysis_json",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_compile_feedback",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_compile_feedback.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_dataflow_json",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_design_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "phase_design_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "phase_design_evidence.mode",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "phase_design_evidence.authored_state_node_count",
+        "type": "integer",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "phase_design_evidence.verdict",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "phase_design_evidence.record_key",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "phase_design_evidence.record_path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_design_output_root",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "workflow_designer_dispatch_record",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_html",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_json_backup",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_mermaid_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_runtime_copy_json",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow_template_json",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow.current",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "workflow.current.json",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workflow.mermaid",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "workflow.mermaid.md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "workspace_root",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "internal_document_evidence.context_kind",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.bounded",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.source_manifest",
+        "type": "array",
+        "nullable": false,
+        "owner": "runtime",
+        "itemType": "object"
+      },
+      {
+        "path": "internal_document_evidence.context_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.target_skill_contract_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.target_skill_contract_evidence.resolvedPath",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.target_skill_contract_evidence.source_sha256",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.target_skill_contract_evidence.required_surfaces",
+        "type": "array",
+        "nullable": false,
+        "owner": "runtime",
+        "itemType": "string"
+      },
+      {
+        "path": "internal_document_evidence.documentCopyManifest",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "internal_document_evidence.nodeToFileMap",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "shared_review_context.target_skill_path",
+        "type": "string",
+        "nullable": true,
+        "owner": "user"
+      },
+      {
+        "path": "shared_review_context.goal",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "shared_review_context.requested_target_skill_changes",
+        "type": "string",
+        "nullable": true,
+        "owner": "caller"
+      },
+      {
+        "path": "shared_review_context.existing_skill_markdown_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "shared_review_context.existing_package_lock_review",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "shared_review_context.internal_document_evidence",
+        "type": "object",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "shared_review_context.resolved_so_runtime",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "shared_review_context.resolved_guide_surface",
+        "type": "object",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "shared_review_context.resolved_guide_surface_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "shared_review_context.workflow_file",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "shared_review_context.checkedInAssetRoot",
+        "type": "string",
+        "nullable": true,
+        "owner": "runtime"
+      },
+      {
+        "path": "shared_review_context.checkedInAssets",
+        "type": "array",
+        "nullable": false,
+        "owner": "runtime",
+        "itemType": "object"
+      },
+      {
+        "path": "shared_review_context.context_kind",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.aggregation_mode",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.shared_context_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.workflow_copy_identity",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.expected_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.received_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.preserved_strengths",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.accepted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.rebutted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.needs_validation_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_reenhancement_findings.missing_or_duplicate_results",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "reenhancement_template_strategy_review.summary",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_strategy_review.impact_scope",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_strategy_review.conflicts",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "reenhancement_template_strategy_review.baseline_inputs",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_strategy_review.template_authoring_plan",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "reenhancement_template_strategy_review.evidence_references",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "scope_analysis.summary",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.aggregation_mode",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.shared_context_hash",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.workflow_copy_identity",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "aggregated_plan_findings.expected_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_plan_findings.received_transition_ids",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "aggregated_plan_findings.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_plan_findings.preserved_strengths",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_plan_findings.accepted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_plan_findings.rebutted_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_plan_findings.needs_validation_findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "aggregated_plan_findings.missing_or_duplicate_results",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object"
+      },
+      {
+        "path": "mermaid_delivery.generation_status",
+        "type": "string",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "mermaid_delivery.link_resolvable",
+        "type": "boolean",
+        "nullable": false,
+        "owner": "runtime"
+      },
+      {
+        "path": "commit_report_ready.summary",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.json_check",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.graph_dataflow_check",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.compile_check",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.schema_demo_compile_check",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "serial_validation_evidence.ordered_runtime_check",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_skill_markdown_review.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "pre_repair_package_lock_review.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_package_lock_review.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_workflow_governance_review.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "pre_repair_evidence_node_map_review.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "pre_repair_evidence_node_map_review.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_skill_markdown_validation.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "post_fix_package_lock_validation.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_package_lock_validation.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_workflow_governance_validation.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      },
+      {
+        "path": "post_fix_evidence_node_map_validation.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent"
+      },
+      {
+        "path": "post_fix_evidence_node_map_validation.findings",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "string"
+      }
+    ]
+  }
+}

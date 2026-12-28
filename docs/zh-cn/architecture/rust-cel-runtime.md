@@ -1,55 +1,58 @@
-# Rust+CEL Runtime 路线
+# Rust 与 .NET 双运行时及共享 Lua
 
-[English](../../en/architecture/rust-cel-runtime.md) | [架构索引](README.md)
+[English](../../en/architecture/rust-cel-runtime.md) | [架构索引](../../en/architecture/README.md) | [实施计划](../../../plans/rust-runtime-conformance-plan.md)
 
 ## 状态
 
-Rust+CEL 是未来第四条 Loom runtime 路线。当前 .NET runtime 尚未实现它；它也不是在 workflow 表达式中执行 Rust 源代码。当前已支持的路线仍然是由 Roslyn 编译的 C#。
+本分支批准的迁移目标是 Rust runtime core 与现有 .NET 兼容 runtime 并行，通过一个共享 Lua 5.4 script engine 执行 workflow predicate 和 Build/Edit/Verify authoring。这是目标架构，不代表 Rust 或 Lua 已实现。当前已发布行为仍是使用 C# 12 与 Roslyn 的 .NET runtime。
 
-## 目的
+迁移期间，现有 .NET workflow 仍默认绑定 C#。共享引擎门限通过后，.NET 可显式选择 Lua；Rust runtime 使用 Lua authoring。runtime 必须拒绝自身不支持的 binding，不得只改标签或静默翻译 workflow。
 
-未来路线是用 Rust 实现跨平台 Loom Runtime Core，并以 CEL 作为规范表达式语言。它面向无法直接承载 .NET runtime 的环境，同时保持同一 workflow wire contract。
+## 合同归属
 
-## 复用规范合同
+迁移复用当前规范合同：
 
-该路线必须复用现有 root 字段，不得发明平行 schema：
-
-- `runtimeBinding` 标识负责 workflow 执行的 runtime 与 CLI。
-- `expressionBinding` 标识 `language`、`languageVersion`、`contractId`、`contractVersion`、`requiredExpressionCapabilities` 与 `compileFeedbackContract`。
+- `runtimeBinding` 标识拥有执行权的 runtime 与 CLI。
+- `expressionBinding` 标识 language、language version、contract id/version、`requiredExpressionCapabilities` 与 `compileFeedbackContract`。
 - `ExpressionDefinition` 承载 `kind`、`source`、`entryPoint` 与 `resultType`。
-- `ExpressionCompileFeedback` 对成功和失败都遵循 `detailedCompileFeedbackV1`。
+- 编译成功与失败都遵循 `detailedCompileFeedbackV1` 的 `ExpressionCompileFeedback`。
+- context 路径与类型只由所属 workflow 的版本化 context catalog 定义。
 
-Rust runtime 必须拒绝不支持的 binding、异步执行、不支持的表达式形态与缺失的合同 capability。它必须输出稳定 diagnostic code、category、source span、可行动 message、suggested fix、referenced symbols、compiler identity、解析后的 form、result type、capabilities 与 warnings。不能只把宿主解释器异常原样透传。当前信任模型仍是受信任模板，不是恶意代码 sandbox。
+每个 workflow 只有一个 root binding，不支持 per-node 或 per-gate language override。现有 C# binding 与 Roslyn policy 继续服务 .NET workflow；Lua 使用自己的版本化 binding 与 capability contract。遇到未知 language、version、capability 或 contract revision 时必须 fail closed。
 
-## CEL 编译分层
+## 共享 Lua Engine
 
-1. 校验 JSON binding 与 root runtime ownership。
-2. 校验 expression definition 形状与 result type。
-3. 解析 CEL syntax，并将 source span 映射到原始表达式。
-4. 根据只读 workflow contract API 解析 symbol。
-5. 对受信任模板执行模型实施 capability 与 resource limits。
-6. 按与 .NET 路线相同的 contract identity 与 diagnostic categories 输出 `ExpressionCompileFeedback`。
+候选引擎通过 `mlua` 嵌入 PUC-Rio Lua 5.4，并锁定 Lua 源码、工具链、feature 与构建配置。Rust 通过 Rust API 调用该引擎；.NET 通过版本化 C ABI 调用相同的已编译引擎。两个宿主共享相同 Lua 实现与脚本语义，不分别携带独立解释器。
 
-跨语言迁移仍由 skill 负责。将 C# 翻译为 CEL 的 skill 必须保留原 source、translated source、translator/tool identity、review evidence 与 compile feedback。runtime 永不自动翻译 source。
+Lua 仅能对 typed values 与只读 context API 执行确定性同步操作。条件必须返回实际 boolean，不能用 Lua truthiness 代替。Build/Edit/Verify 返回 typed tables，由宿主校验和序列化。Lua 不读写 workflow 文件，不访问网络或进程，不持久化 workflow 状态，也不能绕过内置校验。文件 I/O、canonical JSON、模型校验、状态、持久化与 audit 都归 apphost 管理。
 
-## 平台与发布矩阵
+引擎必须拒绝 binary chunk 与含糊 table，保留精确数字语义或返回结构化错误，隔离每次调用状态，并限制执行和内存预算。这些机制只约束受信任且经过 review 的 workflow source，不是对恶意代码的 sandbox。 .NET C ABI 必须定义 ownership、allocation、release、UTF-8、cancel、concurrency 与 error boundary；exception 或 panic 不得越过 ABI。
 
-| 目标 | Runtime artifact | 分发方式 | 验证 |
-| --- | --- | --- | --- |
-| Windows x64 | `loom-runtime.exe` | GitHub Releases installer 与 checksum | CI compile、单元测试、smoke workflow |
-| Linux x64 | `loom-runtime` | GitHub Releases archive 与 checksum | CI compile、单元测试、smoke workflow |
-| macOS arm64 | `loom-runtime` | GitHub Releases archive 与 checksum | CI compile、单元测试、smoke workflow |
-| macOS x64 | `loom-runtime` | GitHub Releases archive 与 checksum | CI compile、单元测试、smoke workflow |
+## 迁移与兼容性
 
-Installer 与 archive 必须发布 SHA-256 checksum。发布自动化必须保持 runtime version、CLI contract version 与内置 guide bundle 一致。
+1. 保持现有 C# 与 Roslyn 路线可用并持续测试。
+2. 先在 .NET host 验证 Lua engine，包括 Build/Edit/Verify、diagnostics、资源行为及 C# regression tests。
+3. 把同一引擎集成到 Rust，再将两个 apphost 与固定的 .NET conformance cases 对照。
+4. AO 与 SO 继续作为独立 runtime 实现，共用模型和脚本能力；两者不相互调用。
+5. Skill 从 C# 迁移到 Lua 时保留 C# source，并记录 translated source、translator identity、review、binding 变更、compile feedback 与 runtime 选择。runtime 不自动翻译。
+6. 只有持久化与 lineage 合同证明后，才承诺跨 runtime 恢复运行中的实例。现有 C# instance 仍由其所属 .NET runtime 恢复。
 
-## 六个里程碑
+## 包与版本管理
 
-1. **文档先行**：在双语 architecture 文档中冻结术语、规范字段、信任模型、feedback contract 与平台目标。
-2. **原型验证**：验证 CEL parsing、只读 context 访问、source span、capability checks 与代表性 workflow predicate。
-3. **合同冻结**：发布 binding、definition、feedback、error 与跨 runtime fixture 的兼容性测试。
-4. **Runtime 实现**：实现 Rust core、resource limits、workflow loading、compile cache 与 execution lifecycle。
-5. **CLI 发布**：发布平台 artifact、checksum、startup contract、`--guide`、compile、run、resume 与 audit surface。
-6. **.NET adapter 集成**：在同一 router 后接入 adapter，不改变 canonical wire schema，也不削弱 C# 行为。
+Rust 与 .NET runtime package 加入同一 release set，并使用同一个 development version job 输出。一个已发布 release set 中所有包必须使用完全相同的 version 和 channel。迁移目标是八个 .NET RID 包、八个 Rust RID 包和一个 Abstractions 包；发布集合切换前必须作为一个 17 包闭包完成构建和校验。现有九包 locks 在该闭包构建、验证前继续权威。Rust 不得自行计算或发布独立版本线。
 
-在全部里程碑与共享 feedback contract 完成前，Rust+CEL 必须标记为 future-only，不得标记为已支持的表达式语言。
+NuGet 仍是主要分发渠道，并沿用当前精确版本 GitHub fallback policy。每个 RID artifact 都要包含 runtime manifest、guide 与合同文档、必要许可证声明，以及可关联到 artifact 的 SBOM。NuGet 没有 package dependency，不代表没有 vendored 或静态链接的第三方代码。
+
+## 验证门限
+
+`plans/rust-runtime-conformance-plan.md` 是实施依据，门限包括：
+
+- 固定并 review .NET 预期结果，由进程 adapter 调用真实 apphost；
+- 严格结构与行为比较，不排序数组，不混同 false 和 null；
+- 共享引擎、C ABI 生命周期及 C# 回归测试；
+- AO/SO、持久化、wait/resume、Ask、MCP 与 CLI conformance；
+- 八种 RID 均在目标环境构建并 smoke test；
+- 单一精确版本 release-set 闭包及安装/回退演练；
+- 对真实 artifact 提供 dependency lock、third-party notices 与 SBOM 证据。
+
+当前只记录了一个 Linux x64 .NET CLI baseline。这不是 Rust conformance，也不能证明 Windows、WSL、ARM、macOS 或发布已就绪。

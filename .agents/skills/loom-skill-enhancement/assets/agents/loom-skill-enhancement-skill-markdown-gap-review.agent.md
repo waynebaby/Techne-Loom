@@ -27,7 +27,7 @@ Read the bounded `review_plan_md` passed by the parent and the [Review and Evide
 Review these exact areas:
 
 - official workflow operations must use the published unified Loom runtime package for the selected RID as the normal execution surface
-- ordinary workflow changes use the exact published Loom apphost through `loom skill` and C# `Build(WorkflowScriptInput)`/`Edit(WorkflowInstance, WorkflowScriptInput)` scripts: Build for new workflows, Edit for revisions, with only the apphost reading external JSON and writing canonical candidates; the target SKILL.md must explicitly apply this to its own and future workflow modifications, and applicable local workflow-authoring prompts and hints must repeat it.
+- ordinary workflow changes use the exact published Loom apphost through `loom skill` and Build/Edit source under the explicit root binding: Build for new workflows, Edit for revisions, with only the apphost reading external JSON and writing canonical candidates. C# remains the .NET default; Lua requires the verified shared-engine binding; the target SKILL.md must explicitly apply this to its own and future workflow modifications, and applicable local workflow-authoring prompts and hints must repeat it.
 - direct workflow JSON edits follow the blocked-state workaround policy in the local skill reference
 - running external workflow `.json` copy edits follow the same policy in the local skill reference
 - local subagent for the skill being enhanced references are present with relative links when introduced

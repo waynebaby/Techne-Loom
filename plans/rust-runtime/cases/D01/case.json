@@ -1,0 +1,49 @@
+{
+  "schema_version": "loom-conformance-case.v1",
+  "id": "D01",
+  "status": "paired-executable",
+  "summary": "workflow JSON, catalog missing/null/false distinctions",
+  "baseline": {
+    "runtime": "dotnet",
+    "status": "passed",
+    "reference_root": "tests/dotnet",
+    "expected_result": "Typed Lua outcomes emitted by the managed C ABI consumer for the checked-in vectors. See plans/rust-runtime/baselines/D01/evidence.json.",
+    "test_paths": [
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldCatalogTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldProjectionValidatorTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldRuntimeAdmissionTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowDraftImportTests.cs"
+    ]
+  },
+  "rust": {
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/cases/D01/vectors.json",
+      "plans/rust-runtime/compare_lua_vectors.py",
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/context.rs",
+      "src/rust/script-engine/tests/shared_vectors.rs",
+      "tests/rust/runtime_smoke.py"
+    ],
+    "coverage": [
+      "Shared Lua vectors cover missing/null/false/string-false context distinctions; CLI smoke covers native workflow execution."
+    ],
+    "limitations": [
+      "Coverage is bounded to the declared context vectors."
+    ],
+    "parity_claim": false
+  },
+  "artifacts_required": [
+    "inputs",
+    "operations",
+    "expected",
+    "stdout",
+    "stderr",
+    "exit_code",
+    "state_before",
+    "state_after",
+    "events",
+    "audit"
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_lua_vectors.py"
+}

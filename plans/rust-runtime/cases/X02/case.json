@@ -1,0 +1,52 @@
+{
+  "schema_version": "loom-conformance-case.v1",
+  "id": "X02",
+  "status": "paired-executable",
+  "summary": "MCP framing/errors and package release closure",
+  "baseline": {
+    "runtime": "dotnet",
+    "status": "passed",
+    "reference_root": "tests/dotnet",
+    "expected_result": "Normalized MCP error frames, session recovery and tool inventory on both modules. See plans/rust-runtime/baselines/X02/evidence.json.",
+    "test_paths": [
+      "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/McpStdioServerTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/RuntimePackagePolicyTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SoMcpStdioCliTests.cs"
+    ]
+  },
+  "rust": {
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/compare_mcp.py",
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/main.rs",
+      "src/rust/script-engine/src/bin/loom/mcp.rs",
+      "tests/rust/mcp_smoke.py",
+      "scripts/RustCandidate.py",
+      "scripts/tests/RustCandidate.test.py"
+    ],
+    "coverage": [
+      "Native smoke covers MCP framing, argument/path validation, context_file, compile audit artifacts, and resume input guards.",
+      "Both hosts compare initialized and restarted sessions, unknown tools, invalid inline payloads and filesystem effects. The closure job checks all 17 package identities, versions, hashes and SPDX inventories."
+    ],
+    "limitations": [
+      "Selected MCP frames are compared structurally. Candidate closure does not authorize publication."
+    ],
+    "parity_claim": false
+  },
+  "artifacts_required": [
+    "inputs",
+    "operations",
+    "expected",
+    "stdout",
+    "stderr",
+    "exit_code",
+    "state_before",
+    "state_after",
+    "events",
+    "audit"
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_mcp.py"
+}

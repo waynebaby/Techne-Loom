@@ -1,0 +1,113 @@
+{
+  "schema_version": "loom.lua-vectors.v1",
+  "id": "D01",
+  "cases": [
+    {
+      "name": "missing",
+      "fields": [
+        {
+          "path": "flag",
+          "kind": "boolean",
+          "nullable": true
+        }
+      ],
+      "context": {},
+      "checks": [
+        {
+          "source": "return ctx:has('flag')",
+          "expected": {
+            "kind": "boolean",
+            "value": false
+          }
+        },
+        {
+          "source": "return ctx:get('flag')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.MISSING: flag"
+          }
+        }
+      ]
+    },
+    {
+      "name": "null",
+      "fields": [
+        {
+          "path": "flag",
+          "kind": "boolean",
+          "nullable": true
+        }
+      ],
+      "context": {
+        "flag": null
+      },
+      "checks": [
+        {
+          "source": "return ctx:has('flag')",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return ctx:get('flag') == nil",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "false",
+      "fields": [
+        {
+          "path": "flag",
+          "kind": "boolean",
+          "nullable": false
+        }
+      ],
+      "context": {
+        "flag": false
+      },
+      "checks": [
+        {
+          "source": "return ctx:has('flag')",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return ctx:get('flag') == false",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "string-false",
+      "fields": [
+        {
+          "path": "flag",
+          "kind": "boolean",
+          "nullable": false
+        }
+      ],
+      "context": {
+        "flag": "false"
+      },
+      "checks": [
+        {
+          "source": "return ctx:get('flag')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.TYPE_MISMATCH: flag"
+          }
+        }
+      ]
+    }
+  ]
+}
