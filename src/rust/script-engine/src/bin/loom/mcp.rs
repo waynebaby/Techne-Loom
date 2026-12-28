@@ -22,12 +22,13 @@ fn tool_definitions(module: &str) -> Vec<Value> {
             "operation_id":{"type":"string","description":"Unique id for this MCP operation."},
             "workflow_file":{"type":"string","description":"Existing workflow instance file path."},
             "result_file":{"type":"string","description":"Existing structured result envelope file path."},
+            "offline_submission_file":{"type":"string","description":"Existing offline workflow answer submission file."},
             "ask_id":{"type":"string","description":"ID of a submitted workflow-owned AskUser receipt."},
             "wait_for_ask":{"type":"boolean","description":"Wait for ask_id to be submitted before resuming."},
             "wait_timeout_seconds":{"type":"integer","minimum":0,"description":"Initial wait duration; requires wait_for_ask."}
         },
         "required":["operation_id","workflow_file"],
-        "oneOf":[{"required":["result_file"]},{"required":["ask_id"]}],
+        "oneOf":[{"required":["result_file"]},{"required":["ask_id"]},{"required":["offline_submission_file"]}],
         "additionalProperties":false
     });
     let mut compile_schema = workflow_schema();
@@ -109,7 +110,7 @@ fn validate_optional_path(
         .as_str()
         .ok_or("file path argument must be a string")?;
     if path.trim().is_empty() {
-        return Ok(());
+        return Err("path cannot be blank");
     }
     if path.trim_start().starts_with('{') || path.trim_start().starts_with('[') {
         return Err("file path arguments accept paths only; inline JSON is not supported");
@@ -176,8 +177,18 @@ fn validate_tool_arguments<'a>(
     if properties.contains_key("ask_id") {
         let has_result_file = object.contains_key("result_file");
         let has_ask_id = object.contains_key("ask_id");
-        if has_result_file == has_ask_id {
-            return Err("Provide exactly one of result_file or ask_id.");
+        validate_optional_path(object, "offline_submission_file", true)?;
+        if [
+            has_result_file,
+            has_ask_id,
+            object.contains_key("offline_submission_file"),
+        ]
+        .into_iter()
+        .filter(|v| *v)
+        .count()
+            != 1
+        {
+            return Err("Provide exactly one of result_file, ask_id, or offline_submission_file.");
         }
         if has_ask_id && string_field(object, "ask_id").is_none() {
             return Err("ask_id must be a non-empty string");
@@ -242,6 +253,9 @@ fn call_tool(module: &str, name: &str, arguments: &Value) -> Value {
                 command.push("--wait-timeout-seconds".to_owned());
                 command.push(seconds.to_string());
             }
+        } else if let Some(path) = string_field(object, "offline_submission_file") {
+            command.push("--offline-submission-file".to_owned());
+            command.push(path.to_owned());
         } else {
             command.push("--result-file".to_owned());
             command.push(object["result_file"].as_str().unwrap().to_owned());

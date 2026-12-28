@@ -140,13 +140,13 @@ FAMILIES: dict[str, dict[str, Any]] = {
                 ],
             },
         ],
-        "rust": ["tests/rust/cli_smoke.py", "tests/rust/ask_smoke.py", "tests/rust/workflow_ask_smoke.py", "tests/rust/mcp_smoke.py"],
+        "rust": ["tests/rust/cli_smoke.py", "tests/rust/ask_smoke.py", "tests/rust/workflow_ask_smoke.py", "tests/rust/offline_smoke.py", "tests/rust/mcp_smoke.py"],
         "coverage": [
             "X01 standalone and workflow Ask receipt boundaries, worker receipt mapping, and AO ask replay regression",
             "X02 .NET MCP framing/tool access and AO/SO native MCP smoke",
         ],
         "missing": [
-            "Native Ask covers loopback pairing, workflow ownership and untrusted text. Attachment uploads and offline submissions remain outside this selection.",
+            "Native Ask covers loopback pairing, workflow ownership and untrusted text. Offline import covers typed answers. Attachment uploads remain outside this selection.",
             "X03-X05 broad tool catalog, invocation side effects, restart, and unified CLI baselines are not fully mapped by this family runner.",
             "Protocol stdout/stderr and side effects are checked within each smoke/test, not compared byte-for-byte across runtime implementations.",
         ],

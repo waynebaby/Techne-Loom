@@ -14,7 +14,20 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/main.rs",
+      "src/rust/script-engine/src/bin/loom/progress.rs",
+      "tests/rust/cli_smoke.py"
+    ],
+    "coverage": [
+      "Native CLI smoke covers unified help routing and progress append behavior."
+    ],
+    "limitations": [
+      "Only selected CLI surfaces are exercised; this is not unified CLI parity evidence."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

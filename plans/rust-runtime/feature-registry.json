@@ -1,6 +1,6 @@
 {
   "schema_version": "loom-conformance-registry.v1",
-  "status": "inventory-only",
+  "status": "partial-regression-coverage",
   "common_contracts": [
     "workflow-instance.v3",
     "loom.context-fields.v1",
@@ -30,14 +30,23 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowJsonSerializer.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowDraftImportTests.cs"
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowJsonSerializer.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/D01/vectors.json",
+        "plans/rust-runtime/compare_lua_vectors.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/context.rs",
+        "src/rust/script-engine/tests/shared_vectors.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "CATALOG-001",
@@ -55,7 +64,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ContextFieldCatalog.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldCatalogTests.cs",
@@ -64,7 +73,18 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ContextFieldCatalog.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/D01/vectors.json",
+        "plans/rust-runtime/cases/D02/vectors.json",
+        "plans/rust-runtime/compare_lua_vectors.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/context.rs",
+        "src/rust/script-engine/src/json_value.rs",
+        "src/rust/script-engine/tests/shared_vectors.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "AO-001",
@@ -81,7 +101,7 @@
         "src/dotnet/Techne.Loom.AgentOrchestrator/Runtime/AoWorkflowStore.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -89,7 +109,15 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.AgentOrchestrator/Runtime/AoWorkflowStore.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "SO-001",
@@ -106,7 +134,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -114,7 +142,15 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "JOIN-001",
@@ -130,7 +166,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -138,7 +174,13 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "JOIN-002",
@@ -154,7 +196,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -162,7 +204,13 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "JOIN-003",
@@ -178,7 +226,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -186,7 +234,13 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "JOIN-004",
@@ -202,7 +256,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -210,7 +264,13 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "JOIN-005",
@@ -226,7 +286,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -234,7 +294,13 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "WAIT-001",
@@ -250,7 +316,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -258,7 +324,13 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "PERSIST-001",
@@ -274,7 +346,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowJsonSerializer.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs",
@@ -282,7 +354,14 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowJsonSerializer.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "PERSIST-002",
@@ -297,14 +376,21 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowOperationLedger.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowOperationLedger.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "XOASK-001",
@@ -321,7 +407,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/AskScopedStandaloneSessionService.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoStandaloneAskCliTests.cs",
@@ -330,7 +416,18 @@
       "source_paths": [
         "src/dotnet/Techne.Loom.AgentOrchestrator/Cli/AoAskCommand.cs",
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/AskScopedStandaloneSessionService.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/ask.rs",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "tests/rust/ask_smoke.py",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/workflow_ask_smoke.py",
+        "src/rust/script-engine/src/bin/loom/offline.rs",
+        "tests/rust/offline_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "MCP-001",
@@ -350,7 +447,7 @@
         "src/dotnet/Techne.Loom.Common/Mcp/WorkflowMcpToolSet.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs",
@@ -360,7 +457,17 @@
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/Mcp/McpStdioServer.cs",
         "src/dotnet/Techne.Loom.Common/Mcp/WorkflowMcpToolSet.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/X04/case.json",
+        "plans/rust-runtime/cases/X05/case.json",
+        "plans/rust-runtime/compare_mcp.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "tests/rust/mcp_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "CLI-001",
@@ -380,7 +487,7 @@
         "src/dotnet/Techne.Loom/Program.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
@@ -388,7 +495,24 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom/Program.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/X04/case.json",
+        "plans/rust-runtime/cases/X05/case.json",
+        "plans/rust-runtime/compare_mcp.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/ask.rs",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "src/rust/script-engine/src/bin/loom/progress.rs",
+        "tests/rust/ask_smoke.py",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/mcp_smoke.py",
+        "tests/rust/workflow_ask_smoke.py",
+        "src/rust/script-engine/src/bin/loom/offline.rs",
+        "tests/rust/offline_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "EXPR-001",
@@ -408,7 +532,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerCache.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CSharpExpressionCompilerTests.cs",
@@ -419,7 +543,20 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/CSharpExpressionCompiler.cs",
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs",
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerCache.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/D02/vectors.json",
+        "plans/rust-runtime/cases/D03/vectors.json",
+        "plans/rust-runtime/compare_lua_vectors.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/context.rs",
+        "src/rust/script-engine/src/ffi.rs",
+        "src/rust/script-engine/src/json_value.rs",
+        "src/rust/script-engine/src/lib.rs",
+        "src/rust/script-engine/tests/shared_vectors.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "SCRIPT-001",
@@ -436,7 +573,7 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptHost.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowScriptHostSecurityTests.cs",
@@ -445,7 +582,17 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptHost.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/D03/vectors.json",
+        "plans/rust-runtime/compare_lua_vectors.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/ffi.rs",
+        "src/rust/script-engine/src/lib.rs",
+        "src/rust/script-engine/tests/shared_vectors.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "SKILL-001",
@@ -462,7 +609,7 @@
         "src/dotnet/Techne.Loom.Common/Runtime/LoomRuntimePackageValidator.cs"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs",
@@ -471,7 +618,18 @@
       ],
       "source_paths": [
         "src/dotnet/Techne.Loom.Common/Runtime/LoomRuntimePackageValidator.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/ask.rs",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "tests/rust/ask_smoke.py",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/workflow_ask_smoke.py",
+        "src/rust/script-engine/src/bin/loom/offline.rs",
+        "tests/rust/offline_smoke.py"
+      ],
+      "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
     {
       "id": "PKG-001",
@@ -488,7 +646,7 @@
         ".github/workflows/publish-development.yml"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs",
@@ -497,7 +655,20 @@
       "source_paths": [
         "release-set.json",
         ".github/workflows/publish-development.yml"
-      ]
+      ],
+      "native_evidence_paths": [
+        "scripts/RustCandidate.py",
+        "scripts/tests/RustCandidate.test.py",
+        ".github/workflows/rust-runtime-ci.yml",
+        "scripts/InstallRuntimeCandidate.py",
+        "tests/rust/rollback_smoke.py",
+        "plans/rust-runtime/compare_mcp.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "tests/rust/mcp_smoke.py"
+      ],
+      "native_scope": "Candidate builds and checks only, no broader cross-runtime parity claim or publication approval."
     },
     {
       "id": "OSS-001",
@@ -513,7 +684,7 @@
         "release-set.json"
       ],
       "dotnet_status": "implemented-unverified-in-this-run",
-      "rust_status": "planned",
+      "rust_status": "partial-regression-coverage",
       "deviations": [],
       "test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs"
@@ -521,7 +692,20 @@
       "source_paths": [
         "LICENSE",
         "release-set.json"
-      ]
+      ],
+      "native_evidence_paths": [
+        "scripts/RustCandidate.py",
+        "scripts/tests/RustCandidate.test.py",
+        ".github/workflows/rust-runtime-ci.yml",
+        "src/rust/THIRD-PARTY-NOTICES.md",
+        "plans/rust-runtime/validate-rust-notices.py",
+        "plans/rust-runtime/compare_mcp.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "tests/rust/mcp_smoke.py"
+      ],
+      "native_scope": "Candidate builds and checks only, no broader cross-runtime parity claim or publication approval."
     }
   ],
   "cases": [
@@ -531,13 +715,25 @@
       "summary": "workflow JSON, catalog missing/null/false distinctions",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldCatalogTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldProjectionValidatorTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldRuntimeAdmissionTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowDraftImportTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/D01/vectors.json",
+        "plans/rust-runtime/compare_lua_vectors.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/context.rs",
+        "src/rust/script-engine/tests/shared_vectors.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_limitations": [
+        "No captured cross-runtime result bundle is checked in; vector runner comparison is separate from workflow runtime parity."
+      ],
+      "parity_claim": false
     },
     {
       "id": "D02",
@@ -545,7 +741,7 @@
       "summary": "catalog typing, exact numbers, containers and strict boolean expression behavior",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CSharpExpressionCompilerTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldCatalogTests.cs",
@@ -553,7 +749,20 @@
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldRuntimeAdmissionTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerCacheTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/D02/vectors.json",
+        "plans/rust-runtime/compare_lua_vectors.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/context.rs",
+        "src/rust/script-engine/src/json_value.rs",
+        "src/rust/script-engine/tests/shared_vectors.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_limitations": [
+        "No captured cross-runtime result bundle is checked in; full D02 input/error diagnostics are not compared."
+      ],
+      "parity_claim": false
     },
     {
       "id": "D03",
@@ -561,7 +770,7 @@
       "summary": "expression cache isolation and unknown-language refusal",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CSharpExpressionCompilerTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerCacheTests.cs",
@@ -569,7 +778,20 @@
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowScriptHostSecurityTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowScriptRuntimeVersionTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowScriptVerificationTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/D03/vectors.json",
+        "plans/rust-runtime/compare_lua_vectors.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/ffi.rs",
+        "src/rust/script-engine/src/lib.rs",
+        "src/rust/script-engine/tests/shared_vectors.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_limitations": [
+        "Language/cache isolation is not comprehensively compared across runtime implementations."
+      ],
+      "parity_claim": false
     },
     {
       "id": "S01",
@@ -577,11 +799,21 @@
       "summary": "AO sessionless plan/run and workflow context",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/WorkflowContextFieldExecutionTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_limitations": [
+        "The smoke does not exercise full plan synthesis or establish state-machine parity."
+      ],
+      "parity_claim": false
     },
     {
       "id": "S02",
@@ -589,13 +821,24 @@
       "summary": "AO/SO progression and terminal boundary",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/WorkflowContextFieldExecutionTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SkillOrchestratorExecutionTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_limitations": [
+        "No exact state/history/audit output comparison between AO and SO or .NET is captured."
+      ],
+      "parity_claim": false
     },
     {
       "id": "S03",
@@ -603,11 +846,21 @@
       "summary": "canonical persistence, operation ledger and restart recovery",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/EventSidecarLineageBehaviorTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/runtime_smoke.py"
+      ],
+      "native_limitations": [
+        "Operation replay is exercised, but interruption recovery and durability parity are not proven."
+      ],
+      "parity_claim": false
     },
     {
       "id": "W01",
@@ -615,11 +868,20 @@
       "summary": "firstPass routing and compile rejection",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_limitations": [
+        "Sequential smoke cases do not establish scheduler parity or all runtime preflight invariants."
+      ],
+      "parity_claim": false
     },
     {
       "id": "W02",
@@ -627,11 +889,20 @@
       "summary": "whenAnyResponse first response and late result",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_limitations": [
+        "Controlled result ordering does not prove concurrent cancellation timing parity."
+      ],
+      "parity_claim": false
     },
     {
       "id": "W03",
@@ -639,11 +910,20 @@
       "summary": "whenAnyPass waits for a passing branch or exhaustion",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_limitations": [
+        "Controlled sequential results do not prove concurrent scheduling equivalence."
+      ],
+      "parity_claim": false
     },
     {
       "id": "W04",
@@ -651,11 +931,20 @@
       "summary": "whenAllPass settles every branch",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_limitations": [
+        "Only the listed false/error ordering is exercised; no complete branch permutation comparison is captured."
+      ],
+      "parity_claim": false
     },
     {
       "id": "W05",
@@ -663,11 +952,20 @@
       "summary": "whenExpression early join and settled failure",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_limitations": [
+        "The no-pass plus exhausted-error variant and all timing permutations are not fully compared."
+      ],
+      "parity_claim": false
     },
     {
       "id": "W06",
@@ -675,11 +973,20 @@
       "summary": "wait timeout, retry IDs, cancellation and stale ID rejection",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/fanout_smoke.py"
+      ],
+      "native_limitations": [
+        "Timeout behavior is checked through controlled CLI ticks, not under concurrent timing stress."
+      ],
+      "parity_claim": false
     },
     {
       "id": "X01",
@@ -687,14 +994,28 @@
       "summary": "standalone Ask, workflow AskUser receipt and unified CLI boundary",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "captured-linux-x64",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoStandaloneAskCliTests.cs",
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs"
       ],
       "evidence_paths": [
         "plans/rust-runtime/baselines/X01/evidence.json"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/ask.rs",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "tests/rust/ask_smoke.py",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/workflow_ask_smoke.py",
+        "src/rust/script-engine/src/bin/loom/offline.rs",
+        "tests/rust/offline_smoke.py"
+      ],
+      "native_limitations": [
+        "The selected smokes do not cover attachment uploads or browser automation."
+      ],
+      "parity_claim": false
     },
     {
       "id": "X02",
@@ -702,14 +1023,25 @@
       "summary": "MCP framing/errors and package release closure",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "pending",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/McpStdioServerTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/RuntimePackagePolicyTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SoMcpStdioCliTests.cs"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/compare_mcp.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "tests/rust/mcp_smoke.py"
+      ],
+      "native_limitations": [
+        "Package closure, release policy, third-party notices, and byte-for-byte protocol parity are not established."
+      ],
+      "parity_claim": false
     },
     {
       "id": "X03",
@@ -717,14 +1049,24 @@
       "summary": "Unified CLI AO and SO help routing on a real Linux x64 .NET apphost",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "captured-linux-x64",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SkillOrchestratorCliBehaviorTests.cs"
       ],
       "evidence_paths": [
         "plans/rust-runtime/baselines/X03/evidence.json"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/main.rs",
+        "src/rust/script-engine/src/bin/loom/progress.rs",
+        "tests/rust/cli_smoke.py"
+      ],
+      "native_limitations": [
+        "Only selected CLI surfaces are exercised; this is not unified CLI parity evidence."
+      ],
+      "parity_claim": false
     },
     {
       "id": "X04",
@@ -732,13 +1074,24 @@
       "summary": "SO MCP stdio initialize and tools/list framing over the unified Linux x64 apphost",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "captured-linux-x64",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SoMcpStdioCliTests.cs"
       ],
       "evidence_paths": [
         "plans/rust-runtime/baselines/X04/evidence.json"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/X04/case.json",
+        "plans/rust-runtime/compare_mcp.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "tests/rust/mcp_smoke.py"
+      ],
+      "native_limitations": [
+        "Tool schemas are compared selectively; invocation side effects and full MCP parity are not established."
+      ],
+      "parity_claim": false
     },
     {
       "id": "X05",
@@ -746,13 +1099,24 @@
       "summary": "AO MCP stdio initialize and tools/list framing over the unified Linux x64 apphost",
       "dotnet_reference_root": "tests/dotnet",
       "baseline": "captured-linux-x64",
-      "rust": "not-implemented",
+      "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs"
       ],
       "evidence_paths": [
         "plans/rust-runtime/baselines/X05/evidence.json"
-      ]
+      ],
+      "native_evidence_paths": [
+        "plans/rust-runtime/cases/X05/case.json",
+        "plans/rust-runtime/compare_mcp.py",
+        "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "tests/rust/mcp_smoke.py"
+      ],
+      "native_limitations": [
+        "Tool schemas are compared selectively; invocation side effects and full MCP parity are not established."
+      ],
+      "parity_claim": false
     }
   ]
 }

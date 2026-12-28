@@ -254,7 +254,7 @@ def main() -> int:
         final_state = json.loads(final_bytes)
         if final_state.get("status") != "succeeded":
             raise AssertionError("Workflow did not persist Succeeded status after Ask resume")
-        if untrusted not in json.dumps(final_state, ensure_ascii=False):
+        if final_state["context"]["answers"]["answers"]["value"] != untrusted:
             raise AssertionError("Workflow did not preserve the submitted answer as data")
 
         invoke(

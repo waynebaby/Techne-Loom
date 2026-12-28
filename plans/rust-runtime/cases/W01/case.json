@@ -14,7 +14,19 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/workflow.rs",
+      "tests/rust/fanout_smoke.py"
+    ],
+    "coverage": [
+      "Native smoke checks synchronous member, contractRefs, and overlapping-output rejection."
+    ],
+    "limitations": [
+      "Sequential smoke cases do not establish scheduler parity or all runtime preflight invariants."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

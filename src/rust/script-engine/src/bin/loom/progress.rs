@@ -26,6 +26,7 @@ pub fn append(args: &[String]) -> Result<String> {
     }
     let mut file = fs::OpenOptions::new()
         .create(true)
+        .read(true)
         .append(true)
         .open(&target)?;
     file.try_lock()?;

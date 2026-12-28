@@ -14,7 +14,19 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/workflow.rs",
+      "tests/rust/fanout_smoke.py"
+    ],
+    "coverage": [
+      "Native smoke checks retry exhaustion followed by sibling success and all-failed no-pass routing."
+    ],
+    "limitations": [
+      "Controlled sequential results do not prove concurrent scheduling equivalence."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

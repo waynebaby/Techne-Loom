@@ -10,7 +10,25 @@
     "reference_root": "tests/dotnet"
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/ask.rs",
+      "src/rust/script-engine/src/bin/loom/main.rs",
+      "tests/rust/ask_smoke.py",
+      "tests/rust/cli_smoke.py",
+      "tests/rust/workflow_ask_smoke.py",
+      "src/rust/script-engine/src/bin/loom/offline.rs",
+      "tests/rust/offline_smoke.py"
+    ],
+    "coverage": [
+      "Native smokes cover CLI routing, standalone loopback Ask, and workflow-owned Ask receipt flows.",
+      "Offline submission checks include ownership, generation and answer validation."
+    ],
+    "limitations": [
+      "The selected smokes do not cover attachment uploads or browser automation."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

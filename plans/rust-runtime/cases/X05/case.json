@@ -13,7 +13,21 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/cases/X05/case.json",
+      "plans/rust-runtime/compare_mcp.py",
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/mcp.rs",
+      "tests/rust/mcp_smoke.py"
+    ],
+    "coverage": [
+      "Native MCP smoke covers AO framing/tool calls; compare_mcp.py provides schema comparison checks."
+    ],
+    "limitations": [
+      "Tool schemas are compared selectively; invocation side effects and full MCP parity are not established."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

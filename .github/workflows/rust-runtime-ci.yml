@@ -72,6 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/tests/InstallRuntimeCandidate.test.py
+      - run: python3 plans/rust-runtime/validate-registry.py
       - run: python3 plans/rust-runtime/test_run_matrix.py
       - run: python3 scripts/tests/ResolveSharedPackageVersion.test.py
       - id: resolve
@@ -224,6 +225,7 @@ jobs:
           python tests/rust/cli_smoke.py "$app"
           python tests/rust/ask_smoke.py "$app"
           python tests/rust/workflow_ask_smoke.py "$app"
+          python tests/rust/offline_smoke.py "$app"
           python tests/rust/runtime_smoke.py "$app"
           python tests/rust/fanout_smoke.py "$app"
           python tests/rust/mcp_smoke.py "$app"
@@ -240,6 +242,7 @@ jobs:
             python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/workflow_ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/offline_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/fanout_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/mcp_smoke.py extracted/tools/${{ matrix.rid }}/loom

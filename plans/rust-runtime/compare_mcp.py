@@ -59,3 +59,5 @@ if __name__ == "__main__":
     args.report.parent.mkdir(exist_ok=True, parents=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report))
+    if any(item["parameter_differences"] for item in report.values()):
+        raise SystemExit("MCP parameter inventory differs across hosts")

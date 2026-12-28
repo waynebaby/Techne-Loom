@@ -21,14 +21,14 @@ struct WorkerBootstrap {
     pairing_code: String,
 }
 
-fn now_seconds() -> u64 {
+pub(super) fn now_seconds() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
 }
 
-fn utc_text(seconds: u64) -> String {
+pub(super) fn utc_text(seconds: u64) -> String {
     let days = (seconds / 86_400) as i64;
     let day_seconds = seconds % 86_400;
     let z = days + 719_468;
@@ -92,7 +92,7 @@ fn random_hex(length: usize) -> super::Result<String> {
     Ok(output)
 }
 
-fn store_root() -> PathBuf {
+pub(super) fn store_root() -> PathBuf {
     if let Some(path) = std::env::var_os("TECHNE_LOOM_ASK_STORE_ROOT") {
         return PathBuf::from(path);
     }
@@ -131,7 +131,7 @@ fn apply_private_directory(path: &Path) -> super::Result<()> {
     Ok(())
 }
 
-fn write_private_atomic(path: &Path, value: &Value) -> super::Result<()> {
+pub(super) fn write_private_atomic(path: &Path, value: &Value) -> super::Result<()> {
     let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -145,11 +145,40 @@ fn write_private_atomic(path: &Path, value: &Value) -> super::Result<()> {
     file.write_all(b"\n")?;
     file.sync_all()?;
     drop(file);
-    fs::rename(&temporary, path)?;
+    if let Err(error) = replace_file(&temporary, path) {
+        let _ = fs::remove_file(&temporary);
+        return Err(error.into());
+    }
     Ok(())
 }
 
-fn read_state(root: &Path, ask_id: &str) -> super::Result<Value> {
+#[cfg(not(windows))]
+fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
+    fs::rename(source, destination)
+}
+
+#[cfg(windows)]
+fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn MoveFileExW(existing: *const u16, replacement: *const u16, flags: u32) -> i32;
+    }
+    let source: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
+    let destination: Vec<u16> = destination
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
+    if unsafe { MoveFileExW(source.as_ptr(), destination.as_ptr(), 0x1 | 0x8) } == 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+pub(super) fn read_state(root: &Path, ask_id: &str) -> super::Result<Value> {
     let path = ask_directory(root, ask_id)?.join("state.json");
     let state: Value = serde_json::from_reader(File::open(path)?)?;
     if state.get("askId").and_then(Value::as_str) != Some(ask_id)
@@ -160,7 +189,70 @@ fn read_state(root: &Path, ask_id: &str) -> super::Result<Value> {
     {
         return Err("ask state identity or consumer kind is invalid".into());
     }
+    if state.get("submitted").and_then(Value::as_bool) == Some(true) {
+        verify_submitted_state(&state)?;
+    }
     Ok(state)
+}
+
+fn verify_submitted_state(state: &Value) -> super::Result<()> {
+    if state["generation"] != 1 {
+        return Err("submitted ask generation is invalid".into());
+    }
+    let receipt = state
+        .get("receipt")
+        .ok_or("submitted ask receipt is missing")?;
+    if receipt["askId"] != state["askId"]
+        || receipt["generation"] != 1
+        || receipt["previousGeneration"] != 0
+        || receipt["consumerKind"] != state["consumerKind"]
+        || receipt.get("owner") != state.get("owner")
+        || receipt["answers"] != state["answers"]
+    {
+        return Err("submitted ask receipt identity is invalid".into());
+    }
+    let rows = receipt["answers"]
+        .as_array()
+        .ok_or("submitted ask answers are invalid")?;
+    let mut submitted = Map::new();
+    for row in rows {
+        let question_id = nonempty(row.get("questionId"), "normalized question id")?;
+        let mut answer = Map::new();
+        if row.get("skipped").and_then(Value::as_bool) == Some(true) {
+            answer.insert("skipped".to_owned(), json!(true));
+        } else {
+            if !row.get("value").is_none_or(Value::is_null) {
+                answer.insert("value".to_owned(), row["value"].clone());
+            }
+            if let Some(free_text) = row.get("freeText") {
+                answer.insert("freeText".to_owned(), free_text.clone());
+            }
+        }
+        if submitted
+            .insert(question_id.to_owned(), Value::Object(answer))
+            .is_some()
+        {
+            return Err("submitted ask has duplicate question answers".into());
+        }
+    }
+    let normalized = validate_answers(&state["contract"], &Value::Object(submitted))?;
+    if normalized != *rows {
+        return Err("submitted ask answer validation did not match the receipt".into());
+    }
+    let request_hash = sha256(&serde_json::to_vec(&receipt["answers"])?);
+    if receipt["requestHash"].as_str() != Some(request_hash.as_str()) {
+        return Err("submitted ask request hash is invalid".into());
+    }
+    let integrity_hash = receipt["integrityHash"]
+        .as_str()
+        .ok_or("submitted ask integrity hash is missing")?
+        .to_owned();
+    let mut unsigned = receipt.clone();
+    unsigned["integrityHash"] = json!("");
+    if integrity_hash != sha256(&serde_json::to_vec(&unsigned)?) {
+        return Err("submitted ask integrity hash is invalid".into());
+    }
+    Ok(())
 }
 
 pub(super) fn validate_contract(contract: &mut Value) -> super::Result<()> {
@@ -361,16 +453,18 @@ fn validate_question_constraints(
     Ok(())
 }
 
-fn validate_answers(contract: &Value, answers: &Value) -> super::Result<Vec<Value>> {
+pub(super) fn validate_answers(contract: &Value, answers: &Value) -> super::Result<Vec<Value>> {
     let answers = answers
         .as_object()
         .ok_or("answers must be an object keyed by question id")?;
-    let groups = contract["questionGroups"].as_array().unwrap();
+    let groups = contract["questionGroups"]
+        .as_array()
+        .ok_or("missing question groups")?;
     let mut normalized = Vec::new();
     let mut known = std::collections::HashSet::new();
     for group in groups {
-        for question in group["questions"].as_array().unwrap() {
-            let id = question["id"].as_str().unwrap();
+        for question in group["questions"].as_array().ok_or("missing questions")? {
+            let id = super::field(question, "id")?;
             known.insert(id);
             let answer = answers
                 .get(id)
@@ -394,7 +488,7 @@ fn validate_answers(contract: &Value, answers: &Value) -> super::Result<Vec<Valu
             }
             if answer
                 .get("freeText")
-                .is_some_and(|value| !value.is_string())
+                .is_some_and(|value| !value.is_null() && !value.is_string())
             {
                 return Err(format!("answer '{id}' freeText must be a string").into());
             }
@@ -443,7 +537,7 @@ fn validate_answers(contract: &Value, answers: &Value) -> super::Result<Vec<Valu
                 .and_then(Value::as_str)
                 .filter(|text| !text.trim().is_empty());
             let constraints = question.get("constraints").and_then(Value::as_object);
-            match question["type"].as_str().unwrap() {
+            match super::field(question, "type")? {
                 "text" => {
                     let text = value
                         .as_ref()
@@ -559,7 +653,7 @@ fn validate_answers(contract: &Value, answers: &Value) -> super::Result<Vec<Valu
     Ok(normalized)
 }
 
-fn sha256(data: &[u8]) -> String {
+pub(super) fn sha256(data: &[u8]) -> String {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
         0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
@@ -634,7 +728,7 @@ fn sha256(data: &[u8]) -> String {
     h.iter().map(|word| format!("{word:08x}")).collect()
 }
 
-fn state_path(root: &Path, ask_id: &str) -> super::Result<PathBuf> {
+pub(super) fn state_path(root: &Path, ask_id: &str) -> super::Result<PathBuf> {
     Ok(ask_directory(root, ask_id)?.join("state.json"))
 }
 
@@ -787,7 +881,7 @@ fn result(args: &[String], wait: bool) -> super::Result<Value> {
     }
 }
 
-fn parse_utc(value: &Value) -> super::Result<u64> {
+pub(super) fn parse_utc(value: &Value) -> super::Result<u64> {
     let text = value.as_str().ok_or("invalid ask expiry")?;
     // All locally-created times are whole seconds. Parse by reconstructing from Unix time
     // through a small civil-date inverse; retain a bounded timeout if the state was edited.
@@ -882,7 +976,10 @@ pub fn serve_worker() -> super::Result<()> {
                 if !address.ip().is_loopback() {
                     continue;
                 }
-                stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+                // BSD may inherit O_NONBLOCK from the listener. Read a full request with a deadline.
+                stream.set_nonblocking(false)?;
+                stream.set_write_timeout(Some(Duration::from_secs(10)))?;
+                stream.set_read_timeout(Some(Duration::from_secs(10)))?;
                 let response = match read_http_request(&mut stream) {
                     Ok(request) => handle_http(
                         &bootstrap,
@@ -1115,6 +1212,9 @@ fn handle_http(
             Ok(path) => path,
             Err(_) => return HttpResponse::json(400, json!({"error":"Invalid ask id."})),
         };
+        let Ok(_guard) = lock_submission(&bootstrap.root, &bootstrap.ask_id) else {
+            return HttpResponse::json(409, json!({"error":"submission in progress"}));
+        };
         let mut state = match read_state(&bootstrap.root, &bootstrap.ask_id) {
             Ok(value) => value,
             Err(_) => return HttpResponse::json(500, json!({"error":"Ask state is unavailable."})),
@@ -1309,14 +1409,14 @@ pub(super) fn pending(w: &Value) -> Option<&Value> {
     (w["nodes"][tid]["stepKind"] == "askUser").then_some(entry)
 }
 
-fn workflow_binding(w: &Value, path: &Path) -> super::Result<(Value, Value)> {
+pub(super) fn workflow_binding(w: &Value, path: &Path) -> super::Result<(Value, Value)> {
     let entry = pending(w).ok_or("workflow has no pending question")?;
     let tid = super::field(entry, "transitionId")?;
     let mut contract = w["nodes"][tid]["userInput"].clone();
     validate_contract(&mut contract)?;
     Ok((
         contract,
-        json!({"path":path.canonicalize()?,"instanceId":w["instanceId"],"runtimeBinding":w["runtimeBinding"],"runtimeVersion":w["runtimeVersion"],"waitId":entry["waitId"],"transitionId":tid}),
+        json!({"path":path.canonicalize()?,"instanceId":w["instanceId"],"runtimeBinding":w["runtimeBinding"],"runtimeVersion":w["runtimeVersion"],"waitId":entry["waitId"],"transitionId":tid,"inputDigest":sha256(&serde_json::to_vec(&w["nodes"][tid]["userInput"])?)}),
     ))
 }
 
@@ -1331,53 +1431,63 @@ pub(super) fn workflow_result(w: &Value, path: &Path, id: &str) -> super::Result
         return Err("wrong question for this wait".into());
     }
     let state = read_state(&store_root(), id)?;
-    let mut receipt = state["receipt"].clone();
+    // read_state has already checked the receipt, answer types and integrity.
+    let receipt = &state["receipt"];
     if state["consumerKind"] != 0
         || state["contract"] != contract
         || state["owner"] != owner
         || state["submitted"] != true
-        || state["generation"] != 1
-        || receipt["generation"] != 1
-        || receipt["consumerKind"] != 0
-        || receipt["askId"] != id
-        || receipt["owner"] != owner
-        || receipt["answers"] != state["answers"]
-        || receipt["previousGeneration"] != 0
         || parse_utc(&receipt["submittedAtUtc"])? >= parse_utc(&state["expiresAtUtc"])?
     {
         return Err("invalid or pending question receipt".into());
     }
-    let mut submitted = Map::new();
-    for row in receipt["answers"].as_array().ok_or("invalid answers")? {
-        let key = super::field(row, "questionId")?;
-        let mut answer = Map::new();
-        for prop in ["value", "skipped", "freeText"] {
-            if !row[prop].is_null() {
-                answer.insert(prop.to_owned(), row[prop].clone());
+    let tid = super::field(&owner, "transitionId")?;
+    let input = &w["nodes"][tid]["userInput"];
+    let mut payload = json!({});
+    let mut answers = receipt["answers"]
+        .as_array()
+        .ok_or("missing answers")?
+        .iter();
+    for group in input["questionGroups"]
+        .as_array()
+        .ok_or("missing question groups")?
+    {
+        for question in group["questions"].as_array().ok_or("missing questions")? {
+            let answer = answers.next().ok_or("missing answer")?;
+            if answer["questionId"] != question["id"] {
+                return Err("unexpected answer order".into());
             }
+            let mut value = answer["value"].clone();
+            if let Some(text) = answer["freeText"].as_str() {
+                match super::field(question, "type")? {
+                    "singleChoice" => value = json!(text),
+                    "multipleChoice" => value
+                        .as_array_mut()
+                        .ok_or("expected selections")?
+                        .push(json!(text)),
+                    "number" | "boolean" if value.is_null() => value = json!(text),
+                    "number" | "boolean" => value = json!({"value":value,"freeText":text}),
+                    _ => (),
+                }
+            }
+            let mut node = &mut payload;
+            for part in super::field(question, "contextPath")?.split('.') {
+                if part.is_empty() {
+                    return Err("invalid answer context path".into());
+                }
+                node = node
+                    .as_object_mut()
+                    .ok_or("overlapping answer paths")?
+                    .entry(part)
+                    .or_insert(json!({}));
+            }
+            if !node.as_object().is_some_and(Map::is_empty) {
+                return Err("overlapping answer paths".into());
+            }
+            *node = value;
         }
-        if submitted
-            .insert(key.to_owned(), Value::Object(answer))
-            .is_some()
-        {
-            return Err("duplicate question answer".into());
-        }
     }
-    if validate_answers(&contract, &Value::Object(submitted))?
-        != *receipt["answers"].as_array().ok_or("invalid receipt")?
-    {
-        return Err("invalid receipt answers".into());
-    }
-    let digest = receipt["integrityHash"].take();
-    receipt["integrityHash"] = json!("");
-    if digest != sha256(&serde_json::to_vec(&receipt)?)
-        || receipt["requestHash"] != sha256(&serde_json::to_vec(&receipt["answers"])?)
-    {
-        return Err("question receipt integrity mismatch".into());
-    }
-    Ok(
-        json!({"transition_id":owner["transitionId"],"wait_id":owner["waitId"],"payload":{"answers":receipt["answers"]}}),
-    )
+    Ok(json!({"transition_id":tid,"wait_id":owner["waitId"],"payload":payload}))
 }
 
 pub(super) fn wait_workflow(w: &Value, path: &Path, id: &str, seconds: u64) -> super::Result<()> {
@@ -1401,4 +1511,16 @@ pub(super) fn wait_workflow(w: &Value, path: &Path, id: &str, seconds: u64) -> s
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+pub(super) fn lock_submission(root: &Path, ask_id: &str) -> super::Result<File> {
+    let path = ask_directory(root, ask_id)?.join("submit.lock");
+    let guard = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)?;
+    guard.try_lock()?;
+    Ok(guard)
 }

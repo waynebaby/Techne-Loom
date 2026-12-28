@@ -14,7 +14,19 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/workflow.rs",
+      "tests/rust/fanout_smoke.py"
+    ],
+    "coverage": [
+      "Native smoke checks refreshed retry IDs, stale IDs, no-op ticks, timeout routing, and invalid execution_error envelopes."
+    ],
+    "limitations": [
+      "Timeout behavior is checked through controlled CLI ticks, not under concurrent timing stress."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

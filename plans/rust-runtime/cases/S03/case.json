@@ -14,7 +14,20 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/main.rs",
+      "src/rust/script-engine/src/bin/loom/workflow.rs",
+      "tests/rust/runtime_smoke.py"
+    ],
+    "coverage": [
+      "Native smoke covers operation-id replay, stale resume rejection, and case/run identity preservation across CLI processes."
+    ],
+    "limitations": [
+      "Operation replay is exercised, but interruption recovery and durability parity are not proven."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

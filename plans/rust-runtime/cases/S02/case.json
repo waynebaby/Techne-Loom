@@ -16,7 +16,21 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/main.rs",
+      "src/rust/script-engine/src/bin/loom/workflow.rs",
+      "tests/rust/cli_smoke.py",
+      "tests/rust/runtime_smoke.py"
+    ],
+    "coverage": [
+      "Native smoke covers AO decision handoff, SO progression to an external wait, and SO no-progress blocking."
+    ],
+    "limitations": [
+      "No exact state/history/audit output comparison between AO and SO or .NET is captured."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

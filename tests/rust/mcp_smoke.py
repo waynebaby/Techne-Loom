@@ -76,6 +76,9 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
             tool(19, "resume_workflow", wait_for_ask=True),
             tool(20, "resume_workflow", ask_id="receipt-smoke", wait_for_ask="true"),
             tool(21, "resume_workflow", ask_id="missing-receipt", wait_for_ask=False),
+            tool(22, "resume_workflow", offline_submission_file=" "),
+            tool(23, "resume_workflow", offline_submission_file=str(context_file), ask_id="id"),
+            tool(24, "resume_workflow", offline_submission_file=str(context_file)),
         ])
         input_lines = [json.dumps(frame, separators=(",", ":")) if frame is not None else '{"jsonrpc":'
                        for frame in frames]
@@ -92,8 +95,8 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
         if completed.stderr:
             raise AssertionError(f"Unexpected {module} MCP stderr: {completed.stderr}")
         responses = [json.loads(line) for line in completed.stdout.splitlines()]
-        if len(responses) != 22:
-            raise AssertionError(f"Expected twenty-two response frames, received {len(responses)}")
+        if len(responses) != 25:
+            raise AssertionError(f"Expected twenty-five response frames, received {len(responses)}")
         def value(response):
             return json.loads(response["result"]["content"][0]["text"])
 

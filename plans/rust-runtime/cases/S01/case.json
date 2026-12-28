@@ -14,7 +14,20 @@
     ]
   },
   "rust": {
-    "status": "not-implemented"
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/main.rs",
+      "src/rust/script-engine/src/bin/loom/workflow.rs",
+      "tests/rust/runtime_smoke.py"
+    ],
+    "coverage": [
+      "Native script smoke covers firstPass fallback and a false selected pass result."
+    ],
+    "limitations": [
+      "The smoke does not exercise full plan synthesis or establish state-machine parity."
+    ],
+    "parity_claim": false
   },
   "artifacts_required": [
     "inputs",

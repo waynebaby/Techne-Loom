@@ -5,6 +5,7 @@ use techne_loom_script_engine::{
 };
 mod ask;
 mod mcp;
+mod offline;
 mod progress;
 mod workflow;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -57,6 +58,12 @@ fn compile_feedback_response(
     status: &str,
     diagnostics: Vec<V>,
 ) -> Result<V> {
+    if !operation_id
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+    {
+        return Err("invalid compile operation id".into());
+    }
     let feedback = json!({
         "product": if binding == "rust-ao" { "agent-orchestrator" } else { "skill-orchestrator" },
         "runtime": binding,
@@ -131,6 +138,7 @@ fn run(args: &[String]) -> Result<V> {
             "resume" => matches!(
                 key.as_str(),
                 "--workflow-file"
+                    | "--offline-submission-file"
                     | "--ask-id"
                     | "--wait-for-ask"
                     | "--wait-timeout-seconds"
@@ -254,7 +262,19 @@ fn run(args: &[String]) -> Result<V> {
         save(Path::new(output), &w, true)?;
         return Ok(json!({"workflow_file":output,"status":w["status"]}));
     }
+    if options.contains_key("--audit-output") && !options.contains_key("--operation-id") {
+        return Err("audit output requires --operation-id".into());
+    }
     let path = Path::new(get("--workflow-file")?);
+    if cmd == "resume"
+        && ["--result-file", "--ask-id", "--offline-submission-file"]
+            .iter()
+            .filter(|k| options.contains_key(**k))
+            .count()
+            != 1
+    {
+        return Err("resume requires exactly one input".into());
+    }
     if options.contains_key("--wait-for-ask") || options.contains_key("--wait-timeout-seconds") {
         let id = get("--ask-id")?;
         let wait = get("--wait-for-ask")?.parse::<bool>()?;
@@ -358,17 +378,17 @@ fn run(args: &[String]) -> Result<V> {
         "status" => {}
         "run" | "resume" => {
             let ask_id = options.get("--ask-id").copied();
-            if ask_id.is_some() && options.contains_key("--result-file") {
-                return Err("choose either --ask-id or --result-file".into());
-            }
-            let mut result = if cmd == "resume" && ask_id.is_none() {
+            let offline_input = options
+                .get("--offline-submission-file")
+                .map(|path| read(path))
+                .transpose()?;
+            let mut result = if cmd == "resume" && ask_id.is_none() && offline_input.is_none() {
                 Some(read(get("--result-file")?)?)
             } else {
                 None
             };
             let operation = options.get("--operation-id").copied();
-            let request =
-                json!({"command":cmd,"result":result,"context":context_delta,"askId":ask_id});
+            let request = json!({"command":cmd,"result":result,"context":context_delta,"askId":ask_id,"offline":offline_input});
             if let Some(id) = operation {
                 if id.trim().is_empty() || id.len() > 128 {
                     return Err("invalid operation id".into());
@@ -382,6 +402,8 @@ fn run(args: &[String]) -> Result<V> {
             }
             if let Some(id) = ask_id {
                 result = Some(ask::workflow_result(&w, path, id)?);
+            } else if let Some(input) = offline_input {
+                result = Some(offline::resume(&w, path, &input)?);
             } else if cmd == "resume" && ask::pending(&w).is_some() {
                 return Err("askUser requires a verified owner receipt".into());
             }
