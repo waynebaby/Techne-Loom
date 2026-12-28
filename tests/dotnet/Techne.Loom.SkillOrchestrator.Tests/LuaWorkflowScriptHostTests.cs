@@ -93,6 +93,26 @@ public sealed class LuaWorkflowScriptHostTests
         }
     }
 
+    [Fact]
+    public async Task BuilderRejectsJsonThatCannotDeserializeToWorkflowInstance()
+    {
+        var (catalog, context) = CreateContext();
+        var scriptFile = Path.Combine(Path.GetTempPath(), $"loom-lua-invalid-builder-{Guid.NewGuid():N}.lua");
+        await File.WriteAllTextAsync(scriptFile, "local function Build(input) return loom.array({'unexpected'}) end");
+        try
+        {
+            var result = await new LuaWorkflowScriptHost().ExecuteBuilderAsync(scriptFile, catalog, context);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal("LOOM.SCRIPT.CONTRACT.INVALID_RETURN", result.Feedback.DiagnosticCode);
+            Assert.Null(result.Value);
+        }
+        finally
+        {
+            File.Delete(scriptFile);
+        }
+    }
+
     private static (ContextFieldCatalog Catalog, ExpressionRuntimeContext Context) CreateContext()
     {
         using var contract = JsonDocument.Parse("""
