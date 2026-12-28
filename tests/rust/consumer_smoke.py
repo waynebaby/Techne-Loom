@@ -5,12 +5,27 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class ConsumerDirectory(tempfile.TemporaryDirectory):
+    def cleanup(self):
+        # Windows can briefly retain a sharing lock after the apphost exits.
+        # Repeat only cleanup, leaving the test and permanent failures intact.
+        for delay in (0.05, 0.1, 0.2, 0.4, 0.8, 1.6):
+            try:
+                return super().cleanup()
+            except PermissionError as error:
+                if getattr(error, "winerror", None) != 32:
+                    raise
+                time.sleep(delay)
+        super().cleanup()
+
+
 def main(feed, version):
-    with tempfile.TemporaryDirectory() as directory:
+    with ConsumerDirectory() as directory:
         root = Path(directory)
         command = [sys.executable, ROOT / "scripts/ResolveLoomRuntime.py", "--version", version,
                    "--cache", root / "cache", "--offline"]
