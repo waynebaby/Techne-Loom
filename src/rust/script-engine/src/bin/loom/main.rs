@@ -53,7 +53,7 @@ fn replace(path: &Path, new: bool, write: impl FnOnce(&mut fs::File) -> Result<(
         if new {
             fs::hard_link(temp, path)?;
         } else {
-            fs::rename(temp, path)?;
+            ask::replace_file(temp, path)?;
         }
         Ok(())
     })();

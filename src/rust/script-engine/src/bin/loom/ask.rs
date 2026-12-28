@@ -155,12 +155,12 @@ pub(super) fn write_private_atomic(path: &Path, value: &Value) -> super::Result<
 }
 
 #[cfg(not(windows))]
-fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
+pub(super) fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
     fs::rename(source, destination)
 }
 
 #[cfg(windows)]
-fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
+pub(super) fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -172,11 +172,22 @@ fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
         .encode_wide()
         .chain(Some(0))
         .collect();
-    // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
-    if unsafe { MoveFileExW(source.as_ptr(), destination.as_ptr(), 0x1 | 0x8) } == 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
+    // Readers can briefly prevent replacement on Windows. Retry the atomic move
+    // of the same flushed bytes only, never the submission or workflow operation.
+    let mut waits = [10, 20, 40, 80, 160, 320].into_iter();
+    loop {
+        // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
+        if unsafe { MoveFileExW(source.as_ptr(), destination.as_ptr(), 0x1 | 0x8) } != 0 {
+            return Ok(());
+        }
+        let error = io::Error::last_os_error();
+        if !matches!(error.raw_os_error(), Some(5 | 32 | 33)) {
+            return Err(error);
+        }
+        let Some(ms) = waits.next() else {
+            return Err(error);
+        };
+        std::thread::sleep(std::time::Duration::from_millis(ms));
     }
 }
 
