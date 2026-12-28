@@ -161,26 +161,14 @@ pub(super) fn replace_file(source: &Path, destination: &Path) -> io::Result<()> 
 
 #[cfg(windows)]
 pub(super) fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn MoveFileExW(existing: *const u16, replacement: *const u16, flags: u32) -> i32;
-    }
-    let source: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
-    let destination: Vec<u16> = destination
-        .as_os_str()
-        .encode_wide()
-        .chain(Some(0))
-        .collect();
-    // Readers can briefly prevent replacement on Windows. Retry the atomic move
-    // of the same flushed bytes only, never the submission or workflow operation.
+    // The workflow writer holds a lock on the old file. Use Rust's rename,
+    // which supports replacement of an open destination on recent Windows.
+    // Retry only the same flushed bytes, never the workflow or submission.
     let mut waits = [10, 20, 40, 80, 160, 320].into_iter();
     loop {
-        // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
-        if unsafe { MoveFileExW(source.as_ptr(), destination.as_ptr(), 0x1 | 0x8) } != 0 {
+        let Err(error) = fs::rename(source, destination) else {
             return Ok(());
-        }
-        let error = io::Error::last_os_error();
+        };
         if !matches!(error.raw_os_error(), Some(5 | 32 | 33)) {
             return Err(error);
         }
