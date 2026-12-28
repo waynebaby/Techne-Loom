@@ -15,6 +15,9 @@ extern "C" {
 
 uint32_t loom_lua_abi_version(void);
 
+int32_t loom_lua_cancel_flag_init_v1(uint8_t *flag);
+int32_t loom_lua_cancel_flag_request_v1(uint8_t *flag);
+
 int32_t loom_lua_compile_v1(const uint8_t *source, size_t source_len,
                             uint8_t *error, size_t error_capacity,
                             size_t *error_len);
@@ -27,6 +30,14 @@ int32_t loom_lua_eval_context_v1(
     const uint8_t *source, size_t source_len,
     const uint8_t *catalog_json, size_t catalog_len,
     const uint8_t *context_json, size_t context_len,
+    uint8_t *result, uint8_t *error, size_t error_capacity,
+    size_t *error_len);
+
+int32_t loom_lua_eval_context_cancellable_v1(
+    const uint8_t *source, size_t source_len,
+    const uint8_t *catalog_json, size_t catalog_len,
+    const uint8_t *context_json, size_t context_len,
+    const uint8_t *cancel_flag,
     uint8_t *result, uint8_t *error, size_t error_capacity,
     size_t *error_len);
 

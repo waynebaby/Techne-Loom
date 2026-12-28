@@ -61,4 +61,24 @@ if (!passed || !rejected)
     throw new InvalidOperationException("Shared Lua engine returned an unexpected predicate result.");
 }
 
-Console.WriteLine("Lua 5.4 .NET C ABI interop passed: true/false typed context results matched.");
+using var cancellation = new CancellationTokenSource();
+cancellation.Cancel();
+var cancellationObserved = false;
+try
+{
+    LuaScriptEngineNative.EvaluatePredicate(
+        "while true do end; return true",
+        catalog,
+        new ExpressionRuntimeContext(new Dictionary<string, object?> { ["ready"] = true }),
+        cancellation.Token);
+}
+catch (OperationCanceledException exception) when (exception.CancellationToken == cancellation.Token)
+{
+    cancellationObserved = true;
+}
+if (!cancellationObserved)
+{
+    throw new InvalidOperationException("Lua evaluation did not observe .NET cancellation.");
+}
+
+Console.WriteLine("Lua 5.4 .NET C ABI interop passed: typed predicates, diagnostics, and cancellation matched.");

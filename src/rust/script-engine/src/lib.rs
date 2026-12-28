@@ -47,6 +47,7 @@ pub enum ScriptError {
     Evaluation(String),
     NonBooleanResult,
     ResourceLimit(String),
+    Cancelled,
 }
 
 impl fmt::Display for ScriptError {
@@ -66,6 +67,7 @@ impl fmt::Display for ScriptError {
             Self::ResourceLimit(message) => {
                 write!(f, "LOOM.LUA.RUNTIME.RESOURCE_LIMIT: {message}")
             }
+            Self::Cancelled => write!(f, "LOOM.LUA.RUNTIME.CANCELLED: evaluation cancelled"),
         }
     }
 }
@@ -116,18 +118,45 @@ pub fn eval_bool_with_context(
     }
     let context = parse_context_json(context_json)
         .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.CONTEXT.JSON: {error}")))?;
-    eval_bool_inner(source, limits, Some((catalog, context)))
+    eval_bool_inner(source, limits, Some((catalog, context)), None)
+}
+
+/// Evaluate a context-backed predicate and poll caller cancellation from the Lua instruction hook.
+pub fn eval_bool_with_context_cancelled<F>(
+    source: &str,
+    catalog: ContextCatalog,
+    context_json: &str,
+    limits: EvalLimits,
+    is_cancelled: F,
+) -> Result<bool, ScriptError>
+where
+    F: Fn() -> bool + 'static,
+{
+    if context_json.len() > limits.context_bytes_limit {
+        return Err(ScriptError::ResourceLimit(
+            "context input exceeds configured byte limit".to_owned(),
+        ));
+    }
+    let context = parse_context_json(context_json)
+        .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.CONTEXT.JSON: {error}")))?;
+    eval_bool_inner(
+        source,
+        limits,
+        Some((catalog, context)),
+        Some(Box::new(is_cancelled)),
+    )
 }
 
 /// Evaluate a predicate with state-local memory, instruction and wall-clock limits.
 pub fn eval_bool_with_limits(source: &str, limits: EvalLimits) -> Result<bool, ScriptError> {
-    eval_bool_inner(source, limits, None)
+    eval_bool_inner(source, limits, None, None)
 }
 
 fn eval_bool_inner(
     source: &str,
     limits: EvalLimits,
     context: Option<(ContextCatalog, serde_json::Value)>,
+    cancellation: Option<Box<dyn Fn() -> bool>>,
 ) -> Result<bool, ScriptError> {
     if source.len() > limits.source_bytes_limit {
         return Err(ScriptError::ResourceLimit(
@@ -160,6 +189,7 @@ fn eval_bool_inner(
     };
     let instruction_count = Rc::new(Cell::new(0usize));
     let hook_instruction_count = Rc::clone(&instruction_count);
+    let cancellation = cancellation;
     let started = Instant::now();
     lua.set_hook(
         HookTriggers::new().every_nth_instruction(HOOK_INTERVAL),
@@ -168,6 +198,14 @@ fn eval_bool_inner(
                 .get()
                 .saturating_add(HOOK_INTERVAL as usize);
             hook_instruction_count.set(instructions);
+            if cancellation
+                .as_ref()
+                .is_some_and(|is_cancelled| is_cancelled())
+            {
+                return Err(mlua::Error::RuntimeError(
+                    "LOOM.LUA.RUNTIME.CANCELLED: evaluation cancelled".to_owned(),
+                ));
+            }
             if instructions > limits.instruction_limit || started.elapsed() > limits.timeout {
                 return Err(mlua::Error::RuntimeError(
                     "configured Lua execution budget exceeded".to_owned(),
@@ -195,7 +233,9 @@ fn eval_bool_inner(
 
 fn classify_evaluation_error(error: mlua::Error) -> ScriptError {
     let message = error.to_string();
-    if matches!(&error, mlua::Error::MemoryError(_))
+    if message.contains("LOOM.LUA.RUNTIME.CANCELLED") {
+        ScriptError::Cancelled
+    } else if matches!(&error, mlua::Error::MemoryError(_))
         || message.contains("configured Lua execution budget exceeded")
     {
         ScriptError::ResourceLimit(message)

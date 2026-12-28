@@ -29,6 +29,14 @@ the call returns.
   `itemType`, and every object child must have a corresponding catalog path.
   Lua scripts access only registered fields through `ctx:get(path)` and
   `ctx:has(path)`.
+- `loom_lua_cancel_flag_init_v1` initializes one caller-allocated byte as an
+  atomic cancellation flag; `loom_lua_cancel_flag_request_v1` sets it. The
+  caller must keep that byte allocated until the evaluation call returns and
+  must not access it directly after initialization.
+- `loom_lua_eval_context_cancellable_v1` has the same inputs as the context
+  evaluator plus the initialized cancellation flag. The Lua hook polls it
+  every 1,000 instructions. A request returns the stable
+  `LOOM.LUA.RUNTIME.CANCELLED` error through the ordinary caller buffer.
 
 The current ABI v1 API is a prototype. The shipped API must also map the full
 `detailedCompileFeedbackV1` diagnostics and approved script/resource context.
@@ -39,11 +47,13 @@ isolation where the threat model requires it.
 
 Current default evaluation limits are 256 KiB of Lua source, 256 KiB of
 catalog JSON, 1 MiB of context JSON, 8 MiB of Lua allocations, one million VM
-instructions, and 250 ms wall-clock time. The hook checks the instruction and
-time budgets every 1,000 instructions, so this is a cooperative interpreter
-limit and not a real-time deadline. Cancellation callbacks and process-level
-isolation have not been implemented.
+instructions, and 250 ms wall-clock time. The hook checks cancellation,
+instruction and time budgets every 1,000 instructions, so this is a cooperative
+interpreter limit and not a real-time deadline. Process-level isolation has not
+been implemented.
 
-Rust `rlib` callers use the same `eval_bool` and context functions directly.
-The `.NET` adapter is not yet connected to the existing expression router or
-workflow script host; Native AOT and all non-Linux targets are unverified.
+Rust `rlib` callers use the same predicate and context functions directly. The
+.NET adapter is connected to the explicit Lua expression route and passes a
+caller-owned cancellation flag through the C ABI. It is not yet connected to
+the workflow Build/Edit/Verify script host; Native AOT and all non-Linux targets
+are unverified.

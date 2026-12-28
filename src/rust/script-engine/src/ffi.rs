@@ -3,12 +3,33 @@
 use crate::{ContextCatalog, ScriptError, compile_source, eval_bool, eval_bool_with_context};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::slice;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 pub const ABI_VERSION: u32 = 1;
 pub const STATUS_OK: i32 = 0;
 pub const STATUS_INVALID_ARGUMENT: i32 = 1;
 pub const STATUS_SCRIPT_ERROR: i32 = 2;
 pub const STATUS_PANIC: i32 = 3;
+
+/// Initialize one caller-owned, byte-sized cancellation flag for cancellable ABI calls.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_lua_cancel_flag_init_v1(flag_ptr: *mut u8) -> i32 {
+    if flag_ptr.is_null() {
+        return STATUS_INVALID_ARGUMENT;
+    }
+    unsafe { flag_ptr.cast::<AtomicU8>().write(AtomicU8::new(0)) };
+    STATUS_OK
+}
+
+/// Request cancellation on an initialized caller-owned flag.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_lua_cancel_flag_request_v1(flag_ptr: *mut u8) -> i32 {
+    if flag_ptr.is_null() {
+        return STATUS_INVALID_ARGUMENT;
+    }
+    unsafe { &*flag_ptr.cast::<AtomicU8>() }.store(1, Ordering::Release);
+    STATUS_OK
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn loom_lua_abi_version() -> u32 {
@@ -99,6 +120,87 @@ pub unsafe extern "C" fn loom_lua_eval_context_v1(
     error_capacity: usize,
     error_len_ptr: *mut usize,
 ) -> i32 {
+    unsafe {
+        eval_context_v1_impl(
+            EvalContextCall {
+                source_ptr,
+                source_len,
+                catalog_ptr,
+                catalog_len,
+                context_ptr,
+                context_len,
+                result_ptr,
+                error_ptr,
+                error_capacity,
+                error_len_ptr,
+            },
+            std::ptr::null(),
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_lua_eval_context_cancellable_v1(
+    source_ptr: *const u8,
+    source_len: usize,
+    catalog_ptr: *const u8,
+    catalog_len: usize,
+    context_ptr: *const u8,
+    context_len: usize,
+    cancel_flag_ptr: *const u8,
+    result_ptr: *mut u8,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+) -> i32 {
+    if cancel_flag_ptr.is_null() {
+        return STATUS_INVALID_ARGUMENT;
+    }
+    unsafe {
+        eval_context_v1_impl(
+            EvalContextCall {
+                source_ptr,
+                source_len,
+                catalog_ptr,
+                catalog_len,
+                context_ptr,
+                context_len,
+                result_ptr,
+                error_ptr,
+                error_capacity,
+                error_len_ptr,
+            },
+            cancel_flag_ptr,
+        )
+    }
+}
+
+struct EvalContextCall {
+    source_ptr: *const u8,
+    source_len: usize,
+    catalog_ptr: *const u8,
+    catalog_len: usize,
+    context_ptr: *const u8,
+    context_len: usize,
+    result_ptr: *mut u8,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+}
+
+unsafe fn eval_context_v1_impl(call: EvalContextCall, cancel_flag_ptr: *const u8) -> i32 {
+    let EvalContextCall {
+        source_ptr,
+        source_len,
+        catalog_ptr,
+        catalog_len,
+        context_ptr,
+        context_len,
+        result_ptr,
+        error_ptr,
+        error_capacity,
+        error_len_ptr,
+    } = call;
     let result = catch_unwind(AssertUnwindSafe(|| {
         let source = unsafe { input_slice(source_ptr, source_len)? };
         let catalog_json = unsafe { input_slice(catalog_ptr, catalog_len)? };
@@ -120,7 +222,20 @@ pub unsafe extern "C" fn loom_lua_eval_context_v1(
             let context_json =
                 std::str::from_utf8(context_json).map_err(|_| ScriptError::InvalidUtf8)?;
             let source = std::str::from_utf8(source).map_err(|_| ScriptError::InvalidUtf8)?;
-            eval_bool_with_context(source, catalog, context_json, crate::EvalLimits::default())
+            if cancel_flag_ptr.is_null() {
+                eval_bool_with_context(source, catalog, context_json, crate::EvalLimits::default())
+            } else {
+                let flag_address = cancel_flag_ptr as usize;
+                crate::eval_bool_with_context_cancelled(
+                    source,
+                    catalog,
+                    context_json,
+                    crate::EvalLimits::default(),
+                    move || unsafe {
+                        (&*(flag_address as *const AtomicU8)).load(Ordering::Acquire) != 0
+                    },
+                )
+            }
         })();
         match evaluation {
             Ok(value) => {
@@ -356,5 +471,94 @@ mod tests {
         assert_eq!(status, STATUS_OK);
         assert_eq!(result, 1);
         assert_eq!(error_len, 0);
+    }
+
+    #[test]
+    fn cancellable_context_abi_stops_when_caller_requests_cancellation() {
+        let flag = AtomicU8::new(1);
+        let source = b"while true do end; return true";
+        let catalog = br#"[]"#;
+        let context = br#"{}"#;
+        let mut result = 255u8;
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_context_cancellable_v1(
+                source.as_ptr(),
+                source.len(),
+                catalog.as_ptr(),
+                catalog.len(),
+                context.as_ptr(),
+                context.len(),
+                (&flag as *const AtomicU8).cast::<u8>(),
+                &mut result,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_SCRIPT_ERROR);
+        assert!(
+            std::str::from_utf8(&error[..error_len])
+                .unwrap()
+                .contains("LOOM.LUA.RUNTIME.CANCELLED")
+        );
+    }
+
+    #[test]
+    fn cancellable_context_abi_observes_cancel_request_from_another_thread() {
+        let flag = std::sync::Arc::new(AtomicU8::new(0));
+        let thread_flag = std::sync::Arc::clone(&flag);
+        let cancel_thread = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            thread_flag.store(1, Ordering::Release);
+        });
+        let source = b"while true do end; return true";
+        let catalog = br#"[]"#;
+        let context = br#"{}"#;
+        let mut result = 255u8;
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_context_cancellable_v1(
+                source.as_ptr(),
+                source.len(),
+                catalog.as_ptr(),
+                catalog.len(),
+                context.as_ptr(),
+                context.len(),
+                (std::sync::Arc::as_ptr(&flag)).cast::<u8>(),
+                &mut result,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        cancel_thread.join().unwrap();
+        assert_eq!(status, STATUS_SCRIPT_ERROR);
+        assert!(
+            std::str::from_utf8(&error[..error_len])
+                .unwrap()
+                .contains("LOOM.LUA.RUNTIME.CANCELLED")
+        );
+    }
+
+    #[test]
+    fn cancellation_flag_requires_non_null_pointer_and_can_be_requested() {
+        assert_eq!(
+            unsafe { loom_lua_cancel_flag_init_v1(std::ptr::null_mut()) },
+            STATUS_INVALID_ARGUMENT
+        );
+        let mut storage = 0u8;
+        let pointer = &mut storage as *mut u8;
+        assert_eq!(unsafe { loom_lua_cancel_flag_init_v1(pointer) }, STATUS_OK);
+        assert_eq!(
+            unsafe { loom_lua_cancel_flag_request_v1(pointer) },
+            STATUS_OK
+        );
+        assert_eq!(
+            unsafe { &*pointer.cast::<AtomicU8>() }.load(Ordering::Acquire),
+            1
+        );
     }
 }

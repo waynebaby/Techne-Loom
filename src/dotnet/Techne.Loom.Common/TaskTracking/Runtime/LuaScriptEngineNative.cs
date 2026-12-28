@@ -24,7 +24,8 @@ public static class LuaScriptEngineNative
     public static bool EvaluatePredicate(
         string source,
         ContextFieldCatalog catalog,
-        ExpressionRuntimeContext context)
+        ExpressionRuntimeContext context,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -43,19 +44,47 @@ public static class LuaScriptEngineNative
         var catalogBytes = Encoding.UTF8.GetBytes(catalogJson);
         var contextBytes = Encoding.UTF8.GetBytes(context.SerializeForLua());
         var error = new byte[ErrorCapacity];
-        var status = NativeMethods.EvaluateContext(
-            sourceBytes,
-            (nuint)sourceBytes.Length,
-            catalogBytes,
-            (nuint)catalogBytes.Length,
-            contextBytes,
-            (nuint)contextBytes.Length,
-            out var result,
-            error,
-            (nuint)error.Length,
-            out var errorLength);
-        EnsureStatus(status, error, errorLength);
-        return result == 1;
+        var cancellationFlag = Marshal.AllocHGlobal(1);
+        if (cancellationFlag == 0)
+        {
+            throw new OutOfMemoryException("Could not allocate the Lua cancellation flag.");
+        }
+
+        try
+        {
+            var flagHandle = cancellationFlag;
+            EnsureStatus(NativeMethods.InitializeCancelFlag(flagHandle), [], 0);
+            using var registration = cancellationToken.Register(
+                static state => _ = NativeMethods.RequestCancel((nint)state!),
+                flagHandle);
+            var status = NativeMethods.EvaluateContextCancellable(
+                sourceBytes,
+                (nuint)sourceBytes.Length,
+                catalogBytes,
+                (nuint)catalogBytes.Length,
+                contextBytes,
+                (nuint)contextBytes.Length,
+                flagHandle,
+                out var result,
+                error,
+                (nuint)error.Length,
+                out var errorLength);
+            try
+            {
+                EnsureStatus(status, error, errorLength);
+            }
+            catch (InvalidOperationException exception) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException("Lua predicate evaluation was cancelled.", exception, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return result == 1;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(cancellationFlag);
+        }
     }
 
     private static void EnsureStatus(int status, byte[] errorBuffer, nuint errorLength)
@@ -95,14 +124,21 @@ public static class LuaScriptEngineNative
             nuint errorCapacity,
             out nuint errorLength);
 
-        [DllImport(LibraryName, EntryPoint = "loom_lua_eval_context_v1", CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int EvaluateContext(
+        [DllImport(LibraryName, EntryPoint = "loom_lua_cancel_flag_init_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int InitializeCancelFlag(nint flag);
+
+        [DllImport(LibraryName, EntryPoint = "loom_lua_cancel_flag_request_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int RequestCancel(nint flag);
+
+        [DllImport(LibraryName, EntryPoint = "loom_lua_eval_context_cancellable_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int EvaluateContextCancellable(
             [In] byte[] source,
             nuint sourceLength,
             [In] byte[] catalog,
             nuint catalogLength,
             [In] byte[] context,
             nuint contextLength,
+            nint cancelFlag,
             out byte result,
             [Out] byte[] error,
             nuint errorCapacity,
