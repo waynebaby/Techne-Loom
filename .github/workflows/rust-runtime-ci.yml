@@ -13,6 +13,8 @@ on:
       - 'release-set.json'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/WorkflowScriptContracts.cs'
+      - 'src/dotnet/Techne.Loom.Common/Mcp/WorkflowMcpToolSet.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
@@ -43,6 +45,8 @@ on:
       - 'release-set.json'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/WorkflowScriptContracts.cs'
+      - 'src/dotnet/Techne.Loom.Common/Mcp/WorkflowMcpToolSet.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
@@ -73,6 +77,7 @@ jobs:
       package_version: ${{ steps.resolve.outputs.package_version }}
     steps:
       - uses: actions/checkout@v4
+      - run: python3 scripts/tests/RustCandidate.test.py
       - run: python3 scripts/tests/InstallRuntimeCandidate.test.py
       - run: python3 plans/rust-runtime/validate-registry.py
       - run: python3 plans/rust-runtime/test_run_matrix.py
@@ -92,7 +97,13 @@ jobs:
           pattern: candidate-*
           path: candidate
           merge-multiple: true
-      - run: python3 scripts/RustCandidate.py validate "${{ needs.version.outputs.package_version }}" candidate
+      - run: python3 scripts/RustCandidate.py validate "${{ needs.version.outputs.package_version }}" candidate package-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-evidence
+          path: package-evidence
+          if-no-files-found: error
+          retention-days: 7
 
   shared-lua-rid-build:
     needs: version
@@ -221,6 +232,18 @@ jobs:
           python tests/rust/dotnet_package_smoke.py "$managed"
           test "$previous" = "$(select_package rollback-feed rust 0.0.0-beta Techne.Loom.Runtime.Rust.linux-x64)"
           "$previous" --guide
+      - name: Reopen a published .NET workflow with the original runtime after switching candidates
+        if: matrix.rid == 'linux-x64'
+        run: |
+          chmod +x dotnet-package/tools/linux-x64/loom extracted/tools/linux-x64/loom
+          python tests/rust/historical_smoke.py dotnet-package/tools/linux-x64/loom extracted/tools/linux-x64/loom --evidence-file historical.json
+      - uses: actions/upload-artifact@v4
+        if: matrix.rid == 'linux-x64'
+        with:
+          name: historical-recovery
+          path: historical.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify packaged guides and .NET Lua hosts
         if: matrix.install_musl != true
         shell: bash
@@ -244,6 +267,7 @@ jobs:
         run: |
           app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/ask_smoke.py "$app"
+          python tests/rust/attachment_smoke.py "$app"
       - name: Verify workflow-owned Ask
         if: matrix.install_musl != true
         timeout-minutes: 3
@@ -279,6 +303,7 @@ jobs:
             extracted/tools/${{ matrix.rid }}/loom --guide
             python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/attachment_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/workflow_ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/offline_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom
