@@ -339,7 +339,8 @@
       "required_for_stable": true,
       "case_ids": [
         "X02",
-        "X04"
+        "X04",
+        "X05"
       ],
       "evidence_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs",
@@ -370,7 +371,8 @@
         "X01",
         "X02",
         "X03",
-        "X04"
+        "X04",
+        "X05"
       ],
       "evidence_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
@@ -736,6 +738,20 @@
       ],
       "evidence_paths": [
         "plans/rust-runtime/baselines/X04/evidence.json"
+      ]
+    },
+    {
+      "id": "X05",
+      "fixture": "cases/X05/case.json",
+      "summary": "AO MCP stdio initialize and tools/list framing over the unified Linux x64 apphost",
+      "dotnet_reference_root": "tests/dotnet",
+      "baseline": "captured-linux-x64",
+      "rust": "not-implemented",
+      "dotnet_test_paths": [
+        "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs"
+      ],
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/X05/evidence.json"
       ]
     }
   ]
