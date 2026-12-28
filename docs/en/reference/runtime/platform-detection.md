@@ -8,7 +8,26 @@ This contract applies to the unified Loom runtime and the skills that acquire it
 
 Use the exact version from the owning skill's checked-in lock or version block. Direct callers choose a channel from the package indexes. Never resolve `latest`, use a version range, or substitute a neighboring version.
 
-The coordinated NuGet release set contains eight `Techne.Loom.Runtime.<rid>` packages, one for each supported RID, plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel (nine packages total). AO and SO remain independent implementation modules behind `loom agent` and `loom skill`; neither has a separate runtime package family.
+The stable NuGet release set contains eight .NET `Techne.Loom.Runtime.<rid>` packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel. Beta releases may also contain `Techne.Loom.Runtime.Rust.<rid>` packages. AO and SO remain independent modules behind `loom agent` and `loom skill`; they do not have separate CLI routes or release versions.
+
+## Implementation Selection
+
+From a repository checkout, use the single runtime resolver:
+
+```bash
+python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64
+python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --implementation dotnet
+python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --workflow-file ./existing-workflow.json
+python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --mcp skill
+```
+
+The resolver returns an apphost path for normal invocation and MCP configuration JSON when `--mcp agent` or `--mcp skill` is supplied. `--rid` is optional when the helper can identify one supported host RID. `--feed`, `--cache`, and `--offline` select a local package feed, cache directory, and offline mode.
+
+With `--implementation auto`, stable versions select .NET. Beta versions prefer the exact-version Rust package. The helper may select the same-version .NET package only after confirming that the Rust package is absent for that RID. A timeout, redirect, hash mismatch, unsafe archive, invalid guide, or startup failure is not confirmation of absence and must not trigger fallback.
+
+For the beta Lua 5.4 SO templates, `python3 scripts/StartLoomSkill.py <skill> <external-workflow.json>` reads the skill lock and selects the matching template. Add `--version <version>` only with a trusted local `--feed DIR`; `--offline` and `--cache DIR` are also supported. The helper compiles the external workflow copy and runs it to its initial boundary. Resume that same file using the same implementation.
+
+Use `--implementation dotnet` for C# Build/Edit templates and legacy C# workflows. Existing workflow files and recorded sessions remain pinned to their stored runtime binding. Pass `--workflow-file` when resolving an existing workflow so the helper preserves that identity. Do not copy a paused session to a different implementation or rewrite its binding.
 
 ## Detect One RID
 
@@ -29,11 +48,11 @@ Do not guess when detection is ambiguous. Do not cross OS, architecture, or libc
 
 ## Acquire The Exact Package
 
-Acquire only `Techne.Loom.Runtime.<rid>` for the selected RID. First reuse a validated generation in the shared current-user OS-temp cache at `<OS-temp>/TechneLoom/runtime-cache/`. A generation is identified by the exact package ID, version, RID, and full verified `.nupkg` SHA-512; recompute the hash and verify package identity before reuse.
+Acquire only the exact selected implementation package for the selected RID: `Techne.Loom.Runtime.Rust.<rid>` for Rust or `Techne.Loom.Runtime.<rid>` for .NET. First reuse a validated generation in the shared current-user OS-temp cache at `<OS-temp>/TechneLoom/runtime-cache/`. A generation is identified by the exact package ID, version, RID, and full verified `.nupkg` SHA-512; recompute the hash and verify package identity before reuse.
 
 On a cache miss, check the standard NuGet global-packages cache for a validated exact package before downloading. Stage and validate new or repaired generations, then publish atomically; never overwrite a different valid or in-use generation.
 
-A downloaded NuGet package must match the Base64 `packageHash` from the exact registration catalog entry. A same-version GitHub Release asset is allowed only as a fallback and only when its matching `.nupkg.sha512` sidecar verifies. Use the exact filename; never float the version. Do not add a fixed bootstrap script, resolver, descriptor file, cache lock, or alternate runtime mode.
+A downloaded NuGet package must match the Base64 `packageHash` from the exact registration catalog entry. A same-version GitHub Release asset is allowed only as a fallback and only when its matching `.nupkg.sha512` sidecar verifies. Use the exact filename; never float the version. Use this checkout resolver as the single implementation selector; do not add a second resolver or let an integrity or startup failure select another implementation.
 
 ### NuGet SHA-512 Troubleshooting
 
@@ -60,8 +79,8 @@ Reject any mismatch or unsafe archive. Extract the verified package to an extern
 
 ## Guide First
 
-Directly run `loom.exe --guide` on Windows or `loom --guide` on Unix after extraction. This is the first runtime operation; no installed .NET host is required.
+Directly run the selected apphost with `--guide` on Windows or Unix after extraction. This is the first runtime operation. For the Rust package, use the matching Rust apphost; for .NET package, use its self-contained apphost. No shared-host DLL launch is used.
 
 Accept only a successful JSON result with the exact expected version, absolute `docs_root` and `guide_path`, a guide path contained by the docs root, and readable files. Failed stderr is not guide evidence. If acquisition, verification, extraction, startup, or guide validation fails, stop and retain failed evidence.
 
-After the guide gate, use the same extracted apphost for `loom agent` and `loom skill` schema/demo generation, compile, run, and resume. Standalone questions use only top-level `loom ask`. A command failure after apphost startup is a command failure, not a package fallback. Do not switch RID, version, workflow copy, or package source after dispatch.
+After the guide gate, use the same extracted apphost for `loom agent` and `loom skill` schema/demo generation, compile, run, and resume. Standalone questions use only top-level `loom ask`. A command failure after apphost startup is a command failure, not a package or implementation fallback. Do not switch RID, version, workflow copy, implementation, or package source after dispatch.

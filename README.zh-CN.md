@@ -107,7 +107,7 @@ Techne.Loom.Abstractions 0.5.13-beta
 
 ![Release](https://img.shields.io/badge/release-focus%3A%20SO%20skills-0F766E)
 ![AO](https://img.shields.io/badge/AO-beta-F59E0B)
-![Runtime](https://img.shields.io/badge/runtime-.NET%20first-512BD4)
+![Runtime](https://img.shields.io/badge/runtime-Rust%20beta%20%7C%20.NET%20stable-512BD4)
 ![SelfContained](https://img.shields.io/badge/run-self--contained%20cross-platform-16A34A)
 ![Docs](https://img.shields.io/badge/docs-bilingual-0EA5E9)
 ![NuGet](https://img.shields.io/badge/distribution-NuGet-004880)
@@ -126,7 +126,7 @@ Skill 很容易分享；让它在真实宿主中可靠运行，却并不容易�
 
 Skill 不应该完全依赖恰好执行它的 harness、runtime 或 model。它的工作流结构、持久状态、恢复边界和审计证据，都应该由 Skill 的 workflow 资产显式承载、可复核并保持可追踪。
 
-当前 .NET-first Skill Orchestrator 通过 checked-in workflow 合同、tracked runtime workflow copy、结构化 boundary payload，以及 Mermaid、HTML 和 workflow JSON 证据提供这些机制。具备 CLI 或 MCP 调用能力并可访问兼容 Loom apphost 的 Agent，可以调用同一套 workflow 执行合同；Skill 的发现、加载与权限仍由宿主决定。
+Skill Orchestrator 通过 checked-in workflow 合同、tracked runtime workflow copy、结构化 boundary payload，以及 Mermaid、HTML 和 workflow JSON 证据提供这些机制。beta release 优先使用原生 Rust runtime；stable release 默认使用 .NET。具备 CLI 或 MCP 调用能力并可访问兼容 Loom apphost 的 Agent，可以调用同一套 workflow 执行合同；Skill 的发现、加载与权限仍由宿主决定。
 
 ## 团队为什么会卡住
 
@@ -442,10 +442,12 @@ flowchart TD
 
 1. direct CLI 或手动 package 获取路径应先选择 package 通道；对于受 Skill Orchestrator 治理的 skill，应跟随当前由 CI/CD 管理的 skill package version block 或 checked-in runtime lock 已绑定的 runtime 版本。
 2. direct stable / 手动稳定运行默认走 [packages.released.zh-CN.md](packages.released.zh-CN.md)；direct prerelease / 手动预发布运行默认走 [packages.beta.zh-CN.md](packages.beta.zh-CN.md)。
-3. 获取并校验一个精确 product+RID runtime package；不要组装多包 DLL runtime closure。
-4. runtime workflow copy、session state、event sidecar 和 audit artifacts 都必须放在 checked-in skill 文件夹之外。
-5. checked-in workflow template 必须当作不可变 source。
-6. checked-in 的 `SKILL.md`、`contract.json` 与 `assets/so-workflow/` 表面属于规范性治理合同；demo 时间线与 recorded-slice 叙事属于历史记录，只解释某一切片当时发生了什么，不会自行重写当前的治理完成判据，除非规范性 target-skill 资产本身也同步这样写。
+3. 在 repository checkout 中使用 `python3 scripts/ResolveLoomRuntime.py --version <exact-version> [--rid <rid>] [--feed <directory>] [--cache <directory>] [--offline] [--implementation auto|rust|dotnet] [--workflow-file <path>] [--mcp agent|skill]`。命令返回所选 apphost 路径；提供 `--mcp` 时返回 MCP 配置 JSON。
+4. `--implementation auto` 对 stable 选择 .NET；对 beta 优先选择同版本 Rust package，只有确认该 RID 的 Rust package 缺失时才使用同版本 .NET。网络、checksum、extract、guide 或 startup 错误都不代表 Rust 缺失，不能触发 fallback。
+5. 现有 C# workflow 与已记录 workflow session 保持其 .NET binding。C# builder template 使用 `--implementation dotnet`；workflow 的持久化 runtime identity 始终有效，不能自动切换 paused session 的实现。
+6. runtime workflow copy、session state、event sidecar 和 audit artifacts 都必须放在 checked-in skill 文件夹之外。
+7. checked-in workflow template 必须当作不可变 source。
+8. checked-in 的 `SKILL.md`、`contract.json` 与 `assets/so-workflow/` 表面属于规范性治理合同；demo 时间线与 recorded-slice 叙事属于历史记录，只解释某一切片当时发生了什么，不会自行重写当前的治理完成判据，除非规范性 target-skill 资产本身也同步这样写。
 
 ## 官方 Guide 入口
 
@@ -473,20 +475,20 @@ Loom Agent Plan-Execution Orchestrator 的 beta 阅读入口：
 - [Loom Agent Plan-Execution Orchestrator CLI 用法](docs/zh-cn/guides/ao-cli-usage.md) | [Skill Orchestrator CLI 用法](docs/zh-cn/guides/so-cli-usage.md)
 - [Agent 集成](docs/zh-cn/guides/agent-integration.md)
 
-## C# / .NET First · Self-Contained 跨平台
+## 原生 Rust Beta · Stable 默认 .NET
 
 | 表面 | 活动发布包 |
 | --- | --- |
 | 统一 Loom runtime | `Techne.Loom.Runtime.<rid>`（8 个受支持 RID；一个 `loom` apphost） |
 | 契约 SDK | `Techne.Loom.Abstractions`（无 RID） |
 
-活动发布闭包包含 8 个自包含 runtime package 和 1 个无 RID 的 Abstractions SDK。AO 与 SO 仍是独立实现模块，但不再是独立 runtime package 系列。Node.js（`src/nodejs`）和 Python（`src/python`）仍是预留源码目录，尚无可运行 runtime。
+stable release 默认使用 8 个自包含 .NET runtime package 和 1 个无 RID 的 Abstractions SDK。beta release 在对应精确版本与 RID 的 Rust package 已发布时优先使用 `Techne.Loom.Runtime.Rust.<rid>`；只有确认缺包时才回退到同版本 `Techne.Loom.Runtime.<rid>`。AO 与 SO 仍是同一 `loom` CLI 下的独立实现模块。Node.js（`src/nodejs`）和 Python（`src/python`）仍是预留源码目录，尚无可运行 runtime。
 
-根据检测出的主机 RID 选择精确版本的 self-contained runtime package。运行解压后的 `loom` apphost 前，校验 package identity、版本、SHA-512、manifest、压缩包安全、apphost 和 guide 文件。同一个二进制通过 `loom agent` 和 `loom skill` 提供模块命令；独立提问只使用顶层 `loom ask`。详见[平台检测步骤](docs/zh-cn/reference/runtime/platform-detection.md)和[released 包索引](packages.released.zh-CN.md)。
+使用 checkout helper 解析精确 runtime，再校验 package identity、版本、RID、SHA-512、manifest、压缩包安全、apphost 和 guide 文件。C# workflow 或已有 session 始终使用其 .NET binding；不隐式切换 runtime。两个实现都通过 `loom agent` 和 `loom skill` 提供模块命令；独立提问只使用顶层 `loom ask`。详见[平台检测步骤](docs/zh-cn/reference/runtime/platform-detection.md)和[原生 Rust runtime Guide](docs/zh-cn/guides/rust-native-runtime-guide.md)。
 
 ## Runtime Package Family（运行时包族）
 
-统一 runtime 系列为每个受支持 RID 提供一个自包含 package，另有一个不绑定 RID、使用相同精确版本和渠道发布的 `Techne.Loom.Abstractions` 契约 SDK。Windows package 内含一个 `loom.exe` apphost；Unix-like package 内含一个 `loom` apphost，并带有版本匹配的英文 guide。
+stable .NET runtime 系列为每个受支持 RID 提供一个自包含 package，另有一个不绑定 RID、使用相同精确版本和渠道发布的 `Techne.Loom.Abstractions` 契约 SDK。beta Rust package 使用 `Techne.Loom.Runtime.Rust.<rid>`。每个 package 均内含一个 Windows `loom.exe` 或 Unix-like `loom` apphost，并带有版本匹配的英文 guide。
 
 | RID | Runtime package | Apphost 路径 |
 | --- | --- | --- |
@@ -499,7 +501,7 @@ Loom Agent Plan-Execution Orchestrator 的 beta 阅读入口：
 | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `tools/osx-x64/loom` |
 | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `tools/osx-arm64/loom` |
 
-完整发布闭包为 8 个 RID runtime package 加 1 个无 RID SDK，共 9 个包。stable GitHub fallback alias 使用 `nuget-stable-latest` release；beta 使用 `nuget-beta-latest`。NuGet.org V3 flat-container 和精确版本 GitHub asset 规则见 [packages.released.zh-CN.md](packages.released.zh-CN.md)。
+stable release 包含 8 个 .NET RID runtime package 和 1 个无 RID SDK，共 9 个包。beta Rust package 使用 `Techne.Loom.Runtime.Rust.<rid>`；若精确版本和 RID 的 Rust package 已发布则优先选它，只有确认 Rust package 缺失时才回退到同版本 .NET package。stable GitHub fallback alias 使用 `nuget-stable-latest` release；beta 使用 `nuget-beta-latest`。NuGet.org V3 flat-container 和精确版本 GitHub asset 规则见 [packages.released.zh-CN.md](packages.released.zh-CN.md)。
 
 GitHub 精确版本 package 与 checksum sidecar 地址（beta 使用 `nuget-beta-latest` release tag）：
 
@@ -514,7 +516,7 @@ https://api.nuget.org/v3-flatcontainer/<lowercased-package-id>/<normalized-exact
 
 ## 直接运行 Apphost
 
-根据检测出的 RID 使用精确版本的 `Techne.Loom.Runtime.<rid>` package。启动唯一 apphost 后，再选择模块命令：
+使用 helper 返回的精确 package apphost。beta `auto` 优先选择 Rust，stable `auto` 选择 .NET；C# workflow 和 recorded session 明确选择 .NET。启动 apphost 后，再选择模块命令：
 
 ```text
 Windows: .\loom.exe agent run --workflow-file <workflow-path>
@@ -527,7 +529,7 @@ Unix: ./loom ask start --contract-file <contract-path>
 Unix: ./loom --guide
 ```
 
-不再提供共享 .NET host 的 DLL 启动模式。精确 package 选择与完整性校验见 package index 和平台检测指南。
+不再提供共享 .NET host 的 DLL 启动模式。MCP 是可选入口；使用 `--mcp agent` 或 `--mcp skill` 可让 helper 输出对应配置 JSON。精确 package 选择与完整性校验见 package index 和平台检测指南。
 ## 接着读什么
 
 - [使用 Techne Loom Skills](docs/zh-cn/guides/skill-usage.md)

@@ -1,6 +1,6 @@
 # Techne Loom Rust-first Runtime & .NET Compatibility — 立项与交付计划
 
-> 状态：用户已授权在 `feature/rust-runtime` 按本计划实施、测试并提交 PR 到 `development`。不包含 PR 自动合并、正式发布、默认运行时切换或移除 Roslyn。当前 R02/R03 有局部证据，R04–R08 尚未完成。状态更新：2026-12-28。
+> 状态：用户已授权在 `feature/rust-runtime` 按本计划实施、测试并提交 PR 到 `development`。不包含 PR 自动合并、正式发布、全局或 stable 默认 runtime 切换、或移除 Roslyn。beta `auto` 的 Rust 优先、Rust 缺包时同版本 .NET fallback 策略已由当前产品要求明确；它不代表稳定版切换或跨 runtime 恢复已获批准。当前 R02/R03 有局部证据，R04–R08 尚未完成。状态更新：2026-12-28。
 > 基线：`origin/development` at `de44457b3218b4fbdb0442a978edd809d6536b74`（0.5.13-beta release-doc refresh）；隔离分支 `feature/rust-runtime`。长期定位：Rust-first、Lua-powered、.NET-compatible；现有 .NET 实现是迁移、兼容和一致性验证基线，不承诺永久维护两套完整执行核心。
 
 ## 0. 单任务入口
@@ -92,10 +92,10 @@ flowchart TD
   classDef shared fill:#e1f2e5,stroke:#35804b,color:#184928
 ```
 
-1. 以 C# runtime 及现有 Roslyn 行为形成可复现基线，不改变当前默认选择。
+1. 以 C# runtime 及现有 Roslyn 行为形成可复现基线；stable 默认仍为 .NET，beta `auto` 按已批准的 Rust-first package 选择策略运行。
 2. 先开发共享 Rust+Lua 引擎，在 .NET 端通过版本化 C ABI 接入原型；在成熟 .NET host 中证明真实 Lua workflow、Build/Edit/Verify、diagnostics、失败语义且 Roslyn regression 不受影响。共享引擎不包含 AO/SO 执行控制及持久化。
 3. Rust 通过 Rust API 静态集成同一引擎，补齐 runtime core、MCP、XO Ask 和两类技能，执行共同 conformance；不复制脚本引擎实现。锁定 `Lua` 精确 patch/source hash、构建 flags、host capability contract 与 ABI，不能仅锁 major/minor。
-4. 八平台通过完整发布门后，提报默认运行时切换为 Rust、.NET compatibility lifecycle 和 Roslyn 支持期限。Legacy .NET 独立 CLI、仅 .NET SDK/adapter 或共享 Rust Core 的 .NET facade 是未来可选生命周期路径；不预先执行删除、降级或停止安全更新，不允许破坏仍受支持 workflow。
+4. 八平台通过完整发布门后，再提报 stable 默认运行时切换、.NET compatibility lifecycle 和 Roslyn 支持期限。当前 beta package 选择策略不构成 stable 默认切换。Legacy .NET 独立 CLI、仅 .NET SDK/adapter 或共享 Rust Core 的 .NET facade 是未来可选生命周期路径；不预先执行删除、降级或停止安全更新，不允许破坏仍受支持 workflow。
 5. Rust-first 之后 feature 优先在共享 contract/测试和 Rust core 落实；仍受支持的 .NET 行为按兼容矩阵维护，不要求所有新增 Rust-only 实现细节复制到 .NET。对用户可观察功能的差异须明确列出、评审，且公告适用 runtime 与版本。
 
 ## 5. Feature parity 与 conformance
@@ -138,13 +138,13 @@ CI 为每个 feature 记录 implemented / verified / planned / blocked / approve
 | R04 | Rust runtime 核心 | shared models、AO/SO 独立执行、wait/resume、fan-out、持久化/恢复/审计通过 conformance | 未开始；按行为切片实现 |
 | R05 | 公共能力与技能适配 | 统一 CLI、MCP、XO Ask、API、fresh guide、代表 AO/SO 真实技能及显式 language/runtime binding 选择通过；旧 C# workflow 保持 .NET 恢复与执行 | 未开始；确定公共接口与锁策略 |
 | R06 | 八平台与发布候选 | 八种现有 RID 均构建、真实目标平台 smoke + 恢复测试、包校验/提取、CLI guide 和开源声明验证；产物机器架构/libc、包体及性能数据可核查；失败平台标 blocked 不冒充通过 | 未开始；按 §11 CI matrix 构建验证、NuGet packing 与发布候选 |
-| R07 | 同步与切换演练 | 在隔离环境核查 registry、CI、升级、回滚及支持矩阵，提交切换建议，不合并、不切换默认值 | 未开始；用 R06 候选演练，再交 R08 复核 |
+| R07 | 同步与切换演练 | 在隔离环境核查 registry、CI、升级、回滚及支持矩阵，提交 stable/global 默认切换建议；不合并、不切换 stable 默认值，beta Rust-first package 选择策略按当前产品要求执行 | 未开始；用 R06 候选演练，再交 R08 复核 |
 | R08 | 开源引用评估及发布落地文档 | 基于实际锁定依赖及发布产物更新评估、SBOM、第三方声明、双语集成/发布文档并验证示例；无未处理的合规或安全阻断项 | 未开始；定义交付文件与验收证据，R01 起持续维护 |
 
 ## 8. 已确认的方向及仍需实施审批的决策
 
 - 方向已确认：Rust-first、.NET 兼容、统一 Lua 动态执行、不开发其他独立 runtime、NuGet 为主及 GitHub fallback、八种 RID 正式覆盖、单仓库单品牌。具体 Lua/依赖 patch 与 ABI 由原型证据冻结，不因方向获批就宣称技术可行。
-- 用户已授权本分支按本计划更新仓库规则和双语文档：C# 继续作为 .NET 默认兼容路线；Lua 5.4 作为共享引擎目标，Rust-first，.NET 经版本化 C ABI 接入。未通过 R03 前不得宣称 Lua 可用。尚需单独决定的门限包括 preview 公开范围、首次 stable 差异、C# 迁移批次、技能默认 runtime 切换时点、.NET CLI/SDK 生命周期及 Rust Core ABI 是否扩展。不得删除 Roslyn 或 C# 支持。
+- 用户已授权本分支按本计划更新仓库规则和双语文档：既有 C# workflow 继续由 .NET 兼容路线执行；Rust beta 新建 SO template 使用 Lua 5.4；stable `auto` 默认 .NET，beta `auto` 优先 Rust。未通过相应 conformance 门前不得宣称完整 parity。尚需单独决定的门限包括 preview 公开范围、首次 stable 差异、C# 迁移批次、stable runtime 转换时点、.NET CLI/SDK 生命周期及 Rust Core ABI 是否扩展。不得删除 Roslyn 或 C# 支持。
 - 发布前核实包名所有权、通道/版号与锁方案；17 包为正式兼容过渡期的目标，不修改现有九包 closure，直到新的 release set 及验证通过并获准。
 
 ## 9. 开源引用评估与落地文档（必交付）
