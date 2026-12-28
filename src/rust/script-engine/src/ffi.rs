@@ -770,7 +770,7 @@ mod tests {
         let flag = std::sync::Arc::new(AtomicU8::new(0));
         let thread_flag = std::sync::Arc::clone(&flag);
         let cancel_thread = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            std::thread::sleep(std::time::Duration::from_micros(50));
             thread_flag.store(1, Ordering::Release);
         });
         let source = b"while true do end; return true";
@@ -799,7 +799,9 @@ mod tests {
         assert!(
             std::str::from_utf8(&error[..error_len])
                 .unwrap()
-                .contains("LOOM.LUA.RUNTIME.CANCELLED")
+                .contains("LOOM.LUA.RUNTIME.CANCELLED"),
+            "expected async cancellation, received: {}",
+            std::str::from_utf8(&error[..error_len]).unwrap()
         );
     }
 
