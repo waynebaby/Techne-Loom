@@ -7,7 +7,40 @@ public sealed class LuaWorkflowScriptHost
 {
     private const string CompilerIdentity = "Techne.Loom.SharedLuaScriptEngine/abi-v1";
 
-    public Task<WorkflowScriptExecution<string>> ExecuteBuilderAsync(
+    public async Task<WorkflowScriptExecution<WorkflowInstance>> ExecuteBuilderAsync(
+        string scriptFile,
+        ContextFieldCatalog catalog,
+        ExpressionRuntimeContext context,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteBuilderJsonAsync(scriptFile, catalog, context, cancellationToken).ConfigureAwait(false);
+        return ConvertResult(result, WorkflowJsonSerializer.Deserialize);
+    }
+
+    public async Task<WorkflowScriptExecution<WorkflowInstance>> ExecuteEditorAsync(
+        string scriptFile,
+        ContextFieldCatalog catalog,
+        ExpressionRuntimeContext context,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteEditorJsonAsync(scriptFile, catalog, context, cancellationToken).ConfigureAwait(false);
+        return ConvertResult(result, WorkflowJsonSerializer.Deserialize);
+    }
+
+    public async Task<WorkflowScriptExecution<WorkflowScriptVerificationResult>> ExecuteVerifierAsync(
+        string scriptFile,
+        ContextFieldCatalog catalog,
+        ExpressionRuntimeContext context,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteVerifierJsonAsync(scriptFile, catalog, context, cancellationToken).ConfigureAwait(false);
+        return ConvertResult(result, json => System.Text.Json.JsonSerializer.Deserialize<WorkflowScriptVerificationResult>(
+                json,
+                WorkflowJsonSerializer.CreateDefaultOptions(indented: false))
+            ?? throw new InvalidOperationException("Lua Verify returned a null result."));
+    }
+
+    public Task<WorkflowScriptExecution<string>> ExecuteBuilderJsonAsync(
         string scriptFile,
         ContextFieldCatalog catalog,
         ExpressionRuntimeContext context,
@@ -19,7 +52,7 @@ public sealed class LuaWorkflowScriptHost
             context,
             cancellationToken);
 
-    public Task<WorkflowScriptExecution<string>> ExecuteEditorAsync(
+    public Task<WorkflowScriptExecution<string>> ExecuteEditorJsonAsync(
         string scriptFile,
         ContextFieldCatalog catalog,
         ExpressionRuntimeContext context,
@@ -31,7 +64,7 @@ public sealed class LuaWorkflowScriptHost
             context,
             cancellationToken);
 
-    public Task<WorkflowScriptExecution<string>> ExecuteVerifierAsync(
+    public Task<WorkflowScriptExecution<string>> ExecuteVerifierJsonAsync(
         string scriptFile,
         ContextFieldCatalog catalog,
         ExpressionRuntimeContext context,
@@ -132,6 +165,43 @@ public sealed class LuaWorkflowScriptHost
             },
         ];
         return new WorkflowScriptExecution<string> { Feedback = feedback };
+    }
+
+    private static WorkflowScriptExecution<T> ConvertResult<T>(
+        WorkflowScriptExecution<string> source,
+        Func<string, T> convert)
+    {
+        if (!source.IsSuccess || source.Value is null)
+        {
+            return new WorkflowScriptExecution<T> { Feedback = source.Feedback };
+        }
+
+        try
+        {
+            return new WorkflowScriptExecution<T> { Value = convert(source.Value), Feedback = source.Feedback };
+        }
+        catch (Exception exception) when (exception is System.Text.Json.JsonException
+                                           or InvalidOperationException
+                                           or NotSupportedException)
+        {
+            return Failed<T>(
+                source.Feedback,
+                "LOOM.SCRIPT.CONTRACT.INVALID_RETURN",
+                "contract",
+                exception.Message,
+                "Return a JSON object that matches the requested workflow script result contract.");
+        }
+    }
+
+    private static WorkflowScriptExecution<T> Failed<T>(
+        WorkflowScriptExecutionFeedback feedback,
+        string code,
+        string category,
+        string message,
+        string suggestedFix)
+    {
+        Failed(feedback, code, category, message, suggestedFix);
+        return new WorkflowScriptExecution<T> { Feedback = feedback };
     }
 
     private static string CategoryFor(string code)

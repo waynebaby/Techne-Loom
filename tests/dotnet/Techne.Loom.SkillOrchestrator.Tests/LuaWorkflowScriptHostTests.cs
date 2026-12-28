@@ -12,9 +12,25 @@ public sealed class LuaWorkflowScriptHostTests
         const string source = """
             local function Build(input)
                 return loom.object({
+                    instanceId = 'workflow.lua',
                     runtimeBinding = input.runtimeBinding,
                     runtimeVersion = input.runtimeVersion,
-                    states = loom.array({})
+                    startNodeId = 'state.start',
+                    currentNodeId = 'state.start',
+                    status = 'readyToStart',
+                    nodes = loom.object({
+                        ['state.start'] = loom.object({
+                            ['$kind'] = 'state',
+                            id = 'state.start',
+                            name = 'Start',
+                            description = 'Lua builder test',
+                            workflowPhase = 'phase.01'
+                        })
+                    }),
+                    context = loom.object({}),
+                    history = loom.array({}),
+                    activeWaitGroups = loom.array({}),
+                    fanoutCancellationSignals = loom.array({})
                 })
             end
             """;
@@ -26,9 +42,10 @@ public sealed class LuaWorkflowScriptHostTests
 
             Assert.True(result.IsSuccess, result.Feedback.Error);
             Assert.Equal("Build", result.Feedback.EntryPoint);
-            Assert.Equal(
-                "{\"runtimeBinding\":\"rust-so\",\"runtimeVersion\":\"1.2.3\",\"states\":[]}",
-                result.Value);
+            Assert.Equal("workflow.lua", result.Value?.InstanceId);
+            Assert.Equal("rust-so", result.Value?.RuntimeBinding);
+            Assert.NotNull(result.Value);
+            Assert.Contains("state.start", result.Value!.Nodes.Keys);
         }
         finally
         {
@@ -63,10 +80,11 @@ public sealed class LuaWorkflowScriptHostTests
 
             Assert.True(edited.IsSuccess, edited.Feedback.Error);
             Assert.Equal("Edit", edited.Feedback.EntryPoint);
-            Assert.Equal("{\"runtimeBinding\":\"rust-so\"}", edited.Value);
+            Assert.Equal("rust-so", edited.Value?.RuntimeBinding);
             Assert.True(verified.IsSuccess, verified.Feedback.Error);
             Assert.Equal("Verify", verified.Feedback.EntryPoint);
-            Assert.Equal("{\"checks\":[\"score\"],\"passed\":true}", verified.Value);
+            Assert.True(verified.Value?.Passed);
+            Assert.Equal(["score"], verified.Value?.Checks);
         }
         finally
         {
