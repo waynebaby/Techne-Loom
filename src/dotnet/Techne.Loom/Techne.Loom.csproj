@@ -19,5 +19,8 @@
     <TechneLoomDirectDocsForBuild>true</TechneLoomDirectDocsForBuild>
     <TechneLoomDirectDocsForPackage>true</TechneLoomDirectDocsForPackage>
   </PropertyGroup>
+  <ItemGroup Condition="'$(LoomLuaEngine)' != ''">
+    <Content Include="$(LoomLuaEngine)" Link="%(Filename)%(Extension)" CopyToPublishDirectory="Always" ExcludeFromSingleFile="false" />
+  </ItemGroup>
   <Import Project="..\Techne.Loom.DirectDocs.targets" />
 </Project>

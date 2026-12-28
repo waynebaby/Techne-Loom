@@ -86,7 +86,7 @@ If an approved future release publishes Rust packages, rollback must use a previ
 
 ## Remaining release gaps
 
-- The current execution record demonstrates Linux x64 Rust/Lua and .NET C ABI work. A passing run of the full eight-RID candidate CI matrix must be recorded before claiming platform coverage.
+- At 3e94ddc9 all eight RIDs passed native Rust extraction, fan-out, MCP and two-version isolation exercises. Both versions used the same source. An upgrade and rollback using historical releases remains open.
 - The active `release-set.json`, acquisition/cache selectors, package indexes, skill locks, and publication workflows still define the nine-package .NET set.
 - D01–D03 shared vectors now run in the Rust integration test and .NET LuaInteropSmoke; broader workflow, CLI, MCP, Ask, recovery, and cross-runtime conformance remains open.
 - The current Rust CLI/workflow implementation is a prototype. The candidate smoke is not evidence of complete AO/SO or .NET workflow behavior parity.

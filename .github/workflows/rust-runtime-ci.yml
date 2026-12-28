@@ -7,6 +7,8 @@ on:
       - development
     paths:
       - 'src/rust/**'
+      - 'src/dotnet/Techne.Loom/Techne.Loom.csproj'
+      - 'src/dotnet/Techne.Loom.RuntimePackage.targets'
       - 'scripts/**'
       - 'release-set.json'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
@@ -34,6 +36,8 @@ on:
       - development
     paths:
       - 'src/rust/**'
+      - 'src/dotnet/Techne.Loom/Techne.Loom.csproj'
+      - 'src/dotnet/Techne.Loom.RuntimePackage.targets'
       - 'scripts/**'
       - 'release-set.json'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
@@ -73,36 +77,8 @@ jobs:
           version="$(python3 scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta --include-rust-candidate)"
           echo "package_version=$version" >> "$GITHUB_OUTPUT"
 
-  dotnet-candidates:
-    needs: version
-    runs-on: ubuntu-24.04
-    env:
-      VERSION: ${{ needs.version.outputs.package_version }}
-    strategy:
-      matrix:
-        rid: [linux-x64, linux-arm64, linux-musl-x64, linux-musl-arm64, win-x64, win-arm64, osx-arm64, osx-x64]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 9.0.x
-      - run: |
-          dotnet pack src/dotnet/Techne.Loom.Runtime/Techne.Loom.Runtime.csproj -c Release -o candidate -p:RuntimeIdentifier=${{ matrix.rid }} -p:Version=$VERSION -p:PackageVersion=$VERSION -p:InformationalVersion=$VERSION
-          if [[ '${{ matrix.rid }}' == linux-x64 ]]; then
-            dotnet pack src/dotnet/Techne.Loom.Abstractions/Techne.Loom.Abstractions.csproj -c Release -o candidate -p:Version=$VERSION -p:PackageVersion=$VERSION -p:InformationalVersion=$VERSION
-          fi
-          for package in candidate/*.nupkg; do
-            openssl dgst -sha512 -binary "$package" | base64 -w0 > "$package.sha512"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: candidate-dotnet-${{ matrix.rid }}
-          path: candidate/*.nupkg*
-          if-no-files-found: error
-          retention-days: 2
-
   closure:
-    needs: [version, dotnet-candidates, shared-lua-rid-build]
+    needs: [version, shared-lua-rid-build]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -175,6 +151,41 @@ jobs:
         run: |
           python scripts/RustCandidate.py pack ${{ matrix.rid }} "$LOOM_PACKAGE_VERSION" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }} candidate
           python -m zipfile -e candidate/*.nupkg extracted
+      - name: Build dynamically linked Lua library for Alpine
+        if: matrix.install_musl == true
+        working-directory: src/rust
+        env:
+          RUSTFLAGS: -C target-feature=-crt-static
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: cargo +1.90.0 build --lib --release --locked --target ${{ matrix.target }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Bundle the matching Lua engine in the .NET apphost and extract the NuGet package
+        shell: bash
+        env:
+          LoomLuaEngine: ${{ github.workspace }}/src/rust/target/${{ matrix.target }}/release/${{ runner.os == 'Windows' && 'techne_loom_script_engine.dll' || runner.os == 'macOS' && 'libtechne_loom_script_engine.dylib' || 'libtechne_loom_script_engine.so' }}
+        run: |
+          test -f "$LoomLuaEngine"
+          version="$LOOM_PACKAGE_VERSION"
+          dotnet pack src/dotnet/Techne.Loom.Runtime/Techne.Loom.Runtime.csproj -c Release -o candidate -p:RuntimeIdentifier=${{ matrix.rid }} -p:Version=$version -p:PackageVersion=$version -p:InformationalVersion=$version
+          if [[ '${{ matrix.rid }}' == linux-x64 ]]; then
+            dotnet pack src/dotnet/Techne.Loom.Abstractions/Techne.Loom.Abstractions.csproj -c Release -o candidate -p:Version=$version -p:PackageVersion=$version -p:InformationalVersion=$version
+          fi
+          python -m zipfile -e candidate/Techne.Loom.Runtime.${{ matrix.rid }}.*.nupkg dotnet-package
+          python - <<'PYTHON'
+          import base64, hashlib, pathlib
+          for package in pathlib.Path("candidate").glob("*.nupkg"):
+              digest = base64.b64encode(hashlib.sha512(package.read_bytes()).digest())
+              sidecar = package.with_suffix(".nupkg.sha512")
+              if sidecar.exists():
+                  assert sidecar.read_bytes().strip() == digest
+              else:
+                  sidecar.write_bytes(digest)
+          PYTHON
       - name: Build isolated rollback fixture from the same source
         working-directory: src/rust
         env:
@@ -192,6 +203,8 @@ jobs:
           app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           chmod +x "$app"
           "$app" --guide
+          chmod +x dotnet-package/tools/${{ matrix.rid }}/loom*
+          python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom*
           python tests/rust/runtime_smoke.py "$app"
           python tests/rust/fanout_smoke.py "$app"
           python tests/rust/mcp_smoke.py "$app"
@@ -200,7 +213,10 @@ jobs:
         if: matrix.install_musl == true
         run: |
           chmod +x extracted/tools/${{ matrix.rid }}/loom
+          chmod +x dotnet-package/tools/${{ matrix.rid }}/loom
           docker run --rm -v "$PWD:/work:ro" -w /work python:3.12-alpine sh -ec '
+            apk add --no-cache libstdc++ libgcc icu-libs libssl3
+            python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom
             extracted/tools/${{ matrix.rid }}/loom --guide
             python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/fanout_smoke.py extracted/tools/${{ matrix.rid }}/loom
@@ -208,7 +224,7 @@ jobs:
             python tests/rust/rollback_smoke.py extracted/tools/${{ matrix.rid }}/loom src/rust/target/${{ matrix.target }}/release/loom'
       - uses: actions/upload-artifact@v4
         with:
-          name: candidate-rust-${{ matrix.rid }}
+          name: candidate-pair-${{ matrix.rid }}
           path: candidate/*.nupkg*
           if-no-files-found: error
           retention-days: 2

@@ -73,6 +73,8 @@ class RustCandidateTests(unittest.TestCase):
                 package_id,
                 self.version,
                 {
+                    **{f"tools/{rid}/{name}": (MODULE.REPOSITORY_ROOT / "src/rust" / name).read_bytes()
+                       for name in ("THIRD-PARTY-NOTICES.md", "Cargo.lock")},
                     f"tools/{rid}/runtime.json": (b"\xef\xbb\xbf" if rid == "win-x64" else b"") + json.dumps(manifest).encode(),
                     f"tools/{rid}/{manifest['entrypoint']}": b"dotnet host",
                 },
@@ -127,6 +129,10 @@ class RustCandidateTests(unittest.TestCase):
         write_nupkg(extra, "Unrelated", "1.0.0", {})
         with self.assertRaisesRegex(ValueError, "closure mismatch"):
             MODULE.validate(self.version, self.output)
+
+    def test_dotnet_lua_package_must_include_dependency_notices(self) -> None:
+        with self.assertRaisesRegex(ValueError, "THIRD-PARTY-NOTICES"):
+            MODULE.validate_dotnet_runtime_metadata("Techne.Loom.Runtime.win-x64", self.version, {})
 
     def test_validate_rejects_bad_sha512_sidecar(self) -> None:
         self.add_rust_packages()

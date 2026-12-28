@@ -158,7 +158,7 @@ def fqn_filter(tests: list[str]) -> str:
     return "|".join(f"FullyQualifiedName~{test}" for test in tests)
 
 
-def trx_counts(path: Path) -> dict[str, int]:
+def trx_data(path: Path) -> tuple[dict[str, int], list[dict[str, str]]]:
     root = ET.parse(path).getroot()
     counters = next(
         (element for element in root.iter() if element.tag.rsplit("}", 1)[-1] == "Counters"),
@@ -167,7 +167,50 @@ def trx_counts(path: Path) -> dict[str, int]:
     if counters is None:
         raise ValueError(f"TRX has no Counters element: {path}")
     keys = ("total", "executed", "passed", "failed", "error", "timeout", "aborted", "notExecuted")
-    return {key: int(counters.attrib.get(key, "0")) for key in keys}
+    counts = {key: int(counters.attrib.get(key, "0")) for key in keys}
+    results = [
+        {
+            "test_name": element.attrib.get("testName", ""),
+            "outcome": element.attrib.get("outcome", ""),
+        }
+        for element in root.iter()
+        if element.tag.rsplit("}", 1)[-1] == "UnitTestResult"
+    ]
+    return counts, results
+
+
+def trx_counts(path: Path) -> dict[str, int]:
+    return trx_data(path)[0]
+
+
+def test_name_matches(pinned: str, actual: str) -> bool:
+    if "." not in pinned:
+        return f".{pinned}." in actual or actual.endswith(f".{pinned}")
+    marker = f".{pinned}"
+    position = actual.find(marker)
+    if position < 0:
+        return False
+    suffix = actual[position + len(marker):]
+    return not suffix or suffix.startswith("(") or suffix.startswith(" ")
+
+
+def verify_pinned_test_results(
+    pinned_tests: list[str], results: list[dict[str, str]],
+) -> list[dict[str, Any]]:
+    verified = []
+    for pinned in pinned_tests:
+        matches = [item for item in results if test_name_matches(pinned, item["test_name"])]
+        if not matches:
+            raise ValueError(f"pinned .NET test/class did not appear in TRX: {pinned}")
+        nonpassed = [
+            {"test_name": item["test_name"], "outcome": item["outcome"]}
+            for item in matches
+            if item["outcome"].casefold() != "passed"
+        ]
+        if nonpassed:
+            raise ValueError(f"pinned .NET test/class has non-passed TRX results: {pinned}: {nonpassed}")
+        verified.append({"pinned": pinned, "matched_count": len(matches), "passed_count": len(matches)})
+    return verified
 
 
 def run_command(command: list[str], workspace: Path, timeout: int | None) -> dict[str, Any]:
@@ -256,12 +299,14 @@ def run_dotnet_group(
         result["error"] = "dotnet test succeeded but expected TRX file is missing"
         return result
     try:
-        counts = trx_counts(trx_path)
+        counts, test_results = trx_data(trx_path)
+        pinned_results = verify_pinned_test_results(group["tests"], test_results)
     except (ET.ParseError, ValueError) as error:
         result["status"] = "failed"
         result["trx_error"] = str(error)
         return result
     result["trx"] = counts
+    result["pinned_test_results"] = pinned_results
     if counts["executed"] <= 0:
         result["status"] = "failed"
         result["error"] = "TRX reports zero executed tests for this pinned selection"

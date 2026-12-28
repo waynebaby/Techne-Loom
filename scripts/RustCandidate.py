@@ -327,6 +327,11 @@ def validate_rust_metadata(package_id: str, rid: str, version: str, files: dict[
 
 def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[str, bytes]) -> None:
     rid = package_id.removeprefix("Techne.Loom.Runtime.")
+    for name in ("THIRD-PARTY-NOTICES.md", "Cargo.lock"):
+        expected = (REPOSITORY_ROOT / "src/rust" / name).read_bytes()
+        supplied = files.get(f"tools/{rid}/{name}", b"")
+        if supplied.replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n"):
+            raise ValueError(f"{package_id} missing or inconsistent Lua dependency record {name}")
     manifest_path = f"tools/{rid}/runtime.json"
     if manifest_path not in files:
         raise ValueError(f"{package_id} is missing {manifest_path}")

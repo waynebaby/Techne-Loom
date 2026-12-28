@@ -86,7 +86,7 @@ CI 会运行精选的 .NET router、Lua host 和 builder route tests。Rust apph
 
 ## 尚缺的发布证据
 
-- 当前 execution 记录证明了 Linux x64 Rust/Lua 与 .NET C ABI 工作。要声明平台覆盖，必须记录完整八 RID 候选 CI matrix 的通过结果。
+- 在 3e94ddc9 上，八个 RID 均通过 Rust 解包、并发分支、MCP 和双版本隔离演练。两个版本来自同一份源码。正式发布仍需验证历史版本升级和回退。
 - 当前 `release-set.json`、acquisition/cache selectors、package indexes、skill locks 和发布 workflow 仍定义九个 .NET 包集合。
 - D01–D03 shared vectors 已由 Rust integration test 和 .NET LuaInteropSmoke 执行；更广泛的 workflow、CLI、MCP、Ask、恢复和跨 runtime conformance 仍未完成。
 - 当前 Rust CLI/workflow 实现仍是原型。候选 smoke 不证明 AO/SO 或 .NET workflow 行为已完整对齐。
