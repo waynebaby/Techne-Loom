@@ -511,6 +511,41 @@ mod tests {
     }
 
     #[test]
+    fn authoring_output_rejects_invalid_keys_and_non_finite_numbers() {
+        let catalog = ContextCatalog::new([]).unwrap();
+        let invalid_key = eval_json_with_context(
+            "return loom.object({[1]='not-an-object-key'})",
+            catalog.clone(),
+            "{}",
+            EvalLimits::default(),
+        )
+        .unwrap_err();
+        assert!(invalid_key.to_string().contains("OBJECT_KEY_INVALID"));
+
+        let non_finite = eval_json_with_context(
+            "return loom.object({value=0/0})",
+            catalog.clone(),
+            "{}",
+            EvalLimits::default(),
+        )
+        .unwrap_err();
+        assert!(non_finite.to_string().contains("NUMBER_INVALID"));
+
+        let helper_write = eval_json_with_context(
+            "loom.array=nil; return loom.object({})",
+            catalog,
+            "{}",
+            EvalLimits::default(),
+        )
+        .unwrap_err();
+        assert!(
+            helper_write
+                .to_string()
+                .contains("ENVIRONMENT.WRITE_REJECTED")
+        );
+    }
+
+    #[test]
     fn memory_budget_rejects_growth_and_state_is_discarded() {
         let limits = EvalLimits {
             memory_bytes: 128 * 1024,

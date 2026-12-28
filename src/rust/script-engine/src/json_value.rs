@@ -29,7 +29,20 @@ pub(crate) fn install_helpers(lua: &Lua, backing: &Table) -> mlua::Result<()> {
             Ok(table)
         })?,
     )?;
-    backing.set("loom", helpers)
+    let proxy = lua.create_table()?;
+    let metatable = lua.create_table()?;
+    metatable.set("__index", helpers)?;
+    metatable.set(
+        "__newindex",
+        lua.create_function(|_, (_table, _key, _value): (Table, Value, Value)| {
+            Err::<(), _>(mlua::Error::RuntimeError(
+                "LOOM.LUA.ENVIRONMENT.WRITE_REJECTED: Loom authoring helpers are read-only"
+                    .to_owned(),
+            ))
+        })?,
+    )?;
+    proxy.set_metatable(Some(metatable))?;
+    backing.set("loom", proxy)
 }
 
 fn mark_table(lua: &Lua, table: &Table, kind: &str) -> mlua::Result<()> {
