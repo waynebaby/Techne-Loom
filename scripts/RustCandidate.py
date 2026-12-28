@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""Build and validate isolated Rust NuGet candidate packages."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import re
+import sys
+import tomllib
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+from xml.etree import ElementTree
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+RIDS = (
+    "win-x64",
+    "win-arm64",
+    "linux-x64",
+    "linux-arm64",
+    "linux-musl-x64",
+    "linux-musl-arm64",
+    "osx-x64",
+    "osx-arm64",
+)
+ACTIVE_RUNTIME_IDS = tuple(f"Techne.Loom.Runtime.{rid}" for rid in RIDS)
+RUST_RUNTIME_IDS = tuple(f"Techne.Loom.Runtime.Rust.{rid}" for rid in RIDS)
+LIBRARY_ID = "Techne.Loom.Abstractions"
+VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+(?:-beta)?$")
+REQUIRED_RUST_FILES = (
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "Cargo.lock",
+    "sbom.spdx.json",
+    "runtime.json",
+    "docs/en/loom-guide.md",
+)
+
+
+def validate_version(version: str) -> str:
+    if not VERSION_PATTERN.fullmatch(version):
+        raise ValueError(f"Invalid candidate version: {version}")
+    return version
+
+
+def package_path(output_dir: Path, package_id: str, version: str) -> Path:
+    return output_dir / f"{package_id}.{version}.nupkg"
+
+
+def sidecar_path(package_file: Path) -> Path:
+    return package_file.with_name(package_file.name + ".sha512")
+
+
+def sha512_sidecar(data: bytes) -> str:
+    return base64.b64encode(hashlib.sha512(data).digest()).decode("ascii")
+
+
+def runtime_manifest(package_id: str, rid: str, version: str, entrypoint: str) -> dict[str, object]:
+    return {
+        "schema": "techne-loom-runtime-v1",
+        "product": "loom",
+        "package_id": package_id,
+        "version": version,
+        "rid": rid,
+        "entrypoint": entrypoint,
+        "docs_root": f"tools/{rid}/docs/en",
+        "guide_path": "loom-guide.md",
+        "implementation": "rust",
+        "workflow_contract_version": "candidate-v1",
+        "cli_contract_version": "candidate-v1",
+        "script_engine": {
+            "name": "lua",
+            "version": "5.4.9",
+            "abi_version": "1",
+            "builder_source_language": "lua",
+        },
+        "provenance": {
+            "kind": "local-candidate",
+            "cargo_lock": f"tools/{rid}/Cargo.lock",
+            "sbom": f"tools/{rid}/sbom.spdx.json",
+        },
+    }
+
+
+def nuspec(package_id: str, version: str, title: str) -> bytes:
+    root = ElementTree.Element("package")
+    metadata = ElementTree.SubElement(root, "metadata")
+    for name, value in (
+        ("id", package_id),
+        ("version", version),
+        ("authors", "Techne Loom"),
+        ("description", title),
+        ("requireLicenseAcceptance", "false"),
+        ("licenseUrl", "https://licenses.nuget.org/MIT"),
+    ):
+        ElementTree.SubElement(metadata, name).text = value
+    license_node = ElementTree.SubElement(metadata, "license", {"type": "file"})
+    license_node.text = "LICENSE"
+    return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def content_types(package_id: str) -> bytes:
+    root = ElementTree.Element("Types", {"xmlns": "http://schemas.openxmlformats.org/package/2006/content-types"})
+    for extension, content_type in (
+        ("rels", "application/vnd.openxmlformats-package.relationships+xml"),
+        ("psmdcp", "application/vnd.openxmlformats-package.core-properties+xml"),
+    ):
+        ElementTree.SubElement(root, "Default", {"Extension": extension, "ContentType": content_type})
+    ElementTree.SubElement(
+        root,
+        "Override",
+        {"PartName": f"/{package_id}.nuspec", "ContentType": "application/octet"},
+    )
+    return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def root_relationships(package_id: str) -> bytes:
+    root = ElementTree.Element("Relationships", {"xmlns": "http://schemas.openxmlformats.org/package/2006/relationships"})
+    ElementTree.SubElement(
+        root,
+        "Relationship",
+        {
+            "Id": "R1",
+            "Type": "http://schemas.microsoft.com/packaging/2010/07/manifest",
+            "Target": f"{package_id}.nuspec",
+        },
+    )
+    return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def build_sbom(package_id: str, version: str, rid: str, lock_data: bytes) -> bytes:
+    lock = tomllib.loads(lock_data.decode("utf-8"))
+    packages: list[dict[str, object]] = []
+    relationships: list[dict[str, str]] = []
+    for index, item in enumerate(lock.get("package", []), start=1):
+        name = item.get("name")
+        locked_version = item.get("version")
+        if not isinstance(name, str) or not isinstance(locked_version, str):
+            continue
+        package = {
+            "name": name,
+            "SPDXID": f"SPDXRef-Cargo-{index}",
+            "versionInfo": locked_version,
+            "downloadLocation": f"https://crates.io/crates/{name}/{locked_version}" if str(item.get("source", "")).startswith("registry+") else "NOASSERTION",
+            "filesAnalyzed": False,
+            "licenseConcluded": "NOASSERTION",
+            "licenseDeclared": "NOASSERTION",
+            "checksums": ([{"algorithm": "SHA256", "checksumValue": item["checksum"]}] if isinstance(item.get("checksum"), str) else []),
+            "externalRefs": [
+                {
+                    "referenceCategory": "PACKAGE-MANAGER",
+                    "referenceType": "purl",
+                    "referenceLocator": f"pkg:cargo/{name}@{locked_version}",
+                }
+            ],
+        }
+        packages.append(package)
+        relationships.append({"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": package["SPDXID"]})
+    root_id = "SPDXRef-Package"
+    packages.append(
+        {
+            "name": package_id,
+            "SPDXID": root_id,
+            "versionInfo": version,
+            "downloadLocation": "NOASSERTION",
+            "filesAnalyzed": False,
+            "licenseConcluded": "MIT",
+            "licenseDeclared": "MIT",
+            "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": f"pkg:nuget/{package_id}@{version}"}],
+        }
+    )
+    relationships.append({"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": root_id})
+    for item in lock.get("package", []):
+        if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("version"), str):
+            for dependency in item.get("dependencies", []):
+                dep_name = str(dependency).split(" ", 1)[0]
+                related = next((pkg["SPDXID"] for pkg in packages if pkg["name"] == dep_name), None)
+                source = next((pkg["SPDXID"] for pkg in packages if pkg["name"] == item["name"] and pkg["versionInfo"] == item["version"]), None)
+                if source and related:
+                    relationships.append({"spdxElementId": source, "relationshipType": "DEPENDS_ON", "relatedSpdxElement": related})
+    created = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    sbom = {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "SPDXID": "SPDXRef-DOCUMENT",
+        "name": f"{package_id}-{version}-{rid}",
+        "documentNamespace": f"https://techne-loom.invalid/spdx/{package_id}/{version}/{rid}/{hashlib.sha256(lock_data).hexdigest()}",
+        "creationInfo": {"creators": ["Tool: scripts/RustCandidate.py"], "created": created},
+        "packages": packages,
+        "relationships": relationships,
+    }
+    return (json.dumps(sbom, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
+    validate_version(version)
+    if rid not in RIDS:
+        raise ValueError(f"Unsupported RID: {rid}")
+    if not binary.is_file():
+        raise ValueError(f"Binary does not exist: {binary}")
+    guide_path = REPOSITORY_ROOT / "src/rust/loom-guide.md"
+    if not guide_path.is_file():
+        raise ValueError(f"Rust runtime guide does not exist: {guide_path}")
+    lock_path = REPOSITORY_ROOT / "src/rust/Cargo.lock"
+    notices_path = REPOSITORY_ROOT / "src/rust/THIRD-PARTY-NOTICES.md"
+    license_path = REPOSITORY_ROOT / "LICENSE"
+    for source in (lock_path, notices_path, license_path):
+        if not source.is_file():
+            raise ValueError(f"Required package input does not exist: {source}")
+
+    package_id = f"Techne.Loom.Runtime.Rust.{rid}"
+    entrypoint = "loom.exe" if rid.startswith("win-") else "loom"
+    lock_data = lock_path.read_bytes()
+    manifest = runtime_manifest(package_id, rid, version, entrypoint)
+    entries: dict[str, bytes] = {
+        f"tools/{rid}/{entrypoint}": binary.read_bytes(),
+        f"tools/{rid}/runtime.json": (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        f"tools/{rid}/docs/en/loom-guide.md": guide_path.read_bytes(),
+        f"tools/{rid}/LICENSE": license_path.read_bytes(),
+        f"tools/{rid}/THIRD-PARTY-NOTICES.md": notices_path.read_bytes(),
+        f"tools/{rid}/Cargo.lock": lock_data,
+        f"tools/{rid}/sbom.spdx.json": build_sbom(package_id, version, rid, lock_data),
+        "LICENSE": license_path.read_bytes(),
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    target = package_path(output_dir, package_id, version)
+    if target.exists():
+        raise FileExistsError(f"Refusing to overwrite candidate package: {target}")
+    with zipfile.ZipFile(target, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", content_types(package_id))
+        archive.writestr("_rels/.rels", root_relationships(package_id))
+        archive.writestr(f"{package_id}.nuspec", nuspec(package_id, version, f"Techne Loom Rust runtime for {rid}"))
+        for name, data in entries.items():
+            item = zipfile.ZipInfo(name)
+            item.compress_type = zipfile.ZIP_DEFLATED
+            if name == f"tools/{rid}/{entrypoint}":
+                item.external_attr = (0o100755 << 16)
+            archive.writestr(item, data)
+    sidecar_path(target).write_text(sha512_sidecar(target.read_bytes()), encoding="ascii")
+    return target
+
+
+def read_package_identity(path: Path) -> tuple[str, str, dict[str, bytes]]:
+    try:
+        with zipfile.ZipFile(path, "r") as archive:
+            names = archive.namelist()
+            nuspec_names = [name for name in names if name.lower().endswith(".nuspec")]
+            if len(nuspec_names) != 1:
+                raise ValueError(f"{path.name} must contain exactly one .nuspec")
+            root = ElementTree.fromstring(archive.read(nuspec_names[0]))
+            metadata = next((node for node in root.iter() if node.tag.split("}")[-1] == "metadata"), None)
+            if metadata is None:
+                raise ValueError(f"{path.name} has no nuspec metadata")
+            values = {node.tag.split("}")[-1]: (node.text or "").strip() for node in metadata}
+            files = {name: archive.read(name) for name in names if not name.endswith("/")}
+    except (OSError, zipfile.BadZipFile, ElementTree.ParseError) as error:
+        raise ValueError(f"Unable to read NuGet package {path}: {error}") from error
+    if "[Content_Types].xml" not in files or "_rels/.rels" not in files:
+        raise ValueError(f"{path.name} is missing NuGet OPC package parts")
+    if not values.get("id") or not values.get("version"):
+        raise ValueError(f"{path.name} is missing package id or version metadata")
+    try:
+        types_root = ElementTree.fromstring(files["[Content_Types].xml"])
+        relationships_root = ElementTree.fromstring(files["_rels/.rels"])
+    except ElementTree.ParseError as error:
+        raise ValueError(f"{path.name} has invalid NuGet OPC XML: {error}") from error
+    part_names = {node.attrib.get("PartName") for node in types_root if node.tag.split("}")[-1] == "Override"}
+    rels = [node for node in relationships_root if node.tag.split("}")[-1] == "Relationship"]
+    manifest_rels = [node for node in rels if node.attrib.get("Type") == "http://schemas.microsoft.com/packaging/2010/07/manifest"]
+    if f"/{nuspec_names[0]}" not in part_names or len(manifest_rels) != 1 or manifest_rels[0].attrib.get("Target", "").lstrip("/") != nuspec_names[0]:
+        raise ValueError(f"{path.name} has invalid NuGet OPC manifest metadata")
+    return values["id"], values["version"], files
+
+
+def validate_sidecar(path: Path) -> None:
+    sidecar = sidecar_path(path)
+    if not sidecar.is_file():
+        raise ValueError(f"Missing SHA512 sidecar: {sidecar.name}")
+    actual = sidecar.read_text(encoding="ascii").strip()
+    expected = sha512_sidecar(path.read_bytes())
+    if actual != expected:
+        raise ValueError(f"SHA512 sidecar mismatch: {sidecar.name}")
+
+
+def validate_rust_metadata(package_id: str, rid: str, version: str, files: dict[str, bytes]) -> None:
+    prefix = f"tools/{rid}/"
+    missing = [f"{prefix}{relative}" for relative in REQUIRED_RUST_FILES if f"{prefix}{relative}" not in files]
+    if missing:
+        raise ValueError(f"{package_id} is missing candidate metadata: {missing}")
+    entrypoint = "loom.exe" if rid.startswith("win-") else "loom"
+    if f"{prefix}{entrypoint}" not in files:
+        raise ValueError(f"{package_id} is missing {entrypoint}")
+    try:
+        manifest = json.loads(files[f"{prefix}runtime.json"].decode("utf-8-sig"))
+        sbom = json.loads(files[f"{prefix}sbom.spdx.json"])
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise ValueError(f"{package_id} contains invalid JSON metadata: {error}") from error
+    expected = runtime_manifest(package_id, rid, version, entrypoint)
+    for key in ("schema", "product", "package_id", "version", "rid", "entrypoint", "implementation", "workflow_contract_version", "cli_contract_version", "script_engine"):
+        if manifest.get(key) != expected[key]:
+            raise ValueError(f"{package_id} runtime.json has invalid {key}")
+    if manifest.get("guide_path") != "loom-guide.md" or manifest.get("docs_root") != prefix + "docs/en":
+        raise ValueError(f"{package_id} runtime.json has invalid guide/doc roots")
+    if sbom.get("spdxVersion") != "SPDX-2.3" or not sbom.get("packages"):
+        raise ValueError(f"{package_id} has invalid artifact SBOM metadata")
+    if not sbom.get("relationships") or not sbom.get("creationInfo", {}).get("created"):
+        raise ValueError(f"{package_id} has incomplete artifact SBOM metadata")
+    lock_hash = hashlib.sha256(files[f"{prefix}Cargo.lock"]).hexdigest()
+    if lock_hash not in sbom.get("documentNamespace", ""):
+        raise ValueError(f"{package_id} SBOM does not identify its packaged Cargo.lock")
+    nuspec_content = next((content for name, content in files.items() if name.lower().endswith(".nuspec")), b"")
+    try:
+        nuspec_root = ElementTree.fromstring(nuspec_content)
+    except ElementTree.ParseError as error:
+        raise ValueError(f"{package_id} has invalid nuspec XML: {error}") from error
+    dependencies = [node for node in nuspec_root.iter() if node.tag.split("}")[-1] == "dependencies"]
+    if any(list(node) for node in dependencies):
+        raise ValueError(f"{package_id} must not declare NuGet package dependencies")
+
+
+def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[str, bytes]) -> None:
+    rid = package_id.removeprefix("Techne.Loom.Runtime.")
+    manifest_path = f"tools/{rid}/runtime.json"
+    if manifest_path not in files:
+        raise ValueError(f"{package_id} is missing {manifest_path}")
+    try:
+        manifest = json.loads(files[manifest_path].decode("utf-8-sig"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise ValueError(f"{package_id} contains invalid runtime.json: {error}") from error
+    if (
+        manifest.get("schema") != "techne-loom-runtime-v1"
+        or manifest.get("product") != "loom"
+        or manifest.get("package_id", "").casefold() != package_id.casefold()
+        or manifest.get("version") != version
+        or manifest.get("rid") != rid
+    ):
+        raise ValueError(f"{package_id} runtime.json identity/version metadata does not match the package")
+
+
+def validate(version: str, output_dir: Path) -> list[Path]:
+    validate_version(version)
+    expected_ids = (*ACTIVE_RUNTIME_IDS, *RUST_RUNTIME_IDS, LIBRARY_ID)
+    expected_names = {package_path(output_dir, package_id, version).name.casefold() for package_id in expected_ids}
+    actual_names = {path.name.casefold() for path in output_dir.glob("*.nupkg")}
+    if actual_names != expected_names:
+        missing = sorted(expected_names - actual_names)
+        unexpected = sorted(actual_names - expected_names)
+        raise ValueError(f"Candidate NuGet closure mismatch; missing={missing}, unexpected={unexpected}")
+    resolved: list[Path] = []
+    seen: set[str] = set()
+    for expected_id in expected_ids:
+        path = package_path(output_dir, expected_id, version)
+        if not path.is_file():
+            raise ValueError(f"Missing candidate package: {path.name}")
+        actual_id, actual_version, files = read_package_identity(path)
+        if actual_id.casefold() != expected_id.casefold() or actual_version != version:
+            raise ValueError(f"Package identity/version mismatch in {path.name}: {actual_id} {actual_version}")
+        folded = actual_id.casefold()
+        if folded in seen:
+            raise ValueError(f"Duplicate package identity: {actual_id}")
+        seen.add(folded)
+        validate_sidecar(path)
+        if expected_id in RUST_RUNTIME_IDS:
+            rid = expected_id.removeprefix("Techne.Loom.Runtime.Rust.")
+            validate_rust_metadata(expected_id, rid, version, files)
+        elif expected_id in ACTIVE_RUNTIME_IDS:
+            validate_dotnet_runtime_metadata(expected_id, version, files)
+        elif not any(name.startswith("lib/net9.0/") for name in files):
+            raise ValueError(f"{LIBRARY_ID} is missing its net9.0 contract assembly")
+        resolved.append(path)
+    if len(resolved) != 17 or len(seen) != 17:
+        raise ValueError(f"Candidate closure must contain 17 unique packages, found {len(seen)}")
+    return resolved
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 6 and argv[1] == "pack":
+        target = pack(argv[2], argv[3], Path(argv[4]), Path(argv[5]))
+        print(target)
+        return 0
+    if len(argv) == 4 and argv[1] == "validate":
+        packages = validate(argv[2], Path(argv[3]))
+        print(f"Validated all 17 candidate NuGet packages at version {argv[2]}.")
+        for path in packages:
+            print(path.name)
+        return 0
+    raise SystemExit("Usage: RustCandidate.py pack RID VERSION BINARY OUTPUTDIR | validate VERSION OUTPUTDIR")
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv))
+    except (OSError, ValueError) as error:
+        raise SystemExit(str(error)) from error

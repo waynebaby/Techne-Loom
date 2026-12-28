@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+
+MODULE_PATH = Path(__file__).parents[1] / "RustCandidate.py"
+SPEC = importlib.util.spec_from_file_location("rust_candidate", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+sys.modules[SPEC.name] = MODULE
+SPEC.loader.exec_module(MODULE)
+
+
+def write_nupkg(path: Path, package_id: str, version: str, files: dict[str, bytes]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", MODULE.content_types(package_id))
+        archive.writestr("_rels/.rels", MODULE.root_relationships(package_id))
+        archive.writestr(f"{package_id}.nuspec", MODULE.nuspec(package_id, version, "test package"))
+        for name, data in files.items():
+            archive.writestr(name, data)
+    MODULE.sidecar_path(path).write_text(MODULE.sha512_sidecar(path.read_bytes()), encoding="ascii")
+
+
+class RustCandidateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.output = self.root / "packages"
+        self.version = "0.5.14-beta"
+        self.original_root = MODULE.REPOSITORY_ROOT
+        MODULE.REPOSITORY_ROOT = self.root
+        (self.root / "src/rust").mkdir(parents=True)
+        (self.root / "src/rust/loom-guide.md").write_text("# Rust Loom guide\n", encoding="utf-8")
+        (self.root / "src/rust/Cargo.lock").write_text(
+            'version = 4\n\n[[package]]\nname = "demo-dep"\nversion = "1.2.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "' + "a" * 64 + '"\n',
+            encoding="utf-8",
+        )
+        (self.root / "src/rust/THIRD-PARTY-NOTICES.md").write_text("Notices\n", encoding="utf-8")
+        (self.root / "LICENSE").write_text("MIT\n", encoding="utf-8")
+
+    def tearDown(self) -> None:
+        MODULE.REPOSITORY_ROOT = self.original_root
+        self.temp.cleanup()
+
+    def add_rust_packages(self) -> None:
+        binary = self.root / "loom"
+        binary.write_bytes(b"candidate apphost")
+        for rid in MODULE.RIDS:
+            MODULE.pack(rid, self.version, binary, self.output)
+
+    def add_dotnet_packages(self) -> None:
+        for package_id in MODULE.ACTIVE_RUNTIME_IDS:
+            rid = package_id.removeprefix("Techne.Loom.Runtime.")
+            manifest = {
+                "schema": "techne-loom-runtime-v1",
+                "product": "loom",
+                "package_id": package_id,
+                "version": self.version,
+                "rid": rid,
+                "entrypoint": "loom.exe" if rid.startswith("win-") else "loom",
+            }
+            write_nupkg(
+                MODULE.package_path(self.output, package_id, self.version),
+                package_id,
+                self.version,
+                {f"tools/{rid}/runtime.json": json.dumps(manifest).encode(), f"tools/{rid}/loom": b"dotnet host"},
+            )
+        write_nupkg(
+            MODULE.package_path(self.output, MODULE.LIBRARY_ID, self.version),
+            MODULE.LIBRARY_ID,
+            self.version,
+            {"lib/net9.0/Techne.Loom.Abstractions.dll": b"contract"},
+        )
+
+    def test_pack_creates_self_contained_candidate_files_and_sidecar(self) -> None:
+        binary = self.root / "loom"
+        binary.write_bytes(b"candidate apphost")
+        package = MODULE.pack("linux-x64", self.version, binary, self.output)
+
+        self.assertTrue(package.is_file())
+        MODULE.validate_sidecar(package)
+        _, version, files = MODULE.read_package_identity(package)
+        self.assertEqual(self.version, version)
+        self.assertIn("tools/linux-x64/docs/en/loom-guide.md", files)
+        self.assertIn("tools/linux-x64/LICENSE", files)
+        self.assertIn("tools/linux-x64/THIRD-PARTY-NOTICES.md", files)
+        self.assertIn("tools/linux-x64/Cargo.lock", files)
+        self.assertIn("tools/linux-x64/sbom.spdx.json", files)
+        manifest = json.loads(files["tools/linux-x64/runtime.json"])
+        self.assertEqual("rust", manifest["implementation"])
+        self.assertEqual(self.version, manifest["version"])
+        sbom = json.loads(files["tools/linux-x64/sbom.spdx.json"])
+        self.assertIn("demo-dep", {item["name"] for item in sbom["packages"]})
+        with zipfile.ZipFile(package) as archive:
+            executable = archive.getinfo("tools/linux-x64/loom")
+            self.assertEqual(0o100755, executable.external_attr >> 16)
+
+    def test_validate_accepts_seventeen_real_packages_and_metadata(self) -> None:
+        self.add_rust_packages()
+        self.add_dotnet_packages()
+        result = MODULE.validate(self.version, self.output)
+        self.assertEqual(17, len(result))
+
+    def test_validate_rejects_missing_package(self) -> None:
+        self.add_rust_packages()
+        self.add_dotnet_packages()
+        (MODULE.package_path(self.output, MODULE.LIBRARY_ID, self.version)).unlink()
+        with self.assertRaisesRegex(ValueError, "closure mismatch"):
+            MODULE.validate(self.version, self.output)
+
+    def test_validate_rejects_unexpected_extra_package(self) -> None:
+        self.add_rust_packages()
+        self.add_dotnet_packages()
+        extra = self.output / "Unrelated.1.0.0.nupkg"
+        write_nupkg(extra, "Unrelated", "1.0.0", {})
+        with self.assertRaisesRegex(ValueError, "closure mismatch"):
+            MODULE.validate(self.version, self.output)
+
+    def test_validate_rejects_bad_sha512_sidecar(self) -> None:
+        self.add_rust_packages()
+        self.add_dotnet_packages()
+        MODULE.sidecar_path(MODULE.package_path(self.output, MODULE.RUST_RUNTIME_IDS[0], self.version)).write_text("bad\n")
+        with self.assertRaisesRegex(ValueError, "SHA512 sidecar mismatch"):
+            MODULE.validate(self.version, self.output)
+
+    def test_validate_rejects_runtime_metadata_mismatch(self) -> None:
+        self.add_rust_packages()
+        self.add_dotnet_packages()
+        package = MODULE.package_path(self.output, MODULE.RUST_RUNTIME_IDS[0], self.version)
+        with zipfile.ZipFile(package, "r") as archive:
+            content = {name: archive.read(name) for name in archive.namelist()}
+        metadata_path = "tools/win-x64/runtime.json"
+        manifest = json.loads(content[metadata_path])
+        manifest["version"] = "0.0.0"
+        content[metadata_path] = json.dumps(manifest).encode()
+        with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name, data in content.items():
+                archive.writestr(name, data)
+        MODULE.sidecar_path(package).write_text(MODULE.sha512_sidecar(package.read_bytes()), encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "runtime.json has invalid version"):
+            MODULE.validate(self.version, self.output)
+
+    def test_pack_refuses_unknown_rid_version_and_overwrite(self) -> None:
+        binary = self.root / "loom"
+        binary.write_bytes(b"candidate")
+        with self.assertRaisesRegex(ValueError, "Unsupported RID"):
+            MODULE.pack("linux-x86", self.version, binary, self.output)
+        with self.assertRaisesRegex(ValueError, "Invalid candidate version"):
+            MODULE.pack("linux-x64", "latest", binary, self.output)
+        MODULE.pack("linux-x64", self.version, binary, self.output)
+        with self.assertRaises(FileExistsError):
+            MODULE.pack("linux-x64", self.version, binary, self.output)
+
+
+if __name__ == "__main__":
+    unittest.main()
