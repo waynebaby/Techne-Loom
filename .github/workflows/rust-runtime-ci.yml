@@ -15,6 +15,9 @@ on:
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
       - 'tests/rust/**'
+      - 'plans/rust-runtime/validate-rust-notices.py'
+      - 'src/rust/THIRD-PARTY-NOTICES.md'
+      - 'src/rust/Cargo.lock'
       - '.github/workflows/rust-runtime-ci.yml'
   pull_request:
     branches:
@@ -30,6 +33,9 @@ on:
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
       - 'tests/rust/**'
+      - 'plans/rust-runtime/validate-rust-notices.py'
+      - 'src/rust/THIRD-PARTY-NOTICES.md'
+      - 'src/rust/Cargo.lock'
       - '.github/workflows/rust-runtime-ci.yml'
 
 permissions:
@@ -51,6 +57,8 @@ jobs:
       - name: Run Rust Clippy
         working-directory: src/rust
         run: cargo +1.90.0 clippy --workspace --all-targets --locked -- -D warnings
+      - name: Check Rust third-party notices against Cargo.lock
+        run: python3 plans/rust-runtime/validate-rust-notices.py
       - name: Build shared Lua engine for .NET interop
         working-directory: src/rust
         run: cargo +1.90.0 build --release --workspace --locked
