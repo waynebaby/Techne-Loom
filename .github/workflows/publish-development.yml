@@ -382,7 +382,15 @@ jobs:
       - name: Build
         run: dotnet build Techne.Loom.sln -c Release --no-restore /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION
 
+      - name: Build the shared Lua engine for the full .NET test suite
+        working-directory: src/rust
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          cargo +1.90.0 build --release --locked --lib
+          test -s target/release/libtechne_loom_script_engine.so
       - name: Test
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: dotnet test Techne.Loom.sln -c Release --no-build --nologo
 
       - name: Download validated 17-package runtime candidate
