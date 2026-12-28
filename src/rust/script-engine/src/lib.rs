@@ -147,13 +147,17 @@ fn eval_bool_inner(
     let lua = new_state()?;
     lua.set_memory_limit(limits.memory_bytes)
         .map_err(|error| ScriptError::ResourceLimit(error.to_string()))?;
-    if let Some((catalog, data)) = context {
+    let environment = if let Some((catalog, data)) = context {
         catalog
             .validate_data(&data)
             .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
-        context::install_context(&lua, catalog, data)
-            .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
-    }
+        Some(
+            context::install_context(&lua, catalog, data)
+                .map_err(|error| ScriptError::Evaluation(error.to_string()))?,
+        )
+    } else {
+        None
+    };
     let instruction_count = Rc::new(Cell::new(0usize));
     let hook_instruction_count = Rc::clone(&instruction_count);
     let started = Instant::now();
@@ -173,24 +177,30 @@ fn eval_bool_inner(
         },
     )
     .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
-    let value = lua
-        .load(source)
-        .set_name("loom-expression")
+    let chunk = lua.load(source).set_name("loom-expression");
+    let chunk = if let Some(environment) = environment {
+        chunk.set_environment(environment)
+    } else {
+        chunk
+    };
+    let value = chunk
         .set_mode(ChunkMode::Text)
         .eval::<Value>()
-        .map_err(|error| {
-            let message = error.to_string();
-            if matches!(&error, mlua::Error::MemoryError(_))
-                || message.contains("configured Lua execution budget exceeded")
-            {
-                ScriptError::ResourceLimit(message)
-            } else {
-                ScriptError::Evaluation(message)
-            }
-        })?;
+        .map_err(classify_evaluation_error)?;
     match value {
         Value::Boolean(result) => Ok(result),
         _ => Err(ScriptError::NonBooleanResult),
+    }
+}
+
+fn classify_evaluation_error(error: mlua::Error) -> ScriptError {
+    let message = error.to_string();
+    if matches!(&error, mlua::Error::MemoryError(_))
+        || message.contains("configured Lua execution budget exceeded")
+    {
+        ScriptError::ResourceLimit(message)
+    } else {
+        ScriptError::Evaluation(message)
     }
 }
 
@@ -327,6 +337,21 @@ mod tests {
                 .contains("LOOM.LUA.RUNTIME.RESOURCE_LIMIT")
         );
         assert_eq!(eval_bool("return true"), Ok(true));
+    }
+
+    #[test]
+    fn context_enabled_evaluation_keeps_instruction_budget() {
+        let catalog = ContextCatalog::new([]).unwrap();
+        let result = eval_bool_with_context(
+            "while true do end; return true",
+            catalog,
+            "{}",
+            EvalLimits {
+                instruction_limit: 10_000,
+                ..EvalLimits::default()
+            },
+        );
+        assert!(matches!(result, Err(ScriptError::ResourceLimit(_))));
     }
 
     #[test]

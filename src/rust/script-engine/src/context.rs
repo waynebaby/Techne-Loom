@@ -1,4 +1,4 @@
-use mlua::{Lua, UserData, UserDataMethods, Value as LuaValue};
+use mlua::{Lua, Table, UserData, UserDataMethods, Value as LuaValue};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
@@ -381,9 +381,28 @@ fn json_to_lua(
     }
 }
 
-pub(crate) fn install_context(lua: &Lua, catalog: ContextCatalog, data: Value) -> mlua::Result<()> {
+pub(crate) fn install_context(
+    lua: &Lua,
+    catalog: ContextCatalog,
+    data: Value,
+) -> mlua::Result<Table> {
     let view = lua.create_userdata(ContextView { catalog, data })?;
-    lua.globals().set("ctx", view)
+    let backing = lua.create_table()?;
+    backing.set("ctx", view)?;
+    let environment = lua.create_table()?;
+    let metatable = lua.create_table()?;
+    metatable.set("__index", backing)?;
+    metatable.set(
+        "__newindex",
+        lua.create_function(|_, (_table, _key, _value): (Table, LuaValue, LuaValue)| {
+            Err::<(), _>(mlua::Error::RuntimeError(
+                "LOOM.LUA.ENVIRONMENT.WRITE_REJECTED: predicate environment is read-only"
+                    .to_owned(),
+            ))
+        })?,
+    )?;
+    environment.set_metatable(Some(metatable))?;
+    Ok(environment)
 }
 
 pub fn parse_context_json(json: &str) -> Result<Value, serde_json::Error> {
@@ -466,7 +485,7 @@ mod tests {
             },
         ])
         .unwrap();
-        install_context(
+        let environment = install_context(
             &lua,
             catalog,
             serde_json::json!({"caller": {"enabled": false, "optional": null}}),
@@ -474,6 +493,7 @@ mod tests {
         .unwrap();
         let result: bool = lua
             .load("return ctx:has('caller.enabled') and ctx:get('caller.enabled') == false and ctx:has('caller.optional') and ctx:get('caller.optional') == nil")
+            .set_environment(environment)
             .eval()
             .unwrap();
         assert!(result);
@@ -503,7 +523,7 @@ mod tests {
             },
         ])
         .unwrap();
-        install_context(
+        let environment = install_context(
             &lua,
             catalog,
             serde_json::json!({"payload": {"name": "original"}, "items": ["a", "b"]}),
@@ -511,6 +531,7 @@ mod tests {
         .unwrap();
         let result: bool = lua
             .load("local payload = ctx:get('payload'); payload.name = 'changed'; return ctx:get('payload').name == 'original' and ctx:get('items')[1] == 'a' and ctx:get('items')[2] == 'b'")
+            .set_environment(environment)
             .eval()
             .unwrap();
         assert!(result);
@@ -534,7 +555,7 @@ mod tests {
             },
         ])
         .unwrap();
-        install_context(
+        let environment = install_context(
             &lua,
             catalog,
             serde_json::json!({"payload": {"name": "visible", "private": "hidden"}}),
@@ -542,6 +563,7 @@ mod tests {
         .unwrap();
         let error = lua
             .load("return ctx:get('payload')")
+            .set_environment(environment)
             .eval::<LuaValue>()
             .unwrap_err()
             .to_string();
@@ -566,7 +588,7 @@ mod tests {
             },
         ])
         .unwrap();
-        install_context(
+        let environment = install_context(
             &lua,
             catalog,
             serde_json::json!({"large": 18446744073709551615u64, "decimal": 1.25}),
@@ -574,15 +596,38 @@ mod tests {
         .unwrap();
         let large = lua
             .load("return ctx:get('large')")
+            .set_environment(environment.clone())
             .eval::<LuaValue>()
             .unwrap_err()
             .to_string();
         let decimal = lua
             .load("return ctx:get('decimal')")
+            .set_environment(environment)
             .eval::<LuaValue>()
             .unwrap_err()
             .to_string();
         assert!(large.contains("INTEGER_OUT_OF_RANGE"));
         assert!(decimal.contains("DECIMAL_UNSUPPORTED"));
+    }
+
+    #[test]
+    fn context_environment_rejects_global_reassignment() {
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "ready".to_owned(),
+            kind: FieldKind::Boolean,
+            nullable: false,
+            item_kind: None,
+        }])
+        .unwrap();
+        let environment =
+            install_context(&lua, catalog, serde_json::json!({"ready": true})).unwrap();
+        let error = lua
+            .load("ctx = {}; return true")
+            .set_environment(environment)
+            .eval::<bool>()
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("LOOM.LUA.ENVIRONMENT.WRITE_REJECTED"));
     }
 }
