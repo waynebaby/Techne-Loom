@@ -90,6 +90,7 @@ jobs:
       - run: python3 plans/rust-runtime/test_run_matrix.py
       - run: python3 scripts/tests/ResolveSharedPackageVersion.test.py
       - run: python3 scripts/tests/ResolveLoomRuntime.test.py
+      - run: python3 scripts/tests/VerifyNuGetPackagePublication.test.py
       - run: python3 plans/rust-runtime/test_skill_consumers.py
       - id: resolve
         env:
