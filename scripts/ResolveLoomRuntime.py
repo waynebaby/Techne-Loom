@@ -142,6 +142,7 @@ def resolve(version, rid, cache, feed=None, offline=False, implementation="auto"
     if cache.is_symlink() or (os.name == "posix" and
                               (cache.stat().st_uid != os.getuid() or cache.stat().st_mode & 0o022)):
         raise ValueError("use a private current-user cache")
+    cache = cache.resolve()
     for runtime in order:
         identity = "Techne.Loom.Runtime." + ("Rust." if runtime == "rust" else "") + rid
         artifact = acquire(feed, cache / "packages", identity, version, offline)
