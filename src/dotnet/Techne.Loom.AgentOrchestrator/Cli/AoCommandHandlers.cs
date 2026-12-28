@@ -769,7 +769,7 @@ internal static class AoCommandHandlers
         CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile), ("--context-file", contextFile));
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         var context = await LoadContextAsync(contextFile).ConfigureAwait(false);
-        var result = await new WorkflowFileExecutionService().RunAsync(workflowFile, context, operationId: operationId).ConfigureAwait(false);
+        var result = await new WorkflowFileExecutionService { ExpectedRuntimeBinding = "dotnet-ao" }.RunAsync(workflowFile, context, operationId: operationId).ConfigureAwait(false);
         return await WriteWorkflowFilePayloadAsync(writer, result).ConfigureAwait(false);
     }
 
@@ -817,7 +817,7 @@ internal static class AoCommandHandlers
             ("--result-file", resultFile),
             ("--offline-submission-file", offlineSubmissionFile));
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
-        var service = new WorkflowFileExecutionService();
+        var service = new WorkflowFileExecutionService { ExpectedRuntimeBinding = "dotnet-ao" };
         WorkflowFileExecutionResult result;
         if (!string.IsNullOrWhiteSpace(askId))
         {

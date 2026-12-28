@@ -608,6 +608,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         var contextDelta = await LoadContextDeltaAsync(contextFile).ConfigureAwait(false);
         var instance = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile).ConfigureAwait(false));
+        WorkflowFileExecutionService.EnsureRuntimeOwner(instance, "dotnet-so");
         CanonicalWorkflowFileStore.EnsureSkillFileName(instance, workflowFile);
         AskScopedSubmissionWorkflow.ValidateBoundaryHints(instance);
         var contextFieldCatalog = (await WorkflowContextFieldCatalogLoader.ReadRequiredAsync(instance).ConfigureAwait(false)).Catalog;
@@ -942,6 +943,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         var instance = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile).ConfigureAwait(false));
+        WorkflowFileExecutionService.EnsureRuntimeOwner(instance, "dotnet-so");
         CanonicalWorkflowFileStore.EnsureSkillFileName(instance, workflowFile);
         AskScopedSubmissionWorkflow.ValidateBoundaryHints(instance);
         var contextFieldCatalog = (await WorkflowContextFieldCatalogLoader.ReadRequiredAsync(instance).ConfigureAwait(false)).Catalog;

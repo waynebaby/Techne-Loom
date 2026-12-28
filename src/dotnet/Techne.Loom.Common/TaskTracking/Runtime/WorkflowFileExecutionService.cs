@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
 using Techne.Loom.Abstractions.TaskTracking;
@@ -8,6 +9,21 @@ namespace Techne.Loom.Common.TaskTracking.Runtime;
 
 public sealed class WorkflowFileExecutionService
 {
+    internal string? ExpectedRuntimeBinding { get; init; }
+
+    // Older workflows can omit ownership. An explicit pin must be checked
+    // under the workflow lock, before consulting the ledger or consuming Ask.
+    internal static void EnsureRuntimeOwner(WorkflowInstance instance, string? binding)
+    {
+        var version = typeof(WorkflowFileExecutionService).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+', 2)[0];
+        if ((instance.RuntimeBinding is not null && binding is not null && instance.RuntimeBinding != binding)
+            || (instance.RuntimeVersion is not null && instance.RuntimeVersion != version))
+        {
+            throw new InvalidOperationException($"incompatible workflow runtime. Expected {binding} {version}.");
+        }
+    }
+
     private readonly WorkflowExecutionCore _core;
     private readonly Func<WorkflowInstance, IReadOnlySet<string>, CancellationToken, Task<IReadOnlyList<AskScopedWorkerEndpoint>>> _startAskWorkers;
 
@@ -38,6 +54,7 @@ public sealed class WorkflowFileExecutionService
         var normalizedPath = CanonicalWorkflowFileStore.NormalizePath(workflowFile);
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(normalizedPath, ct).ConfigureAwait(false);
         var instance = await CanonicalWorkflowFileStore.LoadAsync(normalizedPath, ct).ConfigureAwait(false);
+        EnsureRuntimeOwner(instance, ExpectedRuntimeBinding);
         var contextFieldCatalog = (await WorkflowContextFieldCatalogLoader.ReadRequiredAsync(instance, ct: ct).ConfigureAwait(false)).Catalog;
         ContextFieldRuntimeValidator.ValidateWorkflowDefinition(instance, contextFieldCatalog, normalizedPath);
         contextFieldCatalog.ValidateContextValues(instance.Context, normalizedPath);
@@ -207,6 +224,7 @@ public sealed class WorkflowFileExecutionService
         var normalizedPath = CanonicalWorkflowFileStore.NormalizePath(workflowFile);
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(normalizedPath, ct).ConfigureAwait(false);
         var instance = await CanonicalWorkflowFileStore.LoadAsync(normalizedPath, ct).ConfigureAwait(false);
+        EnsureRuntimeOwner(instance, ExpectedRuntimeBinding);
         ValidateUserInputContracts(instance);
         var contextFieldCatalog = (await WorkflowContextFieldCatalogLoader.ReadRequiredAsync(instance, ct: ct).ConfigureAwait(false)).Catalog;
         ContextFieldRuntimeValidator.ValidateWorkflowDefinition(instance, contextFieldCatalog, normalizedPath);
