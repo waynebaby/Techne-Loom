@@ -34,9 +34,18 @@ Read only the reference needed for the current stage:
 - [Mermaid artifact delivery](./reference/mermaid-artifact-delivery.md): verified four-artifact output handling and append-only per-execution progress logs.
 - Shared terminology authority: use the English workflow-terminology page supplied through the validated runtime `referencePackManifest` when available; Chinese mirrors are localization aids only. Do not locate documentation by traversing from an installed skill directory.
 
+## Beta Runtime Selection
+
+For an officially supported beta release, bind the exact version and host RID before choosing an implementation. For new CLI and local MCP operations, prefer the matching exact-version Rust package `Techne.Loom.Runtime.Rust.<rid>` when its publication is confirmed. If that exact Rust package is confirmed absent from the selected authoritative feed, use only the .NET package `Techne.Loom.Runtime.<rid>` at the same exact version. A timeout, blocked source, hash failure, invalid package, or ambiguous lookup is not proof of absence and must not trigger fallback. Never mix versions, float to `latest`, or replace a corrupt candidate with .NET.
+
+Preserve implementation identity for workflow sessions. C# workflow scripts, legacy .NET workflows, and any recorded session remain bound to the .NET apphost and exact version that created them; resume with that same validated implementation and version. New Rust-backed workflows use their Rust binding and likewise stay on that apphost/version. Keep CLI/MCP implementation selection separate from workflow session migration. MCP configuration must launch the exact selected apphost with the owning route (`agent mcp stdio` or `skill mcp stdio`), and MCP remains optional.
+
+
+For a new beta SO workflow, use the matching checked-in Lua template when the caller binds a supported beta Rust runtime. Copy it to an external workflow file, set `runtimeBinding` to `rust-so`, set `runtimeVersion` from the exact bound lock/version, and set `contractBinding.assetRootPath` to the absolute root that owns the bound contract file. Keep the checked-in template immutable. Use the existing C# JSON template only for the pinned .NET path, including legacy workflows and same-version .NET fallback. Resume every existing workflow with the same implementation and exact version recorded in that external copy. For Rust workflows, model tool, MCP, agent, and other externally produced results as explicit wait/resume boundaries; do not assume unsupported command kinds execute internally.The Rust Lua templates keep host operations at explicit wait/resume boundaries: `command.parameters.hostStepKind: "askUser"` requires a real external human response; memory, state update, artifact, tool, MCP, and similar host steps require host-provided results or a documented host path. Do not treat those labels as work the Rust CLI executes implicitly.
+
 ## Runtime Binding
 
-Published runtime execution uses one self-contained `Techne.Loom.Runtime.<rid>` package and the `loom` apphost for the detected host RID. The apphost exposes independent `agent` and `skill` module routes; no resolver executable, launch descriptor, or installed `dotnet` host is required.
+Published runtime execution uses one self-contained exact-version package chosen for the detected host RID: Rust first for supported beta CLI/MCP and new beta SO workflows, with same-version .NET fallback only after confirmed Rust-package absence. The apphost exposes independent `agent` and `skill` module routes; no resolver executable, launch descriptor, or installed `dotnet` host is required.
 
 MCP is optional and never blocks package startup, guide retrieval, or official CLI execution. Do not register or inspect MCP before the fresh guide step. A later workflow step may use MCP when available; its binding comes from the running self-contained apphost identity, not a descriptor file. An MCP application/tool failure after dispatch remains a failure and is not hidden by retrying through another transport.
 
@@ -67,7 +76,7 @@ Enter plan mode before editing deliverables of the skill being enhanced. Map its
    For synthetic scenarios, record dependency edges, state/artifact isolation, and resource limits before execution. Parallelize independent isolated scenarios within capacity, serialize dependent or unisolatable scenarios, and retain scenario-level synthetic input, expected outcome, pass condition, observed evidence, verdict, and synthetic designation as specified in the review contract.
    Only in an explicitly isolated connectivity test may clearly marked synthetic approval/review inputs be passed through a supported test path to exercise downstream routing. Isolation requires a dedicated test workflow copy, case/run state, session/store, and artifact root; no live business data, external side effects, or consequential actions; and synthetic labels on every input and result. This may satisfy only the enhancement submission's connectivity-test criterion; all other submission requirements still apply. It is not a genuine approval, review decision, authorization, human approval, or real business evidence, cannot satisfy an official/business approval gate, and must not be used to fabricate a workflow receipt.
 6. Run exact-runtime compile. Treat compile as structural evidence only.
-7. In exclusive Loom Skill Orchestrator governance, Loom Skill Orchestrator remains the official workflow authority. Ordinary workflow operations run through the exact locked unified `Techne.Loom.Runtime.<rid>` apphost using `loom.exe skill run`/`resume` on Windows or `loom skill run`/`resume` on Unix. Run the exact external workflow copy through that public chain and every required `resume` until final `Done`; never claim completion from compile, a blocked payload, local orchestration, or a different workflow copy.
+7. In exclusive Loom Skill Orchestrator governance, Loom Skill Orchestrator remains the official workflow authority. Ordinary workflow operations run through the exact locked apphost matching the external workflow binding: `rust-so` for new beta Lua copies, or `dotnet-so` for legacy/C# copies. Use `loom.exe skill run`/`resume` on Windows or `loom skill run`/`resume` on Unix. Run the exact external workflow copy through that public chain and every required `resume` until final `Done`; never claim completion from compile, a blocked payload, local orchestration, or a different workflow copy.
    - For workflows whose contract paths are rooted by caller-owned `target_skill_path`, set the CLI working directory to the exact skill being enhanced for `compile`, `run`, and `resume`. Use `.` only as a portable template bootstrap; pass the skill root as an absolute value in the run `--context-file` and keep that value in the same external workflow copy for later resumes.
 8. Verify target deliverable changes, event/audit records, output-family values, Mermaid/HTML paths, and the completion manifest.
 
@@ -89,7 +98,8 @@ After each post-execution progress report from `/loom-skill-enhancement` or a sk
 
 ## Stable Assets
 
-- `assets/so-workflow/loom-skill-enhancement--so-template.json`
+- `assets/so-workflow/loom-skill-enhancement--so-template.json` (pinned .NET C# template)
+- `assets/so-workflow/loom-skill-enhancement--so-template.lua.json` (new beta Rust Lua template; copy externally and bind `rust-so` plus the exact locked version before use)
 - `assets/so-workflow/so-package-lock.json`
 - `assets/so-workflow/node-to-file-map.md`
 - `assets/so-workflow/governance-notes.md`

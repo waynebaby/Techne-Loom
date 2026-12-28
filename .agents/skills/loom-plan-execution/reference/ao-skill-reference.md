@@ -92,7 +92,7 @@ Every strategy must produce a candidate path that can reach the terminal busines
 
 ## Self-Contained Runtime Contract
 
-There is one published package-channel runtime: the exact-version `Techne.Loom.Runtime.<rid>` package for the detected host. The host selects one supported RID from OS, architecture, and Linux libc. Do not probe for an installed .NET host, assemble a DLL/Roslyn bundle, or switch runtime modes.
+There is one exact package-channel apphost per operation. For supported beta CLI/MCP work, select `Techne.Loom.Runtime.Rust.<rid>` first and use the exact-version .NET package only after confirmed Rust-package absence; keep an existing workflow session pinned to its recorded implementation. The host selects one supported RID from OS, architecture, and Linux libc. Do not probe for an installed .NET host, assemble a DLL/Roslyn bundle, or switch runtime modes.
 
 An explicit `repo-src-debug` override is allowed only when the user is debugging this repository's current source. It is not the official package-channel execution path.
 
