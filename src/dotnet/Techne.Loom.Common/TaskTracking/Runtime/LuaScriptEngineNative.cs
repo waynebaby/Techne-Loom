@@ -9,6 +9,7 @@ public static class LuaScriptEngineNative
 {
     private const string LibraryName = "techne_loom_script_engine";
     private const int ErrorCapacity = 16 * 1024;
+    private const int JsonOutputCapacity = 1024 * 1024;
 
     public static bool Compile(string source)
     {
@@ -87,6 +88,51 @@ public static class LuaScriptEngineNative
         }
     }
 
+    /// <summary>Evaluates an authoring chunk and returns explicit Loom object/array/null values as JSON.</summary>
+    public static string EvaluateJson(
+        string source,
+        ContextFieldCatalog catalog,
+        ExpressionRuntimeContext context)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(context);
+        EnsureAbiVersion();
+
+        var sourceBytes = Encoding.UTF8.GetBytes(source);
+        var catalogJson = JsonSerializer.Serialize(catalog.Fields.Values.Select(static field => new
+        {
+            path = field.Path,
+            type = field.Type,
+            nullable = field.Nullable,
+            itemType = field.ItemType,
+            valueType = field.ValueType,
+        }));
+        var catalogBytes = Encoding.UTF8.GetBytes(catalogJson);
+        var contextBytes = Encoding.UTF8.GetBytes(context.SerializeForLua());
+        var output = new byte[JsonOutputCapacity];
+        var error = new byte[ErrorCapacity];
+        var status = NativeMethods.EvaluateContextJson(
+            sourceBytes,
+            (nuint)sourceBytes.Length,
+            catalogBytes,
+            (nuint)catalogBytes.Length,
+            contextBytes,
+            (nuint)contextBytes.Length,
+            output,
+            (nuint)output.Length,
+            out var outputLength,
+            error,
+            (nuint)error.Length,
+            out var errorLength);
+        EnsureStatus(status, error, errorLength);
+        if (outputLength > (nuint)output.Length)
+        {
+            throw new InvalidOperationException("LOOM.LUA.ABI.OUTPUT_LENGTH_INVALID: engine returned an invalid output length.");
+        }
+        return Encoding.UTF8.GetString(output, 0, (int)outputLength);
+    }
+
     private static void EnsureStatus(int status, byte[] errorBuffer, nuint errorLength)
     {
         if (status == 0)
@@ -140,6 +186,21 @@ public static class LuaScriptEngineNative
             nuint contextLength,
             nint cancelFlag,
             out byte result,
+            [Out] byte[] error,
+            nuint errorCapacity,
+            out nuint errorLength);
+
+        [DllImport(LibraryName, EntryPoint = "loom_lua_eval_context_json_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int EvaluateContextJson(
+            [In] byte[] source,
+            nuint sourceLength,
+            [In] byte[] catalog,
+            nuint catalogLength,
+            [In] byte[] context,
+            nuint contextLength,
+            [Out] byte[] output,
+            nuint outputCapacity,
+            out nuint outputLength,
             [Out] byte[] error,
             nuint errorCapacity,
             out nuint errorLength);

@@ -61,6 +61,15 @@ if (!passed || !rejected)
     throw new InvalidOperationException("Shared Lua engine returned an unexpected predicate result.");
 }
 
+var authoringJson = LuaScriptEngineNative.EvaluateJson(
+    "return loom.object({ready=ctx:get('ready'), items=loom.array({'a','b'}), optional=loom.null})",
+    catalog,
+    new ExpressionRuntimeContext(new Dictionary<string, object?> { ["ready"] = true }));
+if (!string.Equals(authoringJson, "{\"items\":[\"a\",\"b\"],\"optional\":null,\"ready\":true}", StringComparison.Ordinal))
+{
+    throw new InvalidOperationException($"Lua authoring JSON mismatch: {authoringJson}");
+}
+
 using var cancellation = new CancellationTokenSource();
 cancellation.Cancel();
 var cancellationObserved = false;

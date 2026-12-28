@@ -12,6 +12,7 @@ extern "C" {
 #define LOOM_LUA_STATUS_INVALID_ARGUMENT 1
 #define LOOM_LUA_STATUS_SCRIPT_ERROR 2
 #define LOOM_LUA_STATUS_PANIC 3
+#define LOOM_LUA_STATUS_OUTPUT_BUFFER_TOO_SMALL 4
 
 uint32_t loom_lua_abi_version(void);
 
@@ -40,6 +41,13 @@ int32_t loom_lua_eval_context_cancellable_v1(
     const uint8_t *cancel_flag,
     uint8_t *result, uint8_t *error, size_t error_capacity,
     size_t *error_len);
+
+int32_t loom_lua_eval_context_json_v1(
+    const uint8_t *source, size_t source_len,
+    const uint8_t *catalog_json, size_t catalog_len,
+    const uint8_t *context_json, size_t context_len,
+    uint8_t *output, size_t output_capacity, size_t *output_len,
+    uint8_t *error, size_t error_capacity, size_t *error_len);
 
 #ifdef __cplusplus
 }

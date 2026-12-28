@@ -1,6 +1,9 @@
 //! Versioned caller-buffer C ABI. No pointer returned by Rust crosses this ABI.
 
-use crate::{ContextCatalog, ScriptError, compile_source, eval_bool, eval_bool_with_context};
+use crate::{
+    ContextCatalog, ScriptError, compile_source, eval_bool, eval_bool_with_context,
+    eval_json_with_context,
+};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::slice;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -10,6 +13,7 @@ pub const STATUS_OK: i32 = 0;
 pub const STATUS_INVALID_ARGUMENT: i32 = 1;
 pub const STATUS_SCRIPT_ERROR: i32 = 2;
 pub const STATUS_PANIC: i32 = 3;
+pub const STATUS_OUTPUT_BUFFER_TOO_SMALL: i32 = 4;
 
 /// Initialize one caller-owned, byte-sized cancellation flag for cancellable ABI calls.
 #[unsafe(no_mangle)]
@@ -244,6 +248,82 @@ unsafe fn eval_context_v1_impl(call: EvalContextCall, cancel_flag_ptr: *const u8
                 Ok(())
             }
             Err(script_error) => {
+                unsafe { write_error(error, error_len_ptr, Some(script_error)) };
+                Err(STATUS_SCRIPT_ERROR)
+            }
+        }
+    }));
+    match result {
+        Ok(Ok(())) => STATUS_OK,
+        Ok(Err(status)) => status,
+        Err(_) => STATUS_PANIC,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_lua_eval_context_json_v1(
+    source_ptr: *const u8,
+    source_len: usize,
+    catalog_ptr: *const u8,
+    catalog_len: usize,
+    context_ptr: *const u8,
+    context_len: usize,
+    output_ptr: *mut u8,
+    output_capacity: usize,
+    output_len_ptr: *mut usize,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+) -> i32 {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let source = unsafe { input_slice(source_ptr, source_len)? };
+        let catalog_json = unsafe { input_slice(catalog_ptr, catalog_len)? };
+        let context_json = unsafe { input_slice(context_ptr, context_len)? };
+        if output_len_ptr.is_null() || error_len_ptr.is_null() {
+            return Err(STATUS_INVALID_ARGUMENT);
+        }
+        let output = unsafe { output_slice(output_ptr, output_capacity)? };
+        let error = unsafe { output_slice(error_ptr, error_capacity)? };
+        let evaluation = (|| {
+            if catalog_json.len() > 256 * 1024 {
+                return Err(ScriptError::ResourceLimit(
+                    "catalog input exceeds configured byte limit".to_owned(),
+                ));
+            }
+            let source = std::str::from_utf8(source).map_err(|_| ScriptError::InvalidUtf8)?;
+            let catalog_json =
+                std::str::from_utf8(catalog_json).map_err(|_| ScriptError::InvalidUtf8)?;
+            let catalog = ContextCatalog::from_json(catalog_json)
+                .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
+            let context_json =
+                std::str::from_utf8(context_json).map_err(|_| ScriptError::InvalidUtf8)?;
+            eval_json_with_context(source, catalog, context_json, crate::EvalLimits::default())
+        })();
+        match evaluation {
+            Ok(json) => {
+                let bytes = json.as_bytes();
+                unsafe { output_len_ptr.write(bytes.len()) };
+                if bytes.len() > output.len() {
+                    unsafe {
+                        write_error(
+                            error,
+                            error_len_ptr,
+                            Some(ScriptError::ResourceLimit(format!(
+                                "LOOM.LUA.ABI.OUTPUT_BUFFER_TOO_SMALL: need {} bytes, received {}",
+                                bytes.len(),
+                                output.len()
+                            ))),
+                        )
+                    };
+                    Err(STATUS_OUTPUT_BUFFER_TOO_SMALL)
+                } else {
+                    output[..bytes.len()].copy_from_slice(bytes);
+                    unsafe { write_error(error, error_len_ptr, None) };
+                    Ok(())
+                }
+            }
+            Err(script_error) => {
+                unsafe { output_len_ptr.write(0) };
                 unsafe { write_error(error, error_len_ptr, Some(script_error)) };
                 Err(STATUS_SCRIPT_ERROR)
             }
@@ -559,6 +639,72 @@ mod tests {
         assert_eq!(
             unsafe { &*pointer.cast::<AtomicU8>() }.load(Ordering::Acquire),
             1
+        );
+    }
+
+    #[test]
+    fn json_output_abi_returns_explicitly_typed_tables() {
+        let source = b"return loom.object({ready=ctx:get('ready'), values=loom.array({'a','b'}), none=loom.null})";
+        let catalog = br#"[{"path":"ready","kind":"boolean","nullable":false}]"#;
+        let context = br#"{"ready":false}"#;
+        let mut output = [0u8; 256];
+        let mut output_len = 0usize;
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_context_json_v1(
+                source.as_ptr(),
+                source.len(),
+                catalog.as_ptr(),
+                catalog.len(),
+                context.as_ptr(),
+                context.len(),
+                output.as_mut_ptr(),
+                output.len(),
+                &mut output_len,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_OK);
+        assert_eq!(
+            std::str::from_utf8(&output[..output_len]).unwrap(),
+            r#"{"none":null,"ready":false,"values":["a","b"]}"#
+        );
+        assert_eq!(error_len, 0);
+    }
+
+    #[test]
+    fn json_output_abi_reports_required_capacity_without_partial_json() {
+        let source = b"return loom.object({ready=true})";
+        let catalog = br#"[]"#;
+        let context = br#"{}"#;
+        let mut output_len = 0usize;
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_context_json_v1(
+                source.as_ptr(),
+                source.len(),
+                catalog.as_ptr(),
+                catalog.len(),
+                context.as_ptr(),
+                context.len(),
+                std::ptr::null_mut(),
+                0,
+                &mut output_len,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_OUTPUT_BUFFER_TOO_SMALL);
+        assert!(output_len > 0);
+        assert!(
+            std::str::from_utf8(&error[..error_len])
+                .unwrap()
+                .contains("OUTPUT_BUFFER_TOO_SMALL")
         );
     }
 }

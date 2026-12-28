@@ -385,10 +385,14 @@ pub(crate) fn install_context(
     lua: &Lua,
     catalog: ContextCatalog,
     data: Value,
+    authoring: bool,
 ) -> mlua::Result<Table> {
     let view = lua.create_userdata(ContextView { catalog, data })?;
     let backing = lua.create_table()?;
     backing.set("ctx", view)?;
+    if authoring {
+        crate::json_value::install_helpers(lua, &backing)?;
+    }
     let environment = lua.create_table()?;
     let metatable = lua.create_table()?;
     metatable.set("__index", backing)?;
@@ -489,6 +493,7 @@ mod tests {
             &lua,
             catalog,
             serde_json::json!({"caller": {"enabled": false, "optional": null}}),
+            false,
         )
         .unwrap();
         let result: bool = lua
@@ -527,6 +532,7 @@ mod tests {
             &lua,
             catalog,
             serde_json::json!({"payload": {"name": "original"}, "items": ["a", "b"]}),
+            false,
         )
         .unwrap();
         let result: bool = lua
@@ -559,6 +565,7 @@ mod tests {
             &lua,
             catalog,
             serde_json::json!({"payload": {"name": "visible", "private": "hidden"}}),
+            false,
         )
         .unwrap();
         let error = lua
@@ -592,6 +599,7 @@ mod tests {
             &lua,
             catalog,
             serde_json::json!({"large": 18446744073709551615u64, "decimal": 1.25}),
+            false,
         )
         .unwrap();
         let large = lua
@@ -621,7 +629,7 @@ mod tests {
         }])
         .unwrap();
         let environment =
-            install_context(&lua, catalog, serde_json::json!({"ready": true})).unwrap();
+            install_context(&lua, catalog, serde_json::json!({"ready": true}), false).unwrap();
         let error = lua
             .load("ctx = {}; return true")
             .set_environment(environment)

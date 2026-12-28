@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 mod context;
 mod ffi;
+mod json_value;
 pub use context::{ContextCatalog, ContextError, FieldKind, FieldSpec, parse_context_json};
 
 const HOOK_INTERVAL: u32 = 1_000;
@@ -118,7 +119,14 @@ pub fn eval_bool_with_context(
     }
     let context = parse_context_json(context_json)
         .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.CONTEXT.JSON: {error}")))?;
-    eval_bool_inner(source, limits, Some((catalog, context)), None)
+    eval_value_inner(
+        source,
+        limits,
+        Some((catalog, context)),
+        None,
+        false,
+        expect_boolean,
+    )
 }
 
 /// Evaluate a context-backed predicate and poll caller cancellation from the Lua instruction hook.
@@ -139,25 +147,64 @@ where
     }
     let context = parse_context_json(context_json)
         .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.CONTEXT.JSON: {error}")))?;
-    eval_bool_inner(
+    eval_value_inner(
         source,
         limits,
         Some((catalog, context)),
         Some(Box::new(is_cancelled)),
+        false,
+        expect_boolean,
     )
 }
 
 /// Evaluate a predicate with state-local memory, instruction and wall-clock limits.
 pub fn eval_bool_with_limits(source: &str, limits: EvalLimits) -> Result<bool, ScriptError> {
-    eval_bool_inner(source, limits, None, None)
+    eval_value_inner(source, limits, None, None, false, expect_boolean)
 }
 
-fn eval_bool_inner(
+fn expect_boolean(value: Value) -> Result<bool, ScriptError> {
+    match value {
+        Value::Boolean(result) => Ok(result),
+        _ => Err(ScriptError::NonBooleanResult),
+    }
+}
+
+/// Evaluate a builder/editor table with explicit object, array and null markers and canonical JSON output.
+pub fn eval_json_with_context(
+    source: &str,
+    catalog: ContextCatalog,
+    context_json: &str,
+    limits: EvalLimits,
+) -> Result<String, ScriptError> {
+    if context_json.len() > limits.context_bytes_limit {
+        return Err(ScriptError::ResourceLimit(
+            "context input exceeds configured byte limit".to_owned(),
+        ));
+    }
+    let context = parse_context_json(context_json)
+        .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.CONTEXT.JSON: {error}")))?;
+    eval_value_inner(
+        source,
+        limits,
+        Some((catalog, context)),
+        None,
+        true,
+        |value| {
+            let json = json_value::to_json(value).map_err(ScriptError::Evaluation)?;
+            serde_json::to_string(&json)
+                .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.OUTPUT.JSON: {error}")))
+        },
+    )
+}
+
+fn eval_value_inner<T>(
     source: &str,
     limits: EvalLimits,
     context: Option<(ContextCatalog, serde_json::Value)>,
     cancellation: Option<Box<dyn Fn() -> bool>>,
-) -> Result<bool, ScriptError> {
+    authoring: bool,
+    convert: impl FnOnce(Value) -> Result<T, ScriptError>,
+) -> Result<T, ScriptError> {
     if source.len() > limits.source_bytes_limit {
         return Err(ScriptError::ResourceLimit(
             "source input exceeds configured byte limit".to_owned(),
@@ -181,7 +228,7 @@ fn eval_bool_inner(
             .validate_data(&data)
             .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
         Some(
-            context::install_context(&lua, catalog, data)
+            context::install_context(&lua, catalog, data, authoring)
                 .map_err(|error| ScriptError::Evaluation(error.to_string()))?,
         )
     } else {
@@ -225,10 +272,7 @@ fn eval_bool_inner(
         .set_mode(ChunkMode::Text)
         .eval::<Value>()
         .map_err(classify_evaluation_error)?;
-    match value {
-        Value::Boolean(result) => Ok(result),
-        _ => Err(ScriptError::NonBooleanResult),
-    }
+    convert(value)
 }
 
 fn classify_evaluation_error(error: mlua::Error) -> ScriptError {
@@ -392,6 +436,49 @@ mod tests {
             },
         );
         assert!(matches!(result, Err(ScriptError::ResourceLimit(_))));
+    }
+
+    #[test]
+    fn authoring_tables_serialize_with_explicit_object_array_and_null_types() {
+        let catalog = ContextCatalog::new([]).unwrap();
+        let json = eval_json_with_context(
+            "return loom.object({active=false, none=loom.null, items=loom.array({'a','b'}), empty=loom.array({})})",
+            catalog,
+            "{}",
+            EvalLimits::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"active":false,"empty":[],"items":["a","b"],"none":null}"#
+        );
+    }
+
+    #[test]
+    fn authoring_output_rejects_unmarked_cycles_and_sparse_arrays() {
+        let catalog = ContextCatalog::new([]).unwrap();
+        let unmarked =
+            eval_json_with_context("return {}", catalog.clone(), "{}", EvalLimits::default())
+                .unwrap_err();
+        assert!(unmarked.to_string().contains("TABLE_KIND_REQUIRED"));
+
+        let cycle = eval_json_with_context(
+            "local value=loom.object({}); value.self=value; return value",
+            catalog.clone(),
+            "{}",
+            EvalLimits::default(),
+        )
+        .unwrap_err();
+        assert!(cycle.to_string().contains("OUTPUT.CYCLE"));
+
+        let sparse = eval_json_with_context(
+            "return loom.array({[1]='a',[3]='c'})",
+            catalog,
+            "{}",
+            EvalLimits::default(),
+        )
+        .unwrap_err();
+        assert!(sparse.to_string().contains("ARRAY_SPARSE"));
     }
 
     #[test]

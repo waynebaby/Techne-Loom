@@ -8,7 +8,7 @@ different value before invoking another entry point.
 ## Status and buffers
 
 Status values are `0` success, `1` invalid argument, `2` source/catalog/runtime
-error, and `3` caught Rust panic. Pointers must refer to readable or writable
+error, `3` caught Rust panic, and `4` output buffer too small. Pointers must refer to readable or writable
 memory for their supplied byte lengths. A null pointer is accepted only with a
 zero length, except `result` and `error_len`, which are required. The `error`
 buffer can be null only when its capacity is zero. `error_len` receives the
@@ -37,6 +37,13 @@ the call returns.
   evaluator plus the initialized cancellation flag. The Lua hook polls it
   every 1,000 instructions. A request returns the stable
   `LOOM.LUA.RUNTIME.CANCELLED` error through the ordinary caller buffer.
+- `loom_lua_eval_context_json_v1` evaluates an authoring chunk with the same
+  typed context and serializes the returned Lua value to canonical JSON. The
+  environment provides `loom.object(table)`, `loom.array(table)`, and
+  `loom.null`. Every returned table must carry an explicit object/array marker;
+  arrays must have contiguous one-based integer keys, object keys must be
+  strings, and cycles/unsupported values are rejected. On status `4`,
+  `output_len` reports the required capacity and no partial JSON is returned.
 
 The current ABI v1 API is a prototype. The shipped API must also map the full
 `detailedCompileFeedbackV1` diagnostics and approved script/resource context.
@@ -52,8 +59,8 @@ instruction and time budgets every 1,000 instructions, so this is a cooperative
 interpreter limit and not a real-time deadline. Process-level isolation has not
 been implemented.
 
-Rust `rlib` callers use the same predicate and context functions directly. The
-.NET adapter is connected to the explicit Lua expression route and passes a
-caller-owned cancellation flag through the C ABI. It is not yet connected to
-the workflow Build/Edit/Verify script host; Native AOT and all non-Linux targets
-are unverified.
+Rust `rlib` callers use the same predicate, context, and JSON-value functions
+directly. The .NET adapter is connected to the explicit Lua expression route,
+passes cancellation through the C ABI, and can request JSON output. The
+workflow Build/Edit/Verify host route is still unimplemented; Native AOT and all
+non-Linux targets are unverified.
