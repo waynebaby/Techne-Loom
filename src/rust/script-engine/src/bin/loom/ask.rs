@@ -761,6 +761,35 @@ fn start(args: &[String]) -> super::Result<Value> {
     )
 }
 
+// A long-lived worker must not keep the caller's capture pipes open after
+// the CLI exits. CreateProcess inherits additional inheritable handles even
+// when the worker has separate stdin, stdout and stderr handles.
+#[cfg(windows)]
+fn isolate_caller_pipes() -> io::Result<()> {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileType(file: RawHandle) -> u32;
+        fn SetHandleInformation(file: RawHandle, mask: u32, flags: u32) -> i32;
+    }
+    const FILE_TYPE_PIPE: u32 = 3;
+    const HANDLE_FLAG_INHERIT: u32 = 1;
+    for handle in [
+        io::stdin().as_raw_handle(),
+        io::stdout().as_raw_handle(),
+        io::stderr().as_raw_handle(),
+    ] {
+        // The standard streams own these handles. Only the inheritance bit
+        // changes. The active CLI and MCP session retain access to all three.
+        if unsafe { GetFileType(handle) } == FILE_TYPE_PIPE
+            && unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
 fn launch(mut contract: Value, owner: Value) -> super::Result<Value> {
     if serde_json::to_vec(&contract)?.len() > MAX_CONTRACT_BYTES as usize {
         return Err("ask contract too large".into());
@@ -781,6 +810,8 @@ fn launch(mut contract: Value, owner: Value) -> super::Result<Value> {
     let ask_dir = ask_directory(&root, &ask_id)?;
     apply_private_directory(&ask_dir)?;
     let executable = std::env::current_exe()?;
+    #[cfg(windows)]
+    isolate_caller_pipes()?;
     let mut child = Command::new(executable)
         .arg("--ask-user-worker")
         .stdin(Stdio::piped())
