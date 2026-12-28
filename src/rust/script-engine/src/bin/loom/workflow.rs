@@ -71,7 +71,13 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     }
     if !matches!(
         field(w, "status")?,
-        "readyToStart" | "drafting" | "running" | "waitingExternal" | "succeeded" | "failed"
+        "readyToStart"
+            | "drafting"
+            | "running"
+            | "waitingExternal"
+            | "succeeded"
+            | "failed"
+            | "blocked"
     ) || !w["context"].is_object()
     {
         return Err("invalid workflow status or context".into());
@@ -150,10 +156,11 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
             }
             "command" | "expr" => {
                 if n["$kind"] == "command"
-                    && !matches!(
-                        field(n, "stepKind")?,
-                        "waitResume" | "subagentCall" | "modelThink" | "mcpCall"
-                    )
+                    && (n["command"]["kind"] != "tool"
+                        || !matches!(
+                            field(n, "stepKind")?,
+                            "waitResume" | "subagentCall" | "modelThink" | "mcpCall"
+                        ))
                 {
                     return Err("unsupported command step".into());
                 }
@@ -328,6 +335,22 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
         {
             return Err("invalid wait entries".into());
         }
+        if let Some(r) = &result {
+            let tid = field(r, "transition_id")?;
+            let wait = field(r, "wait_id")?;
+            if list(w, "fanoutCancellationSignals")?
+                .iter()
+                .any(|e| e["transitionId"] == tid && e["waitId"] == wait)
+            {
+                return Ok(());
+            }
+            if !entries
+                .iter()
+                .any(|e| e["transitionId"] == tid && e["waitId"] == wait && e["completed"] == false)
+            {
+                return Err("unknown or stale wait_id".into());
+            }
+        }
         if let Some(duration) = timeout_ms(group)? {
             let started = pending["startedUnixMs"]
                 .as_u64()
@@ -385,7 +408,11 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
             }
         }
         let Some((g, ts)) = selected else {
-            return Err("blocked: no eligible transition".into());
+            w["status"] = json!("blocked");
+            return record(
+                w,
+                json!({"status":"blocked","reason":"no eligible transition","state":w["currentNodeId"]}),
+            );
         };
         let t = ts[0];
         if t["$kind"] == "expr" {

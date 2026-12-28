@@ -175,6 +175,16 @@ jobs:
         run: |
           python scripts/RustCandidate.py pack ${{ matrix.rid }} "$LOOM_PACKAGE_VERSION" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }} candidate
           python -m zipfile -e candidate/*.nupkg extracted
+      - name: Build isolated rollback fixture from the same source
+        working-directory: src/rust
+        env:
+          LOOM_PACKAGE_VERSION: '0.0.0-rollback'
+          CC_x86_64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CC_aarch64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+        run: cargo +1.90.0 build --release --workspace --locked --target ${{ matrix.target }}
+
       - name: Exercise installed apphost
         if: matrix.install_musl != true
         shell: bash
@@ -183,13 +193,19 @@ jobs:
           chmod +x "$app"
           "$app" --guide
           python tests/rust/runtime_smoke.py "$app"
+          python tests/rust/fanout_smoke.py "$app"
+          python tests/rust/mcp_smoke.py "$app"
+          python tests/rust/rollback_smoke.py "$app" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Exercise installed musl apphost on Alpine
         if: matrix.install_musl == true
         run: |
           chmod +x extracted/tools/${{ matrix.rid }}/loom
           docker run --rm -v "$PWD:/work:ro" -w /work python:3.12-alpine sh -ec '
             extracted/tools/${{ matrix.rid }}/loom --guide
-            python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom'
+            python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/fanout_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/mcp_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/rollback_smoke.py extracted/tools/${{ matrix.rid }}/loom src/rust/target/${{ matrix.target }}/release/loom'
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-rust-${{ matrix.rid }}
@@ -232,11 +248,22 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
+      - name: Collect paired workflow regression evidence
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: python3 plans/rust-runtime/run_matrix.py --workspace "$PWD" --apphost "$PWD/src/rust/target/release/loom" --artifacts "$PWD/artifacts/regression" --no-restore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-regression
+          path: artifacts/regression
+          retention-days: 7
       - name: Build unified apphost for conformance baselines
         run: dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
       - name: Recheck pinned unified CLI and MCP baselines
         run: |
           mkdir -p artifacts/r02-conformance
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X01/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
           python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
           python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
           python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom

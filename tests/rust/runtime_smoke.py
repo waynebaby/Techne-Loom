@@ -161,9 +161,9 @@ def main() -> int:
         # then exercises the wait/resume lifecycle on the same native Lua route.
         false_guard = build_workflow(apphost, "skill", root, version, "return false", "return true")
         run(apphost, "skill", "compile", "--workflow-file", str(false_guard))
-        run(apphost, "skill", "run", "--workflow-file", str(false_guard), expect_success=False)
-        if workflow_status(false_guard).get("status") != "readyToStart":
-            raise AssertionError("false guard unexpectedly advanced the workflow")
+        run(apphost, "skill", "run", "--workflow-file", str(false_guard))
+        if workflow_status(false_guard).get("status") != "blocked":
+            raise AssertionError("no eligible transition should block the workflow")
         run(apphost, "skill", "run", "--workflow-file", str(skill_workflow))
         blocked = workflow_status(skill_workflow)
         active_groups = blocked.get("activeWaitGroups") or blocked.get("active_wait_groups") or []

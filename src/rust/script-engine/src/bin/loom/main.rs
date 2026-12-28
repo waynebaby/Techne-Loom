@@ -3,6 +3,7 @@ use std::{env, fs, io::Write, path::Path, process::ExitCode};
 use techne_loom_script_engine::{
     ContextCatalog, EvalLimits, compile_source, eval_authoring_json, eval_bool_with_context,
 };
+mod mcp;
 mod workflow;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = match option_env!("LOOM_PACKAGE_VERSION") {
@@ -73,7 +74,11 @@ fn run(args: &[String]) -> Result<V> {
                     | "--reference-workflow-file"
                     | "--verification-output-file"
             ),
-            "resume" => matches!(key.as_str(), "--workflow-file" | "--result-file"),
+            "resume" => matches!(
+                key.as_str(),
+                "--workflow-file" | "--result-file" | "--operation-id"
+            ),
+            "run" => matches!(key.as_str(), "--workflow-file" | "--operation-id"),
             _ => key == "--workflow-file",
         };
         if !supported || options.insert(key.as_str(), value.as_str()).is_some() {
@@ -130,6 +135,18 @@ fn run(args: &[String]) -> Result<V> {
         };
         let w = execute(get("--script-file")?, call, params)?;
         workflow::validate(&w, binding)?;
+        if !matches!(field(&w, "status")?, "readyToStart" | "drafting")
+            || w["currentNodeId"] != w["startNodeId"]
+            || ["history", "activeWaitGroups", "fanoutCancellationSignals"]
+                .iter()
+                .any(|k| {
+                    w.get(k)
+                        .is_some_and(|v| v.as_array().is_none_or(|a| !a.is_empty()))
+                })
+            || w.get("operationLedger").is_some()
+        {
+            return Err("authoring cannot supply execution state".into());
+        }
         let output = get("--output-file")?;
         if options.contains_key("--verify-script")
             || options.contains_key("--reference-workflow-file")
@@ -186,6 +203,7 @@ fn run(args: &[String]) -> Result<V> {
         None => read(get("--workflow-file")?)?,
     };
     let catalog = workflow::validate(&w, binding)?;
+    let summary = |w: &V| json!({"status":w["status"],"currentNodeId":w["currentNodeId"],"activeWaitGroups":w["activeWaitGroups"],"workflow_file":path});
     match cmd.as_str() {
         "compile" | "status" => {}
         "run" | "resume" => {
@@ -194,9 +212,32 @@ fn run(args: &[String]) -> Result<V> {
             } else {
                 None
             };
+            let operation = options.get("--operation-id").copied();
+            let request = json!({"command":cmd,"result":result});
+            if let Some(id) = operation {
+                if id.trim().is_empty() || id.len() > 128 {
+                    return Err("invalid operation id".into());
+                }
+                if let Some(prior) = w["operationLedger"].get(id) {
+                    if prior["request"] != request {
+                        return Err("operation id used for different input".into());
+                    }
+                    return Ok(prior["response"].clone());
+                }
+            }
             let before = w.clone();
             workflow::advance(&mut w, catalog, result)?;
             if before != w {
+                if let Some(id) = operation {
+                    let entry = json!({"request":request,"response":summary(&w)});
+                    if w.get("operationLedger").is_none() {
+                        w["operationLedger"] = json!({})
+                    }
+                    w["operationLedger"]
+                        .as_object_mut()
+                        .ok_or("invalid operation ledger")?
+                        .insert(id.to_string(), entry);
+                }
                 workflow::validate(&w, binding)?;
                 #[cfg(not(windows))]
                 if read(get("--workflow-file")?)? != before {
@@ -207,12 +248,24 @@ fn run(args: &[String]) -> Result<V> {
         }
         _ => return Err("unsupported command".into()),
     }
-    Ok(
-        json!({"status":w["status"],"currentNodeId":w["currentNodeId"],"activeWaitGroups":w["activeWaitGroups"],"workflow_file":path}),
-    )
+    Ok(summary(&w))
 }
 fn main() -> ExitCode {
-    match run(&env::args().skip(1).collect::<Vec<_>>()) {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    if let [module, command, transport] = args.as_slice()
+        && matches!(module.as_str(), "agent" | "skill")
+        && command == "mcp"
+        && transport == "stdio"
+    {
+        return match mcp::serve(module) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::from(2)
+            }
+        };
+    }
+    match run(&args) {
         Ok(v) => {
             println!("{v}");
             ExitCode::SUCCESS
