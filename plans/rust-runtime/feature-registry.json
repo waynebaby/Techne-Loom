@@ -111,7 +111,10 @@
         "src/dotnet/Techne.Loom.AgentOrchestrator/Runtime/AoWorkflowStore.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/cli_smoke.py",
@@ -144,10 +147,15 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/cli_smoke.py",
+        "tests/rust/historical_smoke.py",
+        "tests/rust/rollback_smoke.py",
         "tests/rust/runtime_smoke.py"
       ],
       "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
@@ -176,7 +184,10 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/fanout_smoke.py"
       ],
@@ -206,7 +217,10 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/fanout_smoke.py"
       ],
@@ -236,7 +250,10 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/fanout_smoke.py"
       ],
@@ -266,7 +283,10 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/fanout_smoke.py"
       ],
@@ -296,7 +316,10 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/fanout_smoke.py"
       ],
@@ -326,7 +349,10 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/fanout_smoke.py"
       ],
@@ -356,9 +382,14 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowJsonSerializer.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/historical_smoke.py",
+        "tests/rust/rollback_smoke.py",
         "tests/rust/runtime_smoke.py"
       ],
       "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
@@ -385,9 +416,14 @@
         "src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowOperationLedger.cs"
       ],
       "native_evidence_paths": [
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
         "plans/rust-runtime/run_matrix.py",
+        "src/rust/script-engine/src/bin/loom/events.rs",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
+        "tests/rust/historical_smoke.py",
+        "tests/rust/rollback_smoke.py",
         "tests/rust/runtime_smoke.py"
       ],
       "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
@@ -420,12 +456,14 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/ask.rs",
+        "src/rust/script-engine/src/bin/loom/ask/attachments.rs",
         "src/rust/script-engine/src/bin/loom/main.rs",
-        "tests/rust/ask_smoke.py",
-        "tests/rust/cli_smoke.py",
-        "tests/rust/workflow_ask_smoke.py",
         "src/rust/script-engine/src/bin/loom/offline.rs",
-        "tests/rust/offline_smoke.py"
+        "tests/rust/ask_smoke.py",
+        "tests/rust/attachment_smoke.py",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/offline_smoke.py",
+        "tests/rust/workflow_ask_smoke.py"
       ],
       "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
@@ -463,6 +501,8 @@
         "plans/rust-runtime/cases/X05/case.json",
         "plans/rust-runtime/compare_mcp.py",
         "plans/rust-runtime/run_matrix.py",
+        "scripts/RustCandidate.py",
+        "scripts/tests/RustCandidate.test.py",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/mcp.rs",
         "tests/rust/mcp_smoke.py"
@@ -501,16 +541,20 @@
         "plans/rust-runtime/cases/X05/case.json",
         "plans/rust-runtime/compare_mcp.py",
         "plans/rust-runtime/run_matrix.py",
+        "scripts/RustCandidate.py",
+        "scripts/tests/RustCandidate.test.py",
         "src/rust/script-engine/src/bin/loom/ask.rs",
+        "src/rust/script-engine/src/bin/loom/ask/attachments.rs",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/mcp.rs",
+        "src/rust/script-engine/src/bin/loom/offline.rs",
         "src/rust/script-engine/src/bin/loom/progress.rs",
         "tests/rust/ask_smoke.py",
+        "tests/rust/attachment_smoke.py",
         "tests/rust/cli_smoke.py",
         "tests/rust/mcp_smoke.py",
-        "tests/rust/workflow_ask_smoke.py",
-        "src/rust/script-engine/src/bin/loom/offline.rs",
-        "tests/rust/offline_smoke.py"
+        "tests/rust/offline_smoke.py",
+        "tests/rust/workflow_ask_smoke.py"
       ],
       "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
@@ -622,12 +666,14 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/ask.rs",
+        "src/rust/script-engine/src/bin/loom/ask/attachments.rs",
         "src/rust/script-engine/src/bin/loom/main.rs",
-        "tests/rust/ask_smoke.py",
-        "tests/rust/cli_smoke.py",
-        "tests/rust/workflow_ask_smoke.py",
         "src/rust/script-engine/src/bin/loom/offline.rs",
-        "tests/rust/offline_smoke.py"
+        "tests/rust/ask_smoke.py",
+        "tests/rust/attachment_smoke.py",
+        "tests/rust/cli_smoke.py",
+        "tests/rust/offline_smoke.py",
+        "tests/rust/workflow_ask_smoke.py"
       ],
       "native_scope": "Partial native regression coverage only; no broader cross-runtime parity claim."
     },
@@ -657,16 +703,16 @@
         ".github/workflows/publish-development.yml"
       ],
       "native_evidence_paths": [
-        "scripts/RustCandidate.py",
-        "scripts/tests/RustCandidate.test.py",
         ".github/workflows/rust-runtime-ci.yml",
-        "scripts/InstallRuntimeCandidate.py",
-        "tests/rust/rollback_smoke.py",
         "plans/rust-runtime/compare_mcp.py",
         "plans/rust-runtime/run_matrix.py",
+        "scripts/InstallRuntimeCandidate.py",
+        "scripts/RustCandidate.py",
+        "scripts/tests/RustCandidate.test.py",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/mcp.rs",
-        "tests/rust/mcp_smoke.py"
+        "tests/rust/mcp_smoke.py",
+        "tests/rust/rollback_smoke.py"
       ],
       "native_scope": "Candidate builds and checks only, no broader cross-runtime parity claim or publication approval."
     },
@@ -694,13 +740,13 @@
         "release-set.json"
       ],
       "native_evidence_paths": [
-        "scripts/RustCandidate.py",
-        "scripts/tests/RustCandidate.test.py",
         ".github/workflows/rust-runtime-ci.yml",
-        "src/rust/THIRD-PARTY-NOTICES.md",
-        "plans/rust-runtime/validate-rust-notices.py",
         "plans/rust-runtime/compare_mcp.py",
         "plans/rust-runtime/run_matrix.py",
+        "plans/rust-runtime/validate-rust-notices.py",
+        "scripts/RustCandidate.py",
+        "scripts/tests/RustCandidate.test.py",
+        "src/rust/THIRD-PARTY-NOTICES.md",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/mcp.rs",
         "tests/rust/mcp_smoke.py"
@@ -808,7 +854,10 @@
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/runtime_smoke.py"
+        "tests/rust/runtime_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
         "The smoke does not exercise full plan synthesis or establish state-machine parity."
@@ -833,10 +882,13 @@
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
         "tests/rust/cli_smoke.py",
-        "tests/rust/runtime_smoke.py"
+        "tests/rust/runtime_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
-        "No exact state/history/audit output comparison between AO and SO or .NET is captured."
+        "The comparison uses workflow boundaries, not identical per-host internal history formats."
       ],
       "parity_claim": false
     },
@@ -855,10 +907,15 @@
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/runtime_smoke.py"
+        "tests/rust/runtime_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs",
+        "tests/rust/historical_smoke.py",
+        "tests/rust/rollback_smoke.py"
       ],
       "native_limitations": [
-        "Operation replay is exercised, but interruption recovery and durability parity are not proven."
+        "Simulated interruptions do not test power loss. There is no published Rust predecessor."
       ],
       "parity_claim": false
     },
@@ -876,7 +933,10 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/fanout_smoke.py"
+        "tests/rust/fanout_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
         "Sequential smoke cases do not establish scheduler parity or all runtime preflight invariants."
@@ -897,7 +957,10 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/fanout_smoke.py"
+        "tests/rust/fanout_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
         "Controlled result ordering does not prove concurrent cancellation timing parity."
@@ -918,7 +981,10 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/fanout_smoke.py"
+        "tests/rust/fanout_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
         "Controlled sequential results do not prove concurrent scheduling equivalence."
@@ -939,7 +1005,10 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/fanout_smoke.py"
+        "tests/rust/fanout_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
         "Only the listed false/error ordering is exercised; no complete branch permutation comparison is captured."
@@ -960,7 +1029,10 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/fanout_smoke.py"
+        "tests/rust/fanout_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
         "The no-pass plus exhausted-error variant and all timing permutations are not fully compared."
@@ -981,7 +1053,10 @@
       "native_evidence_paths": [
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/workflow.rs",
-        "tests/rust/fanout_smoke.py"
+        "tests/rust/fanout_smoke.py",
+        "plans/rust-runtime/compare_workflows.py",
+        "plans/rust-runtime/fixtures/workflow_context_contract.json",
+        "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
         "Timeout behavior is checked through controlled CLI ticks, not under concurrent timing stress."
@@ -1010,10 +1085,12 @@
         "tests/rust/cli_smoke.py",
         "tests/rust/workflow_ask_smoke.py",
         "src/rust/script-engine/src/bin/loom/offline.rs",
-        "tests/rust/offline_smoke.py"
+        "tests/rust/offline_smoke.py",
+        "tests/rust/attachment_smoke.py",
+        "src/rust/script-engine/src/bin/loom/ask/attachments.rs"
       ],
       "native_limitations": [
-        "The selected smokes do not cover attachment uploads or browser automation."
+        "Loopback HTTP is exercised directly. Browser interaction is not automated."
       ],
       "parity_claim": false
     },
@@ -1036,10 +1113,12 @@
         "plans/rust-runtime/run_matrix.py",
         "src/rust/script-engine/src/bin/loom/main.rs",
         "src/rust/script-engine/src/bin/loom/mcp.rs",
-        "tests/rust/mcp_smoke.py"
+        "tests/rust/mcp_smoke.py",
+        "scripts/RustCandidate.py",
+        "scripts/tests/RustCandidate.test.py"
       ],
       "native_limitations": [
-        "Package closure, release policy, third-party notices, and byte-for-byte protocol parity are not established."
+        "Selected MCP frames are compared structurally. Candidate closure does not authorize publication."
       ],
       "parity_claim": false
     },
@@ -1064,7 +1143,7 @@
         "tests/rust/cli_smoke.py"
       ],
       "native_limitations": [
-        "Only selected CLI surfaces are exercised; this is not unified CLI parity evidence."
+        "C# export and other .NET-specific commands are absent from native help."
       ],
       "parity_claim": false
     },

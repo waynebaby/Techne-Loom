@@ -19,13 +19,20 @@
       "plans/rust-runtime/run_matrix.py",
       "src/rust/script-engine/src/bin/loom/main.rs",
       "src/rust/script-engine/src/bin/loom/workflow.rs",
-      "tests/rust/runtime_smoke.py"
+      "tests/rust/runtime_smoke.py",
+      "plans/rust-runtime/compare_workflows.py",
+      "plans/rust-runtime/fixtures/workflow_context_contract.json",
+      "src/rust/script-engine/src/bin/loom/events.rs",
+      "tests/rust/historical_smoke.py",
+      "tests/rust/rollback_smoke.py"
     ],
     "coverage": [
-      "Native smoke covers operation-id replay, stale resume rejection, and case/run identity preservation across CLI processes."
+      "Native smoke covers operation-id replay, stale resume rejection, and case/run identity preservation across CLI processes.",
+      "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json.",
+      "Rust interrupted writes preserve the canonical generation and replay repairs missing projections. CI switches between a pinned Rust revision and the candidate and exercises historical .NET owner recovery on Linux x64."
     ],
     "limitations": [
-      "Operation replay is exercised, but interruption recovery and durability parity are not proven."
+      "Simulated interruptions do not test power loss. There is no published Rust predecessor."
     ],
     "parity_claim": false
   },

@@ -22,10 +22,11 @@
       "tests/rust/cli_smoke.py"
     ],
     "coverage": [
-      "Native CLI smoke covers unified help routing and progress append behavior."
+      "Native CLI smoke covers unified help routing and progress append behavior.",
+      "Shared module help commands, flags, error channel and exit status are checked against the pinned .NET help."
     ],
     "limitations": [
-      "Only selected CLI surfaces are exercised; this is not unified CLI parity evidence."
+      "C# export and other .NET-specific commands are absent from native help."
     ],
     "parity_claim": false
   },

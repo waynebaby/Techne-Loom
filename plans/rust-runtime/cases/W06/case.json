@@ -18,10 +18,14 @@
     "evidence_paths": [
       "plans/rust-runtime/run_matrix.py",
       "src/rust/script-engine/src/bin/loom/workflow.rs",
-      "tests/rust/fanout_smoke.py"
+      "tests/rust/fanout_smoke.py",
+      "plans/rust-runtime/compare_workflows.py",
+      "plans/rust-runtime/fixtures/workflow_context_contract.json",
+      "src/rust/script-engine/src/bin/loom/events.rs"
     ],
     "coverage": [
-      "Native smoke checks refreshed retry IDs, stale IDs, no-op ticks, timeout routing, and invalid execution_error envelopes."
+      "Native smoke checks refreshed retry IDs, stale IDs, no-op ticks, timeout routing, and invalid execution_error envelopes.",
+      "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json."
     ],
     "limitations": [
       "Timeout behavior is checked through controlled CLI ticks, not under concurrent timing stress."

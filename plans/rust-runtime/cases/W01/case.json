@@ -18,10 +18,14 @@
     "evidence_paths": [
       "plans/rust-runtime/run_matrix.py",
       "src/rust/script-engine/src/bin/loom/workflow.rs",
-      "tests/rust/fanout_smoke.py"
+      "tests/rust/fanout_smoke.py",
+      "plans/rust-runtime/compare_workflows.py",
+      "plans/rust-runtime/fixtures/workflow_context_contract.json",
+      "src/rust/script-engine/src/bin/loom/events.rs"
     ],
     "coverage": [
-      "Native smoke checks synchronous member, contractRefs, and overlapping-output rejection."
+      "Native smoke checks synchronous member, contractRefs, and overlapping-output rejection.",
+      "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json."
     ],
     "limitations": [
       "Sequential smoke cases do not establish scheduler parity or all runtime preflight invariants."

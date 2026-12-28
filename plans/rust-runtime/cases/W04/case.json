@@ -18,10 +18,14 @@
     "evidence_paths": [
       "plans/rust-runtime/run_matrix.py",
       "src/rust/script-engine/src/bin/loom/workflow.rs",
-      "tests/rust/fanout_smoke.py"
+      "tests/rust/fanout_smoke.py",
+      "plans/rust-runtime/compare_workflows.py",
+      "plans/rust-runtime/fixtures/workflow_context_contract.json",
+      "src/rust/script-engine/src/bin/loom/events.rs"
     ],
     "coverage": [
-      "Native smoke checks a false branch plus exhausted error routing for whenAllPass."
+      "Native smoke checks a false branch plus exhausted error routing for whenAllPass.",
+      "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json."
     ],
     "limitations": [
       "Only the listed false/error ordering is exercised; no complete branch permutation comparison is captured."

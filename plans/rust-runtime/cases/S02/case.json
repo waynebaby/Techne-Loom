@@ -22,13 +22,17 @@
       "src/rust/script-engine/src/bin/loom/main.rs",
       "src/rust/script-engine/src/bin/loom/workflow.rs",
       "tests/rust/cli_smoke.py",
-      "tests/rust/runtime_smoke.py"
+      "tests/rust/runtime_smoke.py",
+      "plans/rust-runtime/compare_workflows.py",
+      "plans/rust-runtime/fixtures/workflow_context_contract.json",
+      "src/rust/script-engine/src/bin/loom/events.rs"
     ],
     "coverage": [
-      "Native smoke covers AO decision handoff, SO progression to an external wait, and SO no-progress blocking."
+      "Native smoke covers AO decision handoff, SO progression to an external wait, and SO no-progress blocking.",
+      "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json."
     ],
     "limitations": [
-      "No exact state/history/audit output comparison between AO and SO or .NET is captured."
+      "The comparison uses workflow boundaries, not identical per-host internal history formats."
     ],
     "parity_claim": false
   },

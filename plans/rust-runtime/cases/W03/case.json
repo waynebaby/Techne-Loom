@@ -18,10 +18,14 @@
     "evidence_paths": [
       "plans/rust-runtime/run_matrix.py",
       "src/rust/script-engine/src/bin/loom/workflow.rs",
-      "tests/rust/fanout_smoke.py"
+      "tests/rust/fanout_smoke.py",
+      "plans/rust-runtime/compare_workflows.py",
+      "plans/rust-runtime/fixtures/workflow_context_contract.json",
+      "src/rust/script-engine/src/bin/loom/events.rs"
     ],
     "coverage": [
-      "Native smoke checks retry exhaustion followed by sibling success and all-failed no-pass routing."
+      "Native smoke checks retry exhaustion followed by sibling success and all-failed no-pass routing.",
+      "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json."
     ],
     "limitations": [
       "Controlled sequential results do not prove concurrent scheduling equivalence."

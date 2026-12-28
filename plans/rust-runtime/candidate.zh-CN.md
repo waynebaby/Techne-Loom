@@ -86,7 +86,17 @@ python3 scripts/InstallRuntimeCandidate.py "$FEED" "$CACHE" dotnet linux-x64 "$L
 
 仓库根目录的 `LICENSE` 是 MIT license，并随每个 Rust 候选包提供。每个 Rust package 还包含锁定的 `Cargo.lock`、`THIRD-PARTY-NOTICES.md`、收集的 `THIRD-PARTY-LICENSES.txt` 文本以及 RID 专属 SPDX 2.3 文件。.NET runtime pack 路径会加入相同的 Rust notice/license/lock 文件，并根据 self-contained bundle 和解析后的 .NET dependency graph 生成 managed SBOM。Abstractions SDK package 单独检查：项目没有 `PackageReference`，如果 nuspec 声明 dependency，候选 evidence 生成会 fail closed。notice validator 将 Rust notice inventory 与 lock 对照。
 
-Rust SPDX 文件使用 notice inventory 中锁定 crate 的 declared license expression，并包含 package checksum；第三方 `licenseConcluded` 仍为 `NOASSERTION`。managed SBOM 对没有 license conclusion 的 bundled .NET 组件也保留 `NOASSERTION`。`mlua-sys` manifest 声明 MIT，但缓存 source 没有 license text file，已作为 notice gap 记录。这些是候选证据，不代表已完成逐产物法律对账、漏洞审查、签名 provenance 或正式发布批准。参见[依赖评估](open-source-dependency-assessment.md)、[Rust notices](../../src/rust/THIRD-PARTY-NOTICES.md)和[收集的许可证文本](../../src/rust/THIRD-PARTY-LICENSES.txt)。
+Rust SPDX 文件使用 notice inventory 中锁定 crate 的 declared license expression，并包含 package checksum；第三方 `licenseConcluded` 仍为 `NOASSERTION`。managed SBOM 对没有 license conclusion 的 bundled .NET 组件也保留 `NOASSERTION`。`mlua-sys` 的 MIT 许可文本取自同一上游提交的 `mlua` 源码包，两个包的源码元数据均指向该提交。这些是候选证据，不代表已完成逐产物法律对账、漏洞审查、签名 provenance 或正式发布批准。参见[依赖评估](open-source-dependency-assessment.md)、[Rust notices](../../src/rust/THIRD-PARTY-NOTICES.md)和[收集的许可证文本](../../src/rust/THIRD-PARTY-LICENSES.txt)。
+
+## 复现跨宿主轨迹
+
+在仓库根目录执行以下命令。两个变量分别指向 .NET 和 Rust 可执行文件，输出目录应为空。
+
+```sh
+python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT"
+```
+
+两个宿主分别运行等价的 C# 和 Lua 条件，每次操作均启动新进程。脚本逐步核对状态、节点、上下文、分支等待标识、取消原因和转换结果，并根据各自的工作流核验 Rust 执行记录、SO 历史和审计快照、AO 事件。结果保存在 `comparison.json`。CI 要求 `runtime-regression/index.json` 覆盖全部 17 个登记案例。独立的 `package-evidence` 产物包含 17 份 SPDX 清单及对应包的摘要。
 
 ## 回退
 
@@ -98,7 +108,7 @@ workflow 的回退演练会 checkout Rust source commit `1517f1e26d3b898caea7d94
 
 - RID matrix 定义了 native package 解包、fan-out、MCP 和双 apphost 隔离 smoke。Linux x64 package 回退组合使用上文固定的先前 source commit 和合成版本 `0.0.0-beta`；两个 source 版本不同。没有测试已发布 Rust package 的升级或降级。
 - 当前 `release-set.json`、acquisition/cache selectors、package indexes、skill locks 和发布 workflow 仍定义九个 .NET 包集合。
-- D01–D03 vectors 有 Rust 和 .NET runner。Rust 侧会测试 workflow events 和 audit 输出，MCP 捕获的公共 surface 会进行比较；跨 runtime workflow history/event/audit 的精确等价、广泛 MCP 行为和完整 conformance matrix 仍未完成。Ask 和 file/audio attachment 有定向 Rust smoke，但不能证明与 .NET Ask 完全一致。
+- 案例覆盖选定的工作流路径和公共 CLI 参数。原始事件格式、并发调度、浏览器交互和 .NET 专用创作工具仍有各自的验证边界。
 - 当前 Rust CLI/workflow 实现仍是原型。候选 smoke 不证明 AO/SO 或 .NET workflow 行为已完整对齐。
 - 正式发布审批仍需可核实的目标平台运行证据、拟发布版本的精确 17 包闭包证据、已发布版本的升级/回退演练、package provenance，以及最终逐产物依赖、许可证、notice、SBOM 和安全对账。
 

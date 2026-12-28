@@ -86,7 +86,7 @@ python3 scripts/InstallRuntimeCandidate.py "$FEED" "$CACHE" dotnet linux-x64 "$L
 
 The repository root `LICENSE` is the MIT license and is included in each Rust candidate package. Each Rust package also includes the locked `Cargo.lock`, `THIRD-PARTY-NOTICES.md`, the collected `THIRD-PARTY-LICENSES.txt` texts, and a RID-specific SPDX 2.3 file. The .NET runtime pack path stages the same Rust notice/license/lock files and generates a managed SBOM from the self-contained bundle and resolved .NET dependency graph. The Abstractions SDK package is checked separately: its project has no `PackageReference`, and candidate evidence generation fails closed if its nuspec declares a dependency. The notice validator checks the Rust notice inventory against the lock.
 
-The Rust SPDX files use the pinned crates' declared license expressions from the notice inventory and include package checksums; third-party `licenseConcluded` remains `NOASSERTION`. The managed SBOM also retains `NOASSERTION` where bundled .NET components do not provide a license conclusion. `mlua-sys` declares MIT in its manifest but its cached source has no license text file, which is recorded as a remaining notice gap. These are candidate evidence, not completed per-artifact legal reconciliation, vulnerability review, signed provenance, or release approval. See [the dependency assessment](open-source-dependency-assessment.md), [the Rust notices](../../src/rust/THIRD-PARTY-NOTICES.md), and [the collected license texts](../../src/rust/THIRD-PARTY-LICENSES.txt).
+The Rust SPDX files use the pinned crates' declared license expressions from the notice inventory and include package checksums; third-party `licenseConcluded` remains `NOASSERTION`. The managed SBOM also retains `NOASSERTION` where bundled .NET components do not provide a license conclusion. The notice for `mlua-sys` uses the upstream MIT license from the matching `mlua` commit. Both source archives identify that revision. These are candidate evidence, not completed per-artifact legal reconciliation, vulnerability review, signed provenance, or release approval. See [the dependency assessment](open-source-dependency-assessment.md), [the Rust notices](../../src/rust/THIRD-PARTY-NOTICES.md), and [the collected license texts](../../src/rust/THIRD-PARTY-LICENSES.txt).
 
 ## Rollback
 
@@ -94,11 +94,21 @@ Current Rust candidates are isolated CI artifacts, not published packages and no
 
 The workflow's rollback rehearsal checks out Rust source commit `1517f1e26d3b898caea7d94f3a2c93b2dbfc70c6`, builds it separately, and packages that build at the synthetic version `0.0.0-beta`. On Linux x64 it checks exact package selection and switches between the prior and candidate apphosts; the native rollback smoke also receives both apphosts in the RID job. This is a pinned-source rollback rehearsal, not a rollback to a previously published Rust package or historical released version. The Linux x64 workflow also invokes `historical_smoke.py`, which obtains the exact SO runtime version from the repository skill lock, verifies its NuGet registration SHA-512, and tests workflow ownership/recovery across the candidate switch. A production package rollback remains unexercised.
 
+## Reproducing the paired traces
+
+Run the following from the repository root with absolute paths to two native apphosts and a fresh output directory.
+
+```sh
+python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT"
+```
+
+The runner uses .NET C# predicates and equivalent Rust Lua predicates. Each operation starts a new process. It compares status, node, context, stable wait identities by branch, cancellation reasons and transition outcomes. It checks the native execution journal, SO history and audit snapshots and AO event records against their canonical workflows. The common report is `comparison.json`. CI requires an index for all 17 registered cases in `runtime-regression/index.json`. The separate `package-evidence` artifact includes 17 SPDX documents and their package digests.
+
 ## Remaining release gaps
 
 - Native package extraction and the fan-out, MCP, and two-apphost isolation smokes are defined for the RID matrix. The Linux x64 package rollback pair uses the pinned prior source commit above with synthetic version `0.0.0-beta`; both source versions are distinct. No released Rust package upgrade/downgrade is tested.
 - The active `release-set.json`, acquisition/cache selectors, package indexes, skill locks, and publication workflows still define the nine-package .NET set.
-- D01–D03 vectors have Rust and .NET runners. Workflow events and audit output are exercised on the Rust side, and MCP's captured common surface is compared; exact cross-runtime workflow history/event/audit equivalence, broad MCP behavior, and the full conformance matrix remain open. Ask and file/audio attachment behavior have focused Rust smokes, but do not establish complete .NET Ask parity.
+- The cases cover selected workflow paths and shared CLI flags. They do not prove identical raw event formats, scheduler behavior under contention, full Ask browser behavior or support for .NET-only authoring tools.
 - The current Rust CLI/workflow implementation is a prototype. The candidate smoke is not evidence of complete AO/SO or .NET workflow behavior parity.
 - Release approval still requires verified target-host run evidence, exact 17-package closure evidence for the proposed release, a released-version upgrade/rollback exercise, package provenance, and final per-artifact dependency, license, notice, SBOM, and security reconciliation.
 

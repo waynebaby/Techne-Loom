@@ -23,13 +23,16 @@
       "plans/rust-runtime/run_matrix.py",
       "src/rust/script-engine/src/bin/loom/main.rs",
       "src/rust/script-engine/src/bin/loom/mcp.rs",
-      "tests/rust/mcp_smoke.py"
+      "tests/rust/mcp_smoke.py",
+      "scripts/RustCandidate.py",
+      "scripts/tests/RustCandidate.test.py"
     ],
     "coverage": [
-      "Native smoke covers MCP framing, argument/path validation, context_file, compile audit artifacts, and resume input guards."
+      "Native smoke covers MCP framing, argument/path validation, context_file, compile audit artifacts, and resume input guards.",
+      "Both hosts compare initialized and restarted sessions, unknown tools, invalid inline payloads and filesystem effects. The closure job checks all 17 package identities, versions, hashes and SPDX inventories."
     ],
     "limitations": [
-      "Package closure, release policy, third-party notices, and byte-for-byte protocol parity are not established."
+      "Selected MCP frames are compared structurally. Candidate closure does not authorize publication."
     ],
     "parity_claim": false
   },

@@ -19,10 +19,14 @@
       "plans/rust-runtime/run_matrix.py",
       "src/rust/script-engine/src/bin/loom/main.rs",
       "src/rust/script-engine/src/bin/loom/workflow.rs",
-      "tests/rust/runtime_smoke.py"
+      "tests/rust/runtime_smoke.py",
+      "plans/rust-runtime/compare_workflows.py",
+      "plans/rust-runtime/fixtures/workflow_context_contract.json",
+      "src/rust/script-engine/src/bin/loom/events.rs"
     ],
     "coverage": [
-      "Native script smoke covers firstPass fallback and a false selected pass result."
+      "Native script smoke covers firstPass fallback and a false selected pass result.",
+      "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json."
     ],
     "limitations": [
       "The smoke does not exercise full plan synthesis or establish state-machine parity."

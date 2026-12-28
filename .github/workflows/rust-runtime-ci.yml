@@ -367,13 +367,17 @@ jobs:
         run: dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
       - name: Recheck pinned unified CLI and MCP baselines
         run: |
-          mkdir -p artifacts/r02-conformance
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X01/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/r02-conformance --apphost artifacts/r02-apphost/Techne.Loom
+          mkdir -p artifacts/regression/baseline
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X01/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
+      - name: Compare workflow transitions, history outcomes, wait identities and audit projections
+        run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
       - name: Check common MCP contracts and record parameter differences
         run: python3 plans/rust-runtime/compare_mcp.py --dotnet artifacts/r02-apphost/Techne.Loom --rust src/rust/target/release/loom --report artifacts/regression/mcp.json
+      - name: Require reports for every registered conformance case
+        run: python3 plans/rust-runtime/check_evidence.py artifacts/regression
       - uses: actions/upload-artifact@v4
         if: always()
         with:

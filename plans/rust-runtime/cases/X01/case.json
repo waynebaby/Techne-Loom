@@ -19,14 +19,17 @@
       "tests/rust/cli_smoke.py",
       "tests/rust/workflow_ask_smoke.py",
       "src/rust/script-engine/src/bin/loom/offline.rs",
-      "tests/rust/offline_smoke.py"
+      "tests/rust/offline_smoke.py",
+      "tests/rust/attachment_smoke.py",
+      "src/rust/script-engine/src/bin/loom/ask/attachments.rs"
     ],
     "coverage": [
       "Native smokes cover CLI routing, standalone loopback Ask, and workflow-owned Ask receipt flows.",
-      "Offline submission checks include ownership, generation and answer validation."
+      "Offline submission checks include ownership, generation and answer validation.",
+      "Authenticated file/audio uploads, invalid media, online and offline attachment integrity and workflow owner recovery."
     ],
     "limitations": [
-      "The selected smokes do not cover attachment uploads or browser automation."
+      "Loopback HTTP is exercised directly. Browser interaction is not automated."
     ],
     "parity_claim": false
   },
