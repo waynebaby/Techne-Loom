@@ -56,6 +56,57 @@ permissions:
   contents: read
 
 jobs:
+  shared-lua-rid-build:
+    name: Shared Lua engine ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+          - rid: win-arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+          - rid: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - rid: linux-musl-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            install_musl: true
+          - rid: linux-musl-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            install_musl: true
+          - rid: osx-x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - rid: osx-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install musl compiler
+        if: matrix.install_musl == true
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - name: Install pinned Rust toolchain and target
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup target add --toolchain 1.90.0 ${{ matrix.target }}
+      - name: Build shared Lua engine for target RID
+        working-directory: src/rust
+        env:
+          CC_x86_64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CC_aarch64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+        run: cargo +1.90.0 build --release --workspace --locked --target ${{ matrix.target }}
+
   linux-x64-shared-lua:
     runs-on: ubuntu-24.04
     steps:
