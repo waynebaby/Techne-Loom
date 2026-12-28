@@ -44,7 +44,14 @@ pub fn resume(w: &Value, path: &Path, submission: &Value) -> Result<Value> {
         return Err("offline AskUser submission does not match the workflow-owned session".into());
     }
 
-    let normalized = super::ask::validate_answers(&contract, answers)?;
+    let normalized =
+        super::ask::validate_answers_with_attachments(&contract, answers, &state["attachments"])?;
+    for item in normalized
+        .iter()
+        .flat_map(|answer| answer["attachments"].as_array().into_iter().flatten())
+    {
+        super::ask::attachments::verify_file(&root, ask_id, item)?;
+    }
     let request_hash = super::ask::sha256(&serde_json::to_vec(&normalized)?);
     if state["submitted"] == true {
         let receipt = &state["receipt"];

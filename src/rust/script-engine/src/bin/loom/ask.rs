@@ -7,8 +7,10 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const MAX_CONTRACT_BYTES: u64 = 1024 * 1024;
-const MAX_HTTP_BODY_BYTES: usize = 1024 * 1024;
+const MAX_HTTP_BODY_BYTES: usize = 16 * 1024 * 1024;
 const ASK_LIFETIME_SECONDS: u64 = 24 * 60 * 60;
+
+pub(super) mod attachments;
 
 #[derive(Clone)]
 struct WorkerBootstrap {
@@ -235,9 +237,38 @@ fn verify_submitted_state(state: &Value) -> super::Result<()> {
             return Err("submitted ask has duplicate question answers".into());
         }
     }
-    let normalized = validate_answers(&state["contract"], &Value::Object(submitted))?;
+    if let Some(rows) = receipt["answers"].as_array() {
+        for row in rows {
+            if let Some(items) = row["attachments"].as_array() {
+                let ids: Vec<Value> = items
+                    .iter()
+                    .filter_map(|a| a["attachmentId"].as_str().map(|s| json!(s)))
+                    .collect();
+                if !ids.is_empty() {
+                    submitted
+                        .entry(row["questionId"].as_str().unwrap_or_default().to_owned())
+                        .or_insert_with(|| json!({}))
+                        .as_object_mut()
+                        .unwrap()
+                        .insert("attachmentIds".to_owned(), Value::Array(ids));
+                }
+            }
+        }
+    }
+    let normalized = validate_answers_with_attachments(
+        &state["contract"],
+        &Value::Object(submitted),
+        &state["attachments"],
+    )?;
     if normalized != *rows {
         return Err("submitted ask answer validation did not match the receipt".into());
+    }
+    let ask_id = state["askId"].as_str().ok_or("submitted ask id missing")?;
+    for row in rows {
+        for attachment in row["attachments"].as_array().into_iter().flatten() {
+            attachments::verify_file(&store_root(), ask_id, attachment)
+                .map_err(|e| format!("submitted attachment integrity check failed: {e}"))?;
+        }
     }
     let request_hash = sha256(&serde_json::to_vec(&receipt["answers"])?);
     if receipt["requestHash"].as_str() != Some(request_hash.as_str()) {
@@ -309,7 +340,13 @@ pub(super) fn validate_contract(contract: &mut Value) -> super::Result<()> {
             let answer_type = nonempty(question.get("type"), "question type")?;
             if !matches!(
                 answer_type,
-                "singleChoice" | "multipleChoice" | "text" | "number" | "boolean"
+                "singleChoice"
+                    | "multipleChoice"
+                    | "text"
+                    | "number"
+                    | "boolean"
+                    | "file"
+                    | "audio"
             ) {
                 return Err(format!(
                     "question '{id}' uses unsupported answer type '{answer_type}'"
@@ -402,8 +439,14 @@ fn validate_question_constraints(
             );
         }
     }
-    if constraints.contains_key("maxAttachmentBytes") {
-        return Err(format!("question '{id}' uses unsupported attachment constraints").into());
+    if constraints.contains_key("maxAttachmentBytes")
+        && constraints["maxAttachmentBytes"]
+            .as_u64()
+            .is_none_or(|n| n == 0)
+    {
+        return Err(
+            format!("question '{id}' maxAttachmentBytes must be a positive integer").into(),
+        );
     }
     if let Some(media_types) = constraints.get("allowedMediaTypes") {
         let values = media_types
@@ -423,17 +466,19 @@ fn validate_question_constraints(
     let maximum = constraints.get("maximum").and_then(Value::as_f64);
     let min_selections = constraints.get("minSelections").and_then(Value::as_u64);
     let max_selections = constraints.get("maxSelections").and_then(Value::as_u64);
-    let attachment = constraints
-        .get("allowedMediaTypes")
-        .and_then(Value::as_array)
-        .is_some_and(|items| !items.is_empty());
+    let attachment = constraints.contains_key("maxAttachmentBytes")
+        || constraints
+            .get("allowedMediaTypes")
+            .and_then(Value::as_array)
+            .is_some_and(|items| !items.is_empty());
     let text = min_length.is_some() || max_length.is_some();
     let number = minimum.is_some() || maximum.is_some();
     let selection = min_selections.is_some() || max_selections.is_some();
     if (text && answer_type != "text")
         || (number && answer_type != "number")
         || (selection && !matches!(answer_type, "singleChoice" | "multipleChoice"))
-        || attachment
+        || ((constraints.contains_key("maxAttachmentBytes") || attachment)
+            && !matches!(answer_type, "file" | "audio"))
     {
         return Err(
             format!("question '{id}' has constraints that do not apply to its type").into(),
@@ -453,7 +498,11 @@ fn validate_question_constraints(
     Ok(())
 }
 
-pub(super) fn validate_answers(contract: &Value, answers: &Value) -> super::Result<Vec<Value>> {
+pub(super) fn validate_answers_with_attachments(
+    contract: &Value,
+    answers: &Value,
+    attachment_metadata: &Value,
+) -> super::Result<Vec<Value>> {
     let answers = answers
         .as_object()
         .ok_or("answers must be an object keyed by question id")?;
@@ -524,20 +573,15 @@ pub(super) fn validate_answers(contract: &Value, answers: &Value) -> super::Resu
                     .push(json!({"questionId":id,"value":null,"skipped":true,"attachments":[]}));
                 continue;
             }
-            if answer
-                .get("attachmentIds")
-                .and_then(Value::as_array)
-                .is_some_and(|ids| !ids.is_empty())
-            {
-                return Err(format!("question '{id}' has an attachment but native Ask has no attachment upload route").into());
-            }
             let value = answer.get("value").cloned();
             let free_text = answer
                 .get("freeText")
                 .and_then(Value::as_str)
                 .filter(|text| !text.trim().is_empty());
             let constraints = question.get("constraints").and_then(Value::as_object);
-            match super::field(question, "type")? {
+            let mut attachment_rows = Vec::new();
+            let answer_type = super::field(question, "type")?;
+            match answer_type {
                 "text" => {
                     let text = value
                         .as_ref()
@@ -579,6 +623,79 @@ pub(super) fn validate_answers(contract: &Value, answers: &Value) -> super::Resu
                     if !value.as_ref().is_some_and(Value::is_boolean) || free_text.is_some() {
                         return Err(format!("boolean answer '{id}' must be true or false").into());
                     }
+                }
+                "file" | "audio" => {
+                    if value.as_ref().is_some_and(|value| !value.is_null())
+                        || free_text.is_some_and(|text| text.trim().is_empty())
+                    {
+                        return Err(format!("{answer_type} answer '{id}' must contain attachment ids or non-empty freeText").into());
+                    }
+                    let ids = answer
+                        .get("attachmentIds")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    if ids.len() > 1 || (ids.is_empty() && free_text.is_none()) {
+                        return Err(format!("{answer_type} answer '{id}' must contain one attachment or non-empty freeText").into());
+                    }
+                    let mut selected = Vec::new();
+                    for id_value in &ids {
+                        let attachment_id = id_value
+                            .as_str()
+                            .filter(|id| !id.is_empty())
+                            .ok_or_else(|| {
+                                format!("{answer_type} answer '{id}' has invalid attachment id")
+                            })?;
+                        let metadata = attachment_metadata
+                            .as_array()
+                            .and_then(|all| all.iter().find(|a| a["attachmentId"] == attachment_id))
+                            .ok_or_else(|| {
+                                format!("attachment '{attachment_id}' is not part of this ask")
+                            })?;
+                        if metadata["questionId"] != id
+                            || metadata["length"].as_u64().unwrap_or(0) == 0
+                            || metadata["sha256"]
+                                .as_str()
+                                .is_none_or(|hash| hash.len() != 64)
+                        {
+                            return Err(format!("attachment '{attachment_id}' metadata is invalid or belongs to another question").into());
+                        }
+                        let media = metadata["mediaType"].as_str().unwrap_or_default();
+                        if answer_type == "audio"
+                            && !media.to_ascii_lowercase().starts_with("audio/")
+                        {
+                            return Err(format!("attachment '{attachment_id}' is not audio").into());
+                        }
+                        if let Some(allowed) = constraints.and_then(|c| c.get("allowedMediaTypes"))
+                            && !attachments::media_matches(media, allowed)
+                        {
+                            return Err(format!(
+                                "attachment '{attachment_id}' media type is not allowed"
+                            )
+                            .into());
+                        }
+                        if constraints
+                            .and_then(|c| c.get("maxAttachmentBytes"))
+                            .and_then(Value::as_u64)
+                            .is_some_and(|max| {
+                                metadata["length"].as_u64().unwrap_or(u64::MAX) > max
+                            })
+                        {
+                            return Err(format!(
+                                "attachment '{attachment_id}' exceeds the size limit"
+                            )
+                            .into());
+                        }
+                        selected.push(metadata.clone());
+                    }
+                    attachment_rows = selected;
+                }
+                _ if answer
+                    .get("attachmentIds")
+                    .and_then(Value::as_array)
+                    .is_some_and(|ids| !ids.is_empty()) =>
+                {
+                    return Err(format!("question '{id}' type cannot contain attachments").into());
                 }
                 "singleChoice" => {
                     if let Some(text) = free_text {
@@ -639,8 +756,7 @@ pub(super) fn validate_answers(contract: &Value, answers: &Value) -> super::Resu
                 }
                 _ => return Err(format!("question '{id}' uses unsupported answer type").into()),
             }
-            let mut normalized_answer =
-                json!({"questionId":id,"value":value,"skipped":false,"attachments":[]});
+            let mut normalized_answer = json!({"questionId":id,"value":value,"skipped":false,"attachments":attachment_rows});
             if let Some(text) = free_text {
                 normalized_answer["freeText"] = json!(text);
             }
@@ -743,6 +859,7 @@ fn make_initial_state(bootstrap: &WorkerBootstrap) -> Value {
         "contract":bootstrap.contract,
         "submitted":false,
         "answers":[],
+        "attachments":[],
         "receipt":null
     })
 }
@@ -1039,7 +1156,7 @@ struct HttpRequest {
 }
 struct HttpResponse {
     status: u16,
-    content_type: &'static str,
+    content_type: String,
     body: Vec<u8>,
 }
 
@@ -1047,15 +1164,22 @@ impl HttpResponse {
     fn json(status: u16, value: Value) -> Self {
         Self {
             status,
-            content_type: "application/json; charset=utf-8",
+            content_type: "application/json; charset=utf-8".to_owned(),
             body: serde_json::to_vec(&value).unwrap_or_default(),
         }
     }
     fn text(status: u16, content_type: &'static str, body: &str) -> Self {
         Self {
             status,
-            content_type,
+            content_type: content_type.to_owned(),
             body: body.as_bytes().to_vec(),
+        }
+    }
+    fn bytes(status: u16, content_type: String, body: Vec<u8>) -> Self {
+        Self {
+            status,
+            content_type,
+            body,
         }
     }
 }
@@ -1210,8 +1334,80 @@ fn handle_http(
         };
         return HttpResponse::json(
             200,
-            json!({"askId":state["askId"],"generation":state["generation"],"contract":state["contract"]}),
+            json!({"askId":state["askId"],"generation":state["generation"],"contract":state["contract"],"attachments":state["attachments"]}),
         );
+    }
+    if request.method == "POST" && request.target.starts_with("/api/attachments/") {
+        let Some(question_id) = request.target.strip_prefix("/api/attachments/") else {
+            unreachable!()
+        };
+        let Some(file_name) = header(&request, "x-file-name") else {
+            return HttpResponse::json(400, json!({"error":"X-File-Name is required."}));
+        };
+        let media_type = header(&request, "content-type").unwrap_or("").trim();
+        if header(&request, "x-ask-generation") != Some("0") {
+            return HttpResponse::json(
+                409,
+                json!({"error":"A valid X-Ask-Generation header is required."}),
+            );
+        }
+        if request.body.len() > MAX_HTTP_BODY_BYTES {
+            return HttpResponse::json(413, json!({"error":"Attachment exceeds upload limit."}));
+        }
+        let _guard = match lock_submission(&bootstrap.root, &bootstrap.ask_id) {
+            Ok(g) => g,
+            Err(_) => return HttpResponse::json(409, json!({"error":"submission in progress"})),
+        };
+        let mut state = match read_state(&bootstrap.root, &bootstrap.ask_id) {
+            Ok(s) => s,
+            Err(_) => return HttpResponse::json(500, json!({"error":"Ask state is unavailable."})),
+        };
+        if state["submitted"] == true || state["generation"] != 0 {
+            return HttpResponse::json(409, json!({"error":"Ask already has a submission."}));
+        }
+        let metadata = match attachments::store(
+            &bootstrap.root,
+            &bootstrap.ask_id,
+            &bootstrap.contract,
+            question_id,
+            file_name,
+            media_type,
+            &request.body,
+        ) {
+            Ok(m) => m,
+            Err(e) => return HttpResponse::json(422, json!({"error":e})),
+        };
+        if !state["attachments"].is_array() {
+            state["attachments"] = json!([]);
+        }
+        state["attachments"]
+            .as_array_mut()
+            .unwrap()
+            .push(metadata.clone());
+        let Ok(path) = state_path(&bootstrap.root, &bootstrap.ask_id) else {
+            return HttpResponse::json(500, json!({"error":"Ask state is unavailable."}));
+        };
+        if write_private_atomic(&path, &state).is_err() {
+            return HttpResponse::json(500, json!({"error":"Attachment could not be persisted."}));
+        }
+        return HttpResponse::json(201, metadata);
+    }
+    if request.method == "GET" && request.target.starts_with("/api/attachments/") {
+        let attachment_id = request
+            .target
+            .strip_prefix("/api/attachments/")
+            .unwrap_or_default();
+        return match attachments::read(&bootstrap.root, &bootstrap.ask_id, attachment_id) {
+            Ok((metadata, bytes)) => HttpResponse::bytes(
+                200,
+                metadata["mediaType"]
+                    .as_str()
+                    .unwrap_or("application/octet-stream")
+                    .to_owned(),
+                bytes,
+            ),
+            Err(_) => HttpResponse::json(404, json!({"error":"The attachment was not found."})),
+        };
     }
     if request.method == "POST" && request.target == "/api/submit" {
         let body: Value = match serde_json::from_slice(&request.body) {
@@ -1235,10 +1431,6 @@ fn handle_http(
                 json!({"error":"Submission generation or operationId is invalid."}),
             );
         }
-        let answers = match validate_answers(&bootstrap.contract, &body["answers"]) {
-            Ok(value) => value,
-            Err(error) => return HttpResponse::json(422, json!({"error":error.to_string()})),
-        };
         let state_path = match state_path(&bootstrap.root, &bootstrap.ask_id) {
             Ok(path) => path,
             Err(_) => return HttpResponse::json(400, json!({"error":"Invalid ask id."})),
@@ -1252,6 +1444,25 @@ fn handle_http(
         };
         if state["submitted"].as_bool() == Some(true) {
             return HttpResponse::json(409, json!({"error":"Ask already has a submission."}));
+        }
+        let answers = match validate_answers_with_attachments(
+            &bootstrap.contract,
+            &body["answers"],
+            &state["attachments"],
+        ) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::json(422, json!({"error":error.to_string()})),
+        };
+        for item in answers
+            .iter()
+            .flat_map(|answer| answer["attachments"].as_array().into_iter().flatten())
+        {
+            if attachments::verify_file(&bootstrap.root, &bootstrap.ask_id, item).is_err() {
+                return HttpResponse::json(
+                    422,
+                    json!({"error":"An uploaded attachment failed content validation."}),
+                );
+            }
         }
         let request_hash = sha256(
             serde_json::to_string(&answers)
@@ -1393,12 +1604,20 @@ const APP_JS: &str = r#"(() => {
           }
           other = element('input');
           other.placeholder = 'Other (optional)';
+        } else if (question.type === 'file' || question.type === 'audio') {
+          control = element('input');
+          control.type = 'file';
+          control.accept = (question.constraints?.allowedMediaTypes ?? []).join(',');
+          if (question.type === 'audio') control.accept = control.accept || 'audio/*';
+          control.required = false;
+          other = element('textarea');
+          other.placeholder = 'Or provide text instead';
         } else {
           throw Error(`Unsupported question type: ${question.type}`);
         }
         section.append(control);
         if (other) section.append(other);
-        answerReaders[question.id] = () => {
+        answerReaders[question.id] = async () => {
           if (skipped.checked) return {skipped: true};
           if (question.type === 'boolean') return {value: control.checked};
           if (question.type === 'number') return {value: control.value.trim() === '' ? null : Number(control.value)};
@@ -1406,6 +1625,14 @@ const APP_JS: &str = r#"(() => {
           if (question.type === 'multipleChoice') {
             const value = [...control.querySelectorAll('input:checked')].map(item => item.value);
             return other.value.trim() ? {value, freeText: other.value.trim()} : {value};
+          }
+          if (question.type === 'file' || question.type === 'audio') {
+            const file = control.files[0];
+            if (!file) return other.value.trim() ? {freeText: other.value.trim()} : {attachmentIds: []};
+            const response = await fetch(`/api/attachments/${encodeURIComponent(question.id)}`, {method:'POST',headers:{Authorization:`Bearer ${token}`,'X-Ask-Generation':String(ask.generation),'X-File-Name':file.name,'Content-Type':file.type || 'application/octet-stream'},body:file});
+            const uploaded = await response.json();
+            if (!response.ok) throw Error(uploaded.error || 'Upload failed');
+            return {attachmentIds:[uploaded.attachmentId]};
           }
           return {value: control.value};
         };
@@ -1421,7 +1648,8 @@ const APP_JS: &str = r#"(() => {
       event.preventDefault();
       try {
         submit.disabled = true;
-        const submittedAnswers = Object.fromEntries(Object.entries(answerReaders).map(([id, read]) => [id, read()]));
+        const entries = await Promise.all(Object.entries(answerReaders).map(async ([id, read]) => [id, await read()]));
+        const submittedAnswers = Object.fromEntries(entries);
         const receipt = await api('/api/submit', {expectedGeneration: ask.generation, operationId: crypto.randomUUID(), answers: submittedAnswers}, token);
         status.textContent = `Submitted. Receipt generation ${receipt.generation}.`;
         form.hidden = true;

@@ -123,7 +123,7 @@ def main() -> int:
         if "minLength" not in rejected.stderr + rejected.stdout:
             raise AssertionError("Wrong-typed contract constraints were not diagnosed")
         unsupported_contract = json.loads(contract_file.read_text(encoding="utf-8"))
-        unsupported_contract["questionGroups"][0]["questions"][0]["type"] = "file"
+        unsupported_contract["questionGroups"][0]["questions"][0]["type"] = "image"
         unsupported_file = root / "unsupported-contract.json"
         unsupported_file.write_text(json.dumps(unsupported_contract), encoding="utf-8")
         rejected = invoke(
