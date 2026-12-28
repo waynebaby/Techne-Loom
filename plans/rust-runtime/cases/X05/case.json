@@ -7,7 +7,7 @@
     "runtime": "dotnet",
     "status": "passed",
     "reference_root": "src/dotnet/Techne.Loom",
-    "expected_result": "One direct Linux x64 apphost session emitted valid AO initialization and tools/list JSON-RPC frames with no stderr; evidence is baselines/X05/evidence.json.",
+    "expected_result": "Linux x64 initialize and tools/list frames captured in baselines/X05/evidence.json. compare_mcp.py checks the shared tool and parameter inventory.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs"
     ]

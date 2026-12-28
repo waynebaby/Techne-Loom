@@ -47,6 +47,8 @@ def run_case(case_path: Path, workspace: Path, artifact_root: Path, apphost: Pat
     case = json.loads(case_path.read_text(encoding="utf-8"))
     if case.get("schema_version") != "loom-conformance-case.v1":
         raise CaseError("unsupported case schema")
+    if case.get("status") == "paired-executable":
+        raise CaseError(f"This case needs the paired runner {case['comparison_runner']}")
     if case.get("status") != "executable":
         raise CaseError("case is inventory-only; reviewed inputs and expected baseline are required")
     if not apphost.is_file() or not os.access(apphost, os.X_OK):

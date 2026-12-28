@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "D03",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "expression cache isolation and unknown-language refusal",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Typed Lua outcomes emitted by the managed C ABI consumer for the checked-in vectors. See plans/rust-runtime/baselines/D03/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CSharpExpressionCompilerTests.cs",
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerCacheTests.cs",
@@ -47,5 +47,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_lua_vectors.py"
 }

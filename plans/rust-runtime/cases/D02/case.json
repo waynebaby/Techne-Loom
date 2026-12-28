@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "D02",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "catalog typing, exact numbers, containers and strict boolean expression behavior",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Typed Lua outcomes emitted by the managed C ABI consumer for the checked-in vectors. See plans/rust-runtime/baselines/D02/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CSharpExpressionCompilerTests.cs",
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldCatalogTests.cs",
@@ -32,7 +32,7 @@
       "Shared vectors exercise typed context, container, and number boundary cases."
     ],
     "limitations": [
-      "No captured cross-runtime result bundle is checked in; full D02 input/error diagnostics are not compared."
+      "The vector set does not enumerate all malformed Lua tables."
     ],
     "parity_claim": false
   },
@@ -47,5 +47,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_lua_vectors.py"
 }

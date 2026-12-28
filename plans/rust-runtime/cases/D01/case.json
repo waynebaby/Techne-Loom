@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "D01",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "workflow JSON, catalog missing/null/false distinctions",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Typed Lua outcomes emitted by the managed C ABI consumer for the checked-in vectors. See plans/rust-runtime/baselines/D01/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldCatalogTests.cs",
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldProjectionValidatorTests.cs",
@@ -29,7 +29,7 @@
       "Shared Lua vectors cover missing/null/false/string-false context distinctions; CLI smoke covers native workflow execution."
     ],
     "limitations": [
-      "No captured cross-runtime result bundle is checked in; vector runner comparison is separate from workflow runtime parity."
+      "Coverage is bounded to the declared context vectors."
     ],
     "parity_claim": false
   },
@@ -44,5 +44,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_lua_vectors.py"
 }

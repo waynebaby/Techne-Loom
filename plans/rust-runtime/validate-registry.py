@@ -90,6 +90,14 @@ def main() -> int:
         record = json.loads(fixture.read_text(encoding="utf-8"))
         if record.get("id") != case["id"] or record.get("schema_version") != "loom-conformance-case.v1":
             fail(f"fixture identity/schema mismatch: {case['id']}")
+        if case.get("baseline") != "captured-linux-x64" or record["baseline"]["status"] != "passed":
+            fail(f"{case['id']} has no captured baseline")
+        if record.get("status") == "paired-executable":
+            runner = record.get("comparison_runner")
+            if runner not in case["native_evidence_paths"] or not (REPO / runner).is_file():
+                fail(f"{case['id']} has no paired comparison runner")
+        elif record.get("status") != "executable" or not record.get("execution", {}).get("operations"):
+            fail(f"{case['id']} has no executable operations")
         rust = record.get("rust")
         if not isinstance(rust, dict):
             fail(f"{case['id']} has no structured native regression record")

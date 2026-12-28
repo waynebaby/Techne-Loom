@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "W02",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "whenAnyResponse first response and late result",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Canonical workflow projection after each command, including wait ownership and transition outcomes. See plans/rust-runtime/baselines/W02/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
@@ -43,5 +43,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_workflows.py"
 }

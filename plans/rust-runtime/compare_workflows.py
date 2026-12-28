@@ -58,6 +58,7 @@ def make_workflow(
     *,
     timeout: bool = False,
     version: str,
+    contract_root: Path,
 ) -> dict[str, Any]:
     ids = [transition["id"] for transition in transitions]
     group: dict[str, Any] = {"id": "group.main", "strategy": strategy, "transitionIds": ids}
@@ -73,7 +74,7 @@ def make_workflow(
     binding: dict[str, Any] = {
         "path": CONTRACT_PATH,
         "format": "json",
-        "assetRootPath": str(CONTRACT_ROOT),
+        "assetRootPath": str(contract_root),
     }
     expression_binding = {
         "language": "lua" if runtime == "rust" else "csharp",
@@ -194,7 +195,10 @@ def capture(key, app, runtime, version, root):
              for tid in ("first", "second")]
     if key == "W01":
         steps[1]["outputPath"] = steps[0]["outputPath"]
-    state = make_workflow(runtime, module, key, STRATEGIES[key], steps, timeout=key == "W06", version=version)
+    # Managed reads create a lock next to the contract. Keep both files in the trace.
+    (folder / CONTRACT_PATH).write_bytes((CONTRACT_ROOT / CONTRACT_PATH).read_bytes())
+    state = make_workflow(runtime, module, key, STRATEGIES[key], steps, timeout=key == "W06",
+                          version=version, contract_root=folder)
     path = folder / "workflow.json"
     path.write_text(json.dumps(state), encoding="utf-8")
     trace, ids = [], {}
@@ -220,7 +224,8 @@ def capture(key, app, runtime, version, root):
         (folder / (label + ".stderr")).write_bytes(process.stderr)
         after = json.loads(path.read_bytes())
         if action == "compile":
-            require(process.returncode != 0 and before == path.read_bytes(), f"{runtime} overlap preflight")
+            require(process.returncode != 0 and before == path.read_bytes()
+                    and b"overlapping output" in process.stdout + process.stderr, f"{runtime} overlap preflight")
         else:
             allowed = (0, 3) if runtime == "dotnet" else (0,)
             require(process.returncode in allowed, f"{runtime} {op}: {(process.stdout + process.stderr)[:600]}")

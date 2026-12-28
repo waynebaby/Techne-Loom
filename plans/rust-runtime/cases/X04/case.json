@@ -5,9 +5,9 @@
   "summary": "SO MCP stdio initialize and tools/list framing over the unified Linux x64 apphost",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "src/dotnet/Techne.Loom",
-    "expected_result": null,
+    "expected_result": "Linux x64 initialize and tools/list frames captured in baselines/X04/evidence.json. compare_mcp.py checks the shared tool and parameter inventory.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SoMcpStdioCliTests.cs"
     ]

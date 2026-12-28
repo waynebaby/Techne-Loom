@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "W06",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "wait timeout, retry IDs, cancellation and stale ID rejection",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Canonical workflow projection after each command, including wait ownership and transition outcomes. See plans/rust-runtime/baselines/W06/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
@@ -43,5 +43,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_workflows.py"
 }

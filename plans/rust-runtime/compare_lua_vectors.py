@@ -187,6 +187,10 @@ def main(argv: list[str] | None = None) -> int:
             "runtime_ids": [rust_runtime, dotnet_runtime],
             "vector_ids": list(VECTOR_IDS),
             "outcome_count": len(expected),
+            "dotnet_checks": [
+                {"case_id": case, "case_name": name, "check_index": index, **outcome}
+                for (case, name, index), outcome in sorted(dotnet_outcomes.items())
+            ],
             "vector_sha256": {
                 vector_id: digest(vector_root / vector_id / "vectors.json")
                 for vector_id in VECTOR_IDS

@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "W05",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "whenExpression early join and settled failure",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Canonical workflow projection after each command, including wait ownership and transition outcomes. See plans/rust-runtime/baselines/W05/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
@@ -28,7 +28,7 @@
       "Paired apphosts compare normalized workflow outcomes for the selected case in comparison.json."
     ],
     "limitations": [
-      "The no-pass plus exhausted-error variant and all timing permutations are not fully compared."
+      "Early joins and exhausted errors are covered without concurrent scheduling stress."
     ],
     "parity_claim": false
   },
@@ -43,5 +43,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_workflows.py"
 }

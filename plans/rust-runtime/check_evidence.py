@@ -17,6 +17,12 @@ def inventory(root: Path) -> dict:
     matrix, = root.glob("matrix-*/summary.json")
     summary = read(matrix.relative_to(root))
     require(summary["families"] == {k: "completed" for k in "DSWX"}, "incomplete regression matrix")
+    def compare_pin(key, observed):
+        pin = Path(__file__).parent / "baselines" / key / "evidence.json"
+        document = json.loads(pin.read_text(encoding="utf-8"))
+        require(document["case_id"] == key and document["observations"] == observed,
+                f"{key} drifted from the pinned .NET baseline")
+
     rows = {}
     for family in "DSWX":
         evidence = read(matrix.parent.relative_to(root) / f"{family}.json")
@@ -26,17 +32,21 @@ def inventory(root: Path) -> dict:
     require(vectors["comparison_status"] == "matched" and vectors["outcome_count"] >= 20, "Lua outcomes")
     for case in vectors["vector_ids"]:
         require(vectors["vector_sha256"][case], case)
+        compare_pin(case, [item for item in vectors["dotnet_checks"] if item["case_id"] == case])
         rows[case] = "vectors.json"
     traces = read("workflows/comparison.json")["cases"]
     for trace in traces:
         key = trace["id"]
         require(trace["status"] == "passed" and not trace["differences"] and key not in rows, key)
         require(set(trace["runtimes"]) == {"dotnet", "rust"}, key)
+        compare_pin(key, trace["runtimes"]["dotnet"])
+        require(trace["runtimes"]["rust"] == trace["runtimes"]["dotnet"], key)
         rows[key] = "workflows/comparison.json"
     mcp = read("mcp.json")
     for module in ("agent", "skill"):
         session = mcp["X02"][module]
         require(session["processes_per_host"] >= 2 and session["matched_frames"], module)
+    compare_pin("X02", mcp["X02"])
     rows["X02"] = "mcp.json"
     for key in ("X04", "X05"):
         require(mcp[key]["tool_names"] and not mcp[key]["parameter_differences"], key)

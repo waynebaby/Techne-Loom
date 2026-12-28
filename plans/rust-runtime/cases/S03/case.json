@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "S03",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "canonical persistence, operation ledger and restart recovery",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Canonical workflow projection after each command, including wait ownership and transition outcomes. See plans/rust-runtime/baselines/S03/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/EventSidecarLineageBehaviorTests.cs",
       "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowFileExecutionServiceTests.cs"
@@ -47,5 +47,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_workflows.py"
 }

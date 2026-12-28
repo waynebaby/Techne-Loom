@@ -1,13 +1,13 @@
 {
   "schema_version": "loom-conformance-case.v1",
   "id": "S02",
-  "status": "inventory-only",
+  "status": "paired-executable",
   "summary": "AO/SO progression and terminal boundary",
   "baseline": {
     "runtime": "dotnet",
-    "status": "pending",
+    "status": "passed",
     "reference_root": "tests/dotnet",
-    "expected_result": null,
+    "expected_result": "Canonical workflow projection after each command, including wait ownership and transition outcomes. See plans/rust-runtime/baselines/S02/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
       "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/WorkflowContextFieldExecutionTests.cs",
@@ -47,5 +47,6 @@
     "state_after",
     "events",
     "audit"
-  ]
+  ],
+  "comparison_runner": "plans/rust-runtime/compare_workflows.py"
 }

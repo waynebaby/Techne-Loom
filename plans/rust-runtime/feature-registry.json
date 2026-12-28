@@ -760,7 +760,7 @@
       "fixture": "cases/D01/case.json",
       "summary": "workflow JSON, catalog missing/null/false distinctions",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldCatalogTests.cs",
@@ -777,16 +777,19 @@
         "tests/rust/runtime_smoke.py"
       ],
       "native_limitations": [
-        "No captured cross-runtime result bundle is checked in; vector runner comparison is separate from workflow runtime parity."
+        "Coverage is bounded to the declared context vectors."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/D01/evidence.json"
+      ]
     },
     {
       "id": "D02",
       "fixture": "cases/D02/case.json",
       "summary": "catalog typing, exact numbers, containers and strict boolean expression behavior",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CSharpExpressionCompilerTests.cs",
@@ -806,16 +809,19 @@
         "tests/rust/runtime_smoke.py"
       ],
       "native_limitations": [
-        "No captured cross-runtime result bundle is checked in; full D02 input/error diagnostics are not compared."
+        "The vector set does not enumerate all malformed Lua tables."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/D02/evidence.json"
+      ]
     },
     {
       "id": "D03",
       "fixture": "cases/D03/case.json",
       "summary": "expression cache isolation and unknown-language refusal",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/CSharpExpressionCompilerTests.cs",
@@ -837,14 +843,17 @@
       "native_limitations": [
         "Language/cache isolation is not comprehensively compared across runtime implementations."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/D03/evidence.json"
+      ]
     },
     {
       "id": "S01",
       "fixture": "cases/S01/case.json",
       "summary": "AO sessionless plan/run and workflow context",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -862,14 +871,17 @@
       "native_limitations": [
         "The smoke does not exercise full plan synthesis or establish state-machine parity."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/S01/evidence.json"
+      ]
     },
     {
       "id": "S02",
       "fixture": "cases/S02/case.json",
       "summary": "AO/SO progression and terminal boundary",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -890,14 +902,17 @@
       "native_limitations": [
         "The comparison uses workflow boundaries, not identical per-host internal history formats."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/S02/evidence.json"
+      ]
     },
     {
       "id": "S03",
       "fixture": "cases/S03/case.json",
       "summary": "canonical persistence, operation ledger and restart recovery",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/EventSidecarLineageBehaviorTests.cs",
@@ -917,14 +932,17 @@
       "native_limitations": [
         "Simulated interruptions do not test power loss. There is no published Rust predecessor."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/S03/evidence.json"
+      ]
     },
     {
       "id": "W01",
       "fixture": "cases/W01/case.json",
       "summary": "firstPass routing and compile rejection",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -941,14 +959,17 @@
       "native_limitations": [
         "Sequential smoke cases do not establish scheduler parity or all runtime preflight invariants."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/W01/evidence.json"
+      ]
     },
     {
       "id": "W02",
       "fixture": "cases/W02/case.json",
       "summary": "whenAnyResponse first response and late result",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -965,14 +986,17 @@
       "native_limitations": [
         "Controlled result ordering does not prove concurrent cancellation timing parity."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/W02/evidence.json"
+      ]
     },
     {
       "id": "W03",
       "fixture": "cases/W03/case.json",
       "summary": "whenAnyPass waits for a passing branch or exhaustion",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -989,14 +1013,17 @@
       "native_limitations": [
         "Controlled sequential results do not prove concurrent scheduling equivalence."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/W03/evidence.json"
+      ]
     },
     {
       "id": "W04",
       "fixture": "cases/W04/case.json",
       "summary": "whenAllPass settles every branch",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -1013,14 +1040,17 @@
       "native_limitations": [
         "Only the listed false/error ordering is exercised; no complete branch permutation comparison is captured."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/W04/evidence.json"
+      ]
     },
     {
       "id": "W05",
       "fixture": "cases/W05/case.json",
       "summary": "whenExpression early join and settled failure",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -1035,16 +1065,19 @@
         "src/rust/script-engine/src/bin/loom/events.rs"
       ],
       "native_limitations": [
-        "The no-pass plus exhausted-error variant and all timing permutations are not fully compared."
+        "Early joins and exhausted errors are covered without concurrent scheduling stress."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/W05/evidence.json"
+      ]
     },
     {
       "id": "W06",
       "fixture": "cases/W06/case.json",
       "summary": "wait timeout, retry IDs, cancellation and stale ID rejection",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoSessionlessWorkflowTests.cs",
@@ -1061,7 +1094,10 @@
       "native_limitations": [
         "Timeout behavior is checked through controlled CLI ticks, not under concurrent timing stress."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/W06/evidence.json"
+      ]
     },
     {
       "id": "X01",
@@ -1099,7 +1135,7 @@
       "fixture": "cases/X02/case.json",
       "summary": "MCP framing/errors and package release closure",
       "dotnet_reference_root": "tests/dotnet",
-      "baseline": "pending",
+      "baseline": "captured-linux-x64",
       "rust": "partial-regression-coverage",
       "dotnet_test_paths": [
         "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/AoMcpStdioCliTests.cs",
@@ -1120,7 +1156,10 @@
       "native_limitations": [
         "Selected MCP frames are compared structurally. Candidate closure does not authorize publication."
       ],
-      "parity_claim": false
+      "parity_claim": false,
+      "evidence_paths": [
+        "plans/rust-runtime/baselines/X02/evidence.json"
+      ]
     },
     {
       "id": "X03",
