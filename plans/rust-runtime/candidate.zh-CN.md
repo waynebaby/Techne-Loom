@@ -103,4 +103,3 @@ python3 scripts/InstallRuntimeCandidate.py "$FEED" "$CACHE" dotnet linux-x64 "$L
 - 正式发布审批仍需八个目标平台的 package 运行、精确 17 包闭包证据、升级/回退演练、包 provenance，以及逐产物依赖、许可证、notice、SBOM 和安全对账。
 
 请结合[conformance 计划](../rust-runtime-conformance-plan.md)阅读本文。当前候选 CI 定义见 [rust-runtime-ci.yml](../../.github/workflows/rust-runtime-ci.yml)。
-

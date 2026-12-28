@@ -49,7 +49,7 @@ end
 
 def invoke(apphost: Path, arguments: list[str]) -> dict[str, Any]:
     command = [str(apphost), *arguments]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=180)
     if result.returncode != 0:
         raise RuntimeError(
             f"apphost failed ({result.returncode}): {command!r}\n"
@@ -169,4 +169,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

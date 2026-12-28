@@ -10,7 +10,7 @@
     "expected_result": "Two direct Linux x64 apphost operations matched the pinned unified CLI AO and SO help output; evidence is baselines/X03/evidence.json.",
     "test_paths": [
       "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
-      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/UnifiedLoomCliTests.cs"
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SkillOrchestratorCliBehaviorTests.cs"
     ]
   },
   "rust": {

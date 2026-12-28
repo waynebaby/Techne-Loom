@@ -40,6 +40,11 @@ def validate(lock_text: str, notice_text: str) -> list[str]:
 
 def main() -> int:
     problems = validate(LOCK_FILE.read_text(encoding="utf-8"), NOTICE_FILE.read_text(encoding="utf-8"))
+    texts = NOTICE_FILE.with_name("THIRD-PARTY-LICENSES.txt").read_text(encoding="utf-8")
+    listed = re.findall(r"^([a-z0-9_-]+) ([^\s]+)\nCargo.toml license: ", texts, re.MULTILINE)
+    expected = ENTRY.findall(NOTICE_FILE.read_text(encoding="utf-8"))
+    if sorted(listed) != sorted(expected):
+        problems.append("License text sections must match the locked notice inventory exactly")
     if problems:
         print("Rust third-party notice validation failed:", file=sys.stderr)
         for problem in problems:

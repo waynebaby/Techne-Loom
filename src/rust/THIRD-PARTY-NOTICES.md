@@ -93,8 +93,12 @@ license inventory as a build dependency, but is not the linked interpreter.
 ## Distribution status
 
 The repository root `LICENSE` remains the canonical license for Techne Loom.
-The bilingual policy pages are [English](../docs/en/governance/policies/license.md)
-and [简体中文](../docs/zh-cn/governance/policies/license.md). Before a runtime
+The bilingual policy pages are [English](../../docs/en/governance/policies/license.md)
+and [简体中文](../../docs/zh-cn/governance/policies/license.md).
+[Third-party license texts](THIRD-PARTY-LICENSES.txt) cover the locked Cargo
+registry packages, including build-only and target-specific dependencies.
+The Rust package SPDX file records the pinned graph and identifies its exact
+apphost by checksum. It does not identify all .NET runtime components. Before a runtime
 package is distributed, generate an artifact-specific SBOM, include all
 required upstream license and notice texts from this exact graph, and validate
 the package contents. This prototype notice is not a substitute for that R08

@@ -8,6 +8,12 @@ from run_matrix import verify_pinned_test_results
 
 
 class PinnedTrxResultsTests(unittest.TestCase):
+    def test_global_namespace_theory_name(self) -> None:
+        results = [{"test_name": 'UnifiedLoomCliTests.Help(module: "skill")', "outcome": "Passed"}]
+        verify_pinned_test_results(["UnifiedLoomCliTests.Help"], results)
+        with self.assertRaises(ValueError):
+            verify_pinned_test_results(["UnifiedLoomCliTests.Hel"], results)
+
     def test_rejects_pinned_method_missing_from_trx(self) -> None:
         results = [{
             "test_name": "Example.Tests.WorkflowTests.RunAndResume",

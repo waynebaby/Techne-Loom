@@ -1,4 +1,5 @@
 use super::*;
+use std::io::{Seek, SeekFrom};
 
 pub fn append(args: &[String]) -> Result<String> {
     let [command, a, x, b, y] = args else {
@@ -27,9 +28,11 @@ pub fn append(args: &[String]) -> Result<String> {
     let mut file = fs::OpenOptions::new()
         .create(true)
         .read(true)
-        .append(true)
+        .write(true)
+        .truncate(false)
         .open(&target)?;
     file.try_lock()?;
+    file.seek(SeekFrom::End(0))?;
     file.write_all(format!("\n{value}").as_bytes())?;
     file.sync_all()?;
     let path = target.to_str().ok_or("invalid report path")?;

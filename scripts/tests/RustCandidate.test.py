@@ -45,6 +45,7 @@ class RustCandidateTests(unittest.TestCase):
             encoding="utf-8",
         )
         (self.root / "src/rust/THIRD-PARTY-NOTICES.md").write_text("Notices\n", encoding="utf-8")
+        (self.root / "src/rust/THIRD-PARTY-LICENSES.txt").write_text("License texts\n", encoding="utf-8")
         (self.root / "LICENSE").write_text("MIT\n", encoding="utf-8")
 
     def tearDown(self) -> None:
@@ -74,7 +75,7 @@ class RustCandidateTests(unittest.TestCase):
                 self.version,
                 {
                     **{f"tools/{rid}/{name}": (MODULE.REPOSITORY_ROOT / "src/rust" / name).read_bytes()
-                       for name in ("THIRD-PARTY-NOTICES.md", "Cargo.lock")},
+                       for name in ("THIRD-PARTY-NOTICES.md", "THIRD-PARTY-LICENSES.txt", "Cargo.lock")},
                     f"tools/{rid}/runtime.json": (b"\xef\xbb\xbf" if rid == "win-x64" else b"") + json.dumps(manifest).encode(),
                     f"tools/{rid}/{manifest['entrypoint']}": b"dotnet host",
                 },
@@ -114,6 +115,14 @@ class RustCandidateTests(unittest.TestCase):
         self.add_dotnet_packages()
         result = MODULE.validate(self.version, self.output)
         self.assertEqual(17, len(result))
+
+    def test_apphost_must_match_sbom(self) -> None:
+        self.add_rust_packages()
+        path = MODULE.package_path(self.output, "Techne.Loom.Runtime.Rust.linux-x64", self.version)
+        identity, version, files = MODULE.read_package_identity(path)
+        files["tools/linux-x64/loom"] = b"changed"
+        with self.assertRaisesRegex(ValueError, "SBOM does not match the apphost"):
+            MODULE.validate_rust_metadata(identity, "linux-x64", version, files)
 
     def test_validate_rejects_missing_package(self) -> None:
         self.add_rust_packages()

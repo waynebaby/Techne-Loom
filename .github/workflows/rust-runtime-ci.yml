@@ -18,6 +18,7 @@ on:
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptVerificationResultMerger.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptBindingPolicy.cs'
       - 'src/dotnet/Techne.Loom.AgentOrchestrator/Cli/AoCommandHandlers.cs'
       - 'src/dotnet/Techne.Loom.SkillOrchestrator/Program.cs'
@@ -47,6 +48,7 @@ on:
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptVerificationResultMerger.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptBindingPolicy.cs'
       - 'src/dotnet/Techne.Loom.AgentOrchestrator/Cli/AoCommandHandlers.cs'
       - 'src/dotnet/Techne.Loom.SkillOrchestrator/Program.cs'
@@ -213,7 +215,7 @@ jobs:
           python tests/rust/dotnet_package_smoke.py "$managed"
           test "$previous" = "$(select_package rollback-feed rust 0.0.0-beta Techne.Loom.Runtime.Rust.linux-x64)"
           "$previous" --guide
-      - name: Exercise installed apphost
+      - name: Verify packaged guides and .NET Lua hosts
         if: matrix.install_musl != true
         shell: bash
         run: |
@@ -222,10 +224,40 @@ jobs:
           "$app" --guide
           chmod +x dotnet-package/tools/${{ matrix.rid }}/loom*
           python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom*
+      - name: Verify CLI and progress append
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/cli_smoke.py "$app"
+      - name: Verify standalone loopback Ask
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/ask_smoke.py "$app"
+      - name: Verify workflow-owned Ask
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/workflow_ask_smoke.py "$app"
+      - name: Verify offline Ask
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/offline_smoke.py "$app"
+      - name: Verify workflow persistence and fan-out
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/runtime_smoke.py "$app"
           python tests/rust/fanout_smoke.py "$app"
           python tests/rust/mcp_smoke.py "$app"

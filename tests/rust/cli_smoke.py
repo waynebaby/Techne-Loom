@@ -20,7 +20,19 @@ def check(app):
         response = run(app, module, "--help")
         if not response.stdout.startswith(f"Usage: loom {module} ") or response.stderr:
             raise AssertionError(response)
-        run(app, module, "ask", expect_success=False)
+        nested = run(app, module, "ask", expect_success=False)
+        if nested.returncode != 2 or "top-level 'loom ask'" not in nested.stderr:
+            raise AssertionError(nested)
+        if not run(app, module, "compile", "--help").stdout.startswith(f"Usage: loom {module} "):
+            raise AssertionError("Missing module command help")
+        guide = run(app, module, "--guide", expect_success=False)
+        if "top-level 'loom --guide'" not in guide.stderr:
+            raise AssertionError(guide)
+    for route in ("ask", "progress"):
+        if run(app, route, "help").stdout != run(app, route, "--help").stdout:
+            raise AssertionError("Inconsistent help alias")
+        if run(app, route, "unknown", expect_success=False).returncode != 2:
+            raise AssertionError("Invalid command must return exit code 2")
     with tempfile.TemporaryDirectory(prefix="loom progress ") as workspace:
         root = Path(workspace).resolve()
         entry, report = root / "entry", root / "progress-report.md"

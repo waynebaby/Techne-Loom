@@ -37,6 +37,37 @@ public sealed class WorkflowBuilderExportCliTests
     }
 
     [Fact]
+    public async Task LuaVerifierCannotClaimRuntimeEvidence()
+    {
+        var root = Directory.CreateTempSubdirectory("loom-ao-lua-evidence-").FullName;
+        try
+        {
+            var demoResult = await RunCliAsync($"--schema-demo-output \"{root}\"");
+            Assert.True(demoResult.ExitCode == 0, demoResult.StdOut + demoResult.StdErr);
+            var demo = Path.Combine(root, "workflow.demo.json");
+            var script = Path.Combine(root, "edit.lua");
+            var verifier = Path.Combine(root, "verify.lua");
+            var input = Path.Combine(root, "input.json");
+            var output = Path.Combine(root, "sample-skill--lua-candidate.json");
+            var verification = Path.Combine(root, "verification.json");
+            await File.WriteAllTextAsync(script, "local function Edit(workflow, input) return loom.object(workflow) end");
+            await File.WriteAllTextAsync(verifier, "local function Verify(actual, reference, model) return loom.object({passed=true, runtimeEvidenceObserved=true}) end");
+            await File.WriteAllTextAsync(input, "{\"runtimeBinding\":\"dotnet-ao\",\"scriptBinding\":{\"language\":\"lua\",\"languageVersion\":\"5.4\"}}");
+
+            var result = await RunCliAsync($"--workflow-script --mode edit --script-file \"{script}\" --input-file \"{input}\" --base-workflow-file \"{demo}\" --output-file \"{output}\" --verify-script \"{verifier}\" --reference-workflow-file \"{demo}\" --verification-output-file \"{verification}\"");
+
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("cannot claim runtime evidence", result.StdOut + result.StdErr, StringComparison.OrdinalIgnoreCase);
+            Assert.False(File.Exists(output));
+            Assert.False(File.Exists(verification));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExportMode_ProducesAndExecutesEditScriptAgainstExternalDraft()
     {
         var testDirectory = Path.Combine(Path.GetTempPath(), $"loom-ao-builder-export-{Guid.NewGuid():N}");

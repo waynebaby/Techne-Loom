@@ -15,6 +15,7 @@ def run(apphost: Path, *arguments: str, expect_success: bool = True) -> subproce
     result = subprocess.run(
         [str(apphost), *arguments],
         check=False,
+        timeout=30,
         capture_output=True,
         text=True,
     )

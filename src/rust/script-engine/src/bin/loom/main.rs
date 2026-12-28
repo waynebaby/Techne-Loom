@@ -460,7 +460,8 @@ fn main() -> ExitCode {
     let (route, rest) = args
         .split_first()
         .map_or(("--help", &[][..]), |(a, b)| (a.as_str(), b));
-    let help = rest.is_empty() || rest == ["--help"] || rest == ["-h"];
+    let help = rest.is_empty() || rest.iter().any(|s| matches!(s.as_str(), "--help" | "-h"));
+    let sub = rest.first().map_or("", String::as_str);
     match route {
         "--ask-user-worker" if rest.is_empty() => {
             return match ask::serve_worker() {
@@ -471,9 +472,27 @@ fn main() -> ExitCode {
                 }
             };
         }
-        "--help" | "-h" => println!("{USAGE}"),
-        "ask" if help => println!("{ASK_USAGE}"),
-        "progress" if help => println!("{PROGRESS_USAGE}"),
+        "help" | "--help" | "-h" => println!("{USAGE}"),
+        "ask" if help || sub == "help" => println!("{ASK_USAGE}"),
+        "ask" if !matches!(sub, "start" | "result" | "wait") => {
+            eprintln!("Unknown ask command '{sub}'.\n{ASK_USAGE}");
+            return ExitCode::from(2);
+        }
+        "progress" if help || sub == "help" => println!("{PROGRESS_USAGE}"),
+        "progress" if sub != "append" => {
+            eprintln!("Unknown progress command '{sub}'.\n{PROGRESS_USAGE}");
+            return ExitCode::from(2);
+        }
+        "agent" | "skill" if sub == "ask" => {
+            eprintln!(
+                "Standalone questions are available only through the top-level 'loom ask' command."
+            );
+            return ExitCode::from(2);
+        }
+        "agent" | "skill" if sub == "--guide" => {
+            eprintln!("Use the unified top-level 'loom --guide' command.");
+            return ExitCode::from(2);
+        }
         "progress" => match progress::append(rest) {
             Ok(uri) => println!("{uri}"),
             Err(e) => {

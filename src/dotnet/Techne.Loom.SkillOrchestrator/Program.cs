@@ -530,10 +530,6 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
                 : await host.ExecuteVerifierAsync(verifyScript, instance, reference, model).ConfigureAwait(false);
             EnsureWorkflowScriptSucceeded(verificationExecution);
             var scriptVerification = verificationExecution.Value!;
-            if (scriptVerification.RuntimeEvidenceObserved)
-            {
-                throw new InvalidOperationException("Workflow verifier scripts cannot claim runtime evidence.");
-            }
             verification = WorkflowScriptVerificationResultMerger.Merge(builtInVerification, scriptVerification);
             await WriteTextAtomicallyAsync(
                 verificationOutputFile!,

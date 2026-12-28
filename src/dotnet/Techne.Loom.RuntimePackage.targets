@@ -35,7 +35,7 @@
     <Error Condition="!Exists('$(RuntimePublishDirectory)\$(RuntimePublishedEntryPointFile)')" Text="The self-contained publish did not produce the source entry point '$(RuntimePublishDirectory)\$(RuntimePublishedEntryPointFile)'." />
     <Copy SourceFiles="$(RuntimePublishDirectory)\$(RuntimePublishedEntryPointFile)" DestinationFiles="$(RuntimePackageStagingDirectory)\tools\$(RuntimeIdentifier)\$(RuntimeEntryPointFile)" />
     <Copy Condition="'$(LoomLuaEngine)' != ''"
-          SourceFiles="$(MSBuildThisFileDirectory)../rust/THIRD-PARTY-NOTICES.md;$(MSBuildThisFileDirectory)../rust/Cargo.lock"
+          SourceFiles="$(MSBuildThisFileDirectory)../rust/THIRD-PARTY-NOTICES.md;$(MSBuildThisFileDirectory)../rust/THIRD-PARTY-LICENSES.txt;$(MSBuildThisFileDirectory)../rust/Cargo.lock"
           DestinationFolder="$(RuntimePackageStagingDirectory)/tools/$(RuntimeIdentifier)" />
     <TechneLoomDirectDocsTask
       SourceRoot="$(RuntimeDocsSourceRoot)"

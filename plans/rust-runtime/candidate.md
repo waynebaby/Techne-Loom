@@ -103,4 +103,3 @@ If an approved future release publishes Rust packages, rollback must use a previ
 - Release approval still requires eight target-host package runs, exact 17-package closure evidence, upgrade/rollback exercises, package provenance, and per-artifact dependency, license, notice, SBOM, and security reconciliation.
 
 Use this page with [the conformance plan](../rust-runtime-conformance-plan.md). Current candidate CI is defined in [rust-runtime-ci.yml](../../.github/workflows/rust-runtime-ci.yml).
-

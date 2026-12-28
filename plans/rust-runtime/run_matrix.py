@@ -27,10 +27,12 @@ FAMILIES: dict[str, dict[str, Any]] = {
                     "ContextFieldRuntimeAdmissionTests",
                     "ContextFieldExpressionTypeAnalyzerTests",
                     "ContextFieldProjectionValidatorTests",
+                    "WorkflowDraftImportTests.CanonicalDraftSurvivesNoOpRoundTrip",
                     "CSharpExpressionCompilerTests",
                     "ExpressionCompilerRouterTests",
                     "ExpressionCompilerCacheTests",
                     "WorkflowScriptHostSecurityTests",
+                    "WorkflowScriptRuntimeVersionTests.WorkflowScript_MismatchedRuntimeVersionFailsBeforeScriptExecution",
                     "WorkflowScriptVerificationTests",
                 ],
             },
@@ -56,6 +58,8 @@ FAMILIES: dict[str, dict[str, Any]] = {
                     "WorkflowFileExecutionServiceTests.RunAsync_ExecutesDeterministicWorkflowAndPersistsTerminalState",
                     "WorkflowFileExecutionServiceTests.RunAndResumeAsync_UseOnlyTheCanonicalFileAcrossServiceInstances",
                     "WorkflowFileExecutionServiceTests.ResumeAsync_FailedExternalResultClearsWaitGroup",
+                    "SkillOrchestratorExecutionTests.StartOrAdvanceAsync_EvaluatesGatePredicateAndRequiredOutputs",
+                    "EventSidecarLineageBehaviorTests.CliRun_RewritesEventSidecarWhenWorkflowInstanceChanges",
                 ],
             },
             {
@@ -63,6 +67,7 @@ FAMILIES: dict[str, dict[str, Any]] = {
                 "tests": [
                     "AoSessionlessWorkflowTests.CliRun_WithWorkflowFileExecutesWithoutSessionArtifacts",
                     "AoSessionlessWorkflowTests.CliRunAndResume_WithWorkflowFileRecoverFromPlanWithoutSession",
+                    "WorkflowContextFieldExecutionTests.RunAsync_ContextDeltaTypeMismatch_FailsBeforeWorkflowFileChanges",
                 ],
             },
         ],
@@ -103,6 +108,7 @@ FAMILIES: dict[str, dict[str, Any]] = {
                     "AoSessionlessWorkflowTests.CliRunAndResume_WithWorkflowFileProjectsFanoutCancellationSignals",
                     "AoSessionlessWorkflowTests.CliCompile_FanoutWithContractRefsIsRejected",
                     "AoSessionlessWorkflowTests.CliCompile_WhenAllPassRejectsOverlappingBranchOutputPaths",
+                    "AoSessionlessWorkflowTests.CliCompile_FirstPassRejectsFanoutOnlyRoutes",
                 ],
             },
         ],
@@ -128,6 +134,10 @@ FAMILIES: dict[str, dict[str, Any]] = {
                     "McpStdioServerTests.Server_HandlesInitializeListCallAndNotificationsOverNewlineDelimitedJson",
                     "McpStdioServerTests.Server_RejectsToolAccessBeforeInitialize",
                     "McpStdioServerTests.Server_RejectsDuplicateInitializeAndInvalidArguments",
+                    "SoMcpStdioCliTests.Cli_McpStdio_ExposesOnlySoWorkflowTools",
+                    "SkillOrchestratorCliBehaviorTests.CliHelp_ListsDirectApphostCommands",
+                    "LoomRuntimePackageTests.Catalog_MapsSupportedRidsAndExactPackageUrls",
+                    "RuntimePackagePolicyTests.RuntimeProjects_UseRidSpecificSelfContainedSingleFilePackaging",
                 ],
             },
             {
@@ -137,6 +147,7 @@ FAMILIES: dict[str, dict[str, Any]] = {
                     "AoMcpStdioCliTests.Cli_McpStdio_ExposesOnlyAoWorkflowTools",
                     "AoSessionlessWorkflowTests.CliResume_OfflineAskUserSubmissionAppliesAndReplays",
                     "AoSessionlessWorkflowTests.CliResume_AskIdAppliesSubmittedAskUserReceipt",
+                    "UnifiedLoomCliTests.ModuleHelpOmitsTopLevelGuideAndAskCommands",
                 ],
             },
         ],
@@ -184,14 +195,11 @@ def trx_counts(path: Path) -> dict[str, int]:
 
 
 def test_name_matches(pinned: str, actual: str) -> bool:
+    # xUnit emits unqualified names for test classes in the global namespace.
+    name = actual.partition("(")[0].strip()
     if "." not in pinned:
-        return f".{pinned}." in actual or actual.endswith(f".{pinned}")
-    marker = f".{pinned}"
-    position = actual.find(marker)
-    if position < 0:
-        return False
-    suffix = actual[position + len(marker):]
-    return not suffix or suffix.startswith("(") or suffix.startswith(" ")
+        return name.rpartition(".")[0].split(".")[-1] == pinned
+    return name == pinned or name.endswith("." + pinned)
 
 
 def verify_pinned_test_results(
@@ -420,4 +428,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

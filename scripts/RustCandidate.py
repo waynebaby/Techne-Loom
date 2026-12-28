@@ -32,6 +32,7 @@ VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+(?:-beta)?$")
 REQUIRED_RUST_FILES = (
     "LICENSE",
     "THIRD-PARTY-NOTICES.md",
+    "THIRD-PARTY-LICENSES.txt",
     "Cargo.lock",
     "sbom.spdx.json",
     "runtime.json",
@@ -132,8 +133,10 @@ def root_relationships(package_id: str) -> bytes:
     return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def build_sbom(package_id: str, version: str, rid: str, lock_data: bytes) -> bytes:
+def build_sbom(package_id: str, version: str, rid: str, lock_data: bytes, binary_data: bytes, notices: bytes) -> bytes:
     lock = tomllib.loads(lock_data.decode("utf-8"))
+    declared = {(name, v): license_id.strip() for name, v, license_id in
+                re.findall(r"^\| `([^`]+)` ([^ ]+) \| ([^|]+)\|", notices.decode("utf8"), re.MULTILINE)}
     packages: list[dict[str, object]] = []
     relationships: list[dict[str, str]] = []
     for index, item in enumerate(lock.get("package", []), start=1):
@@ -148,7 +151,7 @@ def build_sbom(package_id: str, version: str, rid: str, lock_data: bytes) -> byt
             "downloadLocation": f"https://crates.io/crates/{name}/{locked_version}" if str(item.get("source", "")).startswith("registry+") else "NOASSERTION",
             "filesAnalyzed": False,
             "licenseConcluded": "NOASSERTION",
-            "licenseDeclared": "NOASSERTION",
+            "licenseDeclared": declared.get((name, locked_version), "MIT" if not item.get("source") else "NOASSERTION"),
             "checksums": ([{"algorithm": "SHA256", "checksumValue": item["checksum"]}] if isinstance(item.get("checksum"), str) else []),
             "externalRefs": [
                 {
@@ -183,12 +186,26 @@ def build_sbom(package_id: str, version: str, rid: str, lock_data: bytes) -> byt
                 if source and related:
                     relationships.append({"spdxElementId": source, "relationshipType": "DEPENDS_ON", "relatedSpdxElement": related})
     created = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    binary_hash = hashlib.sha256(binary_data).hexdigest()
+    executable = "loom.exe" if rid.startswith("win-") else "loom"
+    relationships.append({"spdxElementId": root_id, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Apphost"})
     sbom = {
+        "files": [{
+            "SPDXID": "SPDXRef-Apphost",
+            "fileName": f"./tools/{rid}/{executable}",
+            "fileTypes": ["BINARY"],
+            "checksums": [
+                {"algorithm": "SHA1", "checksumValue": hashlib.sha1(binary_data, usedforsecurity=False).hexdigest()},
+                {"algorithm": "SHA256", "checksumValue": binary_hash},
+            ],
+            "copyrightText": "NOASSERTION",
+            "licenseConcluded": "NOASSERTION",
+        }],
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
         "name": f"{package_id}-{version}-{rid}",
-        "documentNamespace": f"https://techne-loom.invalid/spdx/{package_id}/{version}/{rid}/{hashlib.sha256(lock_data).hexdigest()}",
+        "documentNamespace": f"https://techne-loom.invalid/spdx/{package_id}/{version}/{rid}/{hashlib.sha256(lock_data).hexdigest()}/{binary_hash}",
         "creationInfo": {"creators": ["Tool: scripts/RustCandidate.py"], "created": created},
         "packages": packages,
         "relationships": relationships,
@@ -215,15 +232,18 @@ def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
     package_id = f"Techne.Loom.Runtime.Rust.{rid}"
     entrypoint = "loom.exe" if rid.startswith("win-") else "loom"
     lock_data = lock_path.read_bytes()
+    binary_data = binary.read_bytes()
+    notices = notices_path.read_bytes()
     manifest = runtime_manifest(package_id, rid, version, entrypoint)
     entries: dict[str, bytes] = {
-        f"tools/{rid}/{entrypoint}": binary.read_bytes(),
+        f"tools/{rid}/{entrypoint}": binary_data,
         f"tools/{rid}/runtime.json": (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"),
         f"tools/{rid}/docs/en/loom-guide.md": guide_path.read_bytes(),
         f"tools/{rid}/LICENSE": license_path.read_bytes(),
-        f"tools/{rid}/THIRD-PARTY-NOTICES.md": notices_path.read_bytes(),
+        f"tools/{rid}/THIRD-PARTY-NOTICES.md": notices,
+        f"tools/{rid}/THIRD-PARTY-LICENSES.txt": notices_path.with_name("THIRD-PARTY-LICENSES.txt").read_bytes(),
         f"tools/{rid}/Cargo.lock": lock_data,
-        f"tools/{rid}/sbom.spdx.json": build_sbom(package_id, version, rid, lock_data),
+        f"tools/{rid}/sbom.spdx.json": build_sbom(package_id, version, rid, lock_data, binary_data, notices),
         "LICENSE": license_path.read_bytes(),
     }
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -314,6 +334,13 @@ def validate_rust_metadata(package_id: str, rid: str, version: str, files: dict[
         raise ValueError(f"{package_id} has invalid artifact SBOM metadata")
     if not sbom.get("relationships") or not sbom.get("creationInfo", {}).get("created"):
         raise ValueError(f"{package_id} has incomplete artifact SBOM metadata")
+    binary_name = "loom.exe" if rid.startswith("win-") else "loom"
+    binary_path = prefix + binary_name
+    digest = hashlib.sha256(files[binary_path]).hexdigest()
+    expected = {"algorithm": "SHA256", "checksumValue": digest}
+    if not any(item.get("fileName") == "./" + binary_path and expected in item.get("checksums", [])
+               for item in sbom.get("files", [])):
+        raise ValueError(f"{package_id} SBOM does not match the apphost")
     lock_hash = hashlib.sha256(files[f"{prefix}Cargo.lock"]).hexdigest()
     if lock_hash not in sbom.get("documentNamespace", ""):
         raise ValueError(f"{package_id} SBOM does not identify its packaged Cargo.lock")
@@ -329,7 +356,7 @@ def validate_rust_metadata(package_id: str, rid: str, version: str, files: dict[
 
 def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[str, bytes]) -> None:
     rid = package_id.removeprefix("Techne.Loom.Runtime.")
-    for name in ("THIRD-PARTY-NOTICES.md", "Cargo.lock"):
+    for name in ("THIRD-PARTY-NOTICES.md", "THIRD-PARTY-LICENSES.txt", "Cargo.lock"):
         expected = (REPOSITORY_ROOT / "src/rust" / name).read_bytes()
         supplied = files.get(f"tools/{rid}/{name}", b"")
         if supplied.replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n"):
