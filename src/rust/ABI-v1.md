@@ -46,6 +46,13 @@ the call returns.
   `output_len` reports the required capacity and no partial JSON is returned.
 - `loom_lua_eval_context_json_cancellable_v1` adds the initialized cancellation
   flag to that JSON-output call and uses the same instruction-hook polling.
+- `loom_lua_eval_authoring_json_cancellable_v1` evaluates Build/Edit/Verify
+  source with a bounded JSON object of host-owned arguments. JSON objects and
+  arrays are copied into the fresh Lua state and marked as Loom tables;
+  integers outside signed 64-bit range and decimal values are rejected rather
+  than rounded. Global bindings are read-only, while the script may mutate its
+  private copies before returning canonical JSON. Output buffer and cancellation
+  behavior match the context-backed JSON call.
 
 The current ABI v1 API is a prototype. The shipped API must also map the full
 `detailedCompileFeedbackV1` diagnostics and approved script/resource context.
@@ -65,5 +72,5 @@ Rust `rlib` callers use the same predicate, context, and JSON-value functions
 directly. The .NET adapter is connected to the explicit Lua expression route,
 passes cancellation through the C ABI for predicates and JSON authoring output,
 and can request JSON output. The
-workflow Build/Edit/Verify host route is still unimplemented; Native AOT and all
+workflow Build/Edit/Verify host route is still incomplete; Native AOT and all
 non-Linux targets are unverified.

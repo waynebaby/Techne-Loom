@@ -7,6 +7,30 @@ namespace Techne.Loom.SkillOrchestrator.Tests;
 public sealed class WorkflowBuilderExportCliTests
 {
     [Fact]
+    public async Task LuaBindingRoutesEditThroughLuaHost()
+    {
+        var root = Directory.CreateTempSubdirectory("loom-so-lua-binding-").FullName;
+        try
+        {
+            var demo = await WorkflowSchemaDemoExporter.WriteAsync(root, "dotnet-so", SkillCli.GetRuntimeVersion());
+            var script = Path.Combine(root, "edit.lua");
+            var input = Path.Combine(root, "input.json");
+            var output = Path.Combine(root, "sample-skill--lua-candidate.json");
+            await File.WriteAllTextAsync(script, "local function Edit(workflow, input) workflow.ownerSkillSlug = 'sample-skill'; return loom.object(workflow) end");
+            await File.WriteAllTextAsync(input, "{\"runtimeBinding\":\"dotnet-so\",\"scriptBinding\":{\"language\":\"lua\",\"languageVersion\":\"5.4\"}}");
+
+            var result = await RunCliAsync($"--workflow-script --mode edit --script-file \"{script}\" --input-file \"{input}\" --base-workflow-file \"{demo.DemoFile}\" --output-file \"{output}\"");
+
+            Assert.True(result.ExitCode == 0, result.StdOut + result.StdErr);
+            Assert.Equal("sample-skill", WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(output)).OwnerSkillSlug);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExportMode_ProducesAndExecutesEditScriptAgainstExternalDraft()
     {
         var testDirectory = Path.Combine(Path.GetTempPath(), $"loom-so-builder-export-{Guid.NewGuid():N}");

@@ -160,6 +160,67 @@ public static class LuaScriptEngineNative
         }
     }
 
+    /// <summary>Evaluates authoring source with copied structured JSON model arguments.</summary>
+    public static string EvaluateAuthoringJson(
+        string source,
+        object inputs,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(inputs);
+        EnsureAbiVersion();
+
+        var sourceBytes = Encoding.UTF8.GetBytes(source);
+        var inputBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
+            inputs,
+            WorkflowJsonSerializer.CreateDefaultOptions(indented: false)));
+        var output = new byte[JsonOutputCapacity];
+        var error = new byte[ErrorCapacity];
+        var cancellationFlag = Marshal.AllocHGlobal(1);
+        if (cancellationFlag == 0)
+        {
+            throw new OutOfMemoryException("Could not allocate the Lua cancellation flag.");
+        }
+
+        try
+        {
+            EnsureStatus(NativeMethods.InitializeCancelFlag(cancellationFlag), [], 0);
+            using var registration = cancellationToken.Register(
+                static state => _ = NativeMethods.RequestCancel((nint)state!),
+                cancellationFlag);
+            var status = NativeMethods.EvaluateAuthoringJsonCancellable(
+                sourceBytes,
+                (nuint)sourceBytes.Length,
+                inputBytes,
+                (nuint)inputBytes.Length,
+                cancellationFlag,
+                output,
+                (nuint)output.Length,
+                out var outputLength,
+                error,
+                (nuint)error.Length,
+                out var errorLength);
+            try
+            {
+                EnsureStatus(status, error, errorLength);
+            }
+            catch (InvalidOperationException exception) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException("Lua authoring evaluation was cancelled.", exception, cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (outputLength > (nuint)output.Length)
+            {
+                throw new InvalidOperationException("LOOM.LUA.ABI.OUTPUT_LENGTH_INVALID: engine returned an invalid output length.");
+            }
+            return Encoding.UTF8.GetString(output, 0, (int)outputLength);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(cancellationFlag);
+        }
+    }
+
     private static void EnsureStatus(int status, byte[] errorBuffer, nuint errorLength)
     {
         if (status == 0)
@@ -225,6 +286,20 @@ public static class LuaScriptEngineNative
             nuint catalogLength,
             [In] byte[] context,
             nuint contextLength,
+            nint cancelFlag,
+            [Out] byte[] output,
+            nuint outputCapacity,
+            out nuint outputLength,
+            [Out] byte[] error,
+            nuint errorCapacity,
+            out nuint errorLength);
+
+        [DllImport(LibraryName, EntryPoint = "loom_lua_eval_authoring_json_cancellable_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int EvaluateAuthoringJsonCancellable(
+            [In] byte[] source,
+            nuint sourceLength,
+            [In] byte[] inputs,
+            nuint inputsLength,
             nint cancelFlag,
             [Out] byte[] output,
             nuint outputCapacity,

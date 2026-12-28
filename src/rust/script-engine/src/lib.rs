@@ -124,6 +124,7 @@ pub fn eval_bool_with_context(
         limits,
         Some((catalog, context)),
         None,
+        None,
         false,
         expect_boolean,
     )
@@ -151,6 +152,7 @@ where
         source,
         limits,
         Some((catalog, context)),
+        None,
         Some(Box::new(is_cancelled)),
         false,
         expect_boolean,
@@ -159,7 +161,7 @@ where
 
 /// Evaluate a predicate with state-local memory, instruction and wall-clock limits.
 pub fn eval_bool_with_limits(source: &str, limits: EvalLimits) -> Result<bool, ScriptError> {
-    eval_value_inner(source, limits, None, None, false, expect_boolean)
+    eval_value_inner(source, limits, None, None, None, false, expect_boolean)
 }
 
 fn expect_boolean(value: Value) -> Result<bool, ScriptError> {
@@ -216,6 +218,57 @@ fn eval_json_with_context_controlled(
         source,
         limits,
         Some((catalog, context)),
+        None,
+        cancellation,
+        true,
+        |value| {
+            let json = json_value::to_json(value).map_err(ScriptError::Evaluation)?;
+            serde_json::to_string(&json)
+                .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.OUTPUT.JSON: {error}")))
+        },
+    )
+}
+
+/// Evaluate Build/Edit/Verify source with a bounded structured JSON argument object.
+/// Inputs are copied into a fresh Lua state and recursively marked as Loom objects/arrays.
+pub fn eval_authoring_json(
+    source: &str,
+    inputs_json: &str,
+    limits: EvalLimits,
+) -> Result<String, ScriptError> {
+    eval_authoring_json_controlled(source, inputs_json, limits, None)
+}
+
+pub fn eval_authoring_json_cancelled<F>(
+    source: &str,
+    inputs_json: &str,
+    limits: EvalLimits,
+    is_cancelled: F,
+) -> Result<String, ScriptError>
+where
+    F: Fn() -> bool + 'static,
+{
+    eval_authoring_json_controlled(source, inputs_json, limits, Some(Box::new(is_cancelled)))
+}
+
+fn eval_authoring_json_controlled(
+    source: &str,
+    inputs_json: &str,
+    limits: EvalLimits,
+    cancellation: Option<Box<dyn Fn() -> bool>>,
+) -> Result<String, ScriptError> {
+    if inputs_json.len() > limits.context_bytes_limit {
+        return Err(ScriptError::ResourceLimit(
+            "authoring input exceeds configured byte limit".to_owned(),
+        ));
+    }
+    let inputs = serde_json::from_str::<serde_json::Value>(inputs_json)
+        .map_err(|error| ScriptError::Evaluation(format!("LOOM.LUA.INPUT.JSON: {error}")))?;
+    eval_value_inner(
+        source,
+        limits,
+        None,
+        Some(inputs),
         cancellation,
         true,
         |value| {
@@ -230,6 +283,7 @@ fn eval_value_inner<T>(
     source: &str,
     limits: EvalLimits,
     context: Option<(ContextCatalog, serde_json::Value)>,
+    authoring_inputs: Option<serde_json::Value>,
     cancellation: Option<Box<dyn Fn() -> bool>>,
     authoring: bool,
     convert: impl FnOnce(Value) -> Result<T, ScriptError>,
@@ -258,6 +312,11 @@ fn eval_value_inner<T>(
             .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
         Some(
             context::install_context(&lua, catalog, data, authoring)
+                .map_err(|error| ScriptError::Evaluation(error.to_string()))?,
+        )
+    } else if authoring_inputs.is_some() {
+        Some(
+            json_value::install_authoring_inputs(&lua, authoring_inputs.unwrap())
                 .map_err(|error| ScriptError::Evaluation(error.to_string()))?,
         )
     } else {
@@ -480,6 +539,60 @@ mod tests {
         assert_eq!(
             json,
             r#"{"active":false,"empty":[],"items":["a","b"],"none":null}"#
+        );
+    }
+
+    #[test]
+    fn authoring_json_inputs_support_nested_objects_arrays_null_and_false() {
+        let inputs = r#"{"workflow":{"instanceId":"wf.input","context":{"enabled":false,"optional":null},"history":[{"nodeId":"state.start"}]}}"#;
+        let result = eval_authoring_json(
+            "return loom.object({instanceId=workflow.instanceId, enabled=workflow.context.enabled, optional=workflow.context.optional, history=workflow.history})",
+            inputs,
+            EvalLimits::default(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            result,
+            r#"{"enabled":false,"history":[{"nodeId":"state.start"}],"instanceId":"wf.input","optional":null}"#
+        );
+    }
+
+    #[test]
+    fn authoring_json_inputs_reject_decimal_values_without_rounding() {
+        let error = eval_authoring_json(
+            "return loom.object({ok=true})",
+            r#"{"input":{"score":1.5}}"#,
+            EvalLimits::default(),
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("LOOM.LUA.INPUT.DECIMAL_UNSUPPORTED")
+        );
+    }
+
+    #[test]
+    fn authoring_input_tables_are_private_copies_and_globals_are_read_only() {
+        let result = eval_authoring_json(
+            "workflow.items[1].name = 'changed'; return loom.object({name=workflow.items[1].name, copied=workflow.items[2].name})",
+            r#"{"workflow":{"items":[{"name":"first"},{"name":"second"}]}}"#,
+            EvalLimits::default(),
+        )
+        .unwrap();
+        assert_eq!(result, r#"{"copied":"second","name":"changed"}"#);
+
+        let error = eval_authoring_json(
+            "workflow = {}; return loom.object({})",
+            r#"{"workflow":{}}"#,
+            EvalLimits::default(),
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("LOOM.LUA.ENVIRONMENT.WRITE_REJECTED")
         );
     }
 

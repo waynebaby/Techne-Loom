@@ -464,10 +464,17 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             baseWorkflow = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(baseWorkflowFile!).ConfigureAwait(false));
         }
 
+        WorkflowScriptBindingPolicy.EnsureSupported(input.ScriptBinding);
+        var isLua = WorkflowScriptBindingPolicy.IsLua(input.ScriptBinding);
         var host = new WorkflowScriptHost();
+        var luaHost = isLua ? new LuaWorkflowScriptHost() : null;
         var execution = mode == "edit"
-            ? await host.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
-            : await host.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false);
+            ? isLua
+                ? await luaHost!.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
+                : await host.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
+            : isLua
+                ? await luaHost!.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false)
+                : await host.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false);
         EnsureWorkflowScriptSucceeded(execution);
         var workflowJson = WorkflowJsonSerializer.Serialize(execution.Value!);
         var instance = WorkflowJsonSerializer.Deserialize(workflowJson);

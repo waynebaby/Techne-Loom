@@ -7,13 +7,19 @@ on:
     paths:
       - 'src/rust/**'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
+      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/WorkflowScriptContracts.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptBindingPolicy.cs'
+      - 'src/dotnet/Techne.Loom.AgentOrchestrator/Cli/AoCommandHandlers.cs'
+      - 'src/dotnet/Techne.Loom.SkillOrchestrator/Program.cs'
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
+      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
+      - 'tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
       - 'tests/rust/**'
       - 'plans/rust-runtime/validate-rust-notices.py'
       - 'plans/rust-runtime/**'
@@ -26,13 +32,19 @@ on:
     paths:
       - 'src/rust/**'
       - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
+      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/WorkflowScriptContracts.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
       - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptBindingPolicy.cs'
+      - 'src/dotnet/Techne.Loom.AgentOrchestrator/Cli/AoCommandHandlers.cs'
+      - 'src/dotnet/Techne.Loom.SkillOrchestrator/Program.cs'
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
       - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
+      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
+      - 'tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
       - 'tests/rust/**'
       - 'plans/rust-runtime/validate-rust-notices.py'
       - 'plans/rust-runtime/**'
@@ -74,7 +86,11 @@ jobs:
       - name: Verify router binding rejection behavior
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests' --nologo
+        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
+      - name: Verify AO Lua authoring route
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
       - name: Build unified apphost for conformance baselines
         run: dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
       - name: Recheck pinned unified CLI and MCP baselines

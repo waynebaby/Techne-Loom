@@ -1,10 +1,32 @@
 using System.Text.Json;
+using Techne.Loom.Abstractions.TaskTracking.Model;
 using Techne.Loom.Common.TaskTracking.Runtime;
 
 namespace Techne.Loom.SkillOrchestrator.Tests;
 
 public sealed class LuaWorkflowScriptHostTests
 {
+    [Fact]
+    public void ScriptBindingPolicyKeepsCSharpDefaultAndRejectsUnknownContracts()
+    {
+        var defaultBinding = new WorkflowScriptBinding();
+        Assert.False(WorkflowScriptBindingPolicy.IsLua(defaultBinding));
+        Assert.True(WorkflowScriptBindingPolicy.IsLua(new WorkflowScriptBinding
+        {
+            Language = WorkflowScriptContract.LuaLanguage,
+            LanguageVersion = WorkflowScriptContract.LuaLanguageVersion,
+        }));
+        Assert.Throws<InvalidOperationException>(() => WorkflowScriptBindingPolicy.EnsureSupported(new WorkflowScriptBinding
+        {
+            Language = WorkflowScriptContract.LuaLanguage,
+            LanguageVersion = "5.3",
+        }));
+        Assert.Throws<InvalidOperationException>(() => WorkflowScriptBindingPolicy.EnsureSupported(new WorkflowScriptBinding
+        {
+            ContractVersion = "2",
+        }));
+    }
+
     [Fact]
     public async Task BuilderExecutesLocalLuaEntryPointAndReturnsCanonicalTypedJson()
     {
@@ -106,6 +128,62 @@ public sealed class LuaWorkflowScriptHostTests
             Assert.False(result.IsSuccess);
             Assert.Equal("LOOM.SCRIPT.CONTRACT.INVALID_RETURN", result.Feedback.DiagnosticCode);
             Assert.Null(result.Value);
+        }
+        finally
+        {
+            File.Delete(scriptFile);
+        }
+    }
+
+    [Fact]
+    public async Task StructuredBuilderHostSupportsWorkflowInputObjectArrays()
+    {
+        var scriptFile = Path.Combine(Path.GetTempPath(), $"loom-lua-structured-builder-{Guid.NewGuid():N}.lua");
+        await File.WriteAllTextAsync(scriptFile, """
+            local function Build(input)
+                return loom.object({
+                    instanceId = 'workflow.structured',
+                    runtimeBinding = input.runtimeBinding,
+                    runtimeVersion = input.runtimeVersion,
+                    startNodeId = 'state.start',
+                    currentNodeId = 'state.start',
+                    status = 'readyToStart',
+                    nodes = loom.object({
+                        ['state.start'] = loom.object({
+                            ['$kind'] = 'state',
+                            id = 'state.start',
+                            name = input.context.items[1].name,
+                            description = 'Structured input test',
+                            workflowPhase = 'phase.01'
+                        })
+                    }),
+                    context = loom.object({}),
+                    history = loom.array({}),
+                    activeWaitGroups = loom.array({}),
+                    fanoutCancellationSignals = loom.array({})
+                })
+            end
+            """);
+        try
+        {
+            var input = new WorkflowScriptInput
+            {
+                RuntimeBinding = "rust-so",
+                RuntimeVersion = "1.2.3",
+                Context = new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["items"] = new object[]
+                    {
+                        new Dictionary<string, object?>(StringComparer.Ordinal) { ["name"] = "Array backed state" },
+                    },
+                },
+            };
+
+            var result = await new LuaWorkflowScriptHost().ExecuteBuilderAsync(scriptFile, input);
+
+            Assert.True(result.IsSuccess, result.Feedback.Error);
+            Assert.Equal("workflow.structured", result.Value?.InstanceId);
+            Assert.Equal("Array backed state", result.Value?.Nodes["state.start"].Name);
         }
         finally
         {

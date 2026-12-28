@@ -1,7 +1,30 @@
 namespace Techne.Loom.Abstractions.TaskTracking.Model;
 
+public static class WorkflowScriptContract
+{
+    public const string ContractId = "loom.workflow-script";
+    public const string ContractVersion = "1";
+    public const string CurrentLanguage = "csharp";
+    public const string CurrentLanguageVersion = "12";
+    public const string LuaLanguage = "lua";
+    public const string LuaLanguageVersion = "5.4";
+}
+
+public sealed class WorkflowScriptBinding
+{
+    public string Language { get; set; } = WorkflowScriptContract.CurrentLanguage;
+
+    public string LanguageVersion { get; set; } = WorkflowScriptContract.CurrentLanguageVersion;
+
+    public string ContractId { get; set; } = WorkflowScriptContract.ContractId;
+
+    public string ContractVersion { get; set; } = WorkflowScriptContract.ContractVersion;
+}
+
 public sealed class WorkflowScriptInput
 {
+    public WorkflowScriptBinding ScriptBinding { get; set; } = new();
+
     public string RuntimeBinding { get; set; } = string.Empty;
 
     public string? RuntimeVersion { get; set; }

@@ -336,6 +336,82 @@ pub unsafe extern "C" fn loom_lua_eval_context_json_cancellable_v1(
     }
 }
 
+/// Evaluate an authoring script with structured object/array inputs and caller-owned output buffers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_lua_eval_authoring_json_cancellable_v1(
+    source_ptr: *const u8,
+    source_len: usize,
+    inputs_ptr: *const u8,
+    inputs_len: usize,
+    cancel_flag_ptr: *const u8,
+    output_ptr: *mut u8,
+    output_capacity: usize,
+    output_len_ptr: *mut usize,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+) -> i32 {
+    if cancel_flag_ptr.is_null() {
+        return STATUS_INVALID_ARGUMENT;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let source = unsafe { input_slice(source_ptr, source_len)? };
+        let inputs = unsafe { input_slice(inputs_ptr, inputs_len)? };
+        if output_len_ptr.is_null() || error_len_ptr.is_null() {
+            return Err(STATUS_INVALID_ARGUMENT);
+        }
+        let output = unsafe { output_slice(output_ptr, output_capacity)? };
+        let error = unsafe { output_slice(error_ptr, error_capacity)? };
+        let evaluation = (|| {
+            let source = std::str::from_utf8(source).map_err(|_| ScriptError::InvalidUtf8)?;
+            let inputs = std::str::from_utf8(inputs).map_err(|_| ScriptError::InvalidUtf8)?;
+            let flag_address = cancel_flag_ptr as usize;
+            crate::eval_authoring_json_cancelled(
+                source,
+                inputs,
+                crate::EvalLimits::default(),
+                move || unsafe {
+                    (&*(flag_address as *const AtomicU8)).load(Ordering::Acquire) != 0
+                },
+            )
+        })();
+        match evaluation {
+            Ok(json) => {
+                let bytes = json.as_bytes();
+                unsafe { output_len_ptr.write(bytes.len()) };
+                if bytes.len() > output.len() {
+                    unsafe {
+                        write_error(
+                            error,
+                            error_len_ptr,
+                            Some(ScriptError::ResourceLimit(format!(
+                                "LOOM.LUA.ABI.OUTPUT_BUFFER_TOO_SMALL: need {} bytes, received {}",
+                                bytes.len(),
+                                output.len()
+                            ))),
+                        )
+                    };
+                    Err(STATUS_OUTPUT_BUFFER_TOO_SMALL)
+                } else {
+                    output[..bytes.len()].copy_from_slice(bytes);
+                    unsafe { write_error(error, error_len_ptr, None) };
+                    Ok(())
+                }
+            }
+            Err(script_error) => {
+                unsafe { output_len_ptr.write(0) };
+                unsafe { write_error(error, error_len_ptr, Some(script_error)) };
+                Err(STATUS_SCRIPT_ERROR)
+            }
+        }
+    }));
+    match result {
+        Ok(Ok(())) => STATUS_OK,
+        Ok(Err(status)) => status,
+        Err(_) => STATUS_PANIC,
+    }
+}
+
 struct JsonEvalCall {
     source_ptr: *const u8,
     source_len: usize,
@@ -777,6 +853,71 @@ mod tests {
             r#"{"none":null,"ready":false,"values":["a","b"]}"#
         );
         assert_eq!(error_len, 0);
+    }
+
+    #[test]
+    fn authoring_json_abi_receives_typed_nested_workflow_values() {
+        let source = b"return loom.object({name=workflow.nodes[1].name, enabled=workflow.enabled})";
+        let inputs = br#"{"workflow":{"nodes":[{"name":"start"}],"enabled":false}}"#;
+        let flag = AtomicU8::new(0);
+        let mut output = [0u8; 256];
+        let mut output_len = 0usize;
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_authoring_json_cancellable_v1(
+                source.as_ptr(),
+                source.len(),
+                inputs.as_ptr(),
+                inputs.len(),
+                (&flag as *const AtomicU8).cast::<u8>(),
+                output.as_mut_ptr(),
+                output.len(),
+                &mut output_len,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_OK);
+        assert_eq!(
+            &output[..output_len],
+            br#"{"enabled":false,"name":"start"}"#
+        );
+        assert_eq!(error_len, 0);
+    }
+
+    #[test]
+    fn authoring_json_abi_polls_caller_cancellation() {
+        let source = b"while true do end; return loom.object({})";
+        let inputs = br#"{"workflow":{}}"#;
+        let flag = AtomicU8::new(1);
+        let mut output = [0u8; 64];
+        let mut output_len = 0usize;
+        let mut error = [0u8; 256];
+        let mut error_len = 0usize;
+        let status = unsafe {
+            loom_lua_eval_authoring_json_cancellable_v1(
+                source.as_ptr(),
+                source.len(),
+                inputs.as_ptr(),
+                inputs.len(),
+                (&flag as *const AtomicU8).cast::<u8>(),
+                output.as_mut_ptr(),
+                output.len(),
+                &mut output_len,
+                error.as_mut_ptr(),
+                error.len(),
+                &mut error_len,
+            )
+        };
+        assert_eq!(status, STATUS_SCRIPT_ERROR);
+        assert!(
+            std::str::from_utf8(&error[..error_len])
+                .unwrap()
+                .contains("LOOM.LUA.RUNTIME.CANCELLED")
+        );
+        assert_eq!(output_len, 0);
     }
 
     #[test]

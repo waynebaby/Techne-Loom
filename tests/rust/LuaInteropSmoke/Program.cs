@@ -70,6 +70,26 @@ if (!string.Equals(authoringJson, "{\"items\":[\"a\",\"b\"],\"optional\":null,\"
     throw new InvalidOperationException($"Lua authoring JSON mismatch: {authoringJson}");
 }
 
+var workflowArguments = new Dictionary<string, object?>(StringComparer.Ordinal)
+{
+    ["workflow"] = new Dictionary<string, object?>(StringComparer.Ordinal)
+    {
+        ["nodes"] = new object[]
+        {
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["name"] = "start" },
+        },
+        ["enabled"] = false,
+        ["optional"] = null,
+    },
+};
+var workflowJson = LuaScriptEngineNative.EvaluateAuthoringJson(
+    "return loom.object({name=workflow.nodes[1].name, enabled=workflow.enabled, optional=workflow.optional})",
+    workflowArguments);
+if (!string.Equals(workflowJson, "{\"enabled\":false,\"name\":\"start\",\"optional\":null}", StringComparison.Ordinal))
+{
+    throw new InvalidOperationException($"Lua structured authoring input mismatch: {workflowJson}");
+}
+
 using var cancellation = new CancellationTokenSource();
 cancellation.Cancel();
 var cancellationObserved = false;
@@ -107,4 +127,4 @@ if (!authoringCancellationObserved)
     throw new InvalidOperationException("Lua authoring evaluation did not observe .NET cancellation.");
 }
 
-Console.WriteLine("Lua 5.4 .NET C ABI interop passed: predicates, authoring JSON, diagnostics, and cancellation matched.");
+Console.WriteLine("Lua 5.4 .NET C ABI interop passed: predicates, structured workflow inputs, authoring JSON, diagnostics, and cancellation matched.");

@@ -45,6 +45,75 @@ pub(crate) fn install_helpers(lua: &Lua, backing: &Table) -> mlua::Result<()> {
     backing.set("loom", proxy)
 }
 
+pub(crate) fn install_authoring_inputs(lua: &Lua, inputs: JsonValue) -> mlua::Result<Table> {
+    let JsonValue::Object(values) = inputs else {
+        return Err(mlua::Error::RuntimeError(
+            "LOOM.LUA.INPUT.OBJECT_REQUIRED: authoring inputs must be one JSON object".to_owned(),
+        ));
+    };
+    let backing = lua.create_table_with_capacity(0, values.len() + 1)?;
+    for (key, value) in values {
+        backing.raw_set(key, from_json(lua, value, 0)?)?;
+    }
+    install_helpers(lua, &backing)?;
+    let environment = lua.create_table()?;
+    let metatable = lua.create_table()?;
+    metatable.set("__index", backing)?;
+    metatable.set(
+        "__newindex",
+        lua.create_function(|_, (_table, _key, _value): (Table, Value, Value)| {
+            Err::<(), _>(mlua::Error::RuntimeError(
+                "LOOM.LUA.ENVIRONMENT.WRITE_REJECTED: authoring globals are read-only".to_owned(),
+            ))
+        })?,
+    )?;
+    environment.set_metatable(Some(metatable))?;
+    Ok(environment)
+}
+
+fn from_json(lua: &Lua, value: JsonValue, depth: usize) -> mlua::Result<Value> {
+    if depth > MAX_OUTPUT_DEPTH {
+        return Err(mlua::Error::RuntimeError(
+            "LOOM.LUA.INPUT.TOO_DEEP: authoring input exceeds 64 levels".to_owned(),
+        ));
+    }
+    match value {
+        JsonValue::Null => Ok(Value::UserData(lua.create_userdata(JsonNull)?)),
+        JsonValue::Bool(value) => Ok(Value::Boolean(value)),
+        JsonValue::Number(value) => {
+            if let Some(integer) = value.as_i64() {
+                Ok(Value::Integer(integer))
+            } else if value.as_u64().is_some() {
+                Err(mlua::Error::RuntimeError(
+                    "LOOM.LUA.INPUT.INTEGER_OUT_OF_RANGE: integer exceeds signed 64-bit range"
+                        .to_owned(),
+                ))
+            } else {
+                Err(mlua::Error::RuntimeError(
+                    "LOOM.LUA.INPUT.DECIMAL_UNSUPPORTED: decimal input is not supported without rounding".to_owned(),
+                ))
+            }
+        }
+        JsonValue::String(value) => lua.create_string(value).map(Value::String),
+        JsonValue::Array(values) => {
+            let table = lua.create_table_with_capacity(values.len(), 0)?;
+            for (index, value) in values.into_iter().enumerate() {
+                table.raw_set(index + 1, from_json(lua, value, depth + 1)?)?;
+            }
+            mark_table(lua, &table, "array")?;
+            Ok(Value::Table(table))
+        }
+        JsonValue::Object(values) => {
+            let table = lua.create_table_with_capacity(0, values.len())?;
+            for (key, value) in values {
+                table.raw_set(key, from_json(lua, value, depth + 1)?)?;
+            }
+            mark_table(lua, &table, "object")?;
+            Ok(Value::Table(table))
+        }
+    }
+}
+
 fn mark_table(lua: &Lua, table: &Table, kind: &str) -> mlua::Result<()> {
     let metatable = lua.create_table()?;
     metatable.set(TABLE_KIND_KEY, kind)?;
