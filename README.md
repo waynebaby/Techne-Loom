@@ -5,24 +5,32 @@
 <!-- release-notes:start -->
 ---
 
-## 🚀 Release Notes · `v0.5.13-beta` · December 2026
+## 🚀 Release Notes · `v0.5.14-beta` · December 2026
 
 > **beta release — synced by publish actions.**
-> Install the single Loom runtime package matching the host RID; verify its `.sha512` sidecar before extraction.
+> For beta, choose the Rust or .NET implementation and matching RID package; verify its `.sha512` sidecar before extraction.
 > Full package list → [`packages.beta.md`](packages.beta.md)
 
 ### 📦 Packages In This Release
 
 ```text
-Techne.Loom.Runtime.win-x64 0.5.13-beta
-Techne.Loom.Runtime.win-arm64 0.5.13-beta
-Techne.Loom.Runtime.linux-x64 0.5.13-beta
-Techne.Loom.Runtime.linux-arm64 0.5.13-beta
-Techne.Loom.Runtime.linux-musl-x64 0.5.13-beta
-Techne.Loom.Runtime.linux-musl-arm64 0.5.13-beta
-Techne.Loom.Runtime.osx-x64 0.5.13-beta
-Techne.Loom.Runtime.osx-arm64 0.5.13-beta
-Techne.Loom.Abstractions 0.5.13-beta
+Techne.Loom.Runtime.win-x64 0.5.14-beta
+Techne.Loom.Runtime.win-arm64 0.5.14-beta
+Techne.Loom.Runtime.linux-x64 0.5.14-beta
+Techne.Loom.Runtime.linux-arm64 0.5.14-beta
+Techne.Loom.Runtime.linux-musl-x64 0.5.14-beta
+Techne.Loom.Runtime.linux-musl-arm64 0.5.14-beta
+Techne.Loom.Runtime.osx-x64 0.5.14-beta
+Techne.Loom.Runtime.osx-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.win-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.win-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-musl-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-musl-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.osx-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.osx-arm64 0.5.14-beta
+Techne.Loom.Abstractions 0.5.14-beta
 ```
 
 > The list is updated automatically after each channel publish. No floating package aliases are published.

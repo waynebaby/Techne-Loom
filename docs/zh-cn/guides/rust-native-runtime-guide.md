@@ -3,9 +3,10 @@
 [English](../../en/guides/rust-native-runtime-guide.md) | [根目录](../../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.13-beta
-构建：已发布的 0.5.13-beta 包
+版本：0.5.14-beta
+构建：已发布的 0.5.14-beta 包
 <!-- guide-version:end -->
+
 
 当 beta release 已发布宿主 RID 对应的精确版本 package 时，beta 优先使用原生 Rust runtime。stable release 仍默认使用自包含 .NET runtime。使用 repository resolver 选择并校验一种 implementation：
 

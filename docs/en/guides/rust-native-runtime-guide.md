@@ -3,9 +3,10 @@
 [中文](../../zh-cn/guides/rust-native-runtime-guide.md) | [Root](../../README.md)
 
 <!-- guide-version:start -->
-Version: 0.5.13-beta
-Build: published package 0.5.13-beta
+Version: 0.5.14-beta
+Build: published package 0.5.14-beta
 <!-- guide-version:end -->
+
 
 The native Rust runtime is the preferred implementation for beta releases when the exact-version package is published for the host RID. Stable releases continue to default to the self-contained .NET runtime. Use the repository resolver to select and verify one implementation:
 

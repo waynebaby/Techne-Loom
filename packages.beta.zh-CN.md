@@ -6,24 +6,32 @@
 ## 当前发布集合
 
 <!-- active-runtime-set:start -->
-统一后的 Loom 发布集合包含八个自包含、按 RID 区分的 runtime package，以及同版本、无 RID 的 `Techne.Loom.Abstractions` 契约 SDK（共 9 个包）。请根据操作系统、CPU 架构和 Linux libc 选择一个 runtime package。
+beta package 闭包包含八个 .NET RID runtime package、八个 Rust RID runtime package，以及一个同版本 Abstractions SDK（共 17 个包）。请先选择实现，再选择匹配的 RID。
 
-| RID | Loom runtime package | Apphost |
-| --- | --- | --- |
-| `win-x64` | `Techne.Loom.Runtime.win-x64` | `loom.exe` |
-| `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `loom.exe` |
-| `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `loom` |
-| `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `loom` |
-| `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `loom` |
-| `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `loom` |
-| `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `loom` |
-| `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `loom` |
+| 实现 | RID | Loom runtime package | Apphost |
+| --- | --- | --- | --- |
+| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `loom.exe` |
+| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `loom.exe` |
+| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `loom` |
+| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `loom` |
+| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `loom` |
+| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `loom` |
+| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `loom` |
+| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `loom` |
+| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `loom.exe` |
+| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `loom.exe` |
+| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `loom` |
+| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `loom` |
+| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `loom` |
+| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `loom` |
+| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `loom` |
+| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `loom` |
 <!-- active-runtime-set:end -->
 
 ## 版本
 
 <!-- package-version-block:start -->
-- 当前已发布的 beta 包版本 `0.5.13-beta` 同时适用于全部八个 Loom RID runtime 包和无 RID 的 `Techne.Loom.Abstractions` 契约 SDK。
+- 当前已发布的 beta 包版本 `0.5.14-beta` 同时适用于全部八个 Loom RID runtime 包和无 RID 的 `Techne.Loom.Abstractions` 契约 SDK。
 - beta 发布会先读取 stable 与 beta 已发布包中的最高数值版本，再生成下一个版本并追加 `-beta`。
 <!-- package-version-block:end -->
 
@@ -34,15 +42,23 @@
 <!-- package-dotnet-block:start -->
 | 产品 | RID | Runtime package | NuGet 获取方式 | GitHub 回退 |
 | --- | --- | --- | --- | --- |
-| Loom Runtime | `win-x64` | `Techne.Loom.Runtime.win-x64` | `dotnet add package Techne.Loom.Runtime.win-x64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-x64.0.5.13-beta.nupkg) |
-| Loom Runtime | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `dotnet add package Techne.Loom.Runtime.win-arm64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-arm64.0.5.13-beta.nupkg) |
-| Loom Runtime | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `dotnet add package Techne.Loom.Runtime.linux-x64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-x64.0.5.13-beta.nupkg) |
-| Loom Runtime | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `dotnet add package Techne.Loom.Runtime.linux-arm64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-arm64.0.5.13-beta.nupkg) |
-| Loom Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `dotnet add package Techne.Loom.Runtime.linux-musl-x64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.13-beta.nupkg) |
-| Loom Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `dotnet add package Techne.Loom.Runtime.linux-musl-arm64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.13-beta.nupkg) |
-| Loom Runtime | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `dotnet add package Techne.Loom.Runtime.osx-x64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-x64.0.5.13-beta.nupkg) |
-| Loom Runtime | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `dotnet add package Techne.Loom.Runtime.osx-arm64 --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-arm64.0.5.13-beta.nupkg) |
-| SDK | `无 RID` | `Techne.Loom.Abstractions` | `dotnet add package Techne.Loom.Abstractions --version 0.5.13-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Abstractions.0.5.13-beta.nupkg) |
+| Loom Runtime | `win-x64` | `Techne.Loom.Runtime.win-x64` | `dotnet add package Techne.Loom.Runtime.win-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `dotnet add package Techne.Loom.Runtime.win-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-arm64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `dotnet add package Techne.Loom.Runtime.linux-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `dotnet add package Techne.Loom.Runtime.linux-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-arm64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `dotnet add package Techne.Loom.Runtime.linux-musl-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `dotnet add package Techne.Loom.Runtime.linux-musl-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.14-beta.nupkg) |
+| Loom Runtime | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `dotnet add package Techne.Loom.Runtime.osx-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `dotnet add package Techne.Loom.Runtime.osx-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `dotnet add package Techne.Loom.Runtime.Rust.win-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.win-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.win-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.win-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-musl-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-musl-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-musl-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-musl-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `dotnet add package Techne.Loom.Runtime.Rust.osx-x64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.osx-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.osx-arm64 --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.osx-arm64.0.5.14-beta.nupkg) |
+| SDK | `无 RID` | `Techne.Loom.Abstractions` | `dotnet add package Techne.Loom.Abstractions --version 0.5.14-beta` | [精确 `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Abstractions.0.5.14-beta.nupkg) |
 <!-- package-dotnet-block:end -->
 
 ## 获取与校验
@@ -54,14 +70,14 @@
 NuGet 精确版本 URL：
 
 ```text
-https://api.nuget.org/v3-flatcontainer/<package-id-lowercase>/0.5.13-beta/<package-id-lowercase>.0.5.13-beta.nupkg
+https://api.nuget.org/v3-flatcontainer/<package-id-lowercase>/0.5.14-beta/<package-id-lowercase>.0.5.14-beta.nupkg
 ```
 
 GitHub 精确包及校验文件位于 beta release 下，文件名相同：
 
 ```text
-https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.13-beta.nupkg
-https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.13-beta.nupkg.sha512
+https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.14-beta.nupkg
+https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.14-beta.nupkg.sha512
 ```
 
 解压前校验 package id、精确版本、RID、nuspec、`tools/<rid>/runtime.json`、压缩包路径与大小、apphost 和英文 guide 文件。拒绝不匹配或不安全的 ZIP 条目。

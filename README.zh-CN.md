@@ -5,24 +5,32 @@
 <!-- release-notes:start -->
 ---
 
-## 🚀 发布说明 · `v0.5.13-beta` · 2026 年 12 月
+## 🚀 发布说明 · `v0.5.14-beta` · 2026 年 12 月
 
 > **beta 发布版本 — 由发布工作流自动同步。**
-> 请选择与主机 RID 匹配的统一 Loom runtime package，并在解压前校验 `.sha512` sidecar。
+> beta 版本请先选择 Rust 或 .NET 实现，再选择匹配的 RID package；解压前校验 `.sha512` sidecar。
 > 完整包列表 → [`packages.beta.zh-CN.md`](packages.beta.zh-CN.md)
 
 ### 📦 本次发布的包
 
 ```text
-Techne.Loom.Runtime.win-x64 0.5.13-beta
-Techne.Loom.Runtime.win-arm64 0.5.13-beta
-Techne.Loom.Runtime.linux-x64 0.5.13-beta
-Techne.Loom.Runtime.linux-arm64 0.5.13-beta
-Techne.Loom.Runtime.linux-musl-x64 0.5.13-beta
-Techne.Loom.Runtime.linux-musl-arm64 0.5.13-beta
-Techne.Loom.Runtime.osx-x64 0.5.13-beta
-Techne.Loom.Runtime.osx-arm64 0.5.13-beta
-Techne.Loom.Abstractions 0.5.13-beta
+Techne.Loom.Runtime.win-x64 0.5.14-beta
+Techne.Loom.Runtime.win-arm64 0.5.14-beta
+Techne.Loom.Runtime.linux-x64 0.5.14-beta
+Techne.Loom.Runtime.linux-arm64 0.5.14-beta
+Techne.Loom.Runtime.linux-musl-x64 0.5.14-beta
+Techne.Loom.Runtime.linux-musl-arm64 0.5.14-beta
+Techne.Loom.Runtime.osx-x64 0.5.14-beta
+Techne.Loom.Runtime.osx-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.win-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.win-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-musl-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.linux-musl-arm64 0.5.14-beta
+Techne.Loom.Runtime.Rust.osx-x64 0.5.14-beta
+Techne.Loom.Runtime.Rust.osx-arm64 0.5.14-beta
+Techne.Loom.Abstractions 0.5.14-beta
 ```
 
 > 本清单会在每次对应通道发布后自动更新，不再发布浮动包别名。

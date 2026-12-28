@@ -96,7 +96,7 @@
       "$kind": "state",
       "id": "state.refresh_runtime",
       "name": "Refresh Runtime",
-      "description": "Reacquire the exact locked unified Techne.Loom.Runtime.\u003Crid\u003E package for Skill Orchestrator before analysis.",
+      "description": "Reacquire the exact locked unified Techne.Loom.Runtime.<rid> package for Skill Orchestrator before analysis.",
       "workflowPhase": "03 Runtime Proof",
       "groups": [
         {
@@ -517,13 +517,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) == \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") == \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) == \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") == \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -538,13 +538,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) != \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") != \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) != \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") != \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -702,14 +702,14 @@
       "currentRetryCount": 0,
       "maxRetries": 10,
       "id": "transition.reacquire_runtime",
-      "name": "Acquire exact locked unified Techne.Loom.Runtime.\u003Crid\u003E package (Skill Orchestrator)",
-      "description": "Pause for host acquisition, integrity validation, and safe extraction of the exact locked unified Techne.Loom.Runtime.\u003Crid\u003E package for the detected RID, used by the Skill Orchestrator module through \u0060loom skill\u0060. Follow the L0-L6 order in reference/execution-contract.md. A direct in-process .NET \u0060HttpClient\u0060 call from PowerShell is L3; PowerShell \u0060Invoke-WebRequest\u0060/\u0060Invoke-RestMethod\u0060, curl, gh, wget, BITS, and other shell/network download CLIs are L6; nuget.exe is the sole earlier CLI exception. After any failed request, do not automatically switch transports to repeat the same artifact/source. A nonblocked source may be retried only as an explicit L6 operation after L0-L5 are exhausted and the user approves that exact CLI action. If the source or request is explicitly blocked or denied by network/security policy, stop all attempts to that source through every transport; continue only with an independently configured and approved fallback source, otherwise stop and report the blocker. If the user denies CLI approval, stop and do not switch tools or sources to evade that decision. Never install runtimes or downloaders. Under the Exact NuGet Acquisition Completion Rule, a missing exact package is downloaded by a run-scoped program on an already-installed runtime\u0027s in-process HTTP API, retries re-run that program, an approved L6 CLI is allowed only when no such runtime exists, and every stop or blocker outcome above keeps this step paused and resumable until the same exact version is downloaded and verified; it never ends the run or records a terminal failure. Return exact package/apphost evidence before the first runtime call, and set runtime_preflight_result to ready only after package identity/version/RID, SHA-512, manifest/archive, safe extraction, and apphost checks pass; failures cannot reach guide capture.",
+      "name": "Acquire exact locked unified Techne.Loom.Runtime.<rid> package (Skill Orchestrator)",
+      "description": "Pause for host acquisition, integrity validation, and safe extraction of the exact locked unified Techne.Loom.Runtime.<rid> package for the detected RID, used by the Skill Orchestrator module through `loom skill`. Follow the L0-L6 order in reference/execution-contract.md. A direct in-process .NET `HttpClient` call from PowerShell is L3; PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`, curl, gh, wget, BITS, and other shell/network download CLIs are L6; nuget.exe is the sole earlier CLI exception. After any failed request, do not automatically switch transports to repeat the same artifact/source. A nonblocked source may be retried only as an explicit L6 operation after L0-L5 are exhausted and the user approves that exact CLI action. If the source or request is explicitly blocked or denied by network/security policy, stop all attempts to that source through every transport; continue only with an independently configured and approved fallback source, otherwise stop and report the blocker. If the user denies CLI approval, stop and do not switch tools or sources to evade that decision. Never install runtimes or downloaders. Under the Exact NuGet Acquisition Completion Rule, a missing exact package is downloaded by a run-scoped program on an already-installed runtime's in-process HTTP API, retries re-run that program, an approved L6 CLI is allowed only when no such runtime exists, and every stop or blocker outcome above keeps this step paused and resumable until the same exact version is downloaded and verified; it never ends the run or records a terminal failure. Return exact package/apphost evidence before the first runtime call, and set runtime_preflight_result to ready only after package identity/version/RID, SHA-512, manifest/archive, safe extraction, and apphost checks pass; failures cannot reach guide capture.",
       "targetNodeId": "state.capture_guide",
       "outputPath": "resolved_so_runtime",
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022runtime_preflight_result\u0022) == \u0022ready\u0022",
+        "source": "context.Get<string?>(\"runtime_preflight_result\") == \"ready\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -757,19 +757,19 @@
       "maxRetries": 10,
       "id": "transition.capture_guide",
       "name": "Capture fresh guide surface",
-      "description": "Pause for the first direct \u0060loom --guide\u0060 call from the extracted, verified unified \u0060loom\u0060 apphost for the SO module and return its fresh JSON guide result before downstream work.",
+      "description": "Pause for the first direct `loom --guide` call from the extracted, verified unified `loom` apphost for the SO module and return its fresh JSON guide result before downstream work.",
       "targetNodeId": "state.post_guide_decision",
       "outputPath": "resolved_guide_surface",
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Has(\u0022runtime_preflight_result\u0022) \u0026\u0026 context.Has(\u0022resolved_runtime_version_ref\u0022) \u0026\u0026 context.Has(\u0022runtime_bundle_packages_ref\u0022) \u0026\u0026 context.Has(\u0022unified_runtime_directory_ref\u0022) \u0026\u0026 context.Has(\u0022resolved_guide_surface_ref\u0022)",
+        "source": "context.Has(\"runtime_preflight_result\") && context.Has(\"resolved_runtime_version_ref\") && context.Has(\"runtime_bundle_packages_ref\") && context.Has(\"unified_runtime_directory_ref\") && context.Has(\"resolved_guide_surface_ref\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Has(\u0022runtime_preflight_result\u0022) \u0026\u0026 context.Has(\u0022resolved_runtime_version_ref\u0022) \u0026\u0026 context.Has(\u0022runtime_bundle_packages_ref\u0022) \u0026\u0026 context.Has(\u0022unified_runtime_directory_ref\u0022)",
+        "source": "context.Has(\"runtime_preflight_result\") && context.Has(\"resolved_runtime_version_ref\") && context.Has(\"runtime_bundle_packages_ref\") && context.Has(\"unified_runtime_directory_ref\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -790,13 +790,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) == \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") == \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) == \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") == \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -811,13 +811,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) != \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") != \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022governance_state\u0022) != \u0022already_so_enhanced\u0022",
+        "source": "context.Get<string?>(\"governance_state\") != \"already_so_enhanced\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -833,7 +833,7 @@
           "resumeOutputKey": "summary",
           "projectionMode": "canonical",
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md and compare the checked-in SKILL.md against the current guide_path returned by the latest successful \u0060loom --guide\u0060 JSON result from the unified \u0060loom\u0060 apphost. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
+          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md and compare the checked-in SKILL.md against the current guide_path returned by the latest successful `loom --guide` JSON result from the unified `loom` apphost. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
           "requiredInputs": [
             "summary",
             "existing_skill_markdown_review",
@@ -847,7 +847,7 @@
       "maxRetries": 10,
       "id": "transition.compare_skill_markdown_against_latest_guide",
       "name": "Compare skill markdown against latest guide",
-      "description": "Use the reusable subagent at \u0060assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md\u0060 to compare the current checked-in SKILL.md governance wording against the freshly captured guide before continuing the re-enhancement review chain.",
+      "description": "Use the reusable subagent at `assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md` to compare the current checked-in SKILL.md governance wording against the freshly captured guide before continuing the re-enhancement review chain.",
       "targetNodeId": "state.reenhancement_gap_aggregate",
       "outputPath": "reenhancement_skill_markdown_gap_review",
       "priority": 100,
@@ -889,7 +889,7 @@
       "maxRetries": 10,
       "id": "transition.compare_package_lock_against_latest_guide",
       "name": "Compare package lock against latest guide",
-      "description": "Use the reusable subagent at \u0060assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md\u0060 to compare the current checked-in package lock against the freshly captured guide before continuing the re-enhancement review chain.",
+      "description": "Use the reusable subagent at `assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md` to compare the current checked-in package lock against the freshly captured guide before continuing the re-enhancement review chain.",
       "targetNodeId": "state.reenhancement_gap_aggregate",
       "outputPath": "reenhancement_package_lock_gap_review",
       "priority": 100,
@@ -931,7 +931,7 @@
       "maxRetries": 10,
       "id": "transition.compare_workflow_governance_against_latest_guide",
       "name": "Compare workflow governance against latest guide",
-      "description": "Use the reusable subagent at \u0060assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md\u0060 to compare the current checked-in workflow governance assets against the freshly captured guide before entering common plan analysis.",
+      "description": "Use the reusable subagent at `assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md` to compare the current checked-in workflow governance assets against the freshly captured guide before entering common plan analysis.",
       "targetNodeId": "state.reenhancement_gap_aggregate",
       "outputPath": "reenhancement_workflow_gap_review",
       "priority": 100,
@@ -997,13 +997,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring\u003E(\u0022reenhancement_template_change_strategy\u0022) == \u0022local_patch\u0022 || context.Get\u003Cstring\u003E(\u0022reenhancement_template_change_strategy\u0022) == \u0022structural_refactor\u0022 || context.Get\u003Cstring\u003E(\u0022reenhancement_template_change_strategy\u0022) == \u0022full_regeneration\u0022",
+        "source": "context.Get<string>(\"reenhancement_template_change_strategy\") == \"local_patch\" || context.Get<string>(\"reenhancement_template_change_strategy\") == \"structural_refactor\" || context.Get<string>(\"reenhancement_template_change_strategy\") == \"full_regeneration\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Has(\u0022reenhancement_skill_markdown_gap_review\u0022) \u0026\u0026 context.Has(\u0022reenhancement_package_lock_gap_review\u0022) \u0026\u0026 context.Has(\u0022reenhancement_workflow_gap_review\u0022)",
+        "source": "context.Has(\"reenhancement_skill_markdown_gap_review\") && context.Has(\"reenhancement_package_lock_gap_review\") && context.Has(\"reenhancement_workflow_gap_review\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1054,7 +1054,7 @@
       "maxRetries": 10,
       "id": "transition.analyze_scope",
       "name": "Analyze skill scope",
-      "description": "Use the reusable subagent at \u0060assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md\u0060 to analyze skill being enhanced inputs, outputs, and required business deliverables.",
+      "description": "Use the reusable subagent at `assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md` to analyze skill being enhanced inputs, outputs, and required business deliverables.",
       "targetNodeId": "state.plan_aggregate",
       "outputPath": "scope_analysis",
       "priority": 100,
@@ -1106,7 +1106,7 @@
       "maxRetries": 10,
       "id": "transition.analyze_route_gate_structure",
       "name": "Analyze route and gate structure",
-      "description": "Use the reusable subagent at \u0060assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md\u0060 to analyze branches, loops, seams, routes, and gate contracts.",
+      "description": "Use the reusable subagent at `assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md` to analyze branches, loops, seams, routes, and gate contracts.",
       "targetNodeId": "state.plan_aggregate",
       "outputPath": "plan.route_gate_review",
       "priority": 100,
@@ -1134,7 +1134,7 @@
           "resumeOutputKey": "summary",
           "projectionMode": "canonical",
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md and analyze output evidence, node-to-file mapping, and reviewable artifact coverage before drafting the workflow template. Return the skill being enhanced\u0027s root SKILL.md as Priority 1 and the first node-to-document map row, with exact path, owner node(s), requested changes, and validation evidence; map supporting files afterward.",
+          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md and analyze output evidence, node-to-file mapping, and reviewable artifact coverage before drafting the workflow template. Return the skill being enhanced's root SKILL.md as Priority 1 and the first node-to-document map row, with exact path, owner node(s), requested changes, and validation evidence; map supporting files afterward.",
           "requiredInputs": [
             "summary",
             "shared_review_context",
@@ -1148,7 +1148,7 @@
       "maxRetries": 10,
       "id": "transition.analyze_evidence_node_map",
       "name": "Analyze evidence and node map",
-      "description": "Use the reusable subagent at \u0060assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md\u0060 to analyze output evidence, node-to-file mapping, and reviewable artifact coverage before template drafting.",
+      "description": "Use the reusable subagent at `assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md` to analyze output evidence, node-to-file mapping, and reviewable artifact coverage before template drafting.",
       "targetNodeId": "state.plan_aggregate",
       "outputPath": "plan.evidence_review",
       "priority": 100,
@@ -1190,7 +1190,7 @@
             "lambda",
             "method"
           ],
-          "expressionContractFragment": "ExpressionDefinition { kind, source, entryPoint, resultType }; synchronous C# only; use context.Get\u003CT\u003E(\u0022path\u0022) for read-only workflow context.",
+          "expressionContractFragment": "ExpressionDefinition { kind, source, entryPoint, resultType }; synchronous C# only; use context.Get<T>(\"path\") for read-only workflow context.",
           "designerInputs": {
             "referencePackManifest": "$context:reference_pack_manifest",
             "schemaDemoInput": "$context:schema_demo_input",
@@ -1217,7 +1217,7 @@
               "firstDataRow": "true"
             },
             "contextFieldTypePolicy": {
-              "catalogReadCommand": "loom skill inspect-contract-fragment --contract-file \u003Cowning-contract\u003E --json-pointer /context_fields",
+              "catalogReadCommand": "loom skill inspect-contract-fragment --contract-file <owning-contract> --json-pointer /context_fields",
               "evidenceKey": "contextFieldTypeComparisons",
               "evidenceFile": "static-contract-review.json",
               "producerTypeSource": "actual producer output or authoritative producer schema",
@@ -1236,7 +1236,7 @@
               "semanticProbeReport": "$context:semantic_probe_report"
             }
           },
-          "skillHint": "Run the local workflow designer at assets/agents/loom-skill-enhancement-workflow-designer.agent.md. Consume the bounded referencePackManifest, schemaDemoInput, and phaseDesignPolicy before authoring. Count authored states only; at 40 or more, freeze and check a typed skeleton, then author isolated phases capped at 25 states as a soft limit. Use the same selected unified \u0060loom\u0060 apphost through the \u0060loom skill\u0060 route for \u0060skeleton-check\u0060, \u0060phase-compile\u0060, \u0060impact\u0060, \u0060merge\u0060, and \u0060loom skill compile\u0060. Phase compilation is static only. Aggregate interface changes, revalidate affected phases, merge into a new candidate, and fully compile that exact candidate; never migrate a live workflow. Cap repairs at three attempts per phase and two after-merge compile rounds. Return phase_design_evidence linked to phaseDesignEvidence inside the existing static-contract-review.json; do not create a fourth report. Return the checked-in template, dispatch record, gate review, and the three runtime-owned workflow-design records. Save those records outside the skill bundle and use verified relative evidence references. Consume evidenceNodeMapAnalysis and map the skill being enhanced\u0027s SKILL.md first as Priority 1. For each new or changed context_fields entry, compare its JSON/container type with an independent actual SO producer output or authoritative producer schema. Run \u0060loom skill inspect-contract-fragment --contract-file \u003Cowning-contract\u003E --json-pointer /context_fields\u0060 and a minimal same-apphost probe before broad tests; the catalog echo alone does not prove business types. Record contextFieldTypeComparisons in static-contract-review.json; unknown type evidence blocks readiness. Development-support reference, schema/demo, candidate, plan, and context hashes are optional generated metadata; do not calculate, compare, re-attest, freshness-check, or gate on them while consuming. Exact package SHA-512 and target-business artifact hashes explicitly required by the contract remain mandatory. Also require the skill being enhanced\u0027s own SKILL.md and any applicable local workflow-authoring agent prompts or template hints to use this same apphost-owned Build(WorkflowScriptInput) and Edit(WorkflowInstance, WorkflowScriptInput) route for its own workflow and future revisions: keep complete workflow JSON in external files, let the selected unified \u0060loom\u0060 apphost use its \u0060loom skill\u0060 route to read and deserialize it and write the canonical workflow JSON, and keep file I/O and JSON parsing out of scripts. Do not add this workflow-maintenance rule to unrelated domain-business prompts.\n\n[enhancement-continuation-v1]\nBy default, continue a bounded enhancement request through routine planning, edits, repair, validation, and completion without asking for facts already available from the source pack or ordinary reversible choices. Ask only for a necessary user-owned value or decision that cannot be inferred, genuine human approval explicitly required by the route, or a policy or security stop. Never present agent-generated content as human approval. For synthetic-scenario validation, record each scenario\u0027s isolated inputs, expected result, pass condition, observed evidence, and separate verdict; label synthetic evidence and never claim it is human approval or a live external result. Parallelize only independent isolated cases after checking shared resource limits; serialize or batch dependent or shared-state cases. Aggregate only after all expected results arrive, coordinate one repair pass, then rerun only checks affected by changes. Do not add scenario templates or nodes unless the graph contract requires them.\n\n[Treat review_plan_md as the fixed design scope. Change only selected workflow behavior and proven direct dependencies; preserve mandatory ownership, genuine approval, public run/resume, and terminal gates.]",
+          "skillHint": "Run the local workflow designer at assets/agents/loom-skill-enhancement-workflow-designer.agent.md. Consume the bounded referencePackManifest, schemaDemoInput, and phaseDesignPolicy before authoring. Count authored states only; at 40 or more, freeze and check a typed skeleton, then author isolated phases capped at 25 states as a soft limit. Use the same selected unified `loom` apphost through the `loom skill` route for `skeleton-check`, `phase-compile`, `impact`, `merge`, and `loom skill compile`. Phase compilation is static only. Aggregate interface changes, revalidate affected phases, merge into a new candidate, and fully compile that exact candidate; never migrate a live workflow. Cap repairs at three attempts per phase and two after-merge compile rounds. Return phase_design_evidence linked to phaseDesignEvidence inside the existing static-contract-review.json; do not create a fourth report. Return the checked-in template, dispatch record, gate review, and the three runtime-owned workflow-design records. Save those records outside the skill bundle and use verified relative evidence references. Consume evidenceNodeMapAnalysis and map the skill being enhanced's SKILL.md first as Priority 1. For each new or changed context_fields entry, compare its JSON/container type with an independent actual SO producer output or authoritative producer schema. Run `loom skill inspect-contract-fragment --contract-file <owning-contract> --json-pointer /context_fields` and a minimal same-apphost probe before broad tests; the catalog echo alone does not prove business types. Record contextFieldTypeComparisons in static-contract-review.json; unknown type evidence blocks readiness. Development-support reference, schema/demo, candidate, plan, and context hashes are optional generated metadata; do not calculate, compare, re-attest, freshness-check, or gate on them while consuming. Exact package SHA-512 and target-business artifact hashes explicitly required by the contract remain mandatory. Also require the skill being enhanced's own SKILL.md and any applicable local workflow-authoring agent prompts or template hints to use this same apphost-owned Build(WorkflowScriptInput) and Edit(WorkflowInstance, WorkflowScriptInput) route for its own workflow and future revisions: keep complete workflow JSON in external files, let the selected unified `loom` apphost use its `loom skill` route to read and deserialize it and write the canonical workflow JSON, and keep file I/O and JSON parsing out of scripts. Do not add this workflow-maintenance rule to unrelated domain-business prompts.\n\n[enhancement-continuation-v1]\nBy default, continue a bounded enhancement request through routine planning, edits, repair, validation, and completion without asking for facts already available from the source pack or ordinary reversible choices. Ask only for a necessary user-owned value or decision that cannot be inferred, genuine human approval explicitly required by the route, or a policy or security stop. Never present agent-generated content as human approval. For synthetic-scenario validation, record each scenario's isolated inputs, expected result, pass condition, observed evidence, and separate verdict; label synthetic evidence and never claim it is human approval or a live external result. Parallelize only independent isolated cases after checking shared resource limits; serialize or batch dependent or shared-state cases. Aggregate only after all expected results arrive, coordinate one repair pass, then rerun only checks affected by changes. Do not add scenario templates or nodes unless the graph contract requires them.\n\n[Treat review_plan_md as the fixed design scope. Change only selected workflow behavior and proven direct dependencies; preserve mandatory ownership, genuine approval, public run/resume, and terminal gates.]",
           "resumeOutputKey": "workflow_template_json",
           "projectionMode": "canonical",
           "requiredInputs": [
@@ -1295,7 +1295,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022workflow_template_json\u0022) != null \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022workflow_designer_dispatch_record\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022gate_failure_guidance_review\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022workflow_design_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022layered_static_validation\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022expression_audit\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022projection_matrix\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022gate_producer_route_matrix\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022reference_manifest.schemaVersion\u0022) == \u0022workflow-designer.reference-manifest.v1\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022static_contract_review.schemaVersion\u0022) == \u0022workflow-designer.static-contract-review.v1\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022semantic_probe_report.schemaVersion\u0022) == \u0022workflow-designer.semantic-probe-report.v1\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022reference_manifest.verdict\u0022) == \u0022passed\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022static_contract_review.verdict\u0022) == \u0022passed\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022semantic_probe_report.verdict\u0022) == \u0022passed\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022reference_manifest.path\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022reference_manifest.runtimeVersion\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022static_contract_review.path\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022static_contract_review.runtimeVersion\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022semantic_probe_report.path\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022semantic_probe_report.runtimeVersion\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022schema_demo_input.runtime\u0022) == \u0022so\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022schema_demo_input.runtimeBinding\u0022) == \u0022dotnet-so\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022schema_demo_input.runtimeVersion\u0022) == context.Get\u003Cstring\u003E(\u0022reference_manifest.runtimeVersion\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022schema_demo_input.generationSetId\u0022) == context.Get\u003Cstring\u003E(\u0022reference_manifest.generationSetId\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022schema_demo_input.schemaFile\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022schema_demo_input.demoFile\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022schema_demo_input.demoCompileAudit\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022phase_design_evidence\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022phase_design_evidence.mode\u0022) != null \u0026\u0026 context.Get\u003Clong\u003E(\u0022phase_design_evidence.authored_state_node_count\u0022) \u003E= 0 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022phase_design_evidence.verdict\u0022) == \u0022passed\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022phase_design_evidence.record_key\u0022) == \u0022phaseDesignEvidence\u0022 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022phase_design_evidence.record_path\u0022) == context.Get\u003Cstring\u003E(\u0022static_contract_review.path\u0022)",
+        "source": "context.Get<string?>(\"workflow_template_json\") != null && context.Get<string?>(\"workflow_designer_dispatch_record\") != null && context.Get<object?>(\"gate_failure_guidance_review\") != null && context.Get<object?>(\"workflow_design_evidence\") != null && context.Get<object?>(\"layered_static_validation\") != null && context.Get<object?>(\"expression_audit\") != null && context.Get<object?>(\"projection_matrix\") != null && context.Get<object?>(\"gate_producer_route_matrix\") != null && context.Get<string>(\"reference_manifest.schemaVersion\") == \"workflow-designer.reference-manifest.v1\" && context.Get<string>(\"static_contract_review.schemaVersion\") == \"workflow-designer.static-contract-review.v1\" && context.Get<string>(\"semantic_probe_report.schemaVersion\") == \"workflow-designer.semantic-probe-report.v1\" && context.Get<string>(\"reference_manifest.verdict\") == \"passed\" && context.Get<string>(\"static_contract_review.verdict\") == \"passed\" && context.Get<string>(\"semantic_probe_report.verdict\") == \"passed\" && context.Get<string>(\"reference_manifest.path\") != null && context.Get<string>(\"reference_manifest.runtimeVersion\") != null && context.Get<string>(\"static_contract_review.path\") != null && context.Get<string>(\"static_contract_review.runtimeVersion\") != null && context.Get<string>(\"semantic_probe_report.path\") != null && context.Get<string>(\"semantic_probe_report.runtimeVersion\") != null && context.Get<string>(\"schema_demo_input.runtime\") == \"so\" && context.Get<string>(\"schema_demo_input.runtimeBinding\") == \"dotnet-so\" && context.Get<string>(\"schema_demo_input.runtimeVersion\") == context.Get<string>(\"reference_manifest.runtimeVersion\") && context.Get<string>(\"schema_demo_input.generationSetId\") == context.Get<string>(\"reference_manifest.generationSetId\") && context.Get<string>(\"schema_demo_input.schemaFile\") != null && context.Get<string>(\"schema_demo_input.demoFile\") != null && context.Get<string>(\"schema_demo_input.demoCompileAudit\") != null && context.Get<object?>(\"phase_design_evidence\") != null && context.Get<string>(\"phase_design_evidence.mode\") != null && context.Get<long>(\"phase_design_evidence.authored_state_node_count\") >= 0 && context.Get<string>(\"phase_design_evidence.verdict\") == \"passed\" && context.Get<string>(\"phase_design_evidence.record_key\") == \"phaseDesignEvidence\" && context.Get<string>(\"phase_design_evidence.record_path\") == context.Get<string>(\"static_contract_review.path\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1436,7 +1436,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022weave_out_subagent_review\u0022) != null \u0026\u0026 context.Has(\u0022target_skill_subagent_assets\u0022) \u0026\u0026 context.Has(\u0022target_skill_subagent_link_updates\u0022)",
+        "source": "context.Get<object?>(\"weave_out_subagent_review\") != null && context.Has(\"target_skill_subagent_assets\") && context.Has(\"target_skill_subagent_link_updates\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1464,7 +1464,7 @@
             "approval_decision",
             "feedback_notes"
           ],
-          "skillHint": "Present the compiled audit artifacts and collect approval_decision plus feedback_notes. Use the user\u0027s requested language. When the host identifies autopilot or unattended mode, do not call a blocking user-input tool, open a browser, or wait. Only for a session that does not require genuine human approval, if the same active AskUser session has an endpoint returned by the runtime (\u0060ask_user\u0060 payload \u0060endpoints\u0060 for SO), use only that endpoint and the supported HTTP session/submission flow: read the active contract, infer type-valid answers from available workflow context, and submit them. Do not start a second worker, guess a URL, or expose pairing/session credentials. Clearly warn that the answers were agent-generated while the user was unavailable and are not user-confirmed. Never infer or claim genuine human approval, and never submit an agent-generated approval decision as human consent. A validated runtime receipt proves submission, not genuine human approval. If this AskUser requires genuine human approval, do not submit an agent-generated approval via HTTP or result-file continuation and do not consume the active session; provide clearly warned suggestions only and leave the workflow and any session waiting for the human\u0027s actual approval. Preserve the user-absence explanation in a caller-provided additional-context field when writable, or in question context before the session starts; never try to modify an active ask contract, invent ask wire fields, or disguise the note as an answer. Warn in the result if no writable field exists. If no usable endpoint or HTTP submission is possible, skip the interactive ask, generate the best-supported answers and warn, but never fabricate a receipt or bypass owning-runtime validation. For structured AskUser, continue only when the owning runtime accepts a real validated receipt. For unstructured AskUser that does not require genuine human approval, use only a supported noninteractive continuation that passes owning-runtime validation. If the required receipt or supported continuation is unavailable, explain that the workflow remains waiting. Outside autopilot, for unstructured AskUser, use the normal host-approved interactive user-input handoff. Do not expect an AskUser worker endpoint or receipt; resume with the user\u0027s answer using a supported result-file continuation that passes owning-runtime validation. For structured AskUser, read the endpoint from the same SO runtime-returned structured result (\u0060ask_user\u0060 payload \u0060endpoints\u0060 for SO) and use only endpoint URLs returned by the runtime. Use loopback only when the embedded browser can reach the worker host; otherwise use only a host-provided, approved HTTPS reverse-proxy candidate. Select routes using the embedded browser network context, not shell or worker reachability. Never rewrite a hostname, infer a public address from untrusted forwarded headers, or create a tunnel. Open the selected URL itself only through the initiating agent embedded-browser capability; never instruct the CLI, runtime, worker, or OS URL handler to launch a desktop browser. Treat the full endpoint URL, including any one-time pairing fragment, as a secret; pass it directly to the embedded browser and keep it out of logs, progress text, audit artifacts, and ordinary output. If no returned approved route is reachable, leave the ask pending. If embedded browsing is unavailable but an approved route is reachable, provide an explicit user-action handoff using that route.\n\n[human-approval-boundary-v1]\nDo not ask for facts available from the source pack or ordinary reversible choices. Preserve this step only for the declared user-owned feedback and genuine human approval decision; never infer or synthesize approval. If approval is required but unavailable, keep the workflow waiting.\n\n[human-approval-boundary-v1]\nDo not ask for facts available from the source pack or ordinary reversible choices. Preserve this step only for the declared user-owned feedback and genuine human approval decision; never infer or synthesize approval. If approval is required but unavailable, keep the workflow waiting.\n\n[Before asking for approval, present review_plan_md with each selected check and rationale, reused evidence and invalidation causes, and excluded full workflows. Ask only for genuine approval or user-owned feedback; do not broaden the plan.]"
+          "skillHint": "Present the compiled audit artifacts and collect approval_decision plus feedback_notes. Use the user's requested language. When the host identifies autopilot or unattended mode, do not call a blocking user-input tool, open a browser, or wait. Only for a session that does not require genuine human approval, if the same active AskUser session has an endpoint returned by the runtime (`ask_user` payload `endpoints` for SO), use only that endpoint and the supported HTTP session/submission flow: read the active contract, infer type-valid answers from available workflow context, and submit them. Do not start a second worker, guess a URL, or expose pairing/session credentials. Clearly warn that the answers were agent-generated while the user was unavailable and are not user-confirmed. Never infer or claim genuine human approval, and never submit an agent-generated approval decision as human consent. A validated runtime receipt proves submission, not genuine human approval. If this AskUser requires genuine human approval, do not submit an agent-generated approval via HTTP or result-file continuation and do not consume the active session; provide clearly warned suggestions only and leave the workflow and any session waiting for the human's actual approval. Preserve the user-absence explanation in a caller-provided additional-context field when writable, or in question context before the session starts; never try to modify an active ask contract, invent ask wire fields, or disguise the note as an answer. Warn in the result if no writable field exists. If no usable endpoint or HTTP submission is possible, skip the interactive ask, generate the best-supported answers and warn, but never fabricate a receipt or bypass owning-runtime validation. For structured AskUser, continue only when the owning runtime accepts a real validated receipt. For unstructured AskUser that does not require genuine human approval, use only a supported noninteractive continuation that passes owning-runtime validation. If the required receipt or supported continuation is unavailable, explain that the workflow remains waiting. Outside autopilot, for unstructured AskUser, use the normal host-approved interactive user-input handoff. Do not expect an AskUser worker endpoint or receipt; resume with the user's answer using a supported result-file continuation that passes owning-runtime validation. For structured AskUser, read the endpoint from the same SO runtime-returned structured result (`ask_user` payload `endpoints` for SO) and use only endpoint URLs returned by the runtime. Use loopback only when the embedded browser can reach the worker host; otherwise use only a host-provided, approved HTTPS reverse-proxy candidate. Select routes using the embedded browser network context, not shell or worker reachability. Never rewrite a hostname, infer a public address from untrusted forwarded headers, or create a tunnel. Open the selected URL itself only through the initiating agent embedded-browser capability; never instruct the CLI, runtime, worker, or OS URL handler to launch a desktop browser. Treat the full endpoint URL, including any one-time pairing fragment, as a secret; pass it directly to the embedded browser and keep it out of logs, progress text, audit artifacts, and ordinary output. If no returned approved route is reachable, leave the ask pending. If embedded browsing is unavailable but an approved route is reachable, provide an explicit user-action handoff using that route.\n\n[human-approval-boundary-v1]\nDo not ask for facts available from the source pack or ordinary reversible choices. Preserve this step only for the declared user-owned feedback and genuine human approval decision; never infer or synthesize approval. If approval is required but unavailable, keep the workflow waiting.\n\n[human-approval-boundary-v1]\nDo not ask for facts available from the source pack or ordinary reversible choices. Preserve this step only for the declared user-owned feedback and genuine human approval decision; never infer or synthesize approval. If approval is required but unavailable, keep the workflow waiting.\n\n[Before asking for approval, present review_plan_md with each selected check and rationale, reused evidence and invalidation causes, and excluded full workflows. Ask only for genuine approval or user-owned feedback; do not broaden the plan.]"
         },
         "currentRetryCount": 0
       },
@@ -1499,13 +1499,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring\u003E(\u0022approval_decision\u0022) == \u0022revise\u0022",
+        "source": "context.Get<string>(\"approval_decision\") == \"revise\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring\u003E(\u0022approval_decision\u0022) == \u0022revise\u0022",
+        "source": "context.Get<string>(\"approval_decision\") == \"revise\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1520,13 +1520,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring\u003E(\u0022approval_decision\u0022) == \u0022approve_official_runnable\u0022",
+        "source": "context.Get<string>(\"approval_decision\") == \"approve_official_runnable\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring\u003E(\u0022approval_decision\u0022) == \u0022approve_official_runnable\u0022",
+        "source": "context.Get<string>(\"approval_decision\") == \"approve_official_runnable\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1564,13 +1564,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022pre_repair_skill_markdown_review\u0022) != null",
+        "source": "context.Get<object?>(\"pre_repair_skill_markdown_review\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1588,13 +1588,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022review_fix_loop_evidence\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022commit_report_ready.status\u0022) == \u0022ready\u0022 \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022serial_validation_evidence\u0022) != null",
+        "source": "context.Get<object?>(\"review_fix_loop_evidence\") != null && context.Get<string>(\"commit_report_ready.status\") == \"ready\" && context.Get<object?>(\"serial_validation_evidence\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022review_fix_loop_evidence\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022commit_report_ready.status\u0022) == \u0022ready\u0022 \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022serial_validation_evidence\u0022) != null",
+        "source": "context.Get<object?>(\"review_fix_loop_evidence\") != null && context.Get<string>(\"commit_report_ready.status\") == \"ready\" && context.Get<object?>(\"serial_validation_evidence\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1624,7 +1624,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring?\u003E(\u0022workflow_runtime_copy_json\u0022) != null",
+        "source": "context.Get<string?>(\"workflow_runtime_copy_json\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1748,7 +1748,7 @@
             "completion_manifest_reference": "$result",
             "mermaid_delivery": "$context:mermaid_delivery"
           },
-          "content": "# Governance Verdict\r\n- Verdict rule: this manifest summarizes governed completion only when the mapped runtime-owned evidence families below already exist on the official runnable route; it does not create replacement route-proof evidence inside this terminal step.\r\n- Current status: completed on the terminal official runnable route that emitted this manifest.\r\n- Current node: state.done\r\n- Final Done reached: yes on the route that emitted this manifest.\r\n- Missing evidence rule: any null or missing mapped evidence family below must be reported as missing evidence and blocks a compliant interpretation outside this manifest.\r\n- Next action: use commit_report_ready and this runtime-owned completion manifest for final handoff.\r\n\r\n# Evidence Checklist\r\n- workflow_runtime_copy_json: runtime-owned workflow copy for the official run chain.\r\n- event_log_file: runtime-owned event log for the same chain.\r\n- review_fix_loop_evidence: prerequisite review and fix lineage for this slice.\r\n- commit_report_ready: completion-time handoff readiness evidence.\r\n- checked_in_skill_markdown_asset: SKILL.md remains the authoritative checked-in source deliverable.\r\n- checked_in_package_lock_asset: assets/so-workflow/so-package-lock.json remains the authoritative checked-in runtime lock.\r\n- node_to_file_map: assets/so-workflow/node-to-file-map.md remains the authoritative node-to-artifact map.\r\n- internal_document_evidence: target-local document snapshots and manifest provenance were inspected under the declared root of the skill being enhanced.\r\n- requested_checked_in_deliverables (planned/in-scope only; current authoritative scope-plan list): SKILL.md, reference/planning-and-validation.md, reference/review-and-evidence-contract.md, assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md, assets/so-workflow/contract.json, assets/so-workflow/loom-skill-enhancement--so-template.json, assets/so-workflow/node-to-file-map.md, and assets/so-workflow/governance-notes.md. These paths identify planned scope only; they do not prove that any file changed.\r\n- actual_changed_files_evidence: list only checked-in paths supported by batch_repair_evidence, completion_by_target_skill_changes, or concrete diff evidence, and cite the evidence for each path. If none are confirmed, state that none are verified. Never treat scope-plan paths, node_to_file_map, or this manifest as proof that a file changed.\r\n- completion_manifest_reference: this runtime-owned manifest reference anchors the final verdict surface.\r\n- completion_manifest_md: this human-reviewable manifest is the fixed governance verdict and evidence checklist surface.\r\n- workflow_dataflow_json: runtime-owned dataflow report for the same official run or resume.\r\n- skill_plan_md: runtime-owned per-run plan at \u003Cexecution-output-root\u003E/plan/skill-plan.md.\r\n- governance_notes_md: checked-in governance-notes.md source reference in node_to_file_map.\r\n- mermaid_delivery: verified Mermaid, HTML, Analysis, and Dataflow delivery evidence.\r\n- batch_repair_evidence: the single coordinated pre-validation repair record.\r\n- aggregated_post_fix_validation: the complete aggregate of every post-fix validator result.\r\n- serial_validation_evidence: the final ordered serial validation result.\r\n\r\nThis manifest summarizes governed completion from the existing runtime-owned evidence families. It does not replace those evidence families, it does not claim to recreate checked-in source deliverables, and it does not self-certify route-proof evidence that was absent before the terminal step."
+          "content": "# Governance Verdict\r\n- Verdict rule: this manifest summarizes governed completion only when the mapped runtime-owned evidence families below already exist on the official runnable route; it does not create replacement route-proof evidence inside this terminal step.\r\n- Current status: completed on the terminal official runnable route that emitted this manifest.\r\n- Current node: state.done\r\n- Final Done reached: yes on the route that emitted this manifest.\r\n- Missing evidence rule: any null or missing mapped evidence family below must be reported as missing evidence and blocks a compliant interpretation outside this manifest.\r\n- Next action: use commit_report_ready and this runtime-owned completion manifest for final handoff.\r\n\r\n# Evidence Checklist\r\n- workflow_runtime_copy_json: runtime-owned workflow copy for the official run chain.\r\n- event_log_file: runtime-owned event log for the same chain.\r\n- review_fix_loop_evidence: prerequisite review and fix lineage for this slice.\r\n- commit_report_ready: completion-time handoff readiness evidence.\r\n- checked_in_skill_markdown_asset: SKILL.md remains the authoritative checked-in source deliverable.\r\n- checked_in_package_lock_asset: assets/so-workflow/so-package-lock.json remains the authoritative checked-in runtime lock.\r\n- node_to_file_map: assets/so-workflow/node-to-file-map.md remains the authoritative node-to-artifact map.\r\n- internal_document_evidence: target-local document snapshots and manifest provenance were inspected under the declared root of the skill being enhanced.\r\n- requested_checked_in_deliverables (planned/in-scope only; current authoritative scope-plan list): SKILL.md, reference/planning-and-validation.md, reference/review-and-evidence-contract.md, assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md, assets/so-workflow/contract.json, assets/so-workflow/loom-skill-enhancement--so-template.json, assets/so-workflow/node-to-file-map.md, and assets/so-workflow/governance-notes.md. These paths identify planned scope only; they do not prove that any file changed.\r\n- actual_changed_files_evidence: list only checked-in paths supported by batch_repair_evidence, completion_by_target_skill_changes, or concrete diff evidence, and cite the evidence for each path. If none are confirmed, state that none are verified. Never treat scope-plan paths, node_to_file_map, or this manifest as proof that a file changed.\r\n- completion_manifest_reference: this runtime-owned manifest reference anchors the final verdict surface.\r\n- completion_manifest_md: this human-reviewable manifest is the fixed governance verdict and evidence checklist surface.\r\n- workflow_dataflow_json: runtime-owned dataflow report for the same official run or resume.\r\n- skill_plan_md: runtime-owned per-run plan at <execution-output-root>/plan/skill-plan.md.\r\n- governance_notes_md: checked-in governance-notes.md source reference in node_to_file_map.\r\n- mermaid_delivery: verified Mermaid, HTML, Analysis, and Dataflow delivery evidence.\r\n- batch_repair_evidence: the single coordinated pre-validation repair record.\r\n- aggregated_post_fix_validation: the complete aggregate of every post-fix validator result.\r\n- serial_validation_evidence: the final ordered serial validation result.\r\n\r\nThis manifest summarizes governed completion from the existing runtime-owned evidence families. It does not replace those evidence families, it does not claim to recreate checked-in source deliverables, and it does not self-certify route-proof evidence that was absent before the terminal step."
         },
         "currentRetryCount": 0
       },
@@ -1808,13 +1808,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Has(\u0022resolved_guide_surface_ref\u0022)",
+        "source": "context.Has(\"resolved_guide_surface_ref\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Has(\u0022resolved_guide_surface_ref\u0022)",
+        "source": "context.Has(\"resolved_guide_surface_ref\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1873,13 +1873,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Has(\u0022resolved_guide_surface_ref\u0022)",
+        "source": "context.Has(\"resolved_guide_surface_ref\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1928,7 +1928,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022aggregated_reenhancement_findings\u0022) != null",
+        "source": "context.Get<object?>(\"aggregated_reenhancement_findings\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -1991,7 +1991,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022aggregated_plan_findings\u0022) != null",
+        "source": "context.Get<object?>(\"aggregated_plan_findings\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2142,13 +2142,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022pre_repair_package_lock_review\u0022) != null",
+        "source": "context.Get<object?>(\"pre_repair_package_lock_review\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2189,13 +2189,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022pre_repair_workflow_governance_review\u0022) != null \u0026\u0026 context.Has(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces\u0022) \u0026\u0026 context.Has(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\u0022) \u0026\u0026 (context.Get\u003Cstring\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\u0022) == \u0022pass\u0022 || context.Get\u003Cstring\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\u0022) == \u0022fail\u0022) \u0026\u0026 context.Has(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Has(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003C= context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Has(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\u0022) \u003E= 0 \u0026\u0026 context.Has(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != \u0022\u0022 \u0026\u0026 (context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E 0 || (context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) == 0 \u0026\u0026 context.Has(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != null \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != \u0022\u0022)) \u0026\u0026 (context.Get\u003Cstring\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\u0022) == \u0022fail\u0022 || (context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\u0022) == context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\u0022) == 0))",
+        "source": "context.Get<object?>(\"pre_repair_workflow_governance_review\") != null && context.Has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces\") && context.Has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") && (context.Get<string>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"pass\" || context.Get<string>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"fail\") && context.Has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 && context.Has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") && context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 && context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") <= context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") && context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") >= 0 && context.Has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") && context.Get<string>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") != null && context.Get<string>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") != \"\" && (context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 || (context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 && context.Has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") && context.Get<string?>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") != null && context.Get<string?>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") != \"\")) && (context.Get<string>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"fail\" || (context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") == context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") && context.Get<long>(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") == 0))",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2236,13 +2236,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022pre_repair_evidence_node_map_review\u0022) != null",
+        "source": "context.Get<object?>(\"pre_repair_evidence_node_map_review\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2272,7 +2272,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Aggregate every expected pre-repair result once against the same workflow identity. Preserve selective_json_policy, runtime_doc_resolution_policy and autopilot_ask_policy findings. Read the external autopilot_ask_surfaces report, verify its targetRoot and count consistency, and preserve its file reference and bounded clause-level summary without copying unbounded per-caller evidence or missing details into context. A well-formed fail is repair input, not a missing result. Do not repair files.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case\u0027s inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case\u0027s inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[Deduplicate the declared batch once against review_plan_md. Separate confirmed blocking defects from non-blocking recommendations; preserve exact evidence and do not widen scope.]"
+          "skillHint": "Aggregate every expected pre-repair result once against the same workflow identity. Preserve selective_json_policy, runtime_doc_resolution_policy and autopilot_ask_policy findings. Read the external autopilot_ask_surfaces report, verify its targetRoot and count consistency, and preserve its file reference and bounded clause-level summary without copying unbounded per-caller evidence or missing details into context. A well-formed fail is repair input, not a missing result. Do not repair files.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case's inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case's inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[Deduplicate the declared batch once against review_plan_md. Separate confirmed blocking defects from non-blocking recommendations; preserve exact evidence and do not widen scope.]"
         },
         "currentRetryCount": 0
       },
@@ -2286,7 +2286,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022aggregated_review_findings\u0022) != null",
+        "source": "context.Get<object?>(\"aggregated_review_findings\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2340,13 +2340,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022batch_repair_evidence\u0022) != null \u0026\u0026 context.Has(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) != \u0022\u0022",
+        "source": "context.Get<object?>(\"batch_repair_evidence\") != null && context.Has(\"batch_repair_evidence.post_fix_review_sources_file\") && context.Get<string>(\"batch_repair_evidence.post_fix_review_sources_file\") != null && context.Get<string>(\"batch_repair_evidence.post_fix_review_sources_file\") != \"\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022aggregated_review_findings\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"aggregated_review_findings\") != null && context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2386,13 +2386,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022post_fix_skill_markdown_validation\u0022) != null",
+        "source": "context.Get<object?>(\"post_fix_skill_markdown_validation\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022batch_repair_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"batch_repair_evidence\") != null && context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2432,13 +2432,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022post_fix_package_lock_validation\u0022) != null",
+        "source": "context.Get<object?>(\"post_fix_package_lock_validation\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022batch_repair_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"batch_repair_evidence\") != null && context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2478,13 +2478,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022post_fix_workflow_governance_validation\u0022) != null \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces\u0022) \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\u0022) == \u0022pass\u0022 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003C= context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != \u0022\u0022 \u0026\u0026 (context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E 0 || (context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != null \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != \u0022\u0022)) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) == context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022)",
+        "source": "context.Get<object?>(\"post_fix_workflow_governance_validation\") != null && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") != null && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") != \"\" && (context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 || (context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") && context.Get<string?>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") != null && context.Get<string?>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") != \"\")) && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") == context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022batch_repair_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"batch_repair_evidence\") != null && context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2524,13 +2524,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022post_fix_evidence_node_map_validation\u0022) != null",
+        "source": "context.Get<object?>(\"post_fix_evidence_node_map_validation\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022batch_repair_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null",
+        "source": "context.Get<object?>(\"batch_repair_evidence\") != null && context.Get<object?>(\"shared_review_context\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2574,7 +2574,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cstring\u003E(\u0022aggregated_post_fix_validation.status\u0022) == \u0022complete\u0022 \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.evidenceQuoteVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.evidenceQuoteVerified\u0022) \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\u0022) \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.autopilotAskPolicyVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.autopilotAskPolicyVerified\u0022) \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.autopilotAskSurfacesVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.autopilotAskSurfacesVerified\u0022) \u0026\u0026 context.Has(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) != \u0022\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.selective_json_policy\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.verdict\u0022) == \u0022pass\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\u0022) \u0026\u0026 context.Get\u003CIReadOnlyList\u003Cstring\u003E\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\u0022) != null \u0026\u0026 context.Get\u003CIReadOnlyList\u003Cstring\u003E\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\u0022).Count == 0 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.path\u0022) == \u0022SKILL.md\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\u0022) \u003E 0 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\u0022) \u003E= context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\u0022) \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\u0022) != \u0022\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.verdict\u0022) == \u0022pass\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\u0022) \u0026\u0026 context.Get\u003CIReadOnlyList\u003Cstring\u003E\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\u0022) != null \u0026\u0026 context.Get\u003CIReadOnlyList\u003Cstring\u003E\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\u0022).Count == 0 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.path\u0022) == \u0022SKILL.md\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\u0022) \u003E 0 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\u0022) \u003E= context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\u0022) \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\u0022) != \u0022\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.verdict\u0022) == \u0022pass\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\u0022) \u0026\u0026 context.Get\u003CIReadOnlyList\u003Cstring\u003E\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\u0022) != null \u0026\u0026 context.Get\u003CIReadOnlyList\u003Cstring\u003E\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\u0022).Count == 0 \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.path\u0022) == \u0022SKILL.md\u0022 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\u0022) \u003E 0 \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\u0022) \u003E= context.Get\u003Clong\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\u0022) \u0026\u0026 context.Has(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\u0022) != \u0022\u0022 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces\u0022) \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\u0022) == \u0022pass\u0022 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003C= context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != \u0022\u0022 \u0026\u0026 (context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E 0 || (context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != null \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != \u0022\u0022)) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) == context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022)",
+        "source": "context.Get<string>(\"aggregated_post_fix_validation.status\") == \"complete\" && context.Has(\"aggregated_post_fix_validation.evidenceQuoteVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.evidenceQuoteVerified\") && context.Has(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") && context.Has(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") && context.Has(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") && context.Has(\"batch_repair_evidence.post_fix_review_sources_file\") && context.Get<string>(\"batch_repair_evidence.post_fix_review_sources_file\") != null && context.Get<string>(\"batch_repair_evidence.post_fix_review_sources_file\") != \"\" && context.Has(\"post_fix_skill_markdown_validation.selective_json_policy\") && context.Get<string>(\"post_fix_skill_markdown_validation.selective_json_policy.verdict\") == \"pass\" && context.Has(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\") && context.Get<long>(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\") == 0 && context.Has(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\") && context.Get<IReadOnlyList<string>>(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\") != null && context.Get<IReadOnlyList<string>>(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\").Count == 0 && context.Get<string>(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.path\") == \"SKILL.md\" && context.Has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") && context.Get<long>(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") > 0 && context.Has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\") && context.Get<long>(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\") >= context.Get<long>(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") && context.Has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") && context.Get<string>(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") != null && context.Get<string>(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") != \"\" && context.Has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy\") && context.Get<string>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.verdict\") == \"pass\" && context.Has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\") && context.Get<long>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\") == 0 && context.Has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\") && context.Get<IReadOnlyList<string>>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\") != null && context.Get<IReadOnlyList<string>>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\").Count == 0 && context.Get<string>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.path\") == \"SKILL.md\" && context.Has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") && context.Get<long>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") > 0 && context.Has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\") && context.Get<long>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\") >= context.Get<long>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") && context.Has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") && context.Get<string>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") != null && context.Get<string>(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") != \"\" && context.Has(\"post_fix_skill_markdown_validation.autopilot_ask_policy\") && context.Get<string>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.verdict\") == \"pass\" && context.Has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\") && context.Get<long>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\") == 0 && context.Has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\") && context.Get<IReadOnlyList<string>>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\") != null && context.Get<IReadOnlyList<string>>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\").Count == 0 && context.Get<string>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.path\") == \"SKILL.md\" && context.Has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") && context.Get<long>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") > 0 && context.Has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\") && context.Get<long>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\") >= context.Get<long>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") && context.Has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") && context.Get<string>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") != null && context.Get<string>(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") != \"\" && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") != null && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") != \"\" && (context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 || (context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") && context.Get<string?>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") != null && context.Get<string?>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") != \"\")) && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") == context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\")",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2607,8 +2607,8 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Use review_plan_md, the actual changed-file and behavior boundary, and evidence freshness to select only required checks and proven direct dependents; do not rerun unaffected checks. For selected workflow changes, validate JSON/graph/projections and compile the exact locked apphost. Run inherited/replacement three-node probes only when runtime version or emitter/projection semantics changed; reuse matching schema/demo evidence only when its input snapshots and runtime/version remain current. Run batch migration only when repeated target patterns changed; otherwise return explicit not_applicable with a reason. Always preserve genuine approval and the official same-copy public run/resume chain to final Done when required by the full-delivery contract; static checks do not replace those gates. Record each repeat\u0027s invalidation cause and distinguish required checks from out-of-scope full workflows. Return serial_validation_evidence, runtime_semantic_probe_evidence, batch_migration_evidence, decision_evidence_manifest, review_fix_loop_evidence, and commit_report_ready together.\n\n[synthetic-scenario-validation-v1]\nFor every synthetic scenario, record isolated inputs, expected results, pass conditions, observed evidence, and a separate verdict. Label all such evidence synthetic; never claim it proves human approval or a live external result. Parallelize only independent isolated scenarios after checking shared resource limits; serialize or batch dependent or shared-state scenarios. Aggregate after all expected results arrive, coordinate one repair pass, then rerun only affected checks.\n\n[synthetic-scenario-validation-v1]\nFor every synthetic scenario, record isolated inputs, expected results, pass conditions, observed evidence, and a separate verdict. Label all such evidence synthetic; never claim it proves human approval or a live external result. Parallelize only independent isolated scenarios after checking shared resource limits; serialize or batch dependent or shared-state scenarios. Aggregate after all expected results arrive, coordinate one repair pass, then rerun only affected checks.",
-          "command": "structured-json -\u003E graph-dataflow -\u003E direct \u0060loom skill compile\u0060 on the unified apphost -\u003E schema-demo compile -\u003E exact-version differential run -\u003E batch migration verify -\u003E decision evidence index -\u003E ordered runtime check",
+          "skillHint": "Use review_plan_md, the actual changed-file and behavior boundary, and evidence freshness to select only required checks and proven direct dependents; do not rerun unaffected checks. For selected workflow changes, validate JSON/graph/projections and compile the exact locked apphost. Run inherited/replacement three-node probes only when runtime version or emitter/projection semantics changed; reuse matching schema/demo evidence only when its input snapshots and runtime/version remain current. Run batch migration only when repeated target patterns changed; otherwise return explicit not_applicable with a reason. Always preserve genuine approval and the official same-copy public run/resume chain to final Done when required by the full-delivery contract; static checks do not replace those gates. Record each repeat's invalidation cause and distinguish required checks from out-of-scope full workflows. Return serial_validation_evidence, runtime_semantic_probe_evidence, batch_migration_evidence, decision_evidence_manifest, review_fix_loop_evidence, and commit_report_ready together.\n\n[synthetic-scenario-validation-v1]\nFor every synthetic scenario, record isolated inputs, expected results, pass conditions, observed evidence, and a separate verdict. Label all such evidence synthetic; never claim it proves human approval or a live external result. Parallelize only independent isolated scenarios after checking shared resource limits; serialize or batch dependent or shared-state scenarios. Aggregate after all expected results arrive, coordinate one repair pass, then rerun only affected checks.\n\n[synthetic-scenario-validation-v1]\nFor every synthetic scenario, record isolated inputs, expected results, pass conditions, observed evidence, and a separate verdict. Label all such evidence synthetic; never claim it proves human approval or a live external result. Parallelize only independent isolated scenarios after checking shared resource limits; serialize or batch dependent or shared-state scenarios. Aggregate after all expected results arrive, coordinate one repair pass, then rerun only affected checks.",
+          "command": "structured-json -> graph-dataflow -> direct `loom skill compile` on the unified apphost -> schema-demo compile -> exact-version differential run -> batch migration verify -> decision evidence index -> ordered runtime check",
           "outputBindings": {
             "runtime_semantic_probe_evidence": "$context:serial_validation_evidence.runtime_semantic_probe_evidence",
             "batch_migration_evidence": "$context:serial_validation_evidence.batch_migration_evidence",
@@ -2629,13 +2629,13 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022serial_validation_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022review_fix_loop_evidence\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022commit_report_ready.status\u0022) == \u0022ready\u0022",
+        "source": "context.Get<object?>(\"serial_validation_evidence\") != null && context.Get<object?>(\"review_fix_loop_evidence\") != null && context.Get<string>(\"commit_report_ready.status\") == \"ready\"",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "context.Get\u003Cobject?\u003E(\u0022aggregated_post_fix_validation\u0022) != null",
+        "source": "context.Get<object?>(\"aggregated_post_fix_validation\") != null",
         "entryPoint": "Evaluate",
         "resultType": "bool"
       },
@@ -2660,7 +2660,7 @@
   "caseId": "loom-skill-enhancement-self-bootstrap",
   "runId": "template:loom-skill-enhancement-self-bootstrap",
   "runtimeBinding": "dotnet-so",
-  "runtimeVersion": "0.5.8-beta",
+  "runtimeVersion": "0.5.14-beta",
   "expressionBinding": {
     "language": "csharp",
     "languageVersion": "12",
@@ -2685,7 +2685,7 @@
         "description": "Plan review gate for self-bootstrap evidence.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Has(\u0022skill_plan_md\u0022) \u0026\u0026 context.Has(\u0022review_plan_md\u0022) \u0026\u0026 context.Has(\u0022package_index_links_ref\u0022) \u0026\u0026 context.Has(\u0022internal_document_evidence\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022internal_document_evidence.target_skill_contract_evidence.parsed\u0022) == true",
+          "source": "context.Has(\"skill_plan_md\") && context.Has(\"review_plan_md\") && context.Has(\"package_index_links_ref\") && context.Has(\"internal_document_evidence\") && context.Get<bool>(\"internal_document_evidence.target_skill_contract_evidence.parsed\") == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2724,7 +2724,7 @@
               "path": "assets/so-workflow/contract.json",
               "startLine": 4,
               "endLine": 4,
-              "quote": "\u0022target_skill_path\u0022: \u0022Required root of the skill being enhanced path. It must point at the skill directory that directly contains SKILL.md and assets/so-workflow/.\u0022,"
+              "quote": "\"target_skill_path\": \"Required root of the skill being enhanced path. It must point at the skill directory that directly contains SKILL.md and assets/so-workflow/.\","
             }
           ]
         }
@@ -2733,7 +2733,7 @@
         "description": "Shared entry gate proving that the exact published SO RID package was verified and safely extracted before guide capture or downstream work.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Has(\u0022published_package_workflow_evidence\u0022) \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022runtime_preflight_result\u0022) == \u0022ready\u0022 \u0026\u0026 context.Has(\u0022resolved_runtime_version_ref\u0022) \u0026\u0026 context.Has(\u0022runtime_bundle_packages_ref\u0022) \u0026\u0026 context.Has(\u0022unified_runtime_directory_ref\u0022)",
+          "source": "context.Has(\"published_package_workflow_evidence\") && context.Get<string?>(\"runtime_preflight_result\") == \"ready\" && context.Has(\"resolved_runtime_version_ref\") && context.Has(\"runtime_bundle_packages_ref\") && context.Has(\"unified_runtime_directory_ref\")",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2761,19 +2761,19 @@
         "instanceBinding": "current_workflow_instance",
         "failureGuidance": {
           "summary": "Exact package acquisition is blocked or lacks complete package identity, integrity, archive, extraction, or apphost evidence.",
-          "nextAction": "Start with L0 local artifacts and caches: reuse the fully validated shared SO cache, then the standard NuGet cache. On a complete miss, follow the ordered L0-L6 policy in reference/execution-contract.md and its Exact NuGet Acquisition Completion Rule: a missing exact package is downloaded, never a reason to end; when L0-L2 miss, write and run a run-scoped download program on an already-installed runtime\u0027s in-process HTTP API outside source and skill folders instead of calling a shell/CLI downloader directly. For exact NuGet packages, that rule overrides the generic retry and stop wording below: retries re-run the same runtime program, an approved L6 CLI is allowed only when no installed runtime offers an in-process HTTP API, and every stop or blocker outcome keeps this step in a resumable acquisition-pending pause that asks the user for an approved way forward and then resumes acquiring the same exact version; it never ends the run, marks it complete, or records a terminal failure. After any failed request, do not automatically switch transports to repeat the same artifact/source. A nonblocked source may be retried only as an explicit L6 operation after L0-L5 are exhausted and the user approves that exact CLI action. If the source or request is explicitly blocked or denied by network/security policy, stop all attempts to that source through every transport; continue only with an independently configured and approved fallback source, otherwise stop and report the blocker. If the user denies CLI approval, stop and do not switch tools or sources to evade that decision. L6 includes PowerShell \u0060Invoke-WebRequest\u0060/\u0060Invoke-RestMethod\u0060, \u0060curl\u0060, \u0060gh\u0060, \u0060wget\u0060, BITS, and other shell/network CLIs; a direct in-process .NET \u0060HttpClient\u0060 call from PowerShell is L3; \u0060nuget.exe\u0060 is the sole earlier CLI exception. Never install a runtime or downloader. OS/network security controls remain authoritative. Preserve failed evidence, and set runtime_preflight_result to ready only after the locked package ID/version/detected RID and source-specific integrity checks pass: NuGet-origin .nupkg bytes match only \u0060packageHash\u0060 from the exact version registration \u0060catalogEntry\u0060, with no separate NuGet .nupkg.sha512 sidecar; GitHub fallback follows the exact-version .nupkg.sha512 link in the selected package index, verifies the link resolves, and compares its checksum only with the downloaded GitHub package bytes. Do not require cross-source hash equality. Archive safety, safe extraction, and apphost checks must also pass; any denial, block, failure, or incomplete result must not reach guide capture.",
+          "nextAction": "Start with L0 local artifacts and caches: reuse the fully validated shared SO cache, then the standard NuGet cache. On a complete miss, follow the ordered L0-L6 policy in reference/execution-contract.md and its Exact NuGet Acquisition Completion Rule: a missing exact package is downloaded, never a reason to end; when L0-L2 miss, write and run a run-scoped download program on an already-installed runtime's in-process HTTP API outside source and skill folders instead of calling a shell/CLI downloader directly. For exact NuGet packages, that rule overrides the generic retry and stop wording below: retries re-run the same runtime program, an approved L6 CLI is allowed only when no installed runtime offers an in-process HTTP API, and every stop or blocker outcome keeps this step in a resumable acquisition-pending pause that asks the user for an approved way forward and then resumes acquiring the same exact version; it never ends the run, marks it complete, or records a terminal failure. After any failed request, do not automatically switch transports to repeat the same artifact/source. A nonblocked source may be retried only as an explicit L6 operation after L0-L5 are exhausted and the user approves that exact CLI action. If the source or request is explicitly blocked or denied by network/security policy, stop all attempts to that source through every transport; continue only with an independently configured and approved fallback source, otherwise stop and report the blocker. If the user denies CLI approval, stop and do not switch tools or sources to evade that decision. L6 includes PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`, `curl`, `gh`, `wget`, BITS, and other shell/network CLIs; a direct in-process .NET `HttpClient` call from PowerShell is L3; `nuget.exe` is the sole earlier CLI exception. Never install a runtime or downloader. OS/network security controls remain authoritative. Preserve failed evidence, and set runtime_preflight_result to ready only after the locked package ID/version/detected RID and source-specific integrity checks pass: NuGet-origin .nupkg bytes match only `packageHash` from the exact version registration `catalogEntry`, with no separate NuGet .nupkg.sha512 sidecar; GitHub fallback follows the exact-version .nupkg.sha512 link in the selected package index, verifies the link resolves, and compares its checksum only with the downloaded GitHub package bytes. Do not require cross-source hash equality. Archive safety, safe extraction, and apphost checks must also pass; any denial, block, failure, or incomplete result must not reach guide capture.",
           "evidenceReferences": [
             {
               "path": "reference/execution-contract.md",
               "startLine": 69,
               "endLine": 69,
-              "quote": "- For NuGet, compare downloaded \u0060.nupkg\u0060 bytes only with \u0060packageHash\u0060 from the exact locked version registration \u0060catalogEntry\u0060; do not require or fetch a separate NuGet \u0060.nupkg.sha512\u0060 sidecar. For GitHub fallback, use the exact-version \u0060.nupkg.sha512\u0060 link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through \u0060gh\u0060 CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
+              "quote": "- For NuGet, compare downloaded `.nupkg` bytes only with `packageHash` from the exact locked version registration `catalogEntry`; do not require or fetch a separate NuGet `.nupkg.sha512` sidecar. For GitHub fallback, use the exact-version `.nupkg.sha512` link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through `gh` CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
             },
             {
               "path": "reference/execution-contract.md",
               "startLine": 85,
               "endLine": 85,
-              "quote": "- **L6 \u2014 general-purpose network CLI; explicit approval required.** Only after L0-L5 are exhausted, obtain user approval for this single operation. PowerShell \u0060Invoke-WebRequest\u0060/\u0060Invoke-RestMethod\u0060, \u0060curl\u0060, \u0060gh\u0060, \u0060wget\u0060, BITS, and all other first- or third-party shell/network CLIs are L6; \u0060nuget.exe\u0060 is the sole earlier CLI exception. A direct in-process .NET \u0060HttpClient\u0060 call from PowerShell is L3; its web cmdlets are L6. Approval must name the exact tool, source/host, artifact and version, destination, and purpose; it is not reusable for another operation. If approved PowerShell 5.1 web cmdlets are used, add \u0060-UseBasicParsing\u0060; this does not change the L6 approval requirement."
+              "quote": "- **L6 \u2014 general-purpose network CLI; explicit approval required.** Only after L0-L5 are exhausted, obtain user approval for this single operation. PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`, `curl`, `gh`, `wget`, BITS, and all other first- or third-party shell/network CLIs are L6; `nuget.exe` is the sole earlier CLI exception. A direct in-process .NET `HttpClient` call from PowerShell is L3; its web cmdlets are L6. Approval must name the exact tool, source/host, artifact and version, destination, and purpose; it is not reusable for another operation. If approved PowerShell 5.1 web cmdlets are used, add `-UseBasicParsing`; this does not change the L6 approval requirement."
             },
             {
               "path": "reference/execution-contract.md",
@@ -2785,16 +2785,16 @@
               "path": "reference/execution-contract.md",
               "startLine": 69,
               "endLine": 69,
-              "quote": "- For NuGet, compare downloaded \u0060.nupkg\u0060 bytes only with \u0060packageHash\u0060 from the exact locked version registration \u0060catalogEntry\u0060; do not require or fetch a separate NuGet \u0060.nupkg.sha512\u0060 sidecar. For GitHub fallback, use the exact-version \u0060.nupkg.sha512\u0060 link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through \u0060gh\u0060 CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
+              "quote": "- For NuGet, compare downloaded `.nupkg` bytes only with `packageHash` from the exact locked version registration `catalogEntry`; do not require or fetch a separate NuGet `.nupkg.sha512` sidecar. For GitHub fallback, use the exact-version `.nupkg.sha512` link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through `gh` CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
             }
           ]
         }
       },
       "gate.bootstrap_runtime_guide": {
-        "description": "Shared entry gate part 2 that proves the selected published unified \u0060loom\u0060 apphost for the SO module is runnable and has produced a fresh guide result before any downstream planning, authoring, validation, compile, run, resume, or input collection work.",
+        "description": "Shared entry gate part 2 that proves the selected published unified `loom` apphost for the SO module is runnable and has produced a fresh guide result before any downstream planning, authoring, validation, compile, run, resume, or input collection work.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Has(\u0022resolved_guide_surface_ref\u0022)",
+          "source": "context.Has(\"resolved_guide_surface_ref\")",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2810,13 +2810,13 @@
         "instanceBinding": "current_workflow_instance",
         "failureGuidance": {
           "summary": "The runtime has not produced a fresh, readable guide; target files are unchanged.",
-          "nextAction": "Run \u0060loom.exe --guide\u0060 (Windows) or \u0060loom --guide\u0060 (Unix) with the verified apphost. Check the version and readable paths; save the actual result before continuing.",
+          "nextAction": "Run `loom.exe --guide` (Windows) or `loom --guide` (Unix) with the verified apphost. Check the version and readable paths; save the actual result before continuing.",
           "evidenceReferences": [
             {
               "path": "reference/execution-contract.md",
               "startLine": 73,
               "endLine": 73,
-              "quote": "Run \u0060loom.exe --guide\u0060 on Windows or \u0060loom --guide\u0060 on Unix immediately after extraction. Validate the returned exact version, absolute docs/guide paths, containment, and readability before any downstream work."
+              "quote": "Run `loom.exe --guide` on Windows or `loom --guide` on Unix immediately after extraction. Validate the returned exact version, absolute docs/guide paths, containment, and readability before any downstream work."
             }
           ]
         }
@@ -2825,7 +2825,7 @@
         "description": "Re-enhancement strategy gate. A fresh comparison must choose whether the next template pass is a local patch, a structural refactor, or a full regeneration.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Has(\u0022reenhancement_template_change_strategy\u0022) \u0026\u0026 context.Has(\u0022reenhancement_template_change_evidence\u0022) \u0026\u0026 (context.Get\u003Cstring\u003E(\u0022reenhancement_template_change_strategy\u0022) == \u0022local_patch\u0022 || context.Get\u003Cstring\u003E(\u0022reenhancement_template_change_strategy\u0022) == \u0022structural_refactor\u0022 || context.Get\u003Cstring\u003E(\u0022reenhancement_template_change_strategy\u0022) == \u0022full_regeneration\u0022)",
+          "source": "context.Has(\"reenhancement_template_change_strategy\") && context.Has(\"reenhancement_template_change_evidence\") && (context.Get<string>(\"reenhancement_template_change_strategy\") == \"local_patch\" || context.Get<string>(\"reenhancement_template_change_strategy\") == \"structural_refactor\" || context.Get<string>(\"reenhancement_template_change_strategy\") == \"full_regeneration\")",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2846,19 +2846,19 @@
         "instanceBinding": "current_workflow_instance",
         "failureGuidance": {
           "summary": "The existing template has not been assessed for reuse or rework, so it remains unchanged.",
-          "nextAction": "Use the three gap reviews, existing template, current requirements, and fresh guide to choose \u0060local_patch\u0060, \u0060structural_refactor\u0060, or \u0060full_regeneration\u0060; record relative-path evidence before continuing.",
+          "nextAction": "Use the three gap reviews, existing template, current requirements, and fresh guide to choose `local_patch`, `structural_refactor`, or `full_regeneration`; record relative-path evidence before continuing.",
           "evidenceReferences": [
             {
               "path": "assets/agents/loom-skill-enhancement-reenhancement-conflict-judgment.agent.md",
               "startLine": 39,
               "endLine": 39,
-              "quote": "  \u0022strategy\u0022: \u0022local_patch | structural_refactor | full_regeneration\u0022,"
+              "quote": "  \"strategy\": \"local_patch | structural_refactor | full_regeneration\","
             },
             {
               "path": "assets/agents/loom-skill-enhancement-reenhancement-conflict-judgment.agent.md",
               "startLine": 14,
               "endLine": 14,
-              "quote": "Read the current re-enhancement strategy policy from \u0060assets/so-workflow/contract.json\u0060, \u0060reference/so-skill-reference.md\u0060, and the workflow context. Use the exact machine-readable strategy values required by those authorities and do not invent another value."
+              "quote": "Read the current re-enhancement strategy policy from `assets/so-workflow/contract.json`, `reference/so-skill-reference.md`, and the workflow context. Use the exact machine-readable strategy values required by those authorities and do not invent another value."
             }
           ]
         }
@@ -2867,7 +2867,7 @@
         "description": "Compile review gate for the self-bootstrap template audit artifacts.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Has(\u0022workflow_mermaid_md\u0022) \u0026\u0026 context.Has(\u0022workflow_html\u0022) \u0026\u0026 context.Has(\u0022workflow_analysis_json\u0022) \u0026\u0026 context.Has(\u0022workflow_dataflow_json\u0022) \u0026\u0026 context.Has(\u0022workflow_compile_feedback\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022workflow_compile_feedback.status\u0022) == \u0022succeeded\u0022 \u0026\u0026 context.Has(\u0022mermaid_delivery\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022mermaid_delivery.artifact_generated\u0022) == true \u0026\u0026 (context.Get\u003Cstring\u003E(\u0022mermaid_delivery.status\u0022) == \u0022workspace_mirror\u0022 || context.Get\u003Cstring\u003E(\u0022mermaid_delivery.status\u0022) == \u0022runtime_path_only\u0022)",
+          "source": "context.Has(\"workflow_mermaid_md\") && context.Has(\"workflow_html\") && context.Has(\"workflow_analysis_json\") && context.Has(\"workflow_dataflow_json\") && context.Has(\"workflow_compile_feedback\") && context.Get<string>(\"workflow_compile_feedback.status\") == \"succeeded\" && context.Has(\"mermaid_delivery\") && context.Get<bool>(\"mermaid_delivery.artifact_generated\") == true && (context.Get<string>(\"mermaid_delivery.status\") == \"workspace_mirror\" || context.Get<string>(\"mermaid_delivery.status\") == \"runtime_path_only\")",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2902,7 +2902,7 @@
         "instanceBinding": "current_workflow_instance",
         "failureGuidance": {
           "summary": "Candidate template compilation or reference checks failed; the source template remains recoverable.",
-          "nextAction": "Have the workflow designer inspect the exact candidate and references, repair them, and compile again through \u0060loom skill compile\u0060 with the same unified \u0060loom\u0060 apphost. Verify the generated Mermaid, HTML, Analysis, Dataflow, and gate references before continuing.",
+          "nextAction": "Have the workflow designer inspect the exact candidate and references, repair them, and compile again through `loom skill compile` with the same unified `loom` apphost. Verify the generated Mermaid, HTML, Analysis, Dataflow, and gate references before continuing.",
           "evidenceReferences": [
             {
               "path": "assets/agents/workflow-designer-06-transitions.md",
@@ -2914,7 +2914,7 @@
               "path": "reference/execution-contract.md",
               "startLine": 131,
               "endLine": 131,
-              "quote": "- For every full-delivery enhancement or re-enhancement under Loom Skill Orchestrator governance, direct apphost \u0060loom.exe skill compile\u0060/\u0060loom skill compile\u0060 is a validation checkpoint, not an end state."
+              "quote": "- For every full-delivery enhancement or re-enhancement under Loom Skill Orchestrator governance, direct apphost `loom.exe skill compile`/`loom skill compile` is a validation checkpoint, not an end state."
             }
           ]
         }
@@ -2923,7 +2923,7 @@
         "description": "Blocked strongest-earned governance gate for the official runnable route.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Has(\u0022workflow_runtime_copy_json\u0022) \u0026\u0026 context.Has(\u0022event_log_file\u0022) \u0026\u0026 context.Has(\u0022workflow_mermaid_md\u0022) \u0026\u0026 context.Has(\u0022workflow_html\u0022) \u0026\u0026 context.Has(\u0022workflow_analysis_json\u0022) \u0026\u0026 context.Has(\u0022workflow_dataflow_json\u0022) \u0026\u0026 context.Has(\u0022mermaid_delivery\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022mermaid_delivery.artifact_generated\u0022) == true \u0026\u0026 (context.Get\u003Cstring\u003E(\u0022mermaid_delivery.status\u0022) == \u0022workspace_mirror\u0022 || context.Get\u003Cstring\u003E(\u0022mermaid_delivery.status\u0022) == \u0022runtime_path_only\u0022)",
+          "source": "context.Has(\"workflow_runtime_copy_json\") && context.Has(\"event_log_file\") && context.Has(\"workflow_mermaid_md\") && context.Has(\"workflow_html\") && context.Has(\"workflow_analysis_json\") && context.Has(\"workflow_dataflow_json\") && context.Has(\"mermaid_delivery\") && context.Get<bool>(\"mermaid_delivery.artifact_generated\") == true && (context.Get<string>(\"mermaid_delivery.status\") == \"workspace_mirror\" || context.Get<string>(\"mermaid_delivery.status\") == \"runtime_path_only\")",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2966,7 +2966,7 @@
               "path": "reference/execution-contract.md",
               "startLine": 133,
               "endLine": 133,
-              "quote": "- If \u0060run\u0060 returns a runtime-owned block, pass its boundary check and continue with direct apphost \u0060resume\u0060 against that same copy. Preserve recoverable failure history and evidence; continue until final \u0060Done\u0060. A blocked payload alone is never completion."
+              "quote": "- If `run` returns a runtime-owned block, pass its boundary check and continue with direct apphost `resume` against that same copy. Preserve recoverable failure history and evidence; continue until final `Done`. A blocked payload alone is never completion."
             },
             {
               "path": "assets/so-workflow/contract.json",
@@ -2981,7 +2981,7 @@
         "description": "Done gate for the official runnable route. Final completion must be summarized through a runtime-owned completion manifest that carries the fixed governance verdict and evidence checklist for the existing runtime evidence families without self-certifying missing route-proof evidence inside the terminal step.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Has(\u0022workflow_runtime_copy_json\u0022) \u0026\u0026 context.Has(\u0022event_log_file\u0022) \u0026\u0026 context.Has(\u0022review_fix_loop_evidence\u0022) \u0026\u0026 context.Has(\u0022commit_report_ready\u0022) \u0026\u0026 context.Has(\u0022skill_plan_md\u0022) \u0026\u0026 context.Has(\u0022governance_notes_md\u0022) \u0026\u0026 context.Has(\u0022checked_in_skill_markdown_asset\u0022) \u0026\u0026 context.Has(\u0022checked_in_package_lock_asset\u0022) \u0026\u0026 context.Has(\u0022node_to_file_map\u0022) \u0026\u0026 context.Has(\u0022internal_document_evidence\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022internal_document_evidence.target_skill_contract_evidence.parsed\u0022) == true \u0026\u0026 context.Has(\u0022completion_manifest_reference\u0022) \u0026\u0026 context.Has(\u0022completion_manifest_md\u0022) \u0026\u0026 context.Has(\u0022workflow_dataflow_json\u0022) \u0026\u0026 context.Has(\u0022mermaid_delivery\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022mermaid_delivery.artifact_generated\u0022) == true \u0026\u0026 (context.Get\u003Cstring\u003E(\u0022mermaid_delivery.status\u0022) == \u0022workspace_mirror\u0022 || context.Get\u003Cstring\u003E(\u0022mermaid_delivery.status\u0022) == \u0022runtime_path_only\u0022) \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022batch_repair_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022aggregated_post_fix_validation\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022serial_validation_evidence\u0022) != null",
+          "source": "context.Has(\"workflow_runtime_copy_json\") && context.Has(\"event_log_file\") && context.Has(\"review_fix_loop_evidence\") && context.Has(\"commit_report_ready\") && context.Has(\"skill_plan_md\") && context.Has(\"governance_notes_md\") && context.Has(\"checked_in_skill_markdown_asset\") && context.Has(\"checked_in_package_lock_asset\") && context.Has(\"node_to_file_map\") && context.Has(\"internal_document_evidence\") && context.Get<bool>(\"internal_document_evidence.target_skill_contract_evidence.parsed\") == true && context.Has(\"completion_manifest_reference\") && context.Has(\"completion_manifest_md\") && context.Has(\"workflow_dataflow_json\") && context.Has(\"mermaid_delivery\") && context.Get<bool>(\"mermaid_delivery.artifact_generated\") == true && (context.Get<string>(\"mermaid_delivery.status\") == \"workspace_mirror\" || context.Get<string>(\"mermaid_delivery.status\") == \"runtime_path_only\") && context.Get<object?>(\"batch_repair_evidence\") != null && context.Get<object?>(\"aggregated_post_fix_validation\") != null && context.Get<object?>(\"serial_validation_evidence\") != null",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3061,13 +3061,13 @@
               "path": "reference/execution-contract.md",
               "startLine": 132,
               "endLine": 132,
-              "quote": "- After fresh package acquisition and guide validation, create or reuse one external runtime workflow copy and record its immutable instance identity, workflow-file path, and persisted runtime-state/session path. Compile that exact copy with the same apphost, pass the compile-boundary check, then immediately dispatch the public \u0060loom.exe skill run\u0060/\u0060loom skill run\u0060 command against that copy. Every later \u0060resume\u0060 reuses the same apphost, workflow copy, and persisted state."
+              "quote": "- After fresh package acquisition and guide validation, create or reuse one external runtime workflow copy and record its immutable instance identity, workflow-file path, and persisted runtime-state/session path. Compile that exact copy with the same apphost, pass the compile-boundary check, then immediately dispatch the public `loom.exe skill run`/`loom skill run` command against that copy. Every later `resume` reuses the same apphost, workflow copy, and persisted state."
             },
             {
               "path": "reference/mermaid-artifact-delivery.md",
               "startLine": 45,
               "endLine": 45,
-              "quote": "- \u0060delivery_failed\u0060: required files were missing, unreadable, incomplete, or failed mirror verification. Do not emit links to unverified files."
+              "quote": "- `delivery_failed`: required files were missing, unreadable, incomplete, or failed mirror verification. Do not emit links to unverified files."
             }
           ]
         }
@@ -3076,7 +3076,7 @@
         "description": "Shared bounded context gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Get\u003Cobject?\u003E(\u0022shared_review_context\u0022) != null \u0026\u0026 context.Get\u003Cbool\u003E(\u0022shared_review_context.bounded\u0022) == true \u0026\u0026 context.Has(\u0022shared_review_context.source_manifest\u0022)",
+          "source": "context.Get<object?>(\"shared_review_context\") != null && context.Get<bool>(\"shared_review_context.bounded\") == true && context.Has(\"shared_review_context.source_manifest\")",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3109,7 +3109,7 @@
         "description": "Complete re-enhancement review batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Get\u003Cstring\u003E(\u0022reenhancement_skill_markdown_gap_review\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022reenhancement_package_lock_gap_review\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022reenhancement_workflow_gap_review\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022aggregated_reenhancement_findings\u0022) != null",
+          "source": "context.Get<string>(\"reenhancement_skill_markdown_gap_review\") != null && context.Get<string>(\"reenhancement_package_lock_gap_review\") != null && context.Get<string>(\"reenhancement_workflow_gap_review\") != null && context.Get<object?>(\"aggregated_reenhancement_findings\") != null",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3139,7 +3139,7 @@
               "path": "reference/review-and-evidence-contract.md",
               "startLine": 81,
               "endLine": 81,
-              "quote": "Use an explicit \u0060TransitionGroup\u0060 with \u0060strategy: whenAllPass\u0060 only for selected, independent external \u0060SubagentCall\u0060 reviews and validations that share one join state."
+              "quote": "Use an explicit `TransitionGroup` with `strategy: whenAllPass` only for selected, independent external `SubagentCall` reviews and validations that share one join state."
             }
           ]
         }
@@ -3148,7 +3148,7 @@
         "description": "Complete planning review batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Get\u003Cobject?\u003E(\u0022scope_analysis\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022plan.route_gate_review\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022plan.evidence_review\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022aggregated_plan_findings\u0022) != null",
+          "source": "context.Get<object?>(\"scope_analysis\") != null && context.Get<string>(\"plan.route_gate_review\") != null && context.Get<string>(\"plan.evidence_review\") != null && context.Get<object?>(\"aggregated_plan_findings\") != null",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3187,7 +3187,7 @@
         "description": "Complete pre-repair review batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Get\u003Cobject?\u003E(\u0022aggregated_review_findings\u0022) != null",
+          "source": "context.Get<object?>(\"aggregated_review_findings\") != null",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3220,7 +3220,7 @@
         "description": "Complete post-fix validation batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Get\u003Cobject?\u003E(\u0022aggregated_post_fix_validation\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022aggregated_post_fix_validation.status\u0022) == \u0022complete\u0022 \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.evidenceQuoteVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.evidenceQuoteVerified\u0022) \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\u0022) \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.autopilotAskPolicyVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.autopilotAskPolicyVerified\u0022) \u0026\u0026 context.Has(\u0022aggregated_post_fix_validation.autopilotAskSurfacesVerified\u0022) \u0026\u0026 context.Get\u003Cbool\u003E(\u0022aggregated_post_fix_validation.autopilotAskSurfacesVerified\u0022) \u0026\u0026 context.Has(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022batch_repair_evidence.post_fix_review_sources_file\u0022) != \u0022\u0022 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces\u0022) \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\u0022) == \u0022pass\u0022 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003E= 0 \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) \u003C= context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\u0022) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\u0022) != \u0022\u0022 \u0026\u0026 (context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) \u003E 0 || (context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022) == 0 \u0026\u0026 context.Has(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != null \u0026\u0026 context.Get\u003Cstring?\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\u0022) != \u0022\u0022)) \u0026\u0026 context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\u0022) == context.Get\u003Clong\u003E(\u0022post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\u0022)",
+          "source": "context.Get<object?>(\"aggregated_post_fix_validation\") != null && context.Get<string>(\"aggregated_post_fix_validation.status\") == \"complete\" && context.Has(\"aggregated_post_fix_validation.evidenceQuoteVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.evidenceQuoteVerified\") && context.Has(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") && context.Has(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") && context.Has(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") && context.Get<bool>(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") && context.Has(\"batch_repair_evidence.post_fix_review_sources_file\") && context.Get<string>(\"batch_repair_evidence.post_fix_review_sources_file\") != null && context.Get<string>(\"batch_repair_evidence.post_fix_review_sources_file\") != \"\" && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") != null && context.Get<string>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") != \"\" && (context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 || (context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 && context.Has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") && context.Get<string?>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") != null && context.Get<string?>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") != \"\")) && context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") == context.Get<long>(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\")",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3253,7 +3253,7 @@
         "description": "Final ordered validation gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "context.Get\u003Cobject?\u003E(\u0022serial_validation_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022runtime_semantic_probe_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022batch_migration_evidence\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022decision_evidence_manifest\u0022) != null \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022review_fix_loop_evidence\u0022) != null \u0026\u0026 context.Get\u003Cstring\u003E(\u0022commit_report_ready.status\u0022) == \u0022ready\u0022 \u0026\u0026 context.Get\u003Cobject?\u003E(\u0022commit_report_ready\u0022) != null",
+          "source": "context.Get<object?>(\"serial_validation_evidence\") != null && context.Get<object?>(\"runtime_semantic_probe_evidence\") != null && context.Get<object?>(\"batch_migration_evidence\") != null && context.Get<object?>(\"decision_evidence_manifest\") != null && context.Get<object?>(\"review_fix_loop_evidence\") != null && context.Get<string>(\"commit_report_ready.status\") == \"ready\" && context.Get<object?>(\"commit_report_ready\") != null",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3297,7 +3297,7 @@
               "path": "reference/review-and-evidence-contract.md",
               "startLine": 157,
               "endLine": 157,
-              "quote": "\u0060aggregated_post_fix_validation\u0060 and \u0060serial_validation_evidence\u0060 proving that all post-fix validators returned before the final ordered validation stage"
+              "quote": "`aggregated_post_fix_validation` and `serial_validation_evidence` proving that all post-fix validators returned before the final ordered validation stage"
             }
           ]
         }
