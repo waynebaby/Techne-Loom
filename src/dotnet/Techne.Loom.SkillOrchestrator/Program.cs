@@ -525,11 +525,9 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
                 model,
                 workflowJson,
                 referenceJson);
-            var verificationExecution = await host.ExecuteVerifierAsync(
-                verifyScript,
-                instance,
-                reference,
-                model).ConfigureAwait(false);
+            var verificationExecution = isLua
+                ? await luaHost!.ExecuteVerifierAsync(verifyScript, instance, reference, model).ConfigureAwait(false)
+                : await host.ExecuteVerifierAsync(verifyScript, instance, reference, model).ConfigureAwait(false);
             EnsureWorkflowScriptSucceeded(verificationExecution);
             var scriptVerification = verificationExecution.Value!;
             verification = WorkflowScriptVerificationResultMerger.Merge(builtInVerification, scriptVerification);

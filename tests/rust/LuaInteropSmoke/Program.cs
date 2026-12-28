@@ -127,4 +127,122 @@ if (!authoringCancellationObserved)
     throw new InvalidOperationException("Lua authoring evaluation did not observe .NET cancellation.");
 }
 
+var vectorRoot = Path.Combine(AppContext.BaseDirectory, "vectors");
+foreach (var caseId in new[] { "D01", "D02", "D03" })
+{
+    using var vectorDocument = JsonDocument.Parse(File.ReadAllText(Path.Combine(vectorRoot, $"{caseId}.json")));
+    foreach (var vectorCase in vectorDocument.RootElement.GetProperty("cases").EnumerateArray())
+    {
+        var caseName = vectorCase.GetProperty("name").GetString()!;
+        var fieldDefinitions = vectorCase.GetProperty("fields").EnumerateArray().Select(field =>
+        {
+            var definition = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["path"] = field.GetProperty("path").GetString(),
+                ["type"] = field.GetProperty("kind").GetString(),
+                ["nullable"] = field.GetProperty("nullable").GetBoolean(),
+                ["owner"] = "runtime",
+                ["description"] = $"Shared Lua vector {caseId}/{caseName}",
+            };
+            if (field.TryGetProperty("itemType", out var itemType))
+                definition["itemType"] = itemType.GetString();
+            if (field.TryGetProperty("valueType", out var valueType))
+                definition["valueType"] = valueType.GetString();
+            return definition;
+        }).ToArray();
+        if (fieldDefinitions.Length == 0)
+        {
+            fieldDefinitions =
+            [
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["path"] = "unused",
+                    ["type"] = "string",
+                    ["nullable"] = true,
+                    ["owner"] = "runtime",
+                    ["description"] = $"Unused field for empty Lua vector catalog {caseId}/{caseName}",
+                },
+            ];
+        }
+        var catalogJson = JsonSerializer.Serialize(new
+        {
+            context_fields = new
+            {
+                schemaVersion = ContextFieldCatalog.CurrentSchemaVersion,
+                fields = fieldDefinitions,
+            },
+        });
+        using var catalogDocumentForVector = JsonDocument.Parse(catalogJson);
+        var vectorCatalog = ContextFieldCatalog.Parse(catalogDocumentForVector.RootElement, $"Lua vector {caseId}/{caseName}");
+        var vectorContext = ToContext(vectorCase.GetProperty("context"));
+        foreach (var check in vectorCase.GetProperty("checks").EnumerateArray())
+        {
+            var source = check.GetProperty("source").GetString()!;
+            var expected = check.GetProperty("expected");
+            var expectedKind = expected.GetProperty("kind").GetString();
+            if (expectedKind == "error")
+            {
+                var operation = check.TryGetProperty("operation", out var operationElement) ? operationElement.GetString() : "predicate";
+                try
+                {
+                    if (operation == "json")
+                        _ = LuaScriptEngineNative.EvaluateJson(source, vectorCatalog, new ExpressionRuntimeContext(vectorContext));
+                    else
+                        _ = LuaScriptEngineNative.EvaluatePredicate(source, vectorCatalog, new ExpressionRuntimeContext(vectorContext));
+                }
+                catch (Exception exception) when (exception.Message.Contains(expected.GetProperty("contains").GetString()!, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                throw new InvalidOperationException($"{caseId}/{caseName}: evaluation succeeded when a diagnostic was expected.");
+            }
+
+            try
+            {
+                if (expectedKind == "boolean")
+                {
+                    var actual = LuaScriptEngineNative.EvaluatePredicate(source, vectorCatalog, new ExpressionRuntimeContext(vectorContext));
+                    if (actual != expected.GetProperty("value").GetBoolean())
+                        throw new InvalidOperationException($"Expected {expected.GetProperty("value")} but received {actual}.");
+                }
+                else if (expectedKind == "json")
+                {
+                    var actual = LuaScriptEngineNative.EvaluateJson(source, vectorCatalog, new ExpressionRuntimeContext(vectorContext));
+                    if (!string.Equals(actual, expected.GetProperty("value").GetString(), StringComparison.Ordinal))
+                        throw new InvalidOperationException($"Expected {expected.GetProperty("value")} but received {actual}.");
+                }
+                else
+                {
+                    throw new InvalidOperationException($"Unknown vector expectation '{expectedKind}'.");
+                }
+            }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException($"{caseId}/{caseName}: vector check failed: {exception.Message}", exception);
+            }
+        }
+    }
+}
+Console.WriteLine("Shared D01-D03 Lua conformance vectors passed in the .NET C ABI host.");
+
+static Dictionary<string, object?> ToContext(JsonElement element)
+{
+    return element.EnumerateObject().ToDictionary(property => property.Name, property => ToValue(property.Value), StringComparer.Ordinal);
+}
+
+static object? ToValue(JsonElement element) => element.ValueKind switch
+{
+    JsonValueKind.Object => ToContext(element),
+    JsonValueKind.Array => element.EnumerateArray().Select(ToValue).ToArray(),
+    JsonValueKind.String => element.GetString(),
+    JsonValueKind.Number when element.TryGetInt64(out var integer) => integer,
+    JsonValueKind.Number when element.TryGetUInt64(out var unsignedInteger) => unsignedInteger,
+    JsonValueKind.Number => element.GetDouble(),
+    JsonValueKind.True => true,
+    JsonValueKind.False => false,
+    JsonValueKind.Null => null,
+    _ => throw new InvalidOperationException($"Unsupported vector JSON value {element.ValueKind}."),
+};
+
+
 Console.WriteLine("Lua 5.4 .NET C ABI interop passed: predicates, structured workflow inputs, authoring JSON, diagnostics, and cancellation matched.");

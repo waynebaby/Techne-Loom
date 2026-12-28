@@ -1,0 +1,76 @@
+{
+  "schema_version": "loom.lua-vectors.v1",
+  "id": "D03",
+  "cases": [
+    {
+      "name": "boolean-true",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "source": "return true",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "boolean-false",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "source": "return false",
+          "expected": {
+            "kind": "boolean",
+            "value": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "number-is-not-truthy-result",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "source": "return 0",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.NON_BOOLEAN"
+          }
+        }
+      ]
+    },
+    {
+      "name": "string-is-not-truthy-result",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "source": "return \"\"",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.NON_BOOLEAN"
+          }
+        }
+      ]
+    },
+    {
+      "name": "nil-is-not-truthy-result",
+      "fields": [],
+      "context": {},
+      "checks": [
+        {
+          "source": "return nil",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.NON_BOOLEAN"
+          }
+        }
+      ]
+    }
+  ]
+}
