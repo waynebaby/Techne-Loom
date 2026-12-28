@@ -23,7 +23,7 @@ English version: [candidate.md](candidate.md).
 
 独立的 `publish-development.yml` 和 `publish-main.yml` 仍使用当前九包集合：八个 .NET RID 包和 `Techne.Loom.Abstractions`。Rust CI 构建八个 Rust 包，再将它们与八个现有 .NET 包及 Abstractions 组成 17 包候选集合进行检查。它上传短期保存的 CI artifact，不包含 NuGet 或 GitHub Release 发布步骤。
 
-commit `a7a2b870` 的一次候选 CI 运行中，19 个 job 全部成功：[GitHub Actions run 52237776615](https://github.com/waynebaby/Techne-Loom/actions/runs/52237776615)。该运行包含 17 包闭包检查，以及八种 RID 的 native guide/runtime smoke。这项证据仅适用于该精确 commit 和 matrix，不代表更广泛的 parity 或正式发布门槛已经完成。
+workflow 定义了 17 包闭包检查，以及每种 RID 的 native package 解包和 smoke 步骤。本文不报告当前 tree 的 CI 通过状态；引用证据前必须核对对应 run 的精确 commit 和 matrix。
 
 ## 构建
 
@@ -60,9 +60,9 @@ python3 scripts/RustCandidate.py pack linux-x64 "$LOOM_PACKAGE_VERSION" src/rust
 python3 scripts/RustCandidate.py validate "$LOOM_PACKAGE_VERSION" /path/to/17-package-candidate
 ```
 
-校验成功后，将 Rust 包解压到隔离目录。CI 使用 Python zipfile 解包，随后对每个解包后的 apphost 运行 `loom --guide` 和 `tests/rust/runtime_smoke.py`。该 smoke 覆盖 Lua Build、compile、run、外部 wait、合法 resume、拒绝过期/重复 resume、status，以及 false pass 结果。它不证明与 .NET runtime 完整 feature parity。
+校验成功后，将 Rust 包解压到隔离目录。workflow 使用 Python zipfile 解包，并对 apphost 运行 `loom --guide` 和 smoke 脚本。`runtime_smoke.py` 检查 Lua Build、compile、run、外部 wait、合法 resume、拒绝过期/重复 resume、status、false pass、workflow 内嵌 events、`.events.jsonl` 投影和 audit 重试行为。其他 smoke 脚本覆盖 loopback Ask（包括 file/audio 附件）、offline Ask、fan-out 和 MCP。这些定向检查不能证明与 .NET 的完整功能或状态 parity。
 
-共享 engine CI 还会运行 Rust 格式检查、workspace tests、Clippy、第三方 notice 检查和 .NET C ABI smoke。Linux x64 下 .NET smoke 需要刚构建的 native library：
+workflow 还定义了 Rust 格式检查、workspace tests、Clippy、第三方 notice 检查和 .NET C ABI smoke。Linux x64 的 .NET smoke 使用刚构建的 native library：
 
 ```sh
 cd src/rust
@@ -71,9 +71,9 @@ cd ../..
 LD_LIBRARY_PATH="$PWD/src/rust/target/release" dotnet run --project tests/rust/LuaInteropSmoke/LuaInteropSmoke.csproj -c Release
 ```
 
-CI 会运行精选的 .NET router、Lua host 和 builder route tests。Rust apphost smoke 是原型检查，不是完整 D01–D03/S/W/X conformance suite 的证据。
+workflow 会运行精选的 .NET router、Lua host 和 builder-route tests。`compare_mcp.py` 比较捕获的 X04/X05 初始化结果和八个工具 schema、检查公共参数约束，并比较 X02 无效调用的协议结果。这是有边界的 MCP surface 证据，不覆盖所有工具行为，也不能证明广泛的跨 runtime parity。Rust apphost smokes 不是完整 D01–D03/S/W/X conformance suite。
 
-[647782cd 的 CI 记录](https://github.com/waynebaby/Techne-Loom/actions/runs/52242681208)显示 11 个任务全部通过。每个 RID 在同一任务中构建 Rust 与 .NET 两个包。CI 在对应平台解包运行，验证 .NET 包内的 Lua 引擎能执行 AO 和 SO 的 Edit 与 Verify。Alpine 在原生 musl 容器内编译动态库。Linux x64 还演练了双实现共存和版本回退。汇总任务核对了 17 个包。
+workflow 会在解析后的候选版本下构建 Rust 和 .NET 包，并运行解包后的 apphost，验证 .NET apphost 随包携带的 Lua engine 能执行 AO/SO Lua Edit 和 Verify。Alpine 路径在原生 musl 容器中构建动态库。Linux x64 还定义了双实现获取、回退和历史 .NET workflow 恢复步骤。汇总 job 校验 17 包闭包。这些是已配置的检查；结果必须根据实际 run 和 commit 单独确认。
 
 对隔离包源执行以下命令。应从可信构建记录中取得 Base64 编码的 SHA-512。缓存按实现、RID、版本和摘要分开，复用时重新核对文件。CI 同一构建产生的摘要仅验证传输完整性。
 
@@ -84,22 +84,22 @@ python3 scripts/InstallRuntimeCandidate.py "$FEED" "$CACHE" dotnet linux-x64 "$L
 
 ## 许可证与包内容
 
-仓库根目录的 `LICENSE` 是 MIT license，并随每个 Rust 候选包提供。pack 脚本还会包含锁定的 `Cargo.lock`、`src/rust/THIRD-PARTY-NOTICES.md` 和每包生成的 SPDX 2.3 JSON。notice 文件记录锁定 crate 清单与 PUC-Rio Lua 5.4.9 attribution。notice validator 会将 notice 清单与 lock 对照。
+仓库根目录的 `LICENSE` 是 MIT license，并随每个 Rust 候选包提供。每个 Rust package 还包含锁定的 `Cargo.lock`、`THIRD-PARTY-NOTICES.md`、收集的 `THIRD-PARTY-LICENSES.txt` 文本以及 RID 专属 SPDX 2.3 文件。.NET runtime pack 路径会加入相同的 Rust notice/license/lock 文件，并根据 self-contained bundle 和解析后的 .NET dependency graph 生成 managed SBOM。Abstractions SDK package 单独检查：项目没有 `PackageReference`，如果 nuspec 声明 dependency，候选 evidence 生成会 fail closed。notice validator 将 Rust notice inventory 与 lock 对照。
 
-这些文件是候选证据，尚未完成正式发布许可证门槛。生成的 SPDX 记录包身份和 lock checksum，但第三方包的 `licenseDeclared` 和 `licenseConcluded` 字段仍为 `NOASSERTION`。本文不声称已完成逐产物 license 对账、漏洞扫描、签名 provenance 或法律审批。参见[依赖评估](open-source-dependency-assessment.md)与[Rust notices](../../src/rust/THIRD-PARTY-NOTICES.md)。
+Rust SPDX 文件使用 notice inventory 中锁定 crate 的 declared license expression，并包含 package checksum；第三方 `licenseConcluded` 仍为 `NOASSERTION`。managed SBOM 对没有 license conclusion 的 bundled .NET 组件也保留 `NOASSERTION`。`mlua-sys` manifest 声明 MIT，但缓存 source 没有 license text file，已作为 notice gap 记录。这些是候选证据，不代表已完成逐产物法律对账、漏洞审查、签名 provenance 或正式发布批准。参见[依赖评估](open-source-dependency-assessment.md)、[Rust notices](../../src/rust/THIRD-PARTY-NOTICES.md)和[收集的许可证文本](../../src/rust/THIRD-PARTY-LICENSES.txt)。
 
 ## 回退
 
 当前 Rust 候选仅作为隔离 CI artifact 存在，尚未发布，也不会被当前 package resolver 选中。候选失败不会替换已安装的 .NET 包，也不会更新用户 lock。审查时应将精确候选版本与 CI artifact 一起保留；重跑时使用新的输出目录，不覆盖已有包。
 
-未来若经批准发布 Rust 包，回退必须使用同一来源中先前已发布的精确版本及其 package hash。将 runtime 选择或 package lock 作为一个经过审查的变更恢复，并验证选中的包身份、版本、RID 和 hash。不得使用 `latest`，不得把 NuGet hash 与 GitHub fallback artifact 混用，也不得删除或重写已经发布的包。目前尚未演练生产 Rust 回退流程。
+workflow 的回退演练会 checkout Rust source commit `1517f1e26d3b898caea7d94f3a2c93b2dbfc70c6`，单独构建，并以合成版本 `0.0.0-beta` 打包。Linux x64 会检查精确 package 选择，并在先前版与候选 apphost 之间切换；各 RID job 的 native rollback smoke 也会接收两个 apphost。这是固定 source 的回退演练，不是回退到已发布 Rust package 或历史正式版本。Linux x64 workflow 还会调用 `historical_smoke.py`：从仓库 skill lock 读取精确 SO runtime 版本、验证 NuGet registration SHA-512，并测试候选切换前后的 workflow ownership/recovery。生产 package 回退仍未演练。
 
 ## 尚缺的发布证据
 
-- 在 3e94ddc9 上，八个 RID 均通过 Rust 解包、并发分支、MCP 和双版本隔离演练。两个版本来自同一份源码。正式发布仍需验证历史版本升级和回退。
+- RID matrix 定义了 native package 解包、fan-out、MCP 和双 apphost 隔离 smoke。Linux x64 package 回退组合使用上文固定的先前 source commit 和合成版本 `0.0.0-beta`；两个 source 版本不同。没有测试已发布 Rust package 的升级或降级。
 - 当前 `release-set.json`、acquisition/cache selectors、package indexes、skill locks 和发布 workflow 仍定义九个 .NET 包集合。
-- D01–D03 shared vectors 已由 Rust integration test 和 .NET LuaInteropSmoke 执行；更广泛的 workflow、CLI、MCP、Ask、恢复和跨 runtime conformance 仍未完成。
+- D01–D03 vectors 有 Rust 和 .NET runner。Rust 侧会测试 workflow events 和 audit 输出，MCP 捕获的公共 surface 会进行比较；跨 runtime workflow history/event/audit 的精确等价、广泛 MCP 行为和完整 conformance matrix 仍未完成。Ask 和 file/audio attachment 有定向 Rust smoke，但不能证明与 .NET Ask 完全一致。
 - 当前 Rust CLI/workflow 实现仍是原型。候选 smoke 不证明 AO/SO 或 .NET workflow 行为已完整对齐。
-- 正式发布审批仍需八个目标平台的 package 运行、精确 17 包闭包证据、升级/回退演练、包 provenance，以及逐产物依赖、许可证、notice、SBOM 和安全对账。
+- 正式发布审批仍需可核实的目标平台运行证据、拟发布版本的精确 17 包闭包证据、已发布版本的升级/回退演练、package provenance，以及最终逐产物依赖、许可证、notice、SBOM 和安全对账。
 
 请结合[conformance 计划](../rust-runtime-conformance-plan.md)阅读本文。当前候选 CI 定义见 [rust-runtime-ci.yml](../../.github/workflows/rust-runtime-ci.yml)。
