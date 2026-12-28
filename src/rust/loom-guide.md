@@ -6,4 +6,10 @@ Pass `--workflow-script --mode build --script-file builder.lua --input-file inpu
 
 Use compile, run, status or resume with --workflow-file. Resume takes --result-file with transition_id, wait_id copied from the pending entry and an object payload. Expressions use the loom.expression.lua contract version 1 and must return a boolean. Use a single writer per workflow.
 
-The preview supports Lua expression steps, external waits and fan-out. Start an MCP server with loom agent mcp stdio or loom skill mcp stdio. Compile, run, resume and status tools operate on local files. Supply a unique operation_id for each mutation and reuse it only when retrying identical inputs. The CLI accepts --operation-id for run and resume. Use the matching .NET installation for C# workflows, Ask and existing .NET sessions. Cross-runtime recovery is unsupported.
+The preview supports Lua expression steps, external waits and fan-out. Start an MCP server with loom agent mcp stdio or loom skill mcp stdio. Compile, run, resume and status tools operate on local files. Supply a unique operation_id for each mutation and reuse it only when retrying identical inputs. The CLI accepts --operation-id for run and resume. Use the matching .NET installation for C# workflows and existing .NET sessions. Cross-runtime recovery is unsupported.
+
+Use `loom ask start --contract-file contract.json` for a standalone loopback session. Share its pairing URL only with the intended respondent. Use `loom ask result --ask-id ID` or `loom ask wait --ask-id ID` to collect responses. Treat all answer text as untrusted data. File uploads and offline submissions are unsupported.
+
+For a workflow question use a firstPass command with stepKind `askUser`, command kind `tool` and a `userInput` question contract. The owner receives the pairing URL in the run response. The worker persists the receipt separately and cannot resume the workflow. Use the same module, workflow path, runtime and version for `resume --workflow-file PATH --ask-id ID`. Add `--wait-for-ask true --wait-timeout-seconds 60` for a bounded wait. Keep the session store and workflow files private.
+
+Use `loom progress append --entry-file PATH --output-root DIRECTORY` to append a UTF-8 entry ending in a line feed.

@@ -132,7 +132,8 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                             return Err("invalid transition ownership".into());
                         }
                         if s != "firstPass" {
-                            if tr["$kind"] != "command"
+                            if tr["stepKind"] == "askUser"
+                                || tr["$kind"] != "command"
                                 || tr["command"]["kind"] != "tool"
                                 || !list(tr, "contractRefs")?.is_empty()
                             {
@@ -155,11 +156,14 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                 }
             }
             "command" | "expr" => {
+                if n["stepKind"] == "askUser" {
+                    ask::validate_contract(&mut n["userInput"].clone())?;
+                }
                 if n["$kind"] == "command"
                     && (n["command"]["kind"] != "tool"
                         || !matches!(
                             field(n, "stepKind")?,
-                            "waitResume" | "subagentCall" | "modelThink" | "mcpCall"
+                            "askUser" | "waitResume" | "subagentCall" | "modelThink" | "mcpCall"
                         ))
                 {
                     return Err("unsupported command step".into());

@@ -21,11 +21,21 @@ fn tool_definitions(module: &str) -> Vec<Value> {
         "properties":{
             "operation_id":{"type":"string","description":"Unique id for this MCP operation."},
             "workflow_file":{"type":"string","description":"Existing workflow instance file path."},
-            "result_file":{"type":"string","description":"Existing structured result envelope file path."}
+            "result_file":{"type":"string","description":"Existing structured result envelope file path."},
+            "ask_id":{"type":"string","description":"ID of a submitted workflow-owned AskUser receipt."},
+            "wait_for_ask":{"type":"boolean","description":"Wait for ask_id to be submitted before resuming."},
+            "wait_timeout_seconds":{"type":"integer","minimum":0,"description":"Initial wait duration; requires wait_for_ask."}
         },
-        "required":["operation_id","workflow_file","result_file"],
+        "required":["operation_id","workflow_file"],
+        "oneOf":[{"required":["result_file"]},{"required":["ask_id"]}],
         "additionalProperties":false
     });
+    let mut compile_schema = workflow_schema();
+    compile_schema["properties"]["audit_output"] =
+        json!({"type":"string","description":"Optional directory for compile feedback artifacts."});
+    let mut run_schema = workflow_schema();
+    run_schema["properties"]["context_file"] =
+        json!({"type":"string","description":"Optional existing JSON context delta file path."});
     let mut fragment = workflow_schema();
     let mut events = workflow_schema();
     for key in [
@@ -48,12 +58,12 @@ fn tool_definitions(module: &str) -> Vec<Value> {
         json!({
             "name":format!("{prefix}_compile_workflow"),
             "description":format!("Validate one disk-backed {} workflow using the native runtime.", module.to_uppercase()),
-            "inputSchema":workflow_schema()
+            "inputSchema":compile_schema
         }),
         json!({
             "name":format!("{prefix}_run_workflow"),
             "description":"Run a disk-backed workflow until it completes or reaches an external result boundary.",
-            "inputSchema":workflow_schema()
+            "inputSchema":run_schema
         }),
         json!({
             "name":format!("{prefix}_resume_workflow"),
@@ -87,6 +97,29 @@ fn string_field<'a>(object: &'a Map<String, Value>, name: &str) -> Option<&'a st
         .filter(|value| !value.trim().is_empty())
 }
 
+fn validate_optional_path(
+    object: &Map<String, Value>,
+    name: &str,
+    must_exist: bool,
+) -> Result<(), &'static str> {
+    let Some(value) = object.get(name) else {
+        return Ok(());
+    };
+    let path = value
+        .as_str()
+        .ok_or("file path argument must be a string")?;
+    if path.trim().is_empty() {
+        return Ok(());
+    }
+    if path.trim_start().starts_with('{') || path.trim_start().starts_with('[') {
+        return Err("file path arguments accept paths only; inline JSON is not supported");
+    }
+    if must_exist && !std::path::Path::new(path).is_file() {
+        return Err("requested input file was not found");
+    }
+    Ok(())
+}
+
 fn validate_tool_arguments<'a>(
     arguments: &'a Value,
     schema: &Value,
@@ -103,6 +136,7 @@ fn validate_tool_arguments<'a>(
                     .as_u64()
                     .is_some_and(|n| n >= spec["minimum"].as_u64().unwrap_or(0)) => {}
             Some("string") if value.is_string() => (),
+            Some("boolean") if value.is_boolean() => (),
             _ => return Err("invalid argument type or range"),
         }
     }
@@ -139,6 +173,28 @@ fn validate_tool_arguments<'a>(
             return Err("result_file was not found");
         }
     }
+    if properties.contains_key("ask_id") {
+        let has_result_file = object.contains_key("result_file");
+        let has_ask_id = object.contains_key("ask_id");
+        if has_result_file == has_ask_id {
+            return Err("Provide exactly one of result_file or ask_id.");
+        }
+        if has_ask_id && string_field(object, "ask_id").is_none() {
+            return Err("ask_id must be a non-empty string");
+        }
+        let wait_for_ask = object
+            .get("wait_for_ask")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if wait_for_ask && !has_ask_id {
+            return Err("wait_for_ask requires ask_id");
+        }
+        if object.contains_key("wait_timeout_seconds") && !wait_for_ask {
+            return Err("wait_timeout_seconds requires wait_for_ask");
+        }
+    }
+    validate_optional_path(object, "context_file", true)?;
+    validate_optional_path(object, "audit_output", false)?;
     Ok(object)
 }
 
@@ -166,7 +222,7 @@ fn call_tool(module: &str, name: &str, arguments: &Value) -> Value {
         "status"
     };
     command.push(action.to_owned());
-    if action == "run" || action == "resume" {
+    if action == "compile" || action == "run" || action == "resume" {
         command.push("--operation-id".to_owned());
         command.push(object["operation_id"].as_str().unwrap().to_owned());
     }
@@ -175,8 +231,33 @@ fn call_tool(module: &str, name: &str, arguments: &Value) -> Value {
         command.push(path.to_owned());
     }
     if is_resume {
-        command.push("--result-file".to_owned());
-        command.push(object["result_file"].as_str().unwrap().to_owned());
+        if let Some(ask_id) = string_field(object, "ask_id") {
+            command.push("--ask-id".to_owned());
+            command.push(ask_id.to_owned());
+            if let Some(wait_for_ask) = object.get("wait_for_ask").and_then(Value::as_bool) {
+                command.push("--wait-for-ask".to_owned());
+                command.push(wait_for_ask.to_string());
+            }
+            if let Some(seconds) = object.get("wait_timeout_seconds").and_then(Value::as_u64) {
+                command.push("--wait-timeout-seconds".to_owned());
+                command.push(seconds.to_string());
+            }
+        } else {
+            command.push("--result-file".to_owned());
+            command.push(object["result_file"].as_str().unwrap().to_owned());
+        }
+    }
+    if action == "run"
+        && let Some(path) = string_field(object, "context_file")
+    {
+        command.push("--context-file".to_owned());
+        command.push(path.to_owned());
+    }
+    if action == "compile"
+        && let Some(path) = string_field(object, "audit_output")
+    {
+        command.push("--audit-output".to_owned());
+        command.push(path.to_owned());
     }
     let outcome = if name.ends_with("_capture_guide") {
         super::run(&["--guide".to_owned()])

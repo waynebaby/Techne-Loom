@@ -221,6 +221,9 @@ jobs:
           "$app" --guide
           chmod +x dotnet-package/tools/${{ matrix.rid }}/loom*
           python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom*
+          python tests/rust/cli_smoke.py "$app"
+          python tests/rust/ask_smoke.py "$app"
+          python tests/rust/workflow_ask_smoke.py "$app"
           python tests/rust/runtime_smoke.py "$app"
           python tests/rust/fanout_smoke.py "$app"
           python tests/rust/mcp_smoke.py "$app"
@@ -234,6 +237,9 @@ jobs:
             apk add --no-cache libstdc++ libgcc icu-libs libssl3
             python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom
             extracted/tools/${{ matrix.rid }}/loom --guide
+            python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/workflow_ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/fanout_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/mcp_smoke.py extracted/tools/${{ matrix.rid }}/loom

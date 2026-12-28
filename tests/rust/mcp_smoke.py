@@ -16,9 +16,33 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         missing_workflow = str(root / "missing-workflow.json")
+        context_file = root / "context.json"
+        context_file.write_text(json.dumps({"mcp_input": "context-loaded"}), encoding="utf-8")
+        audit_output = root / "compile-artifacts"
         workflow_file = runtime_smoke.build_workflow(
             binary, module, root, version, "return true", "return true"
         )
+        contract_file = root / "contract.json"
+        contract_file.write_text(json.dumps({
+            "context_fields": {
+                "schemaVersion": "loom.context-fields.v1",
+                "fields": [{
+                    "path": "mcp_input",
+                    "type": "string",
+                    "nullable": True,
+                    "owner": "caller",
+                    "description": "Context supplied by the MCP smoke test.",
+                }],
+            },
+        }), encoding="utf-8")
+        workflow = json.loads(workflow_file.read_text(encoding="utf-8"))
+        workflow["contractBinding"] = {"path": "contract.json", "assetRootPath": str(root)}
+        workflow_file.write_text(json.dumps(workflow), encoding="utf-8")
+        invalid_workflow = root / "invalid-workflow.json"
+        invalid_definition = dict(workflow)
+        invalid_definition["runtimeBinding"] = "wrong-runtime"
+        invalid_workflow.write_text(json.dumps(invalid_definition), encoding="utf-8")
+        failed_audit_output = root / "failed-compile-artifacts"
         frames = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "rust-mcp-smoke", "version": "1"}}},
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -26,7 +50,9 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
             # A malformed frame must not be dispatched and must not terminate the session.
             None,
             {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": expected_tools[0], "arguments": {"operation_id": "smoke-1", "workflow_file": missing_workflow}}},
-            {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": expected_tools[1], "arguments": {"operation_id": "smoke-run-1", "workflow_file": str(workflow_file)}}},
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": expected_tools[1], "arguments": {"operation_id": "smoke-run-1", "workflow_file": str(workflow_file), "context_file": str(context_file)}}},
+            {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": expected_tools[0], "arguments": {"operation_id": "smoke-compile-1", "workflow_file": str(workflow_file), "audit_output": str(audit_output)}}},
+            {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": expected_tools[0], "arguments": {"operation_id": "smoke-compile-1", "workflow_file": str(workflow_file), "audit_output": str(audit_output)}}},
         ]
         prefix = "ao" if module == "agent" else "so"
         def tool(number, suffix, **options):
@@ -35,12 +61,21 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
                     "params": {"name": f"{prefix}_{suffix}", "arguments": args}}
 
         frames.extend([
-            tool(5, "inspect_workflow_fragment", json_pointer="/status"),
-            tool(6, "inspect_workflow_events", max_events=1),
-            tool(7, "list_workflow_artifacts"),
-            tool(8, "unknown"),
-            tool(9, "inspect_workflow_fragment", max_depth=0),
-            tool(10, "run_workflow", workflow_file='{"untrusted":true}'),
+            tool(7, "inspect_workflow_fragment", json_pointer="/status"),
+            tool(8, "inspect_workflow_events", max_events=1),
+            tool(9, "list_workflow_artifacts"),
+            tool(10, "unknown"),
+            tool(11, "inspect_workflow_fragment", max_depth=0),
+            tool(12, "run_workflow", workflow_file='{"untrusted":true}'),
+            tool(13, "run_workflow", context_file='{"untrusted":true}'),
+            tool(14, "compile_workflow", audit_output='{"untrusted":true}'),
+            tool(15, "compile_workflow", workflow_file=str(invalid_workflow), audit_output=str(failed_audit_output)),
+            tool(16, "resume_workflow"),
+            tool(17, "resume_workflow", result_file=str(context_file), ask_id="receipt-smoke"),
+            tool(18, "resume_workflow", result_file=str(context_file), wait_timeout_seconds=0),
+            tool(19, "resume_workflow", wait_for_ask=True),
+            tool(20, "resume_workflow", ask_id="receipt-smoke", wait_for_ask="true"),
+            tool(21, "resume_workflow", ask_id="missing-receipt", wait_for_ask=False),
         ])
         input_lines = [json.dumps(frame, separators=(",", ":")) if frame is not None else '{"jsonrpc":'
                        for frame in frames]
@@ -57,17 +92,40 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
         if completed.stderr:
             raise AssertionError(f"Unexpected {module} MCP stderr: {completed.stderr}")
         responses = [json.loads(line) for line in completed.stdout.splitlines()]
-        if len(responses) != 11:
-            raise AssertionError(f"Expected eleven response frames, received {len(responses)}")
+        if len(responses) != 22:
+            raise AssertionError(f"Expected twenty-two response frames, received {len(responses)}")
         def value(response):
             return json.loads(response["result"]["content"][0]["text"])
 
-        if value(responses[5]) != "waitingExternal" or len(value(responses[6])["events"]) != 1:
+        if value(responses[7]) != "waitingExternal" or len(value(responses[8])["events"]) != 1:
             raise AssertionError("Unexpected workflow fragment or history")
-        if value(responses[7])["events_pointer"] != "/history":
+        if value(responses[9])["events_pointer"] != "/history":
             raise AssertionError("Missing history artifact")
-        if not all(r["result"].get("isError") for r in responses[8:]):
+        if not responses[6]["result"].get("isError"):
+            raise AssertionError("compile feedback collision unexpectedly overwrote its existing artifact")
+        if not all(r["result"].get("isError") for r in responses[10:15]):
             raise AssertionError("Unsupported tool or invalid arguments accepted")
+        failed_compile = value(responses[15])
+        failed_feedback_file = failed_compile.get("artifact_manifest", {}).get("compile_feedback_file")
+        if failed_compile.get("status") != "failed" or not failed_feedback_file or not Path(failed_feedback_file).is_file():
+            raise AssertionError(f"failed compile did not return structured feedback: {failed_compile}")
+        if not failed_compile.get("compile_feedback", {}).get("diagnostics"):
+            raise AssertionError("failed compile feedback omitted diagnostics")
+        if not all(response["result"].get("isError") for response in responses[16:]):
+            raise AssertionError("invalid AskUser resume inputs were accepted")
+        persisted_workflow = json.loads(workflow_file.read_text(encoding="utf-8"))
+        if persisted_workflow["status"] != "waitingExternal":
+            raise AssertionError("invalid AskUser resume changed the workflow status")
+        if persisted_workflow["context"].get("mcp_input") != "context-loaded":
+            raise AssertionError("run_workflow did not apply context_file")
+        compile_result = value(responses[5])
+        feedback_file = compile_result.get("artifact_manifest", {}).get("compile_feedback_file")
+        if compile_result.get("status") != "completed" or not feedback_file or not Path(feedback_file).is_file():
+            raise AssertionError(f"compile_workflow did not write audit feedback: {compile_result}")
+        feedback = json.loads(Path(feedback_file).read_text(encoding="utf-8"))
+        product = "agent-orchestrator" if module == "agent" else "skill-orchestrator"
+        if feedback.get("product") != product or feedback.get("runtime") != ("rust-ao" if module == "agent" else "rust-so"):
+            raise AssertionError(f"Unexpected compile feedback identity: {feedback}")
         persisted = workflow_file.read_bytes()
         replay = subprocess.run([str(binary), module, "mcp", "stdio"], text=True, capture_output=True,
                                 check=True, timeout=15, input="\n".join([*input_lines[:2], input_lines[5]]) + "\n")
@@ -119,7 +177,7 @@ def main() -> int:
         "ao_resume_workflow",
         "ao_get_workflow_status",
     ], version)
-    print("Rust MCP stdio initialize, tools/list, malformed-frame rejection, and path-boundary smoke passed.")
+    print("Rust MCP stdio framing, context_file, compile audit_output, replay, and path-boundary smoke passed.")
     return 0
 
 

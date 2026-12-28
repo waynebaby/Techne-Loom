@@ -3,7 +3,9 @@ use std::{env, fs, io::Write, path::Path, process::ExitCode};
 use techne_loom_script_engine::{
     ContextCatalog, EvalLimits, compile_source, eval_authoring_json, eval_bool_with_context,
 };
+mod ask;
 mod mcp;
+mod progress;
 mod workflow;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = match option_env!("LOOM_PACKAGE_VERSION") {
@@ -12,6 +14,16 @@ const VERSION: &str = match option_env!("LOOM_PACKAGE_VERSION") {
 };
 fn read(path: &str) -> Result<V> {
     Ok(serde_json::from_reader(fs::File::open(path)?)?)
+}
+fn read_context_delta(path: &str) -> Result<serde_json::Map<String, V>> {
+    let value = read(path)?;
+    value.as_object().cloned().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "context_file must contain a JSON object",
+        )
+        .into()
+    })
 }
 fn field<'a>(v: &'a V, key: &str) -> Result<&'a str> {
     v[key]
@@ -37,7 +49,49 @@ fn save(path: &Path, v: &V, new: bool) -> Result<()> {
     let _ = fs::remove_file(temp);
     result
 }
+fn compile_feedback_response(
+    workflow_file: &Path,
+    binding: &str,
+    operation_id: &str,
+    audit_output: Option<&str>,
+    status: &str,
+    diagnostics: Vec<V>,
+) -> Result<V> {
+    let feedback = json!({
+        "product": if binding == "rust-ao" { "agent-orchestrator" } else { "skill-orchestrator" },
+        "runtime": binding,
+        "status": status,
+        "workflowPath": workflow_file,
+        "diagnostics": diagnostics
+    });
+    let feedback_file = if let Some(directory) = audit_output.filter(|path| !path.trim().is_empty())
+    {
+        fs::create_dir_all(directory)?;
+        let output_directory = Path::new(directory).canonicalize()?;
+        let feedback_path = output_directory.join(format!("{operation_id}.compile-feedback.json"));
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&feedback_path)?;
+        serde_json::to_writer_pretty(&mut file, &feedback)?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
+        Some(feedback_path)
+    } else {
+        None
+    };
+    Ok(json!({
+        "operation_id": operation_id,
+        "status": if status == "succeeded" { "completed" } else { "failed" },
+        "workflow_file": workflow_file,
+        "compile_feedback": feedback,
+        "artifact_manifest": {"compile_feedback_file": feedback_file}
+    }))
+}
 fn run(args: &[String]) -> Result<V> {
+    if args.first().is_some_and(|v| v == "ask") {
+        return ask::run(&args[1..]);
+    }
     let root = env::current_exe()?.parent().unwrap().to_owned();
     if args == ["--version"] {
         return Ok(json!({"implementation":"rust","version":VERSION,"lua":"5.4","abi":1}));
@@ -76,9 +130,21 @@ fn run(args: &[String]) -> Result<V> {
             ),
             "resume" => matches!(
                 key.as_str(),
-                "--workflow-file" | "--result-file" | "--operation-id"
+                "--workflow-file"
+                    | "--ask-id"
+                    | "--wait-for-ask"
+                    | "--wait-timeout-seconds"
+                    | "--result-file"
+                    | "--operation-id"
             ),
-            "run" => matches!(key.as_str(), "--workflow-file" | "--operation-id"),
+            "run" => matches!(
+                key.as_str(),
+                "--workflow-file" | "--operation-id" | "--context-file"
+            ),
+            "compile" => matches!(
+                key.as_str(),
+                "--workflow-file" | "--operation-id" | "--audit-output"
+            ),
             _ => key == "--workflow-file",
         };
         if !supported || options.insert(key.as_str(), value.as_str()).is_some() {
@@ -189,6 +255,30 @@ fn run(args: &[String]) -> Result<V> {
         return Ok(json!({"workflow_file":output,"status":w["status"]}));
     }
     let path = Path::new(get("--workflow-file")?);
+    if options.contains_key("--wait-for-ask") || options.contains_key("--wait-timeout-seconds") {
+        let id = get("--ask-id")?;
+        let wait = get("--wait-for-ask")?.parse::<bool>()?;
+        if options.contains_key("--result-file")
+            || (!wait && options.contains_key("--wait-timeout-seconds"))
+        {
+            return Err("invalid Ask wait arguments".into());
+        }
+        if wait {
+            let seconds = options
+                .get("--wait-timeout-seconds")
+                .copied()
+                .unwrap_or("300")
+                .parse::<u64>()?;
+            let snapshot = read(get("--workflow-file")?)?;
+            workflow::validate(&snapshot, binding)?;
+            if options
+                .get("--operation-id")
+                .is_none_or(|op| snapshot["operationLedger"].get(*op).is_none())
+            {
+                ask::wait_workflow(&snapshot, path, id, seconds)?;
+            }
+        }
+    }
     // Lock the current generation before reading. A second writer opening the
     // replacement file sees the completed generation, never a partial write.
     let writer = if matches!(cmd.as_str(), "run" | "resume") {
@@ -202,18 +292,83 @@ fn run(args: &[String]) -> Result<V> {
         Some(file) => serde_json::from_reader(file)?,
         None => read(get("--workflow-file")?)?,
     };
-    let catalog = workflow::validate(&w, binding)?;
+    let before = w.clone();
+    let context_delta = if cmd == "run" {
+        options
+            .get("--context-file")
+            .map(|path| read_context_delta(path))
+            .transpose()?
+    } else {
+        None
+    };
+    if let Some(delta) = &context_delta {
+        let context = w["context"]
+            .as_object_mut()
+            .ok_or("workflow context must be a JSON object")?;
+        for (key, value) in delta {
+            context.insert(key.clone(), value.clone());
+        }
+    }
+    let catalog = match workflow::validate(&w, binding) {
+        Ok(catalog) => catalog,
+        Err(error) if cmd == "compile" && options.contains_key("--operation-id") => {
+            let operation_id = options.get("--operation-id").copied().unwrap();
+            if operation_id.trim().is_empty() || operation_id.len() > 128 {
+                return Err("invalid operation id".into());
+            }
+            let diagnostic = json!({
+                "ruleId": "LOOM.COMPILE.VALIDATION",
+                "code": "LOOM.COMPILE.VALIDATION",
+                "category": "validation",
+                "severity": "error",
+                "message": error.to_string(),
+                "location": path,
+                "suggestedFix": "Correct the workflow definition and run compile again.",
+                "phase": "validate"
+            });
+            return compile_feedback_response(
+                path,
+                binding,
+                operation_id,
+                options.get("--audit-output").copied(),
+                "failed",
+                vec![diagnostic],
+            );
+        }
+        Err(error) => return Err(error),
+    };
+    let mut endpoint = None;
     let summary = |w: &V| json!({"status":w["status"],"currentNodeId":w["currentNodeId"],"activeWaitGroups":w["activeWaitGroups"],"workflow_file":path});
     match cmd.as_str() {
-        "compile" | "status" => {}
+        "compile" => {
+            if let Some(operation_id) = options.get("--operation-id").copied() {
+                if operation_id.trim().is_empty() || operation_id.len() > 128 {
+                    return Err("invalid operation id".into());
+                }
+                return compile_feedback_response(
+                    path,
+                    binding,
+                    operation_id,
+                    options.get("--audit-output").copied(),
+                    "succeeded",
+                    Vec::new(),
+                );
+            }
+        }
+        "status" => {}
         "run" | "resume" => {
-            let result = if cmd == "resume" {
+            let ask_id = options.get("--ask-id").copied();
+            if ask_id.is_some() && options.contains_key("--result-file") {
+                return Err("choose either --ask-id or --result-file".into());
+            }
+            let mut result = if cmd == "resume" && ask_id.is_none() {
                 Some(read(get("--result-file")?)?)
             } else {
                 None
             };
             let operation = options.get("--operation-id").copied();
-            let request = json!({"command":cmd,"result":result});
+            let request =
+                json!({"command":cmd,"result":result,"context":context_delta,"askId":ask_id});
             if let Some(id) = operation {
                 if id.trim().is_empty() || id.len() > 128 {
                     return Err("invalid operation id".into());
@@ -225,8 +380,19 @@ fn run(args: &[String]) -> Result<V> {
                     return Ok(prior["response"].clone());
                 }
             }
-            let before = w.clone();
+            if let Some(id) = ask_id {
+                result = Some(ask::workflow_result(&w, path, id)?);
+            } else if cmd == "resume" && ask::pending(&w).is_some() {
+                return Err("askUser requires a verified owner receipt".into());
+            }
             workflow::advance(&mut w, catalog, result)?;
+            if ask::pending(&w).is_some()
+                && w["activeWaitGroups"][0]["entries"][0]["askId"].is_null()
+            {
+                let session = ask::start_workflow(&w, path)?;
+                w["activeWaitGroups"][0]["entries"][0]["askId"] = session["askId"].clone();
+                endpoint = Some(session);
+            }
             if before != w {
                 if let Some(id) = operation {
                     let entry = json!({"request":request,"response":summary(&w)});
@@ -248,11 +414,64 @@ fn run(args: &[String]) -> Result<V> {
         }
         _ => return Err("unsupported command".into()),
     }
-    Ok(summary(&w))
+    let mut response = summary(&w);
+    if let Some(session) = endpoint {
+        response["ask"] = session;
+    }
+    Ok(response)
 }
+const USAGE: &str =
+    "Usage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]
+       loom agent <Agent Orchestrator command> [options]
+       loom skill <Skill Orchestrator command> [options]
+
+Ask is the single workflow-independent question entry point. Agent and skill
+workflow commands are available under their respective subcommands.";
+const ASK_USAGE: &str = "Usage: loom ask <start|result|wait> [options]
+  start --contract-file <path>
+  result --ask-id <id>
+  wait --ask-id <id> [--wait-timeout-seconds <seconds>]";
+const PROGRESS_USAGE: &str = "Usage: loom progress append --entry-file <path> --output-root <path>
+Appends a validated UTF-8 entry to <output-root>/progress-report.md.";
 fn main() -> ExitCode {
     let args = env::args().skip(1).collect::<Vec<_>>();
-    if let [module, command, transport] = args.as_slice()
+    let (route, rest) = args
+        .split_first()
+        .map_or(("--help", &[][..]), |(a, b)| (a.as_str(), b));
+    let help = rest.is_empty() || rest == ["--help"] || rest == ["-h"];
+    match route {
+        "--ask-user-worker" if rest.is_empty() => {
+            return match ask::serve_worker() {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
+        "--help" | "-h" => println!("{USAGE}"),
+        "ask" if help => println!("{ASK_USAGE}"),
+        "progress" if help => println!("{PROGRESS_USAGE}"),
+        "progress" => match progress::append(rest) {
+            Ok(uri) => println!("{uri}"),
+            Err(e) => {
+                eprintln!("loom progress append: {e}");
+                return ExitCode::FAILURE;
+            }
+        },
+        "agent" | "skill" if help => println!(
+            "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit [options] | compile|run|status|resume --workflow-file <path> [options]"
+        ),
+        "agent" | "skill" | "--version" | "--guide" | "ask" => return dispatch(&args),
+        _ => {
+            eprintln!("Unknown command '{route}'.\n{USAGE}");
+            return ExitCode::from(2);
+        }
+    }
+    ExitCode::SUCCESS
+}
+fn dispatch(args: &[String]) -> ExitCode {
+    if let [module, command, transport] = args
         && matches!(module.as_str(), "agent" | "skill")
         && command == "mcp"
         && transport == "stdio"
@@ -265,7 +484,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    match run(&args) {
+    match run(args) {
         Ok(v) => {
             println!("{v}");
             ExitCode::SUCCESS
