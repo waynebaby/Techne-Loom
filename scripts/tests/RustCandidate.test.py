@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,22 @@ MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
 sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
+
+
+def managed_fixture(rid: str) -> bytes:
+    target = ".NETCoreApp,Version=v9.0/" + rid
+    deps = {"runtimeTarget": {"name": target}, "targets": {target: {"Techne.Loom/1.0": {}}}}
+    engine = ("techne_loom_script_engine.dll" if rid.startswith("win-") else
+              "libtechne_loom_script_engine.dylib" if rid.startswith("osx-") else
+              "libtechne_loom_script_engine.so")
+    binary = bytearray(bytes(8) + MODULE.BUNDLE_MARKER)
+    header = struct.pack("<III", 6, 0, 4) + b"\x01x" + bytes(40)
+    for name, data in [("Techne.Loom.deps.json", json.dumps(deps).encode()),
+                       ("Techne.Loom.dll", b"host"), ("System.Private.CoreLib.dll", b"core"), (engine, b"lua")]:
+        header += struct.pack("<QQQBB", len(binary), len(data), 0, 0, len(name)) + name.encode()
+        binary.extend(data)
+    binary[:8] = struct.pack("<Q", len(binary))
+    return bytes(binary + header)
 
 
 def write_nupkg(path: Path, package_id: str, version: str, files: dict[str, bytes]) -> None:
@@ -61,6 +78,10 @@ class RustCandidateTests(unittest.TestCase):
     def add_dotnet_packages(self) -> None:
         for package_id in MODULE.ACTIVE_RUNTIME_IDS:
             rid = package_id.removeprefix("Techne.Loom.Runtime.")
+            binary = managed_fixture(rid)
+            src = self.root / "src/rust"
+            doc = MODULE.managed_sbom(package_id, self.version, rid, binary, (src / "Cargo.lock").read_bytes(),
+                                      (src / "THIRD-PARTY-NOTICES.md").read_bytes())
             manifest = {
                 "schema": "techne-loom-runtime-v1",
                 "product": "loom",
@@ -77,7 +98,8 @@ class RustCandidateTests(unittest.TestCase):
                     **{f"tools/{rid}/{name}": (MODULE.REPOSITORY_ROOT / "src/rust" / name).read_bytes()
                        for name in ("THIRD-PARTY-NOTICES.md", "THIRD-PARTY-LICENSES.txt", "Cargo.lock")},
                     f"tools/{rid}/runtime.json": (b"\xef\xbb\xbf" if rid == "win-x64" else b"") + json.dumps(manifest).encode(),
-                    f"tools/{rid}/{manifest['entrypoint']}": b"dotnet host",
+                    f"tools/{rid}/{manifest['entrypoint']}": binary,
+                    f"tools/{rid}/sbom.spdx.json": json.dumps(doc).encode(),
                 },
             )
         write_nupkg(
@@ -86,6 +108,17 @@ class RustCandidateTests(unittest.TestCase):
             self.version,
             {"lib/net9.0/Techne.Loom.Abstractions.dll": b"contract"},
         )
+
+    def test_managed_inventory_rejects_stale_or_truncated_bundle(self):
+        self.add_dotnet_packages()
+        name = "Techne.Loom.Runtime.linux-x64"
+        _, _, files = MODULE.read_package_identity(MODULE.package_path(self.output, name, self.version))
+        path = "tools/linux-x64/loom"
+        files[path] = files[path].replace(b"lua", b"bad")
+        with self.assertRaisesRegex(ValueError, "SBOM"):
+            MODULE.validate_dotnet_runtime_metadata(name, self.version, files)
+        with self.assertRaisesRegex(ValueError, "Truncated"):
+            MODULE.bundle_entries(files[path][:-1])
 
     def test_pack_creates_self_contained_candidate_files_and_sidecar(self) -> None:
         binary = self.root / "loom"

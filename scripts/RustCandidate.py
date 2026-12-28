@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
+import struct
 import json
 import re
 import sys
@@ -354,6 +356,90 @@ def validate_rust_metadata(package_id: str, rid: str, version: str, files: dict[
         raise ValueError(f"{package_id} must not declare NuGet package dependencies")
 
 
+# .NET single-file host marker, preceded by the signed 64-bit manifest offset.
+BUNDLE_MARKER = bytes.fromhex("8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae")
+
+
+def bundle_entries(binary: bytes) -> dict[str, memoryview]:
+    """Read the uncompressed v6 bundle emitted by the pinned publish settings."""
+    marker = binary.find(BUNDLE_MARKER)
+    if marker < 8:
+        raise ValueError("Missing .NET single-file header")
+    header = int.from_bytes(binary[marker - 8:marker], "little")
+    if not marker < header < len(binary):
+        raise ValueError("Invalid .NET bundle offset")
+    stream = io.BytesIO(binary[header:])
+
+    def read(size: int) -> bytes:
+        value = stream.read(size)
+        if len(value) != size:
+            raise ValueError("Truncated .NET bundle manifest")
+        return value
+
+    def read_string() -> str:
+        size = 0
+        for shift in range(0, 35, 7):
+            byte = read(1)[0]
+            size |= (byte & 127) << shift
+            if byte < 128:
+                return read(size).decode("utf-8")
+        raise ValueError("Invalid .NET bundle string")
+
+    major, minor, count = struct.unpack("<III", read(12))
+    if (major, minor) != (6, 0) or not read_string():
+        raise ValueError("Unsupported .NET bundle format")
+    read(40)  # deps.json and runtimeconfig.json locations and bundle flags
+    entries = {}
+    for _ in range(count):
+        offset, size, compressed, _kind = struct.unpack("<QQQB", read(25))
+        path = read_string().replace("\\", "/")
+        if compressed or offset + size > header or path in entries or not path:
+            raise ValueError(f"Invalid or compressed bundle member {path}")
+        entries[path] = memoryview(binary)[offset:offset + size]
+    return entries
+
+
+def managed_sbom(package_id: str, version: str, rid: str, binary: bytes,
+                 lock: bytes, notices: bytes) -> dict:
+    entries = bundle_entries(binary)
+    engine = ("techne_loom_script_engine.dll" if rid.startswith("win-") else
+              "libtechne_loom_script_engine.dylib" if rid.startswith("osx-") else
+              "libtechne_loom_script_engine.so")
+    for required in ("Techne.Loom.deps.json", "Techne.Loom.dll", "System.Private.CoreLib.dll", engine):
+        if not entries.get(required):
+            raise ValueError(f"Missing .NET bundle member {required}")
+    deps = json.loads(bytes(entries["Techne.Loom.deps.json"]))
+    target = deps.get("runtimeTarget", {}).get("name", "")
+    libraries = deps.get("targets", {}).get(target, {})
+    if not target.endswith("/" + rid) or not libraries:
+        raise ValueError(f"Invalid .NET dependency target for {rid}")
+    doc = json.loads(build_sbom(package_id, version, rid, lock, binary, notices))
+    for index, identity in enumerate(sorted(libraries)):
+        name, dep_version = identity.rsplit("/", 1)
+        kind = deps.get("libraries", {}).get(identity, {}).get("type")
+        if kind == "runtimepack":
+            name = name.removeprefix("runtimepack.")
+        ref = f"SPDXRef-Managed-{index}"
+        pkg = dict(name=name, versionInfo=dep_version, SPDXID=ref, filesAnalyzed=False,
+                   downloadLocation="NOASSERTION", licenseConcluded="NOASSERTION",
+                   licenseDeclared="MIT" if kind == "project" and name.startswith("Techne.Loom") else "NOASSERTION")
+        if kind in ("package", "runtimepack"):
+            pkg["externalRefs"] = [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl",
+                                    "referenceLocator": f"pkg:nuget/{name}@{dep_version}"}]
+        doc["packages"].append(pkg)
+        doc["relationships"].append(dict(spdxElementId="SPDXRef-Package", relationshipType="DEPENDS_ON",
+                                         relatedSpdxElement=ref))
+    for index, (path, data) in enumerate(sorted(entries.items())):
+        ref = f"SPDXRef-Bundle-{index}"
+        doc["files"].append(dict(
+            SPDXID=ref, fileName="./" + path, copyrightText="NOASSERTION", licenseConcluded="NOASSERTION",
+            checksums=[dict(algorithm="SHA1", checksumValue=hashlib.sha1(data, usedforsecurity=False).hexdigest()),
+                       dict(algorithm="SHA256", checksumValue=hashlib.sha256(data).hexdigest())]))
+        doc["relationships"].append(dict(spdxElementId="SPDXRef-Apphost", relationshipType="CONTAINS",
+                                         relatedSpdxElement=ref))
+    return doc
+
+
 def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[str, bytes]) -> None:
     rid = package_id.removeprefix("Techne.Loom.Runtime.")
     for name in ("THIRD-PARTY-NOTICES.md", "THIRD-PARTY-LICENSES.txt", "Cargo.lock"):
@@ -379,6 +465,17 @@ def validate_dotnet_runtime_metadata(package_id: str, version: str, files: dict[
     entrypoint = manifest.get("entrypoint")
     if not isinstance(entrypoint, str) or f"tools/{rid}/{entrypoint}" not in files:
         raise ValueError(f"{package_id} runtime.json entrypoint is missing from the package")
+    prefix = f"tools/{rid}/"
+    expected_doc = managed_sbom(package_id, version, rid, files[prefix + entrypoint],
+                                files[prefix + "Cargo.lock"], files[prefix + "THIRD-PARTY-NOTICES.md"])
+    doc = json.loads(files.get(prefix + "sbom.spdx.json", b"{}"))
+    created = doc.get("creationInfo", {}).get("created")
+    if not created:
+        raise ValueError(f"{package_id} missing managed SBOM creation timestamp")
+    datetime.fromisoformat(created)
+    expected_doc["creationInfo"]["created"] = created
+    if doc != expected_doc:
+        raise ValueError(f"{package_id} managed SBOM does not match bundle contents")
 
 
 def validate(version: str, output_dir: Path) -> list[Path]:
@@ -418,6 +515,13 @@ def validate(version: str, output_dir: Path) -> list[Path]:
 
 
 def main(argv: list[str]) -> int:
+    if len(argv) == 6 and argv[1] == "managed-sbom":
+        rid, version, folder, app = argv[2], argv[3], Path(argv[4]), argv[5]
+        doc = managed_sbom(f"Techne.Loom.Runtime.{rid}", version, rid, (folder / app).read_bytes(),
+                           (folder / "Cargo.lock").read_bytes(), (folder / "THIRD-PARTY-NOTICES.md").read_bytes())
+        (folder / "sbom.spdx.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        print(f"Verified {len(doc['files'])} files and {len(doc['packages'])} components for {rid}")
+        return 0
     if len(argv) == 6 and argv[1] == "pack":
         target = pack(argv[2], argv[3], Path(argv[4]), Path(argv[5]))
         print(target)

@@ -37,6 +37,8 @@
     <Copy Condition="'$(LoomLuaEngine)' != ''"
           SourceFiles="$(MSBuildThisFileDirectory)../rust/THIRD-PARTY-NOTICES.md;$(MSBuildThisFileDirectory)../rust/THIRD-PARTY-LICENSES.txt;$(MSBuildThisFileDirectory)../rust/Cargo.lock"
           DestinationFolder="$(RuntimePackageStagingDirectory)/tools/$(RuntimeIdentifier)" />
+    <Exec Condition="'$(LoomLuaEngine)' != ''"
+          Command="python &quot;$(MSBuildThisFileDirectory)../../scripts/RustCandidate.py&quot; managed-sbom $(RuntimeIdentifier) $(RuntimePackageVersion) &quot;$(RuntimePackageStagingDirectory)/tools/$(RuntimeIdentifier)&quot; &quot;$(RuntimeEntryPointFile)&quot;" />
     <TechneLoomDirectDocsTask
       SourceRoot="$(RuntimeDocsSourceRoot)"
       StagingRoot="$(RuntimePackageStagingDirectory)\tools\$(RuntimeIdentifier)\docs\en"

@@ -191,8 +191,14 @@ jobs:
               else:
                   sidecar.write_bytes(digest)
           PYTHON
-      - name: Build isolated rollback fixture from the same source
-        working-directory: src/rust
+      - name: Check out the previous verified Rust candidate
+        uses: actions/checkout@v4
+        with:
+          ref: 1517f1e26d3b898caea7d94f3a2c93b2dbfc70c6
+          path: prior-candidate
+          persist-credentials: false
+      - name: Build previous Rust revision with isolated rollback version
+        working-directory: prior-candidate/src/rust
         env:
           LOOM_PACKAGE_VERSION: '0.0.0-beta'
           CC_x86_64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
@@ -204,7 +210,7 @@ jobs:
       - name: Rehearse independent package selection and rollback
         if: matrix.rid == 'linux-x64'
         run: |
-          python scripts/RustCandidate.py pack linux-x64 0.0.0-beta src/rust/target/${{ matrix.target }}/release/loom rollback-feed
+          python scripts/RustCandidate.py pack linux-x64 0.0.0-beta prior-candidate/src/rust/target/${{ matrix.target }}/release/loom rollback-feed
           select_package() {
             python scripts/InstallRuntimeCandidate.py "$1" isolated-cache "$2" linux-x64 "$3" --sha512 "$(cat "$1/$4.$3.nupkg.sha512")"
           }
@@ -261,7 +267,7 @@ jobs:
           python tests/rust/runtime_smoke.py "$app"
           python tests/rust/fanout_smoke.py "$app"
           python tests/rust/mcp_smoke.py "$app"
-          python tests/rust/rollback_smoke.py "$app" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          python tests/rust/rollback_smoke.py "$app" prior-candidate/src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Exercise installed musl apphost on Alpine
         if: matrix.install_musl == true
         run: |
@@ -278,7 +284,7 @@ jobs:
             python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/fanout_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/mcp_smoke.py extracted/tools/${{ matrix.rid }}/loom
-            python tests/rust/rollback_smoke.py extracted/tools/${{ matrix.rid }}/loom src/rust/target/${{ matrix.target }}/release/loom'
+            python tests/rust/rollback_smoke.py extracted/tools/${{ matrix.rid }}/loom prior-candidate/src/rust/target/${{ matrix.target }}/release/loom'
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-pair-${{ matrix.rid }}
