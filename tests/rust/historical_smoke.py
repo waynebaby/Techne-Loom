@@ -359,11 +359,11 @@ def run_recovery(historical: Path, current_dotnet: Path, rust: Path, root: Path,
     ask_id, ask_url = ask["askId"], ask["url"]
     state_bytes = workflow_file.read_bytes()
     state = json.loads(state_bytes)
-    entries = (state.get("activeWaitGroups") or [{}])[0].get("entries", [])
-    if state.get("status") != "waitingExternal" or not any(
-        e.get("transitionId") == "ask" and isinstance(e.get("waitId"), str) and e["waitId"]
-        for e in entries
-    ):
+    # The SO contract owns transitionId on the group and waitId on each attempt.
+    waits = [entry["waitId"] for group in state.get("activeWaitGroups", [])
+             if group.get("transitionId") == "ask" and not group.get("completed")
+             for entry in group.get("entries", []) if not entry.get("completed") and entry.get("waitId")]
+    if state.get("status") != "waitingExternal" or len(waits) != 1:
         raise AssertionError("Historical run did not persist an owned pending Ask wait")
 
     rejection_results = [
@@ -407,6 +407,7 @@ def run_recovery(historical: Path, current_dotnet: Path, rust: Path, root: Path,
         "historical_runtime_binding": "dotnet-so",
         "historical_runtime_version": historical_version,
         "pending_status": state["status"],
+        "pending_wait_id": waits[0],
         "ask_id": ask_id,
         "pending_workflow_sha256": hashlib.sha256(state_bytes).hexdigest(),
         "runtime_switches": rejection_results,
