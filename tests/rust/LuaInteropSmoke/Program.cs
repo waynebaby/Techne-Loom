@@ -40,7 +40,9 @@ var syntaxFailure = new ExpressionCompilerRouter().CompileWithContextFieldCatalo
 if (syntaxFailure.IsSuccess
     || !string.Equals(syntaxFailure.Feedback.DiagnosticCode, "LOOM.LUA.COMPILE.SYNTAX", StringComparison.Ordinal)
     || !string.Equals(syntaxFailure.Feedback.DiagnosticCategory, "syntax", StringComparison.Ordinal)
-    || !string.Equals(syntaxFailure.Feedback.Field, "transition.guardExpression", StringComparison.Ordinal))
+    || !string.Equals(syntaxFailure.Feedback.Field, "transition.guardExpression", StringComparison.Ordinal)
+    || syntaxFailure.Feedback.SourceSpan is not { StartLine: 1, StartColumn: 1, EndLine: 1, EndColumn: 9 }
+    || syntaxFailure.Feedback.Diagnostics.Single().SourceSpan is null)
 {
     throw new InvalidOperationException($"Lua syntax failure did not map to structured compile feedback: success={syntaxFailure.IsSuccess}, code={syntaxFailure.Feedback.DiagnosticCode}, category={syntaxFailure.Feedback.DiagnosticCategory}, field={syntaxFailure.Feedback.Field}, message={syntaxFailure.Feedback.Message}");
 }

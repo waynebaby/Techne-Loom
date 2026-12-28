@@ -74,11 +74,18 @@ public sealed class LuaExpressionCompiler
                                            or BadImageFormatException)
         {
             var code = exception.Message.Split(':', 2)[0];
-            return Failed(feedback, code.StartsWith("LOOM.", StringComparison.Ordinal)
+            var result = Failed(feedback, code.StartsWith("LOOM.", StringComparison.Ordinal)
                     ? code
                     : "LOOM.LUA.ENGINE.UNAVAILABLE",
                 exception.Message,
                 "Install the matching shared Lua Script Engine native library and retry.");
+            var span = TryGetSourceLineSpan(definition.Source, exception.Message);
+            result.Feedback.SourceSpan = span;
+            if (result.Feedback.Diagnostics.Count > 0)
+            {
+                result.Feedback.Diagnostics[0].SourceSpan = span;
+            }
+            return result;
         }
 
         feedback.Status = "succeeded";
@@ -151,4 +158,36 @@ public sealed class LuaExpressionCompiler
         ResultType = definition.ResultType,
         CompilerIdentity = "Techne.Loom.SharedLuaScriptEngine/abi-v1",
     };
+
+    private static ExpressionSourceSpan? TryGetSourceLineSpan(string source, string message)
+    {
+        const string sourceMarker = "[string \"loom-expression\"]:";
+        var markerIndex = message.IndexOf(sourceMarker, StringComparison.Ordinal);
+        if (markerIndex < 0)
+        {
+            return null;
+        }
+
+        var lineStart = markerIndex + sourceMarker.Length;
+        var lineEnd = message.IndexOf(':', lineStart);
+        if (lineEnd < 0 || !int.TryParse(message.AsSpan(lineStart, lineEnd - lineStart), out var lineNumber))
+        {
+            return null;
+        }
+
+        var lines = source.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        if (lineNumber < 1 || lineNumber > lines.Length)
+        {
+            return null;
+        }
+
+        var columnEnd = lines[lineNumber - 1].EnumerateRunes().Count() + 1;
+        return new ExpressionSourceSpan
+        {
+            StartLine = lineNumber,
+            StartColumn = 1,
+            EndLine = lineNumber,
+            EndColumn = columnEnd,
+        };
+    }
 }

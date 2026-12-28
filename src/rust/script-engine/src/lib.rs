@@ -90,6 +90,7 @@ pub fn compile_source(source: &[u8]) -> Result<(), ScriptError> {
     let text = std::str::from_utf8(source).map_err(|_| ScriptError::InvalidUtf8)?;
     let lua = new_state()?;
     lua.load(text)
+        .set_name("loom-expression")
         .set_mode(ChunkMode::Text)
         .into_function()
         .map(|_| ())
@@ -174,6 +175,7 @@ fn eval_bool_inner(
     .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
     let value = lua
         .load(source)
+        .set_name("loom-expression")
         .set_mode(ChunkMode::Text)
         .eval::<Value>()
         .map_err(|error| {
