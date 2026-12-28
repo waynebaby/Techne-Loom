@@ -157,6 +157,19 @@ class RustCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SBOM does not match the apphost"):
             MODULE.validate_rust_metadata(identity, "linux-x64", version, files)
 
+    def test_closure_artifacts_cover_every_package(self):
+        self.add_rust_packages()
+        self.add_dotnet_packages()
+        records = self.root / "records"
+        MODULE.write_evidence(MODULE.validate(self.version, self.output), records)
+        data = json.loads((records / "packages.json").read_bytes())
+        self.assertEqual(len(data), 17)
+        self.assertEqual(len(list(records.glob("*.spdx.json"))), 17)
+        sdk = next(record for record in data if record["package"].startswith(MODULE.LIBRARY_ID))
+        doc = json.loads((records / sdk["sbom"]).read_bytes())
+        self.assertEqual(doc["files"][0]["fileName"], "./lib/net9.0/Techne.Loom.Abstractions.dll")
+        self.assertEqual([item["name"] for item in doc["packages"]], [MODULE.LIBRARY_ID])
+
     def test_validate_rejects_missing_package(self) -> None:
         self.add_rust_packages()
         self.add_dotnet_packages()

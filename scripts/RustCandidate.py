@@ -506,12 +506,39 @@ def validate(version: str, output_dir: Path) -> list[Path]:
             validate_rust_metadata(expected_id, rid, version, files)
         elif expected_id in ACTIVE_RUNTIME_IDS:
             validate_dotnet_runtime_metadata(expected_id, version, files)
-        elif not any(name.startswith("lib/net9.0/") for name in files):
+        elif not files.get("lib/net9.0/Techne.Loom.Abstractions.dll"):
             raise ValueError(f"{LIBRARY_ID} is missing its net9.0 contract assembly")
         resolved.append(path)
     if len(resolved) != 17 or len(seen) != 17:
         raise ValueError(f"Candidate closure must contain 17 unique packages, found {len(seen)}")
     return resolved
+
+
+def write_evidence(paths: list[Path], directory: Path) -> None:
+    """Keep package hashes external so generating evidence never rewrites a NuGet package."""
+    directory.mkdir(parents=True, exist_ok=True)
+    records = []
+    for path in paths:
+        identity, version, files = read_package_identity(path)
+        if identity == LIBRARY_ID:
+            # This SDK project has no third-party PackageReference. Fail closed
+            # when its nuspec starts declaring dependencies.
+            spec = ElementTree.fromstring(next(data for key, data in files.items() if key.endswith(".nuspec")))
+            if spec.findall(".//{*}dependency"):
+                raise ValueError("SDK dependency inventory must be updated")
+            dll = "lib/net9.0/Techne.Loom.Abstractions.dll"
+            doc = json.loads(build_sbom(identity, version, "net9.0", b"", files[dll], b""))
+            doc["files"][0]["fileName"] = "./" + dll
+            doc["files"][0]["fileTypes"] = ["BINARY"]
+            sbom = json.dumps(doc, indent=2).encode()
+        else:
+            sbom = next(data for name, data in files.items() if name.endswith("/sbom.spdx.json"))
+        name = f"{identity}.{version}.spdx.json"
+        (directory / name).write_bytes(sbom)
+        records.append({"package": path.name, "version": version,
+                        "sha512_base64": sha512_sidecar(path.read_bytes()).strip(),
+                        "sbom": name, "sbom_sha256": hashlib.sha256(sbom).hexdigest()})
+    (directory / "packages.json").write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
 
 
 def main(argv: list[str]) -> int:
@@ -526,13 +553,15 @@ def main(argv: list[str]) -> int:
         target = pack(argv[2], argv[3], Path(argv[4]), Path(argv[5]))
         print(target)
         return 0
-    if len(argv) == 4 and argv[1] == "validate":
+    if len(argv) in (4, 5) and argv[1] == "validate":
         packages = validate(argv[2], Path(argv[3]))
+        if len(argv) == 5:
+            write_evidence(packages, Path(argv[4]))
         print(f"Validated all 17 candidate NuGet packages at version {argv[2]}.")
         for path in packages:
             print(path.name)
         return 0
-    raise SystemExit("Usage: RustCandidate.py pack RID VERSION BINARY OUTPUTDIR | validate VERSION OUTPUTDIR")
+    raise SystemExit("Usage: RustCandidate.py pack RID VERSION BINARY OUTPUTDIR | managed-sbom RID VERSION FOLDER APP | validate VERSION OUTPUTDIR [EVIDENCE_DIR]")
 
 
 if __name__ == "__main__":
