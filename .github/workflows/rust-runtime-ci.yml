@@ -104,6 +104,7 @@ jobs:
           echo "package_version=$version" >> "$GITHUB_OUTPUT"
 
   closure:
+    name: Validate 17 packages (8 .NET + 8 Rust + 1 SDK)
     needs: [version, shared-lua-rid-build]
     runs-on: ubuntu-24.04
     steps:
@@ -113,7 +114,33 @@ jobs:
           pattern: candidate-*
           path: candidate
           merge-multiple: true
-      - run: python3 scripts/RustCandidate.py validate "${{ needs.version.outputs.package_version }}" candidate package-evidence
+      - name: Verify all runtime and SDK packages
+        run: python3 scripts/RustCandidate.py validate "${{ needs.version.outputs.package_version }}" candidate package-evidence
+      - name: Report verified packages by RID
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          records = json.loads(Path("package-evidence/packages.json").read_text())
+          print(f"### Verified beta packages ({len(records)})")
+          print("| RID | Runtime | Package | Version | MiB | SHA-512 |")
+          print("|---|---|---|---|---:|---|")
+          rows = []
+          for record in records:
+              path = Path("candidate") / record["package"]
+              version = record["version"]
+              package = path.name.removesuffix(f".{version}.nupkg")
+              if package == "Techne.Loom.Abstractions":
+                  runtime, rid = "SDK", "—"
+              else:
+                  suffix = package.removeprefix("Techne.Loom.Runtime.")
+                  runtime = "Rust" if suffix.startswith("Rust.") else ".NET"
+                  rid = suffix.removeprefix("Rust.")
+              rows.append((rid, runtime, package, version, path.stat().st_size / 1048576))
+          for rid, runtime, package, version, size in sorted(rows):
+              print(f"| {rid} | {runtime} | `{package}` | {version} | {size:.2f} | Passed |")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: package-evidence
@@ -125,10 +152,19 @@ jobs:
     needs: version
     env:
       LOOM_PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
-    name: Shared Lua engine ${{ matrix.rid }}
+    name: Build Rust ${{ matrix.rid }} self-contained runtime package
     strategy:
       fail-fast: false
       matrix:
+        rid:
+          - win-x64
+          - win-arm64
+          - linux-x64
+          - linux-arm64
+          - linux-musl-x64
+          - linux-musl-arm64
+          - osx-x64
+          - osx-arm64
         include:
           - rid: win-x64
             runner: windows-2025
@@ -178,7 +214,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Pack and extract native candidate
+      - name: Pack and extract Rust ${{ matrix.rid }} release candidate
         shell: bash
         run: |
           python scripts/RustCandidate.py pack ${{ matrix.rid }} "$LOOM_PACKAGE_VERSION" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }} candidate
@@ -196,7 +232,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
-      - name: Bundle the matching Lua engine in the .NET apphost and extract the NuGet package
+      - name: Pack and extract .NET ${{ matrix.rid }} release candidate with matching Lua engine
         shell: bash
         env:
           LoomLuaEngine: ${{ github.workspace }}/src/rust/target/${{ matrix.target }}/release/${{ runner.os == 'Windows' && 'techne_loom_script_engine.dll' || runner.os == 'macOS' && 'libtechne_loom_script_engine.dylib' || 'libtechne_loom_script_engine.so' }}
