@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from compare_mcp import capture as capture_mcp
+
 
 REPO = Path(__file__).resolve().parents[2]
 CONTRACT_ROOT = REPO / "plans" / "rust-runtime" / "fixtures"
@@ -266,8 +268,13 @@ def main():
     root = args.artifacts.resolve()
     root.mkdir(parents=True, exist_ok=True)
     apps = {"dotnet": args.dotnet_apphost.resolve(), "rust": args.rust_apphost.resolve()}
-    versions = {host: json.loads(subprocess.check_output([app, "--guide" if host == "dotnet" else "--version"],
-                                                         timeout=30))["version"] for host, app in apps.items()}
+    # A standalone dotnet publish has no NuGet documentation tree for --guide.
+    # Query each actual module before pinning the workflow to its host version.
+    versions = {}
+    for host, app in apps.items():
+        module_versions = {capture_mcp(app, case)[2]["version"] for case in ("X04", "X05")}
+        require(len(module_versions) == 1, f"{host} AO and SO versions disagree")
+        versions[host] = module_versions.pop()
     reports = []
     for key in STRATEGIES:
         traces, differences = {}, []
