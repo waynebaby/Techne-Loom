@@ -70,4 +70,37 @@ public sealed class ExpressionCompilerRouterTests
         Assert.False(result.IsSuccess);
         Assert.Equal("LOOM.LUA.CONTEXT.CATALOG_REQUIRED", result.Feedback.DiagnosticCode);
     }
+
+    [Fact]
+    public void LuaRejectsUndeclaredLiteralContextPathsAndIgnoresCommentsAndStrings()
+    {
+        var binding = new ExpressionBinding
+        {
+            Language = ExpressionContract.LuaLanguage,
+            LanguageVersion = ExpressionContract.LuaLanguageVersion,
+            ContractId = ExpressionContract.LuaContractId,
+            ContractVersion = ExpressionContract.LuaContractVersion,
+            RequiredExpressionCapabilities = [ExpressionCapabilityIds.ContextGet],
+            CompileFeedbackContract = ExpressionContract.DetailedCompileFeedbackContract,
+        };
+        using var document = JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[{"path":"ready","type":"boolean","nullable":false,"owner":"runtime","description":"test"}]}}
+            """);
+        var catalog = ContextFieldCatalog.Parse(document.RootElement, "test");
+        const string source = "--[=[ ctx:get('comment-only') ]=]\nlocal text = [=[ctx:get('string-only')]=]\nreturn ctx:get('missing') == true";
+
+        var result = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(
+            binding,
+            new ExpressionDefinition { Source = source },
+            catalog);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("LOOM.LUA.CONTEXT.FIELD_UNDECLARED", result.Feedback.DiagnosticCode);
+        Assert.Contains("missing", result.Feedback.Message, StringComparison.Ordinal);
+        Assert.Equal(3, result.Feedback.SourceSpan?.StartLine);
+        Assert.Equal(16, result.Feedback.SourceSpan?.StartColumn);
+        Assert.Equal(3, result.Feedback.SourceSpan?.EndLine);
+        Assert.Equal(25, result.Feedback.SourceSpan?.EndColumn);
+        Assert.Equal(result.Feedback.SourceSpan, result.Feedback.Diagnostics.Single().SourceSpan);
+    }
 }

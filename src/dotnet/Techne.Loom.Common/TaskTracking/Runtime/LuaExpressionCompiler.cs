@@ -4,6 +4,7 @@ namespace Techne.Loom.Common.TaskTracking.Runtime;
 
 public sealed class LuaExpressionCompiler
 {
+    private const int MaxStaticAnalysisSourceCharacters = 256 * 1024;
     public const string Language = ExpressionContract.LuaLanguage;
     public const string LanguageVersion = ExpressionContract.LuaLanguageVersion;
     public const string ContractId = ExpressionContract.LuaContractId;
@@ -62,6 +63,17 @@ public sealed class LuaExpressionCompiler
             return Failed(feedback, "LOOM.LUA.CAPABILITY.UNKNOWN",
                 $"Lua capability '{unknownCapability}' is not supported by this engine adapter.",
                 "Remove the capability or use an explicitly supported Lua host capability.");
+        }
+
+        var catalogViolation = FindUndeclaredContextLiteral(definition.Source, catalog);
+        if (catalogViolation is not null)
+        {
+            var result = Failed(feedback, "LOOM.LUA.CONTEXT.FIELD_UNDECLARED",
+                $"Context path '{catalogViolation.Path}' is not declared by the owning context_fields catalog.",
+                "Declare this path in the root context_fields catalog or correct the Lua context path.");
+            result.Feedback.SourceSpan = catalogViolation.Span;
+            result.Feedback.Diagnostics[0].SourceSpan = catalogViolation.Span;
+            return result;
         }
 
         try
@@ -189,5 +201,223 @@ public sealed class LuaExpressionCompiler
             EndLine = lineNumber,
             EndColumn = columnEnd,
         };
+    }
+
+    private static StaticContextPathViolation? FindUndeclaredContextLiteral(
+        string source,
+        ContextFieldCatalog catalog)
+    {
+        if (source.Length > MaxStaticAnalysisSourceCharacters)
+        {
+            return null;
+        }
+
+        var tokens = Tokenize(source);
+        for (var index = 0; index + 5 < tokens.Count; index++)
+        {
+            if (tokens[index] is not { Kind: LuaTokenKind.Identifier, Value: "ctx" }
+                || tokens[index + 1] is not { Kind: LuaTokenKind.Symbol, Value: ":" }
+                || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" }
+                || tokens[index + 3] is not { Kind: LuaTokenKind.Symbol, Value: "(" }
+                || tokens[index + 4] is not { Kind: LuaTokenKind.String, IsPlain: true } pathToken
+                || tokens[index + 5] is not { Kind: LuaTokenKind.Symbol, Value: ")" })
+            {
+                continue;
+            }
+
+            if (!catalog.TryGetField(pathToken.Value, out _))
+            {
+                return new StaticContextPathViolation(
+                    pathToken.Value,
+                    ToSourceSpan(source, pathToken.Start, pathToken.Length));
+            }
+        }
+
+        return null;
+    }
+
+    private static List<LuaToken> Tokenize(string source)
+    {
+        var tokens = new List<LuaToken>();
+        for (var index = 0; index < source.Length;)
+        {
+            if (char.IsWhiteSpace(source[index]))
+            {
+                index++;
+                continue;
+            }
+
+            if (source[index] == '-' && index + 1 < source.Length && source[index + 1] == '-')
+            {
+                index = SkipComment(source, index + 2);
+                continue;
+            }
+
+            if (source[index] is '\'' or '"')
+            {
+                var token = ReadShortString(source, ref index);
+                tokens.Add(token);
+                continue;
+            }
+
+            if (source[index] == '[' && TryReadLongBracket(source, index, out var contentStart, out var closeStart, out var closeEnd))
+            {
+                tokens.Add(new LuaToken(LuaTokenKind.String, source[contentStart..closeStart], index, closeEnd - index, true));
+                index = closeEnd;
+                continue;
+            }
+
+            if (char.IsAsciiLetter(source[index]) || source[index] == '_')
+            {
+                var start = index++;
+                while (index < source.Length && (char.IsAsciiLetterOrDigit(source[index]) || source[index] == '_'))
+                {
+                    index++;
+                }
+                tokens.Add(new LuaToken(LuaTokenKind.Identifier, source[start..index], start, index - start, true));
+                continue;
+            }
+
+            tokens.Add(new LuaToken(LuaTokenKind.Symbol, source[index].ToString(), index, 1, true));
+            index++;
+        }
+
+        return tokens;
+    }
+
+    private static LuaToken ReadShortString(string source, ref int index)
+    {
+        var start = index;
+        var quote = source[index++];
+        var valueStart = index;
+        var isPlain = true;
+        while (index < source.Length)
+        {
+            if (source[index] == '\\')
+            {
+                isPlain = false;
+                index = Math.Min(index + 2, source.Length);
+                continue;
+            }
+            if (source[index] == quote)
+            {
+                var value = source[valueStart..index];
+                index++;
+                return new LuaToken(LuaTokenKind.String, value, start, index - start, isPlain);
+            }
+            index++;
+        }
+
+        return new LuaToken(LuaTokenKind.String, source[valueStart..], start, index - start, false);
+    }
+
+    private static int SkipComment(string source, int contentStart)
+    {
+        if (contentStart < source.Length
+            && source[contentStart] == '['
+            && TryReadLongBracket(source, contentStart, out _, out _, out var closeEnd))
+        {
+            return closeEnd;
+        }
+
+        var newline = source.IndexOf('\n', contentStart);
+        return newline < 0 ? source.Length : newline + 1;
+    }
+
+    private static bool TryReadLongBracket(
+        string source,
+        int start,
+        out int contentStart,
+        out int closeStart,
+        out int closeEnd)
+    {
+        contentStart = closeStart = closeEnd = start;
+        if (start >= source.Length || source[start] != '[')
+        {
+            return false;
+        }
+
+        var cursor = start + 1;
+        while (cursor < source.Length && source[cursor] == '=')
+        {
+            cursor++;
+        }
+        if (cursor >= source.Length || source[cursor] != '[')
+        {
+            return false;
+        }
+
+        var equalsCount = cursor - start - 1;
+        contentStart = cursor + 1;
+        var closing = "]" + new string('=', equalsCount) + "]";
+        closeStart = source.IndexOf(closing, contentStart, StringComparison.Ordinal);
+        if (closeStart < 0)
+        {
+            closeStart = source.Length;
+            closeEnd = source.Length;
+            return true;
+        }
+
+        closeEnd = closeStart + closing.Length;
+        return true;
+    }
+
+    private static ExpressionSourceSpan ToSourceSpan(string source, int start, int length)
+    {
+        var startLine = 1;
+        var startColumn = 1;
+        var endLine = 1;
+        var endColumn = 1;
+        for (var index = 0; index < source.Length && index < start + length; index++)
+        {
+            if (index == start)
+            {
+                endLine = startLine;
+                endColumn = startColumn;
+            }
+            if (source[index] == '\n')
+            {
+                if (index < start)
+                {
+                    startLine++;
+                    startColumn = 1;
+                }
+                if (index < start + length)
+                {
+                    endLine++;
+                    endColumn = 1;
+                }
+            }
+            else
+            {
+                if (index < start)
+                {
+                    startColumn++;
+                }
+                if (index < start + length)
+                {
+                    endColumn++;
+                }
+            }
+        }
+
+        return new ExpressionSourceSpan
+        {
+            StartLine = startLine,
+            StartColumn = startColumn,
+            EndLine = endLine,
+            EndColumn = endColumn,
+        };
+    }
+
+    private sealed record StaticContextPathViolation(string Path, ExpressionSourceSpan Span);
+
+    private sealed record LuaToken(LuaTokenKind Kind, string Value, int Start, int Length, bool IsPlain);
+
+    private enum LuaTokenKind
+    {
+        Identifier,
+        String,
+        Symbol,
     }
 }
