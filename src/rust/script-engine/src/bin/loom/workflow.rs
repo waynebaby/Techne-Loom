@@ -101,19 +101,41 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                     }
                     timeout_ms(g)?;
                     let s = strategy(g)?;
-                    match s {
-                        "firstPass" => {
-                            if g.get("noPassTargetStateId").is_some() {
-                                return Err("firstPass rejects noPassTargetStateId".into());
-                            }
-                        }
-                        "whenAnyResponse" | "whenAllPass" | "whenAnyPass" | "whenExpression" => {
-                            state(field(g, "joinTargetStateId")?)?;
-                            if s == "whenExpression" {
-                                compile_source(source(&g["passExpression"])?.as_bytes())?;
-                            }
-                        }
-                        _ => return Err("unsupported strategy".into()),
+                    if !matches!(
+                        s,
+                        "firstPass"
+                            | "whenAnyPass"
+                            | "whenAnyResponse"
+                            | "whenAllPass"
+                            | "whenExpression"
+                    ) {
+                        return Err("unsupported strategy".into());
+                    }
+                    if matches!(s, "whenAllPass" | "whenExpression") {
+                        state(field(g, "joinTargetStateId")?)?;
+                    } else if g.get("joinTargetStateId").is_some() {
+                        return Err("non-aggregation strategy rejects joinTargetStateId".into());
+                    }
+                    if s == "whenExpression" {
+                        compile_source(source(&g["passExpression"])?.as_bytes())?;
+                    } else if g.get("passExpression").is_some() {
+                        return Err("only whenExpression accepts group passExpression".into());
+                    }
+                    if matches!(s, "firstPass" | "whenAnyResponse")
+                        && g.get("noPassTargetStateId").is_some()
+                    {
+                        return Err("strategy rejects noPassTargetStateId".into());
+                    }
+                    if s == "firstPass"
+                        && [
+                            "errorHandlingTargetStateId",
+                            "timeoutTargetStateId",
+                            "groupTimeout",
+                        ]
+                        .iter()
+                        .any(|key| g.get(key).is_some())
+                    {
+                        return Err("firstPass rejects fan-out routes".into());
                     }
                     for key in [
                         "noPassTargetStateId",
@@ -268,6 +290,7 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         .ok_or("unknown pending group")?
         .clone();
     let s = strategy(&g)?;
+    let original = w["context"].clone();
     let e = &mut pending["entries"][index];
     if r.get("execution_error").is_some() {
         if s == "firstPass"
@@ -290,7 +313,17 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         if payload.is_empty() && tr["outputPath"].is_string() {
             return Err("resume payload must provide a non-empty result for outputPath".into());
         }
-        project(w, &tr, &json!(payload))?;
+        if s == "firstPass" {
+            for (key, value) in payload {
+                if c.is_caller_input(key) {
+                    w["context"][key] = value.clone();
+                }
+            }
+        } else {
+            // Keep branch results private until the join selects its outputs.
+            e["payload"] = r["payload"].clone();
+        }
+        project(w, &tr, &r["payload"])?;
         c.validate_data(&w["context"])?;
         e["passed"] = json!(predicate(&tr["passExpression"], c, w)?);
     }
@@ -300,6 +333,17 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         json!({"transitionId":tid,"waitId":wait,"passed":e["passed"]}),
     )?;
     let entries = list(&pending, "entries")?;
+    if s == "firstPass" && entries[index]["passed"] == false && w["runtimeBinding"] == "rust-so" {
+        w["context"] = original;
+        return Ok(());
+    }
+    if s != "firstPass" {
+        w["context"] = original.clone();
+        for entry in entries.iter().filter(|v| v.get("payload").is_some()) {
+            let branch = w["nodes"][field(entry, "transitionId")?].clone();
+            project(w, &branch, &entry["payload"])?;
+        }
+    }
     let all = entries.iter().all(|v| v["completed"] == true);
     let error = entries.iter().any(|v| v.get("error").is_some());
     let passed = match s {
@@ -307,7 +351,8 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         "whenAllPass" => entries.iter().all(|v| v["passed"] == true),
         _ => entries.iter().any(|v| v["passed"] == true),
     };
-    if !all && !passed && s != "whenAnyResponse" {
+    if !all && !passed && (s != "whenAnyResponse" || entries[index].get("error").is_some()) {
+        w["context"] = original;
         w["activeWaitGroups"][0] = pending;
         return Ok(());
     }
@@ -315,10 +360,18 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         if w.get("fanoutCancellationSignals").is_none() {
             w["fanoutCancellationSignals"] = json!([])
         }
-        w["fanoutCancellationSignals"].as_array_mut().ok_or("invalid cancellation list")?.push(json!({"waitId":loser["waitId"],"transitionId":loser["transitionId"],"cancelRequested":g["cancelLosers"]!=false}));
+        w["fanoutCancellationSignals"].as_array_mut().ok_or("invalid cancellation list")?.push(json!({"waitId":loser["waitId"],"transitionId":loser["transitionId"],"cancelRequested":g["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_completed"}));
     }
     w["activeWaitGroups"] = json!([]);
-    let target = if passed && s == "firstPass" {
+    if s != "firstPass" && error && !passed {
+        w["context"] = original;
+    } else if s == "whenAnyPass" && passed {
+        w["context"] = original;
+        project(w, &tr, &r["payload"])?;
+    }
+    let target = if (passed && matches!(s, "firstPass" | "whenAnyPass"))
+        || (s == "whenAnyResponse" && entries[index].get("error").is_none())
+    {
         &tr["targetNodeId"]
     } else if passed {
         &g["joinTargetStateId"]
@@ -376,7 +429,7 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
                 .ok_or("invalid wait start")?;
             if clock_ms()?.saturating_sub(started) >= duration {
                 let target = group["timeoutTargetStateId"].clone();
-                let signals=entries.iter().filter(|e|e["completed"]==false).map(|e|json!({"waitId":e["waitId"],"transitionId":e["transitionId"],"cancelRequested":group["cancelLosers"]!=false})).collect::<Vec<_>>();
+                let signals=entries.iter().filter(|e|e["completed"]==false).map(|e|json!({"waitId":e["waitId"],"transitionId":e["transitionId"],"cancelRequested":group["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_timeout"})).collect::<Vec<_>>();
                 if w.get("fanoutCancellationSignals").is_none() {
                     w["fanoutCancellationSignals"] = json!([])
                 }

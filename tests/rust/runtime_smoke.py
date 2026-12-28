@@ -310,7 +310,8 @@ def main() -> int:
         selected_result.write_text(json.dumps({"transition_id": "first", "wait_id": selected["waitId"], "payload": {"ok": True}}), encoding="utf-8")
         run(apphost, "skill", "resume", "--workflow-file", str(false_pass_first), "--result-file", str(selected_result))
         failed = workflow_status(false_pass_first)
-        if failed.get("status") != "failed" or failed.get("activeWaitGroups"):
+        if (failed.get("status") != "waitingExternal" or failed["history"][-1]["passed"] is not False
+                or failed["activeWaitGroups"][0]["entries"][0] != selected or failed["context"]):
             raise AssertionError("false pass expression fell through instead of failing")
 
         # S02: AO returns after its decision transition; SO continues to the external wait.
@@ -325,8 +326,7 @@ def main() -> int:
         if skill_state.get("status") != "waitingExternal" or not skill_state.get("activeWaitGroups"):
             raise AssertionError("SO did not continue to its external wait")
 
-        # A false pass result follows the group's no-pass route. A firstPass group
-        # without that route must fail compilation.
+        # SO keeps the failed firstPass wait for repair and forbids a no-pass target.
         false_pass = build_workflow(apphost, "skill", root, version, "return true", "return false")
         run(apphost, "skill", "compile", "--workflow-file", str(false_pass))
         run(apphost, "skill", "run", "--workflow-file", str(false_pass))
@@ -338,7 +338,7 @@ def main() -> int:
             encoding="utf-8",
         )
         run(apphost, "skill", "resume", "--workflow-file", str(false_pass), "--result-file", str(false_result))
-        if workflow_status(false_pass).get("status") != "failed":
+        if workflow_status(false_pass)["history"][-1]["passed"] is not False:
             raise AssertionError("false pass expression did not fail the workflow")
         build_workflow(
             apphost, "skill", root, version, "return true", "return false",

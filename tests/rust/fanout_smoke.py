@@ -28,13 +28,16 @@ def build(apphost: Path, root: Path, version: str, *, strategy: str = "whenAnyPa
         members.append(f"""['{transition_id}'] = loom.object({{
             ['$kind']='command', id='{transition_id}', name='Branch {transition_id}',
             stepKind='{step}', command=loom.object({{kind='{command_kind}', name='branch-{transition_id}'}}),
-            targetNodeId='end', outputPath='{output}', maxRetries={max_retries}, {ref_field}
+            targetNodeId='joined', outputPath='{output}', maxRetries={max_retries}, {ref_field}
             guardExpression=loom.object({{source='return true'}}),
             passExpression=loom.object({{source="{passed}"}})
         }})""")
         transitions.append(f"'{transition_id}'")
     timeout_field = "timeoutTargetStateId='timeout', groupTimeout='00:00:01'," if timeout else ""
-    no_pass = "" if strategy == "firstPass" else "noPassTargetStateId='no-pass',"
+    no_pass = "" if strategy in ("firstPass", "whenAnyResponse") else "noPassTargetStateId='no-pass',"
+    join = "joinTargetStateId='joined'," if strategy in ("whenAllPass", "whenExpression") else ""
+    error = "errorHandlingTargetStateId='error'," if strategy != "firstPass" else ""
+    predicate = 'passExpression=loom.object({source="' + group_pass + '"})' if strategy == "whenExpression" else ""
     lua = f"""local function Build(input)
  return loom.object({{
   instanceId='workflow.fanout', runtimeBinding=input.runtimeBinding, runtimeVersion=input.runtimeVersion,
@@ -45,9 +48,9 @@ def build(apphost: Path, root: Path, version: str, *, strategy: str = "whenAnyPa
   nodes=loom.object({{
    start=loom.object({{['$kind']='state', id='start', name='Start', groups=loom.array({{loom.object({{
     id='g', strategy='{strategy}', transitionIds=loom.array({{{','.join(transitions)}}}),
-    joinTargetStateId='joined', {no_pass} errorHandlingTargetStateId='error',
+    {join} {no_pass} {error}
     cancelLosers={'true' if cancel else 'false'}, {timeout_field}
-    passExpression=loom.object({{source="{group_pass}"}})
+    {predicate}
    }})}})}}),
    {','.join(members)},
    ['end']=loom.object({{['$kind']='state', id='end', name='End', groups=loom.array({{}})}}),
@@ -141,8 +144,8 @@ def main() -> int:
                 signals = saved.get("fanoutCancellationSignals", [])
                 if len(signals) != 1 or signals[0].get("cancelRequested") is not cancel:
                     raise AssertionError(f"cancelLosers={cancel} signal mismatch: {signals}")
-                if not any(item.get("transitionId") == "mark.no-pass" for item in saved["history"]):
-                    raise AssertionError("first false response did not choose no-pass target")
+                if not any(item.get("transitionId") == "mark.joined" for item in saved["history"]) or saved["context"]["out"]["a"]["ok"] is not False:
+                    raise AssertionError("first response did not select its own branch target and false output")
                 before = path.read_bytes()
                 resume(apphost, root, path, second, payload={"ok": True})
                 if path.read_bytes() != before:
@@ -175,6 +178,7 @@ def main() -> int:
             run(apphost, "skill", "run", "--workflow-file", str(path))
             first, second = entries(path)
             resume(apphost, root, path, first, payload={"ok": False})
+            assert state(path)["context"] == {}, "partial join published a branch output"
             resume(apphost, root, path, second, error="transient")
             retry = next(entry for entry in entries(path) if entry["transitionId"] == second["transitionId"])
             resume(apphost, root, path, retry, error="exhausted")
@@ -192,6 +196,19 @@ def main() -> int:
                 raise AssertionError("late canceled result after expression join mutated workflow")
             if not any(item.get("transitionId") == "mark.joined" for item in state(path)["history"]):
                 raise AssertionError("whenExpression did not choose join target")
+
+            unknown = {**second, "waitId": "unknown"}
+            resume(apphost, root, path, unknown, expect_success=False)
+            assert path.read_bytes() == before
+            failed = build(apphost, root, version, strategy="whenExpression",
+                           group_pass="return false", max_retries=0)
+            run(apphost, "skill", "run", "--workflow-file", str(failed))
+            left, right = entries(failed)
+            resume(apphost, root, failed, left, error="exhausted")
+            assert state(failed)["status"] == "waitingExternal"
+            resume(apphost, root, failed, right)
+            assert any(item.get("transitionId") == "mark.error" for item in state(failed)["history"])
+            assert state(failed)["context"] == {}
 
         def w06() -> None:
             path = build(apphost, root, version, strategy="whenAnyPass", max_retries=1)

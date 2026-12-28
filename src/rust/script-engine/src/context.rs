@@ -1,6 +1,6 @@
 use mlua::{Lua, Table, UserData, UserDataMethods, Value as LuaValue};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_CONTEXT_DEPTH: usize = 32;
 
@@ -90,6 +90,7 @@ impl std::fmt::Display for ContextError {
 #[derive(Debug, Clone, Default)]
 pub struct ContextCatalog {
     fields: BTreeMap<String, FieldSpec>,
+    caller_inputs: BTreeSet<String>,
 }
 
 impl ContextCatalog {
@@ -104,12 +105,16 @@ impl ContextCatalog {
                 return Err(ContextError::DuplicatePath(path));
             }
         }
-        Ok(Self { fields: catalog })
+        Ok(Self {
+            fields: catalog,
+            ..Self::default()
+        })
     }
 
     pub fn from_json(json: &str) -> Result<Self, ContextError> {
         let raw: Value = serde_json::from_str(json)
             .map_err(|error| ContextError::InvalidCatalog(error.to_string()))?;
+        let mut caller_inputs = BTreeSet::new();
         let fields = raw
             .as_array()
             .ok_or_else(|| ContextError::InvalidCatalog("root must be an array".to_owned()))?
@@ -146,6 +151,9 @@ impl ContextCatalog {
                     .get("itemType")
                     .and_then(Value::as_str)
                     .and_then(parse_kind);
+                if item["owner"] == "caller" {
+                    caller_inputs.insert(path.clone());
+                }
                 Ok(FieldSpec {
                     path,
                     kind,
@@ -154,7 +162,13 @@ impl ContextCatalog {
                 })
             })
             .collect::<Result<Vec<_>, ContextError>>()?;
-        Self::new(fields)
+        let mut catalog = Self::new(fields)?;
+        catalog.caller_inputs = caller_inputs;
+        Ok(catalog)
+    }
+
+    pub fn is_caller_input(&self, path: &str) -> bool {
+        self.caller_inputs.contains(path)
     }
 
     fn check<'a>(&self, path: &str, root: &'a Value) -> Result<Option<&'a Value>, ContextError> {
