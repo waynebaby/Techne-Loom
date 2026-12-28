@@ -248,6 +248,8 @@ def read_package_identity(path: Path) -> tuple[str, str, dict[str, bytes]]:
     try:
         with zipfile.ZipFile(path, "r") as archive:
             names = archive.namelist()
+            if len({name.casefold() for name in names}) != len(names):
+                raise ValueError(f"{path.name} has duplicate package members")
             nuspec_names = [name for name in names if name.lower().endswith(".nuspec")]
             if len(nuspec_names) != 1:
                 raise ValueError(f"{path.name} must contain exactly one .nuspec")
