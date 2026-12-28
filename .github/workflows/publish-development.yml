@@ -78,14 +78,14 @@ jobs:
 
   rust-candidate:
     needs: version
-    name: Build and validate 17-package Rust beta candidate
+    name: Beta
     uses: ./.github/workflows/rust-runtime-ci.yml
     with:
       package_version: ${{ needs.version.outputs.package_version }}
 
   runtime-packages:
     needs: version
-    name: Build ${{ matrix.rid }} self-contained runtime packages
+    name: Beta / Build .NET ${{ matrix.rid }} self-contained runtime package
     runs-on: ubuntu-latest
     env:
       PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
@@ -116,7 +116,7 @@ jobs:
         with:
           dotnet-version: 9.0.x
 
-      - name: Pack unified self-contained Loom runtime package
+      - name: Pack .NET ${{ matrix.rid }} for compatibility checks
         run: |
           set -euo pipefail
           mkdir -p artifacts/nuget
@@ -193,7 +193,7 @@ jobs:
 
   abstractions-package:
     needs: version
-    name: Build no-RID Abstractions SDK package
+    name: Beta / Build no-RID Abstractions SDK package
     runs-on: ubuntu-latest
     env:
       PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}

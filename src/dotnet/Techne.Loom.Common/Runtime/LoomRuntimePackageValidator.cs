@@ -130,6 +130,19 @@ public static class LoomRuntimePackageValidator
             throw new LoomRuntimeIntegrityException($"Runtime package '{packageId}' must contain exactly one non-empty entry point at '{entryPointPath}'.");
         }
 
+        // Legacy packages omit Lua provenance. Engine-enabled packages ship the complete set.
+        var provenance = new HashSet<string>(StringComparer.Ordinal)
+        {
+            $"tools/{runtimeIdentifier}/Cargo.lock",
+            $"tools/{runtimeIdentifier}/sbom.spdx.json",
+            $"tools/{runtimeIdentifier}/THIRD-PARTY-NOTICES.md",
+            $"tools/{runtimeIdentifier}/THIRD-PARTY-LICENSES.txt",
+        };
+        if (provenance.Overlaps(paths) && !provenance.IsSubsetOf(paths))
+        {
+            throw new LoomRuntimeIntegrityException($"Runtime package '{packageId}' has incomplete Lua engine metadata.");
+        }
+
         foreach (var entry in entries)
         {
             var path = NormalizeEntryPath(entry.FullName);
@@ -139,6 +152,11 @@ public static class LoomRuntimePackageValidator
             }
 
             if (string.Equals(path, entryPointPath, StringComparison.Ordinal) || string.Equals(path, manifestPath, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (provenance.Contains(path) && entry.Length > 0)
             {
                 continue;
             }
