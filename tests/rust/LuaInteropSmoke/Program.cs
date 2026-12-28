@@ -1,0 +1,61 @@
+using System.Text.Json;
+using Techne.Loom.Abstractions.TaskTracking.Model;
+using Techne.Loom.Common.TaskTracking.Runtime;
+
+using var catalogDocument = JsonDocument.Parse("""
+    {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[{"path":"ready","type":"boolean","nullable":false,"owner":"runtime","description":"Lua interop smoke field"}]}}
+    """);
+var catalog = ContextFieldCatalog.Parse(catalogDocument.RootElement, "Lua interop smoke");
+var binding = new ExpressionBinding
+{
+    Language = ExpressionContract.LuaLanguage,
+    LanguageVersion = ExpressionContract.LuaLanguageVersion,
+    ContractId = ExpressionContract.LuaContractId,
+    ContractVersion = ExpressionContract.LuaContractVersion,
+    RequiredExpressionCapabilities = [ExpressionCapabilityIds.ContextGet],
+    CompileFeedbackContract = ExpressionContract.DetailedCompileFeedbackContract,
+};
+var definition = new ExpressionDefinition
+{
+    Kind = "predicate",
+    Source = "return ctx:get('ready') == true",
+    ResultType = "bool",
+};
+var compiled = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(binding, definition, catalog);
+if (!compiled.IsSuccess)
+{
+    throw new InvalidOperationException(compiled.Feedback.Message);
+}
+if (!string.Equals(compiled.Feedback.Status, "succeeded", StringComparison.Ordinal)
+    || !string.Equals(compiled.Feedback.DiagnosticCode, "LOOM.EXPR.OK", StringComparison.Ordinal))
+{
+    throw new InvalidOperationException("Lua compile feedback did not match the shared expression contract.");
+}
+
+var syntaxFailure = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(
+    binding,
+    new ExpressionDefinition { Kind = "predicate", Source = "return )", ResultType = "bool" },
+    catalog,
+    "transition.guardExpression");
+if (syntaxFailure.IsSuccess
+    || !string.Equals(syntaxFailure.Feedback.DiagnosticCode, "LOOM.LUA.COMPILE.SYNTAX", StringComparison.Ordinal)
+    || !string.Equals(syntaxFailure.Feedback.DiagnosticCategory, "syntax", StringComparison.Ordinal)
+    || !string.Equals(syntaxFailure.Feedback.Field, "transition.guardExpression", StringComparison.Ordinal))
+{
+    throw new InvalidOperationException($"Lua syntax failure did not map to structured compile feedback: success={syntaxFailure.IsSuccess}, code={syntaxFailure.Feedback.DiagnosticCode}, category={syntaxFailure.Feedback.DiagnosticCategory}, field={syntaxFailure.Feedback.Field}, message={syntaxFailure.Feedback.Message}");
+}
+
+var passed = compiled.Execute!(new ExpressionRuntimeContext(new Dictionary<string, object?>
+{
+    ["ready"] = true,
+}));
+var rejected = !compiled.Execute!(new ExpressionRuntimeContext(new Dictionary<string, object?>
+{
+    ["ready"] = false,
+}));
+if (!passed || !rejected)
+{
+    throw new InvalidOperationException("Shared Lua engine returned an unexpected predicate result.");
+}
+
+Console.WriteLine("Lua 5.4 .NET C ABI interop passed: true/false typed context results matched.");

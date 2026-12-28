@@ -1,0 +1,61 @@
+name: Rust Runtime CI
+
+on:
+  push:
+    branches:
+      - feature/rust-runtime
+    paths:
+      - 'src/rust/**'
+      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
+      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
+      - 'tests/rust/**'
+      - '.github/workflows/rust-runtime-ci.yml'
+  pull_request:
+    branches:
+      - development
+    paths:
+      - 'src/rust/**'
+      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
+      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
+      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
+      - 'tests/rust/**'
+      - '.github/workflows/rust-runtime-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64-shared-lua:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
+      - name: Check Rust formatting
+        working-directory: src/rust
+        run: cargo +1.90.0 fmt --all -- --check
+      - name: Run Rust engine tests
+        working-directory: src/rust
+        run: cargo +1.90.0 test --workspace --locked
+      - name: Run Rust Clippy
+        working-directory: src/rust
+        run: cargo +1.90.0 clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build shared Lua engine for .NET interop
+        working-directory: src/rust
+        run: cargo +1.90.0 build --release --workspace --locked
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Verify explicit .NET Lua route through the C ABI
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet run --project tests/rust/LuaInteropSmoke/LuaInteropSmoke.csproj -c Release
+      - name: Verify router binding rejection behavior
+        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter FullyQualifiedName~ExpressionCompilerRouterTests --nologo

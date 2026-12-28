@@ -1,11 +1,11 @@
 # Techne Loom Rust-first Runtime & .NET Compatibility — 立项与交付计划
 
-> 状态：用户确认规划方向并要求提交到功能分支；尚未批准代码实施、依赖采购/安装、正式发布或主线合并。日期：2026-12-26。
+> 状态：用户已授权在 `feature/rust-runtime` 按本计划实施、测试并提交 PR 到 `development`。不包含 PR 自动合并、正式发布、默认运行时切换或移除 Roslyn。当前 R02/R03 有局部证据，R04–R08 尚未完成。状态更新：2026-12-28。
 > 基线：`origin/development` at `de44457b3218b4fbdb0442a978edd809d6536b74`（0.5.13-beta release-doc refresh）；隔离分支 `feature/rust-runtime`。长期定位：Rust-first、Lua-powered、.NET-compatible；现有 .NET 实现是迁移、兼容和一致性验证基线，不承诺永久维护两套完整执行核心。
 
 ## 0. 单任务入口
 
-从 §7 找到第一个未完成阶段，再按 §12–14 选择一张卡。只做被授权的卡。首次实施从 **R01.1** 开始。当前文档提交只完成 R00。若只收到“读计划”请求，报告下一张卡即可。文中目标名、示例和拟议路径不代表现有 API、已安装工具或发布授权。
+从 §7 找到第一个未完成阶段，再按 §12–14 逐卡执行。用户已授权本分支完成实现与验证，并在完成后提交 PR；每张卡仍需独立证据，不能把计划目标当作已实现事实。R01 已有静态盘点，R02/R03 正在推进；从 execution.md 记录的下一个未完成子项继续。若只收到“读计划”请求，报告下一张卡即可。
 
 - 小上下文执行时保留本节、§12、当前卡及指定引用。每次只载入一组相关符号与测试。卡片是 §7 九个阶段的细分，不能另算总进度。
 - 决策冲突按当前用户授权、仓库适用规则及已生效的契约处理。计划中待实现的规则不覆盖现行 `AGENTS.md`。主执行者和获准委派的子代理均可使用任务卡。模型准入以根目录 `AGENTS.md` 为准，本地 Qwen4 35B 可承担自主子代理任务。
@@ -22,7 +22,7 @@
 - 首选实验路线：Rust + Lua 5.4 + `mlua`（vendored，非 LuaJIT）构造共享 Loom Script Engine，由 Rust 以原生 API 调用、.NET 以 C ABI 调用；两者共享同版 Lua、宿主 API、脚本与诊断。须通过原型验证后冻结；迁移期间保留现有 C# + Roslyn 路线。
 - Build/Edit/Verify 优先使用 Lua Table 构造/修改模型，由宿主进行 typed validation 和 canonical JSON 序列化；不要求 C# 与 Lua 源码兼容，不自动翻译脚本。统一 Lua 的长期目标是同一 Lua source 能在两个 runtime 上执行；不预先承诺跨 runtime 恢复运行中实例，不弱化现有 .NET 的诊断、安全或发布契约。
 - 规划决策和最终开源交付都须有引用评估、依赖来源、许可证与落地文档；不能把候选依赖或原型当成已选定、合规或可发布的依赖。
-- 不在本规划阶段修改 runtime、技能、发布流水线、现有架构文档或发布锁。
+- 实施阶段按卡修改 runtime、技能和测试；只有 R06 发布闭环通过且有独立批准后，才能改动正式发布集合、发布锁或发布流程的实际发布行为。
 
 ## 2. 工作区与 Git 策略
 
@@ -32,7 +32,7 @@
 | `development` | 唯一集成桥头堡，现有 beta 持续发布 |
 | `feature/rust-runtime` | 从 development 分出的独立 worktree；规划、原型及分阶段实现 |
 
-同一 monorepo 内推进，不创建第二个 GitHub repository。本次获准仅提交/推送计划到 `origin/feature/rust-runtime`（plan-only commit `[skip ci]`），不合并或发布。后续按获批切片将 development 新增变更同步至 feature 分支，核对最新 contract 和 conformance 基线；优先非破坏性合并，不重写共享历史。切片完成、验证通过且获准后才合回 development；main promotion 仍需明确批准。
+同一 monorepo 内推进，不创建第二个 GitHub repository。本次授权在 `feature/rust-runtime` 完成计划内代码、测试和文档，并在验证后向 `development` 提交 PR；不得直接改写或强推共享历史。继续核对最新 development contract/conformance 基线并优先非破坏性同步。PR 是否合并由仓库门槛处理；main promotion、发布包、默认实现切换仍需各自批准。
 
 ## 3. 基线证据与架构决策
 
@@ -127,14 +127,14 @@ CI 为每个 feature 记录 implemented / verified / planned / blocked / approve
 
 ## 7. 实施阶段与验收门
 
-以下是固定规划任务 ledger；目前不代表已批准实施。每项完成需证据，未开始均尚无完成证据。2026-12-26 范围变更：加入共享 Script Engine 及开源引用评估、发布落地文档交付；由 R00–R07 重基线为 R00–R08（9 项），不改变既有技术阶段完成状态。R07 只演练并形成建议，R08 核对同一批候选包，之后才进入授权发布决策。
+以下是固定实施任务 ledger；用户已授权本分支按此计划实施、测试并提交 PR 到 `development`，各项仍须按证据逐步验收，未开始均尚无完成证据。2026-12-26 范围变更：加入共享 Script Engine 及开源引用评估、发布落地文档交付；由 R00–R07 重基线为 R00–R08（9 项），不改变既有技术阶段完成状态。R07 只演练并形成建议，R08 核对同一批候选包，之后才进入授权发布决策。
 
 | ID | 阶段 | 验收门 | 状态 / 下一步 |
 |---|---|---|---|
 | R00 | 规划与基线 | development SHA 与隔离 worktree 可验证；计划包含决策及验收 | 完成：Git worktree 基线及本文；无进一步规划基础设施动作 |
 | R01 | 源码与功能盘点 | 现有 CLI、契约、全部 feature 与测试映射，定义 contract authority；形成开源候选评估及落地设计初稿，审核后冻结 | 静态盘点完成；候选依赖清单已建，实际锁文件与许可证闭环留至 R03/R08 |
-| R02 | 对照验证框架 | .NET 基线能用真实 apphost 驱动；测试含正常和失败路线，规范化不隐藏语义问题 | 进行中；工具骨架已测，X01 已采集 Linux x64 .NET 基线，其余 13 案例/平台及 Rust 对照仍待完成 |
-| R03 | Shared Lua Script Engine PoC | vendored Lua 构建、两端调用同一源码、类型、诊断、Build/Edit/Verify、资源限制及 C ABI 实测；先在 .NET host 证明 Lua 可用且 Roslyn regression 通过；记录包体和冷启动；单独评估 Native AOT | 规则基线已按本阶段新计划授权更新；实现未开始，待固定依赖版本与原型边界 |
+| R02 | 对照验证框架 | .NET 基线能用真实 apphost 驱动；测试含正常和失败路线，规范化不隐藏语义问题 | 进行中；工具骨架及 X01 Linux x64 .NET 基线已测；其余 13 案例、多平台与 Rust 对照待完成 |
+| R03 | Shared Lua Script Engine PoC | vendored Lua 构建、两端调用同一源码、类型、诊断、Build/Edit/Verify、资源限制及 C ABI 实测；先在 .NET host 证明 Lua 可用且 Roslyn regression 通过；记录包体和冷启动；单独评估 Native AOT | 进行中：R03.1 基础通过；R03.2 类型/catalog 原型和 R03.5/6 Linux x64 资源/C ABI/.NET smoke 有局部证据；静态条件、Build/Edit/Verify、完整诊断/安全门和跨平台/包验证未完成 |
 | R04 | Rust runtime 核心 | shared models、AO/SO 独立执行、wait/resume、fan-out、持久化/恢复/审计通过 conformance | 未开始；按行为切片实现 |
 | R05 | 公共能力与技能适配 | 统一 CLI、MCP、XO Ask、API、fresh guide、代表 AO/SO 真实技能及显式 language/runtime binding 选择通过；旧 C# workflow 保持 .NET 恢复与执行 | 未开始；确定公共接口与锁策略 |
 | R06 | 八平台与发布候选 | 八种现有 RID 均构建、真实目标平台 smoke + 恢复测试、包校验/提取、CLI guide 和开源声明验证；产物机器架构/libc、包体及性能数据可核查；失败平台标 blocked 不冒充通过 | 未开始；按 §11 CI matrix 构建验证、NuGet packing 与发布候选 |
@@ -238,7 +238,7 @@ git diff --cached --name-status
 - 仓库根规则必读。源码与测试读 `.github/instructions/loom-validation.instructions.md`，workflow 读 `loom-workflow.instructions.md`，包与 CI 读 `loom-runtime.instructions.md`，技能读 `loom-skill-governance.instructions.md`，公开文档读 `loom-documentation.instructions.md`，后四份同目录。用户已明确授权以本计划重设本分支规则基线。现需同步更新适用指令、技能规则与双语架构/指南；这些文件描述目标与门限，不能把尚未实现的 Lua 能力写成当前运行事实。
 - 每个阶段依赖上一阶段通过。卡按编号执行，除非明确说明可独立。卡内枚举多个模块、平台或案例时逐项调用，每次写明当前项和剩余项。首个失败只修复该层，变更后重跑受影响项。前置缺失、契约冲突、未授权的外部动作或不可用平台记受阻，说明恢复条件。不得擅自更新基准、禁用检查或用 mock 冒充运行证据。
 - 默认写入范围只含卡中列出的交付物及配套测试。运行输出在仓库外独立目录按卡号、运行标识分开。禁止修改 live workflow、发布锁、生成索引、远端分支或密钥来让本地用例通过。R01 仅可写规划资料，R02 仅可写 conformance 工具和测试，R03–05 按卡内模块隔离，R06–07 在无发布权限环境演练，R08 更新交付材料。
-- 拟议连续记录位置为 `plans/rust-runtime/execution.md`。获准实施后创建，按卡追加证据并同步 §7 状态，不能只改状态。开发机临时路径对其他主机无效，交接时提供可访问的仓库路径或 CI artifact 标识及复现方法。换模型后先读最后记录，对照 HEAD、输入、差异和实际报告。证据过期则重跑受影响项。
+- 连续记录位置为 `plans/rust-runtime/execution.md`。按卡追加证据并同步 §7 状态，不能只改状态。开发机临时路径对其他主机无效，交接时提供可访问的仓库路径或 CI artifact 标识及复现方法。换模型后先读最后记录，对照 HEAD、输入、差异和实际报告。证据过期则重跑受影响项。
 - 一条记录必须含卡号和子项、状态（未开始/进行中/受阻/完成）、源提交、前置证据、修改路径、命令及退出码、预期与实际、报告位置、未验证项、下一个未完成子项。已完成项注明无需进一步动作。提交前检查新增文件也在 diff 范围内。包相关源码按仓库要求做 schema/demo、测试和平台验证。仅计划文档遵循 review-only 和独立行 `[skip ci]`。
 
 ## 13. 实施卡片
@@ -278,12 +278,12 @@ git ls-files '*Ask*Tests.cs' '*Ask*Command*.cs'
 
 | 卡 | 实施范围 | 验收 |
 |---|---|---|
-| R03.1 | 在 src/rust 建最小 workspace 与 script-engine crate，锁定工具链、mlua、Lua 精确来源、flags 和 C 编译器。先做纯 Lua 源码加载与失败反馈 | 空环境可复建。语法错误带位置，二进制 chunk 拒绝，重复调用无全局状态串扰。保存依赖锁和实测结果 |
-| R03.2 | 只实现 Table 映射、只读 catalog 和 §6 的类型限制 | 运行 §14 D01–D03。无效输入在模型写入前拒绝，返回精确字段路径。明确大整数/decimal 表示或报错，禁止静默舍入 |
+| R03.1 | 在 src/rust 建最小 workspace 与 script-engine crate，锁定工具链、mlua、Lua 精确来源、flags 和 C 编译器。先做纯 Lua 源码加载与失败反馈 | 空环境可复建。语法错误带位置，二进制 chunk 拒绝，重复调用无全局状态串扰。保存依赖锁和实测结果。状态：Linux x64 Rust 1.90.0，mlua 0.12.3，lua-src 551.1.1 / Lua 5.4.9；8 项单测及 Clippy 通过，见 execution.md |
+| R03.2 | 只实现 Table 映射、只读 catalog 和 §6 的类型限制 | 运行 §14 D01–D03。无效输入在模型写入前拒绝，返回精确字段路径。明确大整数/decimal 表示或报错，禁止静默舍入。状态：原型已支持 catalog-gated `ctx:get/has`、JSON scalar/object/array 映射及 null/false/missing 区分；超范围 u64 与 decimal 显式拒绝。尚未对接共享 D01–D03 fixture/.NET host |
 | R03.3 | 先定义可静态分析的条件子集和允许函数，再实现 guard/pass/gate 与 join 条件。脚本和条件分开授权 | `Has` 不推导类型。类型冲突、动态路径无法证明、未知 capability 在严格模式编译失败。无静态证明时不得伪称 V1 完整支持。缓存隔离语言、版本、源码、catalog 与能力集合 |
 | R03.4 | 逐个实现 Build、Edit、Verify。参考 §6 与 R01.3。验证结果按现有 model verifier/merger 规则合并 | 验证失败不能伪造 runtime evidence。Edit 失败时原稿不变。成功候选由对应宿主校验并编译，禁止直接编辑 workflow JSON |
-| R03.5 | 资源预算与隔离，按 §6 实测脚本循环、回调取消、内存耗尽和状态清理 | 记录各预算和失败码，终止后下一次正常调用成功。不可中止的调用或不可信脚本隔离不足须记录支持边界，不承诺沙箱安全 |
-| R03.6 | 版本化 C ABI、.NET adapter 和 Rust API。先写 ABI 文档及生命周期测试，再接 .NET expression router 与 script host 的显式 Lua 路径 | 同一 Lua 源和输入两端结果及诊断契约一致。测错误 ABI、空缓冲区、UTF-8、释放、取消、并发。旧 C# 默认及未知语言错误码保留。AOT 单列报告，不阻塞普通运行条件之外的功能 |
+| R03.5 | 资源预算与隔离，按 §6 实测脚本循环、回调取消、内存耗尽和状态清理 | 记录各预算和失败码，终止后下一次正常调用成功。不可中止的调用或不可信脚本隔离不足须记录支持边界，不承诺沙箱安全。状态：指令、内存、墙钟预算与终止后状态清理有 Rust 单测；取消和 hostile-code boundary 未验证 |
+| R03.6 | 版本化 C ABI、.NET adapter 和 Rust API。先写 ABI 文档及生命周期测试，再接 .NET expression router 与 script host 的显式 Lua 路径 | 同一 Lua 源和输入两端结果及诊断契约一致。测错误 ABI、空缓冲区、UTF-8、释放、取消、并发。旧 C# 默认及未知语言错误码保留。AOT 单列报告，不阻塞普通运行条件之外的功能。状态：ABI-v1、caller-buffer 契约、.NET adapter/router 和 Linux x64 真实 C# smoke 已通过；诊断全量、取消、并发、8 RID 与 Native AOT 未验证 |
 
 ### R04–R05 每次只移植一项可观察行为
 
@@ -339,4 +339,4 @@ git ls-files '*Ask*Tests.cs' '*Ask*Command*.cs'
 - 基线 `a583a39b` 的 Verify 参数与 C/WorkflowScriptHost.cs 的 ExecuteVerifierAsync 不一致。已改为 actual、reference、model，并纳入 R03.4。M/WorkflowScriptContracts.cs 定义实际返回字段，不能用单个布尔代替。
 - M/ExpressionContract.cs 的当前默认语言为 C# 12，C/ExpressionCompilerRouter.cs 只处理当前语言。Lua 是新增显式分支，不把 CurrentLanguage 改成 Lua，也不能只改标签。重复使用同一 Lua 引擎的结果需对照独立预期。
 - 之前 R07 等待 R08 才能完成集成。现在先演练，再核验候选，最后单独决定切换。开发期演练无需伪造已发布版本。正式交付状态以实际发布后证据为准。
-- 目前仅完成规划复核，尚未执行 R01–R08、模型实测或候选构建。收到实施指令后从 R01.1 的 ask 子项开始。
+- 当前执行基线：R01 静态盘点完成；R02 对照 harness 有结构验证和 X01 .NET baseline；R03 有 Rust Lua 5.4 原型、显式 .NET C ABI smoke 和资源预算局部证据。其余未完成项按 §7 和 execution.md 继续；不得声称完整 feature parity、17 包闭环、八平台支持或 release readiness。

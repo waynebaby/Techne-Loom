@@ -1,0 +1,111 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+
+namespace Techne.Loom.Common.TaskTracking.Runtime;
+
+/// <summary>Versioned caller-buffer adapter for the shared Rust Lua 5.4 engine.</summary>
+public static class LuaScriptEngineNative
+{
+    private const string LibraryName = "techne_loom_script_engine";
+    private const int ErrorCapacity = 16 * 1024;
+
+    public static bool Compile(string source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        EnsureAbiVersion();
+        var sourceBytes = Encoding.UTF8.GetBytes(source);
+        var error = new byte[ErrorCapacity];
+        var status = NativeMethods.Compile(sourceBytes, (nuint)sourceBytes.Length, error, (nuint)error.Length, out var errorLength);
+        EnsureStatus(status, error, errorLength);
+        return true;
+    }
+
+    public static bool EvaluatePredicate(
+        string source,
+        ContextFieldCatalog catalog,
+        ExpressionRuntimeContext context)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(context);
+        EnsureAbiVersion();
+
+        var sourceBytes = Encoding.UTF8.GetBytes(source);
+        var catalogJson = JsonSerializer.Serialize(catalog.Fields.Values.Select(static field => new
+        {
+            path = field.Path,
+            type = field.Type,
+            nullable = field.Nullable,
+            itemType = field.ItemType,
+            valueType = field.ValueType,
+        }));
+        var catalogBytes = Encoding.UTF8.GetBytes(catalogJson);
+        var contextBytes = Encoding.UTF8.GetBytes(context.SerializeForLua());
+        var error = new byte[ErrorCapacity];
+        var status = NativeMethods.EvaluateContext(
+            sourceBytes,
+            (nuint)sourceBytes.Length,
+            catalogBytes,
+            (nuint)catalogBytes.Length,
+            contextBytes,
+            (nuint)contextBytes.Length,
+            out var result,
+            error,
+            (nuint)error.Length,
+            out var errorLength);
+        EnsureStatus(status, error, errorLength);
+        return result == 1;
+    }
+
+    private static void EnsureStatus(int status, byte[] errorBuffer, nuint errorLength)
+    {
+        if (status == 0)
+        {
+            return;
+        }
+
+        var byteCount = (int)Math.Min((nuint)errorBuffer.Length, errorLength);
+        var message = Encoding.UTF8.GetString(errorBuffer, 0, byteCount);
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            message = $"LOOM.LUA.ABI.ERROR: native engine returned status {status}.";
+        }
+        throw new InvalidOperationException(message);
+    }
+
+    private static void EnsureAbiVersion()
+    {
+        if (NativeMethods.AbiVersion() != 1)
+        {
+            throw new InvalidOperationException("LOOM.LUA.ABI.VERSION_MISMATCH: expected ABI v1.");
+        }
+    }
+
+    private static class NativeMethods
+    {
+        [DllImport(LibraryName, EntryPoint = "loom_lua_abi_version", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern uint AbiVersion();
+
+        [DllImport(LibraryName, EntryPoint = "loom_lua_compile_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int Compile(
+            [In] byte[] source,
+            nuint sourceLength,
+            [Out] byte[] error,
+            nuint errorCapacity,
+            out nuint errorLength);
+
+        [DllImport(LibraryName, EntryPoint = "loom_lua_eval_context_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int EvaluateContext(
+            [In] byte[] source,
+            nuint sourceLength,
+            [In] byte[] catalog,
+            nuint catalogLength,
+            [In] byte[] context,
+            nuint contextLength,
+            out byte result,
+            [Out] byte[] error,
+            nuint errorCapacity,
+            out nuint errorLength);
+    }
+}
