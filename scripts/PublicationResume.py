@@ -118,7 +118,7 @@ def _validate_license_metadata(package_id: str, files: dict[str, bytes]) -> None
               f"{package_id} must declare file-based LICENSE metadata")
         package_license = files.get(f"tools/{rid}/LICENSE")
         root_license = files.get("LICENSE")
-        canonical_license = (RustCandidate.REPOSITORY_ROOT / "LICENSE").read_bytes()
+        canonical_license = RustCandidate.license_bytes()
         _need(package_license == canonical_license and root_license == canonical_license,
               f"{package_id} LICENSE files differ from the repository license")
     else:

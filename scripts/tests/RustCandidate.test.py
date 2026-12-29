@@ -122,6 +122,18 @@ class RustCandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Truncated"):
             MODULE.bundle_entries(files[path][:-1])
 
+    def test_windows_and_linux_packages_share_exact_license_bytes(self) -> None:
+        canonical = b"MIT License\n\nCopyright holder\n"
+        binary = self.root / "loom.exe"
+        binary.write_bytes(b"candidate apphost")
+        for rid, newline in (("win-x64", b"\r\n"), ("win-arm64", b"\r\n"), ("linux-x64", b"\n")):
+            (self.root / "LICENSE").write_bytes(canonical.replace(b"\n", newline))
+            package = MODULE.pack(rid, self.version, binary, self.output)
+            MODULE.validate_sidecar(package)
+            _, _, files = MODULE.read_package_identity(package)
+            self.assertEqual(canonical, files["LICENSE"])
+            self.assertEqual(canonical, files[f"tools/{rid}/LICENSE"])
+
     def test_pack_creates_self_contained_candidate_files_and_sidecar(self) -> None:
         binary = self.root / "loom"
         binary.write_bytes(b"candidate apphost")
@@ -136,7 +148,7 @@ class RustCandidateTests(unittest.TestCase):
         self.assertIn("tools/linux-x64/docs/en/contracts/workflow-builder.lua", files)
         self.assertEqual(json.loads(files["tools/linux-x64/runtime.json"])["cli_contract_version"], "candidate-v2")
         self.assertEqual(files["tools/linux-x64/LICENSE"], files["LICENSE"])
-        self.assertEqual((self.root / "LICENSE").read_bytes(), files["LICENSE"])
+        self.assertEqual((self.root / "LICENSE").read_bytes().replace(b"\r\n", b"\n"), files["LICENSE"])
         spec = MODULE.ElementTree.fromstring(files["Techne.Loom.Runtime.Rust.linux-x64.nuspec"])
         license_file = spec.find("./metadata/license")
         self.assertEqual("file", license_file.get("type"))

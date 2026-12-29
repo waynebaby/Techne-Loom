@@ -217,6 +217,12 @@ def build_sbom(package_id: str, version: str, rid: str, lock_data: bytes, binary
     return (json.dumps(sbom, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
+def license_bytes() -> bytes:
+    # A Windows checkout may use CRLF. Freeze identical bytes in both ZIP entries
+    # on all runners, without trimming or otherwise changing license content.
+    return (REPOSITORY_ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
+
+
 def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
     validate_version(version)
     if rid not in RIDS:
@@ -238,6 +244,7 @@ def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
     lock_data = lock_path.read_bytes()
     binary_data = binary.read_bytes()
     notices = notices_path.read_bytes()
+    license_data = license_bytes()
     manifest = runtime_manifest(package_id, rid, version, entrypoint)
     entries: dict[str, bytes] = {
         f"tools/{rid}/{entrypoint}": binary_data,
@@ -245,12 +252,12 @@ def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
         f"tools/{rid}/docs/en/loom-guide.md": guide_path.read_bytes(),
         f"tools/{rid}/docs/en/contracts/index.md": guide_path.with_name("workflow-contracts.md").read_bytes(),
         f"tools/{rid}/docs/en/contracts/workflow-builder.lua": guide_path.with_name("workflow-builder.lua").read_bytes(),
-        f"tools/{rid}/LICENSE": license_path.read_bytes(),
+        f"tools/{rid}/LICENSE": license_data,
         f"tools/{rid}/THIRD-PARTY-NOTICES.md": notices,
         f"tools/{rid}/THIRD-PARTY-LICENSES.txt": notices_path.with_name("THIRD-PARTY-LICENSES.txt").read_bytes(),
         f"tools/{rid}/Cargo.lock": lock_data,
         f"tools/{rid}/sbom.spdx.json": build_sbom(package_id, version, rid, lock_data, binary_data, notices),
-        "LICENSE": license_path.read_bytes(),
+        "LICENSE": license_data,
     }
     output_dir.mkdir(parents=True, exist_ok=True)
     target = package_path(output_dir, package_id, version)
