@@ -20,6 +20,8 @@ on:
       - 'scripts/**'
       - 'release-set.json'
       - 'plans/rust-runtime/**'
+      - 'plans/loom-efficiency/**'
+      - '.github/workflows/publish-development.yml'
       - '.github/workflows/rust-runtime-ci.yml'
   pull_request:
     branches:
@@ -33,6 +35,8 @@ on:
       - 'scripts/**'
       - 'release-set.json'
       - 'plans/rust-runtime/**'
+      - 'plans/loom-efficiency/**'
+      - '.github/workflows/publish-development.yml'
       - '.github/workflows/rust-runtime-ci.yml'
 
 permissions:
@@ -55,6 +59,12 @@ jobs:
       - run: python3 scripts/tests/ResolveLoomRuntime.test.py
       - run: python3 scripts/tests/VerifyNuGetPackagePublication.test.py
       - run: python3 plans/rust-runtime/test_skill_consumers.py
+      - name: Check offline handoff, migration, recovery and storage experiments
+        run: |
+          set -euo pipefail
+          for suite in scripts/tests/test_loom*.py scripts/tests/Publication*.test.py plans/loom-efficiency/test_storage_probe.py plans/rust-runtime/test_subtitle_measurement.py; do
+            python3 "$suite"
+          done
       - id: resolve
         env:
           SHARED_VERSION: ${{ inputs.package_version }}
@@ -79,6 +89,8 @@ jobs:
           merge-multiple: true
       - name: Verify all runtime and SDK packages
         run: python3 scripts/RustCandidate.py validate "${{ needs.version.outputs.package_version }}" candidate package-evidence
+      - name: Freeze commit, version, package provenance and licenses before upload
+        run: python3 scripts/PublicationResume.py prepare --packages-dir candidate --version "${{ needs.version.outputs.package_version }}" --commit "$GITHUB_SHA" --output-file package-evidence/manifest.json
       - name: Report verified packages by RID
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
@@ -87,8 +99,8 @@ jobs:
 
           records = json.loads(Path("package-evidence/packages.json").read_text())
           print(f"### Verified beta packages ({len(records)})")
-          print("| RID | Runtime | Package | Version | MiB | SHA-512 |")
-          print("|---|---|---|---|---:|---|")
+          print("| RID | Runtime | Package | Version | MiB | SHA-512 | Source |")
+          print("|---|---|---|---|---:|---|---|")
           rows = []
           for record in records:
               path = Path("candidate") / record["package"]
@@ -102,7 +114,8 @@ jobs:
                   rid = suffix.removeprefix("Rust.")
               rows.append((rid, runtime, package, version, path.stat().st_size / 1048576))
           for rid, runtime, package, version, size in sorted(rows):
-              print(f"| {rid} | {runtime} | `{package}` | {version} | {size:.2f} | Passed |")
+              source = "linux-x64" if runtime == "SDK" else rid
+              print(f"| {rid} | {runtime} | `{package}` | {version} | {size:.2f} | Passed | `candidate-pair-{source}` |")
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -345,7 +358,7 @@ jobs:
           name: candidate-pair-${{ matrix.rid }}
           path: candidate/*.nupkg*
           if-no-files-found: error
-          retention-days: 2
+          retention-days: 7
 
   linux-x64-shared-lua:
     runs-on: ubuntu-24.04
@@ -407,7 +420,7 @@ jobs:
       - name: Compare workflow transitions, history outcomes, wait identities and audit projections
         run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
       - name: Compare subtitle handoffs and rejected payloads on both executables
-        run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle
+        run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle --short-model-view --staged-optional-reading
       - name: Check persisted SO status on both hosts from Rust
         working-directory: src/rust
         env:
@@ -419,6 +432,11 @@ jobs:
         run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
       - name: Check common MCP contracts and record parameter differences
         run: python3 plans/rust-runtime/compare_mcp.py --dotnet artifacts/r02-apphost/Techne.Loom --rust src/rust/target/release/loom --report artifacts/regression/mcp.json
+      - name: Reconnect to real AO and SO MCP workflows on both hosts
+        run: |
+          python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost artifacts/r02-apphost/Techne.Loom --artifacts artifacts/regression/mcp-reconnect-dotnet
+          python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-reconnect-rust
+          python3 plans/loom-efficiency/mcp_parallel_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-parallel-rust
       - name: Require reports for every registered conformance case
         run: python3 plans/rust-runtime/check_evidence.py artifacts/regression
       - uses: actions/upload-artifact@v4

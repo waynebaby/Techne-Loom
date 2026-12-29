@@ -83,9 +83,40 @@ jobs:
     with:
       package_version: ${{ needs.version.outputs.package_version }}
 
-  runtime-packages:
+  managed-tests:
+    name: Beta / Full .NET solution and native Lua tests
     needs: version
-    name: Beta / Build .NET ${{ matrix.rid }} self-contained runtime package
+    permissions:
+      contents: read
+    env:
+      PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Restore
+        run: dotnet restore Techne.Loom.sln
+
+      - name: Build
+        run: dotnet build Techne.Loom.sln -c Release --no-restore /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION
+
+      - name: Build the shared Lua engine for the full .NET test suite
+        working-directory: src/rust
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          cargo +1.90.0 build --release --locked --lib
+          test -s target/release/libtechne_loom_script_engine.so
+      - name: Test
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo
+
+  runtime-packages:
+    needs: [version, rust-candidate]
+    name: Beta / Verify .NET ${{ matrix.rid }} self-contained runtime package
     runs-on: ubuntu-latest
     env:
       PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
@@ -116,14 +147,11 @@ jobs:
         with:
           dotnet-version: 9.0.x
 
-      - name: Pack .NET ${{ matrix.rid }} for compatibility checks
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/nuget
-          dotnet pack src/dotnet/Techne.Loom.Runtime/Techne.Loom.Runtime.csproj -c Release -o artifacts/nuget /p:RuntimeIdentifier=${{ matrix.rid }} /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION --nologo
-          package_path="artifacts/nuget/Techne.Loom.Runtime.${{ matrix.rid }}.$PACKAGE_VERSION.nupkg"
-          digest="$(sha512sum "$package_path" | awk '{print $1}')"
-          printf '%s' "$digest" | xxd -r -p | base64 -w0 > "$package_path.sha512"
+      - name: Download exact .NET and Rust candidate pair
+        uses: actions/download-artifact@v4
+        with:
+          name: candidate-pair-${{ matrix.rid }}
+          path: artifacts/nuget
 
       - name: Verify unified Loom runtime package
         run: |
@@ -192,8 +220,8 @@ jobs:
           printf '%s' "$guide_json" | grep -Eq '"guide_path":"/.+"'
 
   abstractions-package:
-    needs: version
-    name: Beta / Build no-RID Abstractions SDK package
+    needs: [version, rust-candidate]
+    name: Beta / Verify no-RID Abstractions SDK package
     runs-on: ubuntu-latest
     env:
       PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
@@ -210,15 +238,17 @@ jobs:
         with:
           dotnet-version: 9.0.x
 
-      - name: Pack Abstractions SDK without a runtime identifier
+      - name: Download the exact SDK from the producing RID
+        uses: actions/download-artifact@v4
+        with:
+          name: candidate-pair-linux-x64
+          path: artifacts/nuget
+
+      - name: Check SDK and digest
         run: |
           set -euo pipefail
-          mkdir -p artifacts/nuget
-          dotnet pack src/dotnet/Techne.Loom.Abstractions/Techne.Loom.Abstractions.csproj -c Release -o artifacts/nuget /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION --nologo
           package_path="artifacts/nuget/Techne.Loom.Abstractions.$PACKAGE_VERSION.nupkg"
           test -f "$package_path"
-          digest="$(sha512sum "$package_path" | awk '{print $1}')"
-          printf '%s' "$digest" | xxd -r -p | base64 -w0 > "$package_path.sha512"
           test -f "$package_path.sha512"
 
       - name: Verify no-RID Abstractions SDK package contents
@@ -336,7 +366,7 @@ jobs:
           dotnet restore artifacts/abstractions-consumer/Abstractions.Consumer.csproj --source artifacts/nuget /p:AbstractionsPackageVersion="$PACKAGE_VERSION" --nologo
           dotnet build artifacts/abstractions-consumer/Abstractions.Consumer.csproj -c Release --no-restore /p:AbstractionsPackageVersion="$PACKAGE_VERSION" --nologo
   publish:
-    needs: [version, rust-candidate, runtime-packages, abstractions-package]
+    needs: [version, rust-candidate, managed-tests, runtime-packages, abstractions-package]
     name: Publish prerelease NuGet packages
     runs-on: ubuntu-latest
     env:
@@ -348,6 +378,9 @@ jobs:
       id-token: write
 
     steps:
+      - name: Start publishing checks
+        run: echo "PREFLIGHT_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -375,23 +408,6 @@ jobs:
             --phase pre-publish \
             --candidate-version "$PACKAGE_VERSION" \
             --report artifacts/release-set/pre-publish.json
-
-      - name: Restore
-        run: dotnet restore Techne.Loom.sln
-
-      - name: Build
-        run: dotnet build Techne.Loom.sln -c Release --no-restore /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION
-
-      - name: Build the shared Lua engine for the full .NET test suite
-        working-directory: src/rust
-        run: |
-          rustup toolchain install 1.90.0 --profile minimal
-          cargo +1.90.0 build --release --locked --lib
-          test -s target/release/libtechne_loom_script_engine.so
-      - name: Test
-        env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo
 
       - name: Download validated 17-package runtime candidate
         uses: actions/download-artifact@v4
@@ -504,23 +520,69 @@ jobs:
           ast.parse(Path("scripts/VerifyNuGetPackagePublication.py").read_text(encoding="utf-8"))
           PY
 
+      - name: Download frozen 17-package evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: package-evidence
+          path: artifacts/frozen
+
+      - name: Recover prior upload evidence in this run
+        if: github.run_attempt > 1
+        uses: actions/download-artifact@v4
+        with:
+          pattern: beta-attempt-*
+          path: artifacts/previous
+
+      - name: Verify original candidate and query exact NuGet versions
+        id: preflight
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/publication
+          touch artifacts/publication/attempted.txt
+          python scripts/PublicationGate.py --manifest artifacts/frozen/manifest.json --packages artifacts/nuget \
+            --commit "$GITHUB_SHA" --version "$PACKAGE_VERSION" --previous artifacts/previous \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" --evidence artifacts/publication/preflight
+
+          if test -s artifacts/publication/preflight/missing.txt; then
+            echo 'required=true' >> "$GITHUB_OUTPUT"
+          fi
+          echo "Beta preflight took $(( $(date +%s) - PREFLIGHT_STARTED )) seconds." >> "$GITHUB_STEP_SUMMARY"
+
       - name: NuGet login
+        if: steps.preflight.outputs.required == 'true'
         id: nuget-login
         uses: NuGet/login@v1
         with:
           user: WaynebabyWang
 
       - name: Push packages
+        if: steps.preflight.outputs.required == 'true'
         run: |
-          cd "$RELEASE_REFRESH_ROOT"
-          for package_path in artifacts/nuget/*.nupkg; do
-            dotnet nuget push "$package_path" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-          done
+          set -euo pipefail
+          trap 'echo "Push took $SECONDS seconds." >> "$GITHUB_STEP_SUMMARY"' EXIT
+          while IFS= read -r name; do
+            printf '%s\n' "$name" >> artifacts/publication/attempted.txt
+            dotnet nuget push "artifacts/nuget/$name" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+          done < artifacts/publication/preflight/missing.txt
 
       - name: Verify all exact-version packages on NuGet.org
-        env:
-          PACKAGE_VERSION: ${{ env.PACKAGE_VERSION }}
-        run: python scripts/VerifyNuGetPackagePublication.py --include-rust-candidate
+        run: |
+          set -euo pipefail
+          trap 'echo "Visibility checks took $SECONDS seconds." >> "$GITHUB_STEP_SUMMARY"' EXIT
+          python scripts/VerifyNuGetPackagePublication.py --include-rust-candidate
+          python scripts/PublicationGate.py --manifest artifacts/frozen/manifest.json --packages artifacts/nuget \
+            --commit "$GITHUB_SHA" --version "$PACKAGE_VERSION" --require-complete --evidence artifacts/publication/visible
+          echo "REFRESH_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Retain upload attempts and signed-content decisions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beta-attempt-${{ github.run_attempt }}
+          path: artifacts/publication
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Publish GitHub release fallback
         env:
           GH_TOKEN: ${{ github.token }}
@@ -531,6 +593,11 @@ jobs:
           git tag -f nuget-beta-latest
           git push --force origin refs/tags/nuget-beta-latest
           gh release create nuget-beta-latest artifacts/github-release/*.nupkg artifacts/github-release/*.nupkg.sha512 --repo "$GITHUB_REPOSITORY" --title "Latest beta NuGet packages ($PACKAGE_VERSION)" --notes-file artifacts/github-release/release-notes.md --prerelease
+          gh release download nuget-beta-latest --repo "$GITHUB_REPOSITORY" --dir artifacts/github-mirror
+          python scripts/RustCandidate.py validate "$PACKAGE_VERSION" artifacts/github-mirror
+          for original in artifacts/github-release/*.nupkg artifacts/github-release/*.nupkg.sha512; do
+            cmp "$original" "artifacts/github-mirror/$(basename "$original")"
+          done
 
       - name: Refresh README release notes
         env:
@@ -1250,3 +1317,6 @@ jobs:
           git worktree remove --force "$refresh_root" || true
           git worktree prune || true
           rm -rf "$refresh_root" || true
+          if test -n "${REFRESH_STARTED:-}"; then
+            echo "Release refresh took $(( $(date +%s) - REFRESH_STARTED )) seconds." >> "$GITHUB_STEP_SUMMARY"
+          fi
