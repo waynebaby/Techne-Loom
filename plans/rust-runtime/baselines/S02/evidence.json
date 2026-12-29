@@ -30,6 +30,13 @@
               "current_node_id": "state.start",
               "current_step_kind": "WaitResume",
               "transition_id": "second",
+              "wait_id": "<wait:second>",
+              "pending_waits": [
+                {
+                  "transition_id": "second",
+                  "wait_id": "<wait:second>"
+                }
+              ],
               "result_file": null,
               "required_inputs": [
                 "value"
@@ -118,6 +125,8 @@
             "current_node_id",
             "current_step_kind",
             "transition_id",
+            "wait_id",
+            "pending_waits",
             "result_file",
             "required_inputs",
             "summary",
@@ -155,6 +164,13 @@
               "current_node_id": "state.start",
               "current_step_kind": "WaitResume",
               "transition_id": "second",
+              "wait_id": "<wait:second>",
+              "pending_waits": [
+                {
+                  "transition_id": "second",
+                  "wait_id": "<wait:second>"
+                }
+              ],
               "result_file": null,
               "required_inputs": [
                 "value"
@@ -243,6 +259,8 @@
             "current_node_id",
             "current_step_kind",
             "transition_id",
+            "wait_id",
+            "pending_waits",
             "result_file",
             "required_inputs",
             "summary",
@@ -318,6 +336,8 @@
               "current_node_id": "state.end",
               "current_step_kind": null,
               "transition_id": null,
+              "wait_id": null,
+              "pending_waits": [],
               "result_file": null,
               "required_inputs": [],
               "summary": {
@@ -359,6 +379,8 @@
             "current_node_id",
             "current_step_kind",
             "transition_id",
+            "wait_id",
+            "pending_waits",
             "result_file",
             "required_inputs",
             "summary",
@@ -404,6 +426,8 @@
               "current_node_id": "state.end",
               "current_step_kind": null,
               "transition_id": null,
+              "wait_id": null,
+              "pending_waits": [],
               "result_file": null,
               "required_inputs": [],
               "summary": {
@@ -445,6 +469,8 @@
             "current_node_id",
             "current_step_kind",
             "transition_id",
+            "wait_id",
+            "pending_waits",
             "result_file",
             "required_inputs",
             "summary",

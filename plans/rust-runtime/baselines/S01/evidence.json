@@ -144,7 +144,15 @@
                   "host_decision_guidance": null
                 }
               ],
-              "context_field_warnings": null
+              "context_field_warnings": null,
+              "transition_id": "first",
+              "wait_id": "<wait:first>",
+              "pending_waits": [
+                {
+                  "transition_id": "first",
+                  "wait_id": "<wait:first>"
+                }
+              ]
             }
           }
         ],
@@ -170,7 +178,10 @@
             "run_id",
             "fanout_cancellation_signals",
             "context_fields",
-            "context_field_warnings"
+            "context_field_warnings",
+            "transition_id",
+            "wait_id",
+            "pending_waits"
           ]
         ]
       }
@@ -345,7 +356,15 @@
                   "host_decision_guidance": null
                 }
               ],
-              "context_field_warnings": []
+              "context_field_warnings": [],
+              "transition_id": "first",
+              "wait_id": "<wait:first>",
+              "pending_waits": [
+                {
+                  "transition_id": "first",
+                  "wait_id": "<wait:first>"
+                }
+              ]
             }
           }
         ],
@@ -371,7 +390,10 @@
             "run_id",
             "fanout_cancellation_signals",
             "context_fields",
-            "context_field_warnings"
+            "context_field_warnings",
+            "transition_id",
+            "wait_id",
+            "pending_waits"
           ]
         ]
       }

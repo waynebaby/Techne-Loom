@@ -161,7 +161,19 @@
                   "host_decision_guidance": null
                 }
               ],
-              "context_field_warnings": null
+              "context_field_warnings": null,
+              "transition_id": "first",
+              "wait_id": "<wait:first>",
+              "pending_waits": [
+                {
+                  "transition_id": "first",
+                  "wait_id": "<wait:first>"
+                },
+                {
+                  "transition_id": "second",
+                  "wait_id": "<wait:second>"
+                }
+              ]
             }
           }
         ],
@@ -187,7 +199,10 @@
             "run_id",
             "fanout_cancellation_signals",
             "context_fields",
-            "context_field_warnings"
+            "context_field_warnings",
+            "transition_id",
+            "wait_id",
+            "pending_waits"
           ]
         ]
       }
@@ -310,7 +325,10 @@
                   "reason": "fanout_completed",
                   "requestedAtUtc": "<utc>"
                 }
-              ]
+              ],
+              "transition_id": null,
+              "wait_id": null,
+              "pending_waits": []
             }
           },
           {
@@ -408,7 +426,10 @@
                   "requestedAtUtc": "<utc>"
                 }
               ],
-              "context_field_warnings": []
+              "context_field_warnings": [],
+              "transition_id": null,
+              "wait_id": null,
+              "pending_waits": []
             }
           }
         ],
@@ -427,7 +448,10 @@
             "fresh_instance_required",
             "case_id",
             "run_id",
-            "fanout_cancellation_signals"
+            "fanout_cancellation_signals",
+            "transition_id",
+            "wait_id",
+            "pending_waits"
           ],
           [
             "workflow_file",
@@ -444,7 +468,10 @@
             "case_id",
             "run_id",
             "fanout_cancellation_signals",
-            "context_field_warnings"
+            "context_field_warnings",
+            "transition_id",
+            "wait_id",
+            "pending_waits"
           ]
         ]
       }
