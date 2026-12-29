@@ -20,8 +20,6 @@ Keep this entrypoint at or below 200 lines. Detailed contracts live in this skil
 - This block is refreshed whenever the published Loom runtime changes, so this skill remains aligned with the latest package set.
 <!-- skill-package-version-block:end -->
 
-Guide-first plan execution skill.
-
 ## Beta Runtime Selection
 
 For an officially supported beta release, bind the exact version and host RID before choosing an implementation. For new CLI and local MCP operations, prefer the matching exact-version Rust package `Techne.Loom.Runtime.Rust.<rid>` when its publication is confirmed. If that exact Rust package is confirmed absent from the selected authoritative feed, use only the .NET package `Techne.Loom.Runtime.<rid>` at the same exact version. A timeout, blocked source, hash failure, invalid package, or ambiguous lookup is not proof of absence and must not trigger fallback. Use the installed matching Loom apphost directly. Check `loom --version`, `loom --capabilities`, and `loom --guide`, then use `loom agent` or `loom skill` for workflow operations. Keep recorded workflows on their stored implementation and version. Never mix versions, float to `latest`, or replace a corrupt candidate with .NET.

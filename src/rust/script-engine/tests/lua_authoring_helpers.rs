@@ -254,3 +254,50 @@ fn real_skill_build_and_compile_accept_the_lua_helper_candidate() {
     assert_eq!(read_workflow()["status"], "succeeded");
     let _ = std::fs::remove_dir_all(output_root);
 }
+
+// A line-number citation is part of the recovery instructions the user
+// receives. Verify both published template formats against the same text.
+#[test]
+fn skill_template_evidence_quotes_match_their_local_line_ranges() {
+    use std::{fs, path::Path};
+    let skills = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../.agents/skills");
+    for owner in ["loom-plan-execution", "loom-skill-enhancement"] {
+        let root = skills.join(owner).canonicalize().unwrap();
+        for suffix in ["json", "lua.json"] {
+            let name = format!("{owner}--so-template.{suffix}");
+            let template = root.join("assets/so-workflow").join(&name);
+            let graph: Value = serde_json::from_slice(&fs::read(&template).unwrap()).unwrap();
+            let mut count = 0;
+            for (gate, definition) in graph["validation"]["gates"].as_object().unwrap() {
+                let Some(guidance) = definition.get("failureGuidance") else {
+                    continue;
+                };
+                let refs = guidance["evidenceReferences"].as_array().unwrap();
+                assert!(!refs.is_empty(), "{name}: {gate}");
+                for reference in refs {
+                    let file = Path::new(reference["path"].as_str().unwrap());
+                    assert!(file.is_relative() && !file.as_os_str().is_empty());
+                    let path = root.join(file).canonicalize().unwrap();
+                    assert!(path.starts_with(&root), "{}", file.display());
+                    let text = fs::read_to_string(path).unwrap();
+                    let lines = text.lines().collect::<Vec<_>>();
+                    let first = reference["startLine"].as_u64().unwrap() as usize;
+                    let last = reference["endLine"].as_u64().unwrap() as usize;
+                    let quote = reference["quote"].as_str().unwrap();
+                    let location = format!("{name}: {gate} {}:{first}-{last}", file.display());
+                    assert!(
+                        first > 0 && first <= last && last <= lines.len(),
+                        "{location}"
+                    );
+                    assert!(
+                        !quote.trim().is_empty()
+                            && lines[first - 1..last].join("\n").contains(quote),
+                        "{location} missing {quote:?}"
+                    );
+                    count += 1;
+                }
+            }
+            assert!(count > 0, "{name} has no evidence references");
+        }
+    }
+}

@@ -6,6 +6,29 @@
 - The current latest published beta runtime version is `0.5.14-beta`.
 <!-- package-version-block:end -->
 
+## Choose a runtime and download source
+
+Detect OS, architecture, and Linux libc and select one RID. First reuse a fully validated immutable generation from the shared current-user OS-temp Loom runtime cache, keyed by exact package ID/version/RID/full `.nupkg` SHA-512.
+
+For acquisition, follow the [L0-L6 policy in the plan-execution skill](../SKILL.md#dependency-acquisition-fallback-policy): use managed sources first, and generic CLIs only after L0-L5 are exhausted with explicit per-operation approval.
+
+PowerShell web commands, `curl`, `gh`, `wget`, BITS and equivalent download CLIs all share L6; a direct in-process .NET `HttpClient` call from PowerShell is L3; PowerShell web cmdlets remain L6.
+
+Never install a runtime/downloader. After a failed request, do not automatically switch transports; blocked or denied sources are stops.
+
+## Verify the package
+
+- For NuGet, compare bytes only with exact registration `catalogEntry.packageHash` (no separate NuGet sidecar).
+- For GitHub fallback, use the exact `.nupkg.sha512` link from the selected package index and compare it with GitHub package bytes; keep authorities source-specific.
+
+## Extract and launch
+
+<!-- runtime-apphost-invocation:start -->
+Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom agent`.
+<!-- runtime-apphost-invocation:end -->
+
+Use the same extracted apphost for schema/demo, compile, run, and resume. Do not probe for an installed .NET host, use DLL/FDD execution, switch RIDs, or use a floating version. The shared current-user `<OS-temp>/TechneLoom/runtime-cache/` is permitted; no resolver descriptor, fixed bootstrap script, or cache lock is required.
+
 <!-- active-runtime-set:start -->
 The beta release closure contains eight .NET and eight Rust Loom RID runtime packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version (17 packages total). Select the implementation and matching host RID. This skill routes Agent capability commands through `loom agent`.
 
@@ -28,14 +51,6 @@ The beta release closure contains eight .NET and eight Rust Loom RID runtime pac
 | Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` |
 | Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` |
 <!-- active-runtime-set:end -->
-
-Detect OS, architecture, and Linux libc and select one RID. First reuse a fully validated immutable generation from the shared current-user OS-temp Loom runtime cache, keyed by exact package ID/version/RID/full `.nupkg` SHA-512. For acquisition, follow the [L0-L6 policy in the plan-execution skill](../SKILL.md#dependency-acquisition-fallback-policy): use managed sources first, and generic CLIs only after L0-L5 are exhausted with explicit per-operation approval. PowerShell web commands, `curl`, `gh`, `wget`, BITS and equivalent download CLIs all share L6; a direct in-process .NET `HttpClient` call from PowerShell is L3; PowerShell web cmdlets remain L6. Never install a runtime/downloader. After a failed request, do not automatically switch transports; blocked or denied sources are stops. For NuGet, compare bytes only with exact registration `catalogEntry.packageHash` (no separate NuGet sidecar). For GitHub fallback, use the exact `.nupkg.sha512` link from the selected package index and compare it with GitHub package bytes; keep authorities source-specific.
-
-<!-- runtime-apphost-invocation:start -->
-Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom agent`.
-<!-- runtime-apphost-invocation:end -->
-
-Use the same extracted apphost for schema/demo, compile, run, and resume. Do not probe for an installed .NET host, use DLL/FDD execution, switch RIDs, or use a floating version. The shared current-user `<OS-temp>/TechneLoom/runtime-cache/` is permitted; no resolver descriptor, fixed bootstrap script, or cache lock is required.
 
 <!-- abstractions-sdk-version:start -->
 ## Shared Abstractions SDK (no RID)
