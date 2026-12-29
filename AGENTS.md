@@ -151,6 +151,14 @@ This workspace may use the shared virtual environment pointer from `.venv.path`.
 - Before source check-in for package-impacting changes, generate AO and SO schema/demo files through their `loom agent` and `loom skill` routes on the same self-contained RID apphost, in separate external directories, then compile each demo with that apphost. Development may use a compatible current-source or candidate apphost and must label its provenance and evidence development-only; official package execution/publication uses the published channel version. Run focused tests and platform validation for the affected scope. Intentional `[skip ci]` commits are exempt from these build/test and schema/demo requirements. Detailed commands and artifact rules are in the validation instruction document.
 - Review every major implementation slice. Run validation required by its package-impact classification before starting the next slice; intentional `[skip ci]` commits follow the review-only exception under Development-to-main promotion. Do not carry unreviewed or uncommitted major work across slices unless the user explicitly overrides the cadence.
 
+### Plan completion and archival
+
+- Before merging work tracked by a repository plan, reconcile its opening status, checklist, execution log and any plan index with the acceptance evidence. Identify the next unfinished item or the outstanding verification. A branch merge alone never closes a plan.
+- Mark a plan `Completed` only when its agreed scope and required checks are satisfied. Record the completion date, delivered scope, change references (commit or PR), verification results and evidence links. For publication work, record the verified channel and exact version. Keep beta delivery distinct from stable promotion. If evidence arrives after merge, update the record in a follow-up change.
+- Keep unmet requirements visible and the plan open. Link separately agreed follow-up work to its new owner or tracking item. Mark a replaced plan `Superseded` and link its successor. Preserve earlier decisions and limitations.
+- Archive completed or superseded plans in place by default. Remove them from active work lists, retain a discoverable historical link and clearly label old execution instructions as historical. Never resume work or infer authorization from an archived plan.
+- Do not delete plans as merge cleanup. Before any relocation, check inbound references from CI, tests, scripts, documentation and other plans. Keep live fixtures, baselines, validators and scripts at their working paths. If a narrative moves to `plans/archive/`, preserve a pointer at its former path, update links and verify all affected consumers.
+
 ### Development-to-main promotion
 
 - Use `development` as the integration lane. Validate and push the exact source baseline intended for promotion to `origin/development`; branch-locked beta/release package versions remain governed by the branch-channel rules above.
