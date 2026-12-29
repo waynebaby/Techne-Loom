@@ -362,18 +362,15 @@ fn project(w: &mut V, tr: &V, payload: &V) -> Result<()> {
         if parameters.get("resumeOutputKey").is_some() {
             let output_key = field(parameters, "resumeOutputKey")?;
             for key in output_key.split('.') {
-                value = value
-                    .get(key)
-                    .filter(|v| !key.is_empty() && !v.is_null())
-                    .ok_or_else(|| {
-                        cli::problem(
-                            "MISSING_REQUIRED_INPUT",
-                            output_key,
-                            format!(
-                                "Resume payload is missing declared resumeOutputKey '{output_key}'."
-                            ),
-                        )
-                    })?;
+                value = value.get(key).filter(|_| !key.is_empty()).ok_or_else(|| {
+                    cli::problem(
+                        "MISSING_REQUIRED_INPUT",
+                        output_key,
+                        format!(
+                            "Resume payload is missing declared resumeOutputKey '{output_key}'."
+                        ),
+                    )
+                })?;
             }
         }
         *obj = value.clone();
@@ -739,7 +736,7 @@ fn state_event(w: &mut V, status: &str, message: &str) -> Result<()> {
 pub fn advance(
     w: &mut V,
     c: ContextCatalog,
-    result: Option<V>,
+    mut result: Option<V>,
     progress: &mut dyn FnMut(&V) -> Result<()>,
 ) -> Result<()> {
     if w["runtimeBinding"] == "rust-ao" && w["status"] == "readyToStart" {
@@ -767,7 +764,22 @@ pub fn advance(
         {
             return Err("invalid wait entries".into());
         }
-        if let Some(r) = &result {
+        if let Some(r) = &mut result {
+            if r.get("wait_id").is_none() {
+                // Only a single serial result is unambiguous without an attempt ID.
+                let reason = if r.get("execution_error").is_some() {
+                    Some("An execution_error resume requires a wait_id for the pending attempt.")
+                } else if strategy(group)? != "firstPass" || entries.len() != 1 {
+                    Some("A fan-out resume requires the wait_id for the pending attempt.")
+                } else {
+                    None
+                };
+                if let Some(message) = reason {
+                    return Err(cli::problem("MISSING_REQUIRED_INPUT", "wait_id", message));
+                }
+                field(r, "transition_id")?;
+                r["wait_id"] = entries[0]["waitId"].clone();
+            }
             let tid = field(r, "transition_id")?;
             let wait = field(r, "wait_id").map_err(|_| {
                 cli::problem(

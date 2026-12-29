@@ -50,11 +50,11 @@ fn ordered(value: &V, names: &str) -> String {
 
 fn wire(module: &str, f: &V) -> String {
     let order = match (module, f["type"].as_str()) {
-        ("agent", Some("error")) => {
+        ("agent", Some("error")) if f["payload"].get("session_id").is_some() => {
             "session_id workflow_file workflow_instance_file event_log_file status message result_file must_show_to_user_files workflow_location_summary audit_artifacts compile_feedback diagnostic"
         }
         ("agent", _) => {
-            "status workflow_file event_log_file instance_id current_node_id current_step_kind transition_id result_file required_inputs summary error ask_user_endpoints fanout_cancellation_signals context_fields"
+            "status workflow_file event_log_file instance_id current_node_id current_step_kind transition_id result_file required_inputs summary error ask_user_endpoints fanout_cancellation_signals context_fields diagnostic"
         }
         (_, Some("error")) => {
             "workflow_file instance_id status message event_log_file must_show_to_user_files workflow_location_summary audit_artifacts can_resume fresh_instance_required gate_evaluation projection_contract current_node_id case_id run_id context_field_warnings compile_feedback fanout_cancellation_signals diagnostic"
@@ -207,7 +207,7 @@ pub(super) fn output(
         "waitingExternal" | "blocked" => "blocked",
         "succeeded" => "completed",
         "failed" => "failed",
-        _ => "running",
+        _ => "active",
     };
     let waiting = status == "blocked";
     let exit = match status {
@@ -226,10 +226,13 @@ pub(super) fn output(
         if !meta["pending_transition_id"].is_null() {
             base["context_fields"] = meta["context_fields"].clone();
         }
+        if status == "failed" {
+            base["diagnostic"] = detail("COMMAND_FAILED", None, None, None);
+        }
         let kind = match status {
             "completed" => "result",
             "failed" => "error",
-            "running" => "progress",
+            "active" => "progress",
             _ => "boundary",
         };
         return Ok(response(vec![frame(module, kind, base)], exit));
@@ -237,11 +240,10 @@ pub(super) fn output(
     let node = field(w, "currentNodeId")?;
     merge(
         &mut base,
-        json!({"case_id":w["caseId"],"run_id":w["runId"],"can_resume":waiting,"fresh_instance_required":false}),
+        json!({"case_id":w["caseId"],"run_id":w["runId"],"can_resume":w["status"]=="waitingExternal","fresh_instance_required":status == "failed" || (cmd == "status" && status == "completed")}),
     );
     let summary = format!("SO workflow is {status} at '{node}'");
     if cmd == "status" {
-        base["fresh_instance_required"] = json!(status == "completed");
         merge(
             &mut base,
             json!({"next_node_id":null,"must_show_to_user_files":[],
@@ -289,9 +291,13 @@ pub(super) fn output(
             format!("{summary} with step kind '{kind}'"),
         )?);
     } else if status == "failed" {
-        base["diagnostic"] = detail("COMMAND_FAILED", None, None, None);
-        base["message"] = json!("Workflow transition failed");
-        frames.push(frame(module, "error", base));
+        merge(
+            &mut base,
+            json!({"diagnostic":detail("COMMAND_FAILED", None, None, None),
+                   "message":"Workflow execution failed.","gate_evaluation":w["lastGateEvaluation"],
+                   "projection_contract":null,"context_field_warnings":meta["context_field_warnings"],"compile_feedback":null}),
+        );
+        frames.push(with_render(base, "error", "failed", summary)?);
     } else {
         let mut progress = base.clone();
         progress["next_node_id"] = json!(node);
@@ -341,6 +347,24 @@ pub(super) fn problem(
         detail: detail(code, Some(field), expected, actual),
     })
 }
+pub(super) fn require_file(key: &str, file: &str) -> Result<()> {
+    let path = std::path::absolute(file)?;
+    if !path.is_file() {
+        return Err(Box::new(Diagnostic {
+            message: format!(
+                "File option '{key}' requires an existing file, but '{}' was not found.",
+                path.display()
+            ),
+            detail: detail(
+                "FILE_NOT_FOUND",
+                Some(key),
+                Some("existing file"),
+                Some("missing"),
+            ),
+        }));
+    }
+    Ok(())
+}
 pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)) -> ExitCode {
     use techne_loom_script_engine::{ContextError, FieldKind};
     let (module, cmd) = (args[0].as_str(), args[1].as_str());
@@ -389,19 +413,13 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
             Some(&ty),
             Some(&actual),
         );
+        let reason = if actual == "null" {
+            "cannot contain null because nullable is false.".to_string()
+        } else {
+            format!("value does not match JSON type '{ty}'.")
+        };
         format!(
-            "Context field catalog '{}' is invalid: Field '{field}' context value does not match JSON type '{ty}'.",
-            path.display()
-        )
-    } else if !file.is_empty() && !path.exists() {
-        diagnostic = detail(
-            "FILE_NOT_FOUND",
-            Some("--workflow-file"),
-            Some("existing file"),
-            Some("missing"),
-        );
-        format!(
-            "File option '--workflow-file' requires an existing file, but '{}' was not found.",
+            "Context field catalog '{}' is invalid: Field '{field}' context {reason}",
             path.display()
         )
     } else {
@@ -420,7 +438,7 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
             json!({"message":message,"case_id":w["caseId"],"run_id":w["runId"],
             "instance_id":w["instanceId"].as_str().unwrap_or_default(),
             "workflow_location_summary":format!("SO CLI failed during '{cmd}' while working from workflow '{}'.",path.display()),
-            "can_resume":w["status"]=="waitingExternal","fresh_instance_required":w["status"]=="succeeded",
+            "can_resume":w["status"]=="waitingExternal","fresh_instance_required":matches!(w["status"].as_str(),Some("succeeded"|"failed")),
             "gate_evaluation":null,"projection_contract":null,"context_field_warnings":null,"must_show_to_user_files":[]}),
         );
     }

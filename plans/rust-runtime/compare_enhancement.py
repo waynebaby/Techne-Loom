@@ -156,7 +156,7 @@ def first_difference(left: Any, right: Any, path: str = "$") -> str | None:
 
 def run_host(apphost: Path, artifact_root: Path, runtime: str, version: str,
              template: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    host_root = artifact_root / runtime
+    host_root = (artifact_root / runtime).resolve()
     host_root.mkdir(parents=True)
     target_root = host_root / "sanitized-target"
     target_root.mkdir()
@@ -170,7 +170,8 @@ def run_host(apphost: Path, artifact_root: Path, runtime: str, version: str,
     wait_ids: dict[str, str] = {}
 
     def call(action: str, operation_id: str, result_file: Path | None = None) -> dict[str, Any]:
-        args = [str(apphost), "skill", action, "--workflow-file", str(workflow_file),
+        # Keep the CLI input relative in CI, but require an absolute path in every returned frame.
+        args = [str(apphost), "skill", action, "--workflow-file", str(artifact_root / runtime / workflow_file.name),
                 "--operation-id", operation_id, "--audit-output", str(host_root / "audit" / operation_id)]
         if result_file is not None:
             args.extend(["--result-file", str(result_file)])

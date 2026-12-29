@@ -47,7 +47,7 @@ def inventory(root: Path) -> dict:
     subtitle = read("subtitle/comparison.json")
     require(subtitle["operations"] == 9 and subtitle["transition_count"] == 8 and
             subtitle["valid_pair"] == "equal" and
-            subtitle["rejections"] == {kind: "equal" for kind in ("wrong-boolean", "missing-run-id", "runtime-owner")},
+            subtitle["rejections"] == {kind: "equal" for kind in ("wrong-boolean", "null-object", "missing-run-id", "runtime-owner")},
             "subtitle lifecycle")
     enhancement = read("enhancement/comparison.json")
     require(enhancement["cli_calls_per_runtime"] == 9 and enhancement["normalized_full_cli_outputs"] is True

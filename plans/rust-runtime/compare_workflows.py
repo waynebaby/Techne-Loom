@@ -254,8 +254,11 @@ def capture(key, app, runtime, version, root):
                 command.extend(["--audit-output", audit])
         if tid:
             result = folder / f"{op}.json"
-            result.write_text(json.dumps({"transition_id": tid, "wait_id": ids[tid],
-                                          "payload": {"value": tid}}), encoding="utf-8")
+            envelope = {"transition_id": tid, "payload": {"value": tid}}
+            # Serial consumers can identify one pending entry by transition alone.
+            if key not in ("S02", "S03"):
+                envelope["wait_id"] = ids[tid]
+            result.write_text(json.dumps(envelope), encoding="utf-8")
             command.extend(["--result-file", result])
         process = subprocess.run(command, capture_output=True, timeout=60)
         label = op + ("-replay" if replay else "")
@@ -289,6 +292,17 @@ def capture(key, app, runtime, version, root):
     if key in ("S02", "S03"):
         invoke("status")
         stale_resume()
+    if key == "W04":
+        before = path.read_bytes()
+        result = folder / "missing-wait.json"
+        result.write_text(json.dumps({"transition_id": "first", "payload": {"value": "first"}}), encoding="utf-8")
+        proc = subprocess.run([app, module, "resume", "--workflow-file", path, "--result-file", result],
+                              capture_output=True, timeout=60)
+        error = decode(proc.stdout, module, proc.returncode, "failed", "resume")[0]
+        require(not proc.stderr and path.read_bytes() == before and
+                error["payload"]["diagnostic"] == dict(code="MISSING_REQUIRED_INPUT", field="wait_id",
+                                                        expected="present", actual="missing"),
+                "fan-out accepted an ambiguous result or returned the wrong diagnostic")
     if key == "W06":
         time.sleep(1.1)
     invoke("resume", "second" if key == "S02" else "first")

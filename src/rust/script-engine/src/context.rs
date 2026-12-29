@@ -242,6 +242,14 @@ impl ContextCatalog {
             let value = match self.check(path, root) {
                 Ok(Some(value)) => value,
                 Err(ContextError::MissingValue(_)) => continue,
+                // Data validation carries the declared type for CLI diagnostics.
+                Err(ContextError::NullNotAllowed(path)) => {
+                    return Err(ContextError::TypeMismatch {
+                        path,
+                        expected: spec.kind,
+                        actual: FieldKind::Null,
+                    });
+                }
                 Err(error) => return Err(error),
                 Ok(None) => continue,
             };

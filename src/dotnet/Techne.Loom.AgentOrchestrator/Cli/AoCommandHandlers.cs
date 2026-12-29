@@ -866,7 +866,8 @@ internal static class AoCommandHandlers
         {
             WorkflowStatus.Succeeded => "completed",
             WorkflowStatus.Failed => "failed",
-            _ => "blocked",
+            WorkflowStatus.WaitingExternal => "blocked",
+            _ => "active",
         };
         var stepKind = result.PendingStepKind?.ToString();
         var payload = new AoWorkflowFilePayload(
@@ -889,7 +890,14 @@ internal static class AoCommandHandlers
             ContextFieldWarnings = result.ContextFieldWarnings,
             Diagnostic = status == "failed" ? new("COMMAND_FAILED") : null,
         };
-        writer.WriteAoProperty(new AoPropertyEnvelope(status == "completed" ? "result" : status == "failed" ? "error" : "boundary", DateTimeOffset.UtcNow, payload));
+        var kind = status switch
+        {
+            "completed" => "result",
+            "failed" => "error",
+            "active" => "progress",
+            _ => "boundary",
+        };
+        writer.WriteAoProperty(new AoPropertyEnvelope(kind, DateTimeOffset.UtcNow, payload));
         return AoExitCodeMapper.Map(status);
     }
 

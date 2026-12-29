@@ -31,6 +31,22 @@ class CliOutputTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode(changed, "agent", code, "blocked", "status")
 
+    def test_failed_workflow_is_distinct_from_failed_query(self):
+        self.payload = dict(status="failed", diagnostic=dict(code="COMMAND_FAILED", field=None,
+                                                             expected=None, actual=None))
+        error = self.wire().replace(b'"boundary"', b'"error"')
+        status = error.replace(b'"error"', b'"status"')
+        decode(status, "skill", 0, "failed", "status")
+        decode(error, "skill", 2, "failed", "status", invocation_failed=True)
+        agent = error.replace(b"so_property", b"ao_property")
+        decode(agent, "agent", 0, "failed", "status")
+        with self.assertRaises(ValueError):
+            decode(agent, "agent", 2, "failed", "status")
+        with self.assertRaises(ValueError):
+            decode(error, "skill", 0, "failed", "status", invocation_failed=True)
+        with self.assertRaises(ValueError):
+            decode(status, "skill", 2, "failed", "status")
+
     def test_error_must_have_ordered_diagnostic_with_explicit_nulls(self):
         self.payload = dict(status="failed", diagnostic=dict(code="COMMAND_FAILED", field=None,
                                                              expected=None, actual=None))

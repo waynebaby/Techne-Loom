@@ -265,6 +265,8 @@ def rejection_pair(app: Path, runtime: str, version: str, base: Path, kind: str)
         payload["run_id"] = "published"
     if kind == "wrong-boolean":
         payload["result"] = False
+    if kind == "null-object":
+        payload["result"] = None
     result_file = folder / f"{kind}.json"
     result_file.write_text(json.dumps({"transition_id": pending_transition, "wait_id": pending_wait,
                                        "payload": payload}), encoding="utf-8")
@@ -274,6 +276,7 @@ def rejection_pair(app: Path, runtime: str, version: str, base: Path, kind: str)
     frame = rejection_frame(rejected, module, workflow_path)
     code, field, expected, actual = {
         "wrong-boolean": ("CONTEXT_TYPE_MISMATCH", "normalized_request", "object", "boolean"),
+        "null-object": ("CONTEXT_TYPE_MISMATCH", "normalized_request", "object", "null"),
         "missing-run-id": ("MISSING_REQUIRED_INPUT", "run_id", "present", "missing"),
         "runtime-owner": ("RUNTIME_OWNED_FIELD", "normalized_request", "runtime", "external")
     }[kind]
@@ -294,7 +297,7 @@ def main() -> int:
     versions = {"dotnet": app_version(dotnet, "dotnet"), "rust": app_version(rust, "rust")}
     paired = {runtime: run_pair(app, runtime, versions[runtime], output_root)
               for runtime, app in (("dotnet", dotnet), ("rust", rust))}
-    rejection_kinds = ("wrong-boolean", "missing-run-id", "runtime-owner")
+    rejection_kinds = ("wrong-boolean", "null-object", "missing-run-id", "runtime-owner")
     rejections = {kind: {runtime: rejection_pair(app, runtime, versions[runtime], output_root, kind)
                          for runtime, app in (("dotnet", dotnet), ("rust", rust))}
                   for kind in rejection_kinds}

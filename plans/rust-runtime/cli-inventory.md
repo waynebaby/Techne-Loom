@@ -1,5 +1,7 @@
 # CLI Route Inventory
 
+This inventory describes the original managed routes. See the [shared executable contract](cli-parity.md) for the revised output, query exit codes, diagnostics and paired tests.
+
 Status: complete for R01.1. Static source/test mapping only; every top-level route is marked static where no unified apphost observation exists. The top-level standalone ask lifecycle currently lacks a test that launches the unified `loom` apphost.
 
 ## Top-level `loom ask start`

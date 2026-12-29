@@ -6,7 +6,7 @@ internal static class AoExitCodeMapper
     {
         return status switch
         {
-            "completed" => 0,
+            "completed" or "active" => 0,
             "failed" => 2,
             _ => 3,
         };

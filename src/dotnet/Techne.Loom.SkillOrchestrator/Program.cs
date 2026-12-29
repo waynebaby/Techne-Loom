@@ -608,7 +608,8 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         RuntimeArtifactPathGuard.EnsureAuditOutputOutsideSkillDirectory(auditOutput);
         RuntimeArtifactPathGuard.EnsureWorkspaceRootOutsideSkillDirectory(workspaceRoot);
-        CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile), ("--context-file", contextFile));
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
+        CliFileInputGuard.RequireExistingFiles(("--context-file", contextFile));
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         var contextDelta = await LoadContextDeltaAsync(contextFile).ConfigureAwait(false);
         var instance = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile).ConfigureAwait(false));
@@ -694,7 +695,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         var workspaceRoot = GetOption(args, "--workspace-root");
         RuntimeArtifactPathGuard.EnsureAuditOutputOutsideSkillDirectory(auditOutput);
         RuntimeArtifactPathGuard.EnsureWorkspaceRootOutsideSkillDirectory(workspaceRoot);
-        CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile));
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         EnsureOptionAbsent(args, "--description-file", "compile");
         EnsureOptionAbsent(args, "--context-file", "compile");
@@ -931,8 +932,8 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         RuntimeArtifactPathGuard.EnsureAuditOutputOutsideSkillDirectory(auditOutput);
         RuntimeArtifactPathGuard.EnsureWorkspaceRootOutsideSkillDirectory(workspaceRoot);
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
         CliFileInputGuard.RequireExistingFiles(
-            ("--workflow-file", workflowFile),
             ("--result-file", resultFile),
             ("--offline-submission-file", offlineSubmissionFile));
         AskScopedSubmissionStore? waitingSubmissionStore = null;
@@ -1117,7 +1118,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
     private static async Task<int> HandleStatusAsync(IReadOnlyList<string> args)
     {
         var workflowFile = GetRequiredOption(args, "--workflow-file");
-        CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile));
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         var writer = new XmlFragmentWriter(Console.Out);
         var session = await LoadSessionAsync(workflowFile, writer).ConfigureAwait(false);

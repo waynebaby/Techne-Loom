@@ -25,10 +25,11 @@ def timestamp(value):
     return "<utc>"
 
 
-def decode(stdout: bytes, module: str, code: int, status: str, action: str) -> list[dict]:
-    expected = {"completed": 0, "blocked": 3, "failed": 2}[status]
-    if action == "status" and status != "failed":
-        expected = 0
+def decode(stdout: bytes, module: str, code: int, status: str, action: str, *,
+           invocation_failed: bool = False) -> list[dict]:
+    # A valid status query can describe a failed workflow.
+    queried = action == "status" and not invocation_failed
+    expected = 0 if queried else {"completed": 0, "blocked": 3, "failed": 2, "active": 0}[status]
     check(code == expected, f"{action}: exit {code}, expected {expected}")
     lines = stdout.decode("utf-8-sig").splitlines()
     tag, clock = ("ao_property" if module == "agent" else "so_property"), "timestampUtc"
@@ -57,9 +58,9 @@ def decode(stdout: bytes, module: str, code: int, status: str, action: str) -> l
                       and payload.get("can_resume") is True
                       and payload.get("fresh_instance_required") is False, "invalid SO boundary")
         frames.append(frame)
-    kinds = {"blocked": ["boundary"], "completed": ["result"], "failed": ["error"]}[status]
+    kinds = {"active": ["progress"], "blocked": ["boundary"], "completed": ["result"], "failed": ["error"]}[status]
     if module == "skill":
-        if action == "status" and status != "failed":
+        if queried:
             kinds = ["status"]
         elif status == "completed":
             kinds = ["progress", "result"]

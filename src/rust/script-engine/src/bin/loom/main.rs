@@ -328,6 +328,18 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         return Err("audit output requires --operation-id".into());
     }
     let path = Path::new(get("--workflow-file")?);
+    if surface == Surface::Cli {
+        for key in [
+            "--workflow-file",
+            "--context-file",
+            "--result-file",
+            "--offline-submission-file",
+        ] {
+            if let Some(value) = options.get(key) {
+                cli::require_file(key, value)?;
+            }
+        }
+    }
     if cmd == "resume"
         && ["--result-file", "--ask-id", "--offline-submission-file"]
             .iter()
