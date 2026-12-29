@@ -450,9 +450,9 @@ flowchart TD
 
 1. direct CLI 或手动 package 获取路径应先选择 package 通道；对于受 Skill Orchestrator 治理的 skill，应跟随当前由 CI/CD 管理的 skill package version block 或 checked-in runtime lock 已绑定的 runtime 版本。
 2. direct stable / 手动稳定运行默认走 [packages.released.zh-CN.md](packages.released.zh-CN.md)；direct prerelease / 手动预发布运行默认走 [packages.beta.zh-CN.md](packages.beta.zh-CN.md)。
-3. 在 repository checkout 中使用 `python3 scripts/ResolveLoomRuntime.py --version <exact-version> [--rid <rid>] [--feed <directory>] [--cache <directory>] [--offline] [--implementation auto|rust|dotnet] [--workflow-file <path>] [--mcp agent|skill]`。命令返回所选 apphost 路径；提供 `--mcp` 时返回 MCP 配置 JSON。
-4. `--implementation auto` 对 stable 选择 .NET；对 beta 优先选择同版本 Rust package，只有确认该 RID 的 Rust package 缺失时才使用同版本 .NET。网络、checksum、extract、guide 或 startup 错误都不代表 Rust 缺失，不能触发 fallback。
-5. 现有 C# workflow 与已记录 workflow session 保持其 .NET binding。C# builder template 使用 `--implementation dotnet`；workflow 的持久化 runtime identity 始终有效，不能自动切换 paused session 的实现。
+3. 直接使用已安装的 Loom apphost。先运行 `loom --version`、`loom --capabilities` 和 `loom --guide`，再使用 `loom agent` 或 `loom skill`。现有 workflow 继续绑定存储的 implementation 与版本。
+4. 自动选择 package 时，stable 使用 .NET；beta 优先使用同版本 Rust package，只有确认该 RID 的 Rust package 缺失时才使用同版本 .NET。网络、checksum、extract、guide 或 startup 错误都不代表 Rust 缺失，不能触发 fallback。
+5. 现有 C# workflow 与已记录 workflow session 保持其 .NET binding。C# builder template 使用 .NET apphost；workflow 的持久化 runtime identity 始终有效，不能自动切换 paused session 的实现。
 6. runtime workflow copy、session state、event sidecar 和 audit artifacts 都必须放在 checked-in skill 文件夹之外。
 7. checked-in workflow template 必须当作不可变 source。
 8. checked-in 的 `SKILL.md`、`contract.json` 与 `assets/so-workflow/` 表面属于规范性治理合同；demo 时间线与 recorded-slice 叙事属于历史记录，只解释某一切片当时发生了什么，不会自行重写当前的治理完成判据，除非规范性 target-skill 资产本身也同步这样写。

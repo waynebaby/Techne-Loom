@@ -14,7 +14,7 @@ Keep workflow session identity pinned. C# scripts and legacy .NET workflow sessi
 For Rust Lua workflows, host effects remain external at explicit wait/resume boundaries. `command.parameters.hostStepKind: "askUser"` means a real external human response is required and must not be synthesized as approval. `memoryRead`, `memoryWrite`, `stateUpdate`, `artifactEmit`, tool, MCP, and similar host kinds need a documented host result/path; their labels do not mean the Rust CLI performs them implicitly.
 
 
-Repository convenience only: when this checkout's helper is available, `python3 scripts/ResolveLoomRuntime.py --version <exact-version> --implementation auto` prints the selected apphost path; `--mcp agent` or `--mcp skill` prints stdio MCP configuration JSON. Pass `--workflow-file <path>` for an existing workflow so its recorded implementation and version remain pinned. This helper is optional; standalone skill installs use their exact lock/version and the package acquisition rules above.
+Use the installed matching Loom apphost directly: run `loom --version`, `loom --capabilities`, and `loom --guide` before dispatch. Then use `loom agent` or `loom skill`; keep existing workflows pinned to their stored implementation and version.
 
 ## Ordered acquisition policy
 
@@ -23,7 +23,7 @@ Use the first available integrity-checked capability, without installing a runti
 - **L0 - Local artifact/cache:** reuse only after confirming exact identity, version/RID where applicable, and required integrity.
 - **L1 - Agent/host fetch:** use configured host fetch for the exact artifact without a downloader subprocess; if unavailable, skip; a denied source remains blocked.
 - **L2 - Existing NuGet client:** use it only for non-Loom exact NuGet packages, if `nuget.exe` is already installed; exact Loom runtime packages use L3 in-process HTTP.
-- **L3 - Existing runtime API:** use an already-installed in-process HTTP API such as PowerShell-hosted .NET `HttpClient`, Python `urllib`, or Node `fetch`; do not invoke a downloader subprocess.
+- **L3 - Existing runtime API:** use an already-installed in-process HTTP API such as PowerShell-hosted .NET `HttpClient`, Node `fetch`, or Node `fetch`; do not invoke a downloader subprocess.
 - **L4 - Known GitHub MCP asset:** use only a preconfigured, approved repository, exact release tag and asset, and its matching checksum/sidecar.
 - **L5 - Other approved Host/MCP source:** use only an already available, configured, approved source for the exact artifact and required integrity evidence.
 - **L6 - Generic network CLI:** only after L0-L5 are unavailable/exhausted, and only with explicit per-operation human approval naming the tool, source/host, exact artifact/version, destination, and purpose. This includes `Invoke-WebRequest`, `Invoke-RestMethod`, `curl`, `gh`, `wget`, BITS, and equivalent download CLIs.

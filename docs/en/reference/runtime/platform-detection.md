@@ -12,24 +12,15 @@ The stable NuGet release set contains eight .NET `Techne.Loom.Runtime.<rid>` pac
 
 ## Implementation Selection
 
-From a repository checkout, use the single runtime resolver:
+Select the exact package from the owning skill lock or package index. Run the selected package's apphost directly:
 
 ```bash
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --implementation dotnet
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --workflow-file ./existing-workflow.json
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --mcp skill
+loom --version
+loom --capabilities
+loom --guide
 ```
 
-The resolver returns an apphost path for normal invocation and MCP configuration JSON when `--mcp agent` or `--mcp skill` is supplied. `--rid` is optional when the helper can identify one supported host RID. `--feed`, `--cache`, and `--offline` select a local package feed, cache directory, and offline mode.
-
-With `--implementation auto`, stable versions select .NET. Beta versions prefer the exact-version Rust package. The helper may select the same-version .NET package only after confirming that the Rust package is absent for that RID. A timeout, redirect, hash mismatch, unsafe archive, invalid guide, or startup failure is not confirmation of absence and must not trigger fallback.
-
-A candidate command uses `loom agent <command> ...` or `loom skill <command> ...`. Normal output is framed as `<ao_property>` or `<so_property>` containing JSON with `type`, `payload`, and the shared outer timestamp key `timestampUtc`. Both modules use PascalCase `current_step_kind` values such as `WaitResume`. `status` returns exit code 0 even when waiting; `run` and `resume` return 3 at an external wait boundary; failures return 2. Error frames include a `diagnostic` object with `code`, `field`, `expected`, and `actual`. `--output-format rust-v1` requests the unwrapped Rust JSON compatibility response for legacy consumers; it does not mark the candidate as released or change workflow state. Treat this as a candidate interface until a matching package index identifies the exact version and RID as published.
-
-For the beta Lua 5.4 SO templates, `python3 scripts/StartLoomSkill.py <skill> <external-workflow.json>` reads the skill lock and selects the matching template. Add `--version <version>` only with a trusted local `--feed DIR`; `--offline` and `--cache DIR` are also supported. The helper compiles the external workflow copy and runs it to its initial boundary. Resume that same file using the same implementation. The output must be a fresh file outside the skill directory named `<ownerSkillSlug>--<purpose>.json` (for example, `loom-plan-execution--trial.json`).
-
-Use `--implementation dotnet` for C# Build/Edit templates and legacy C# workflows. Existing workflow files and recorded sessions remain pinned to their stored runtime binding. Pass `--workflow-file` when resolving an existing workflow so the helper preserves that identity. Do not copy a paused session to a different implementation or rewrite its binding.
+Stable packages use .NET. Beta packages prefer the matching Rust package and use same-version .NET only after the authoritative feed confirms Rust is absent for the host RID. A timeout, redirect, hash mismatch, unsafe archive, invalid guide, or startup failure does not prove absence. Keep existing workflows pinned to their stored implementation and version.
 
 ## Detect One RID
 

@@ -20,7 +20,7 @@ The unified `loom` apphost can generate a user-level MCP configuration from its 
 
 On Unix, run `loom skill mcp generate-config ...`. The configuration binds the current product, exact version, RID, apphost path, launch arguments, and executable hash. Reuse a server only when its reported version and apphost identity match the requested package. If a later operation does not need MCP, do not register a server.
 
-From a repository checkout, `python3 scripts/ResolveLoomRuntime.py --version <exact-version> --mcp agent|skill` returns package-verified MCP configuration JSON for the selected apphost. `--implementation auto` selects .NET for stable versions and prefers Rust for beta versions, with same-version .NET fallback only after Rust package absence is confirmed. Pass `--workflow-file <path>` to respect a persisted workflow binding. This selector is optional; direct apphost MCP configuration above remains available.
+Use the selected apphost directly after checking `loom --version`, `loom --capabilities`, and `loom --guide`. Then invoke `loom agent mcp stdio` or `loom skill mcp stdio`; an existing workflow remains pinned to its stored implementation and version.
 
 A dispatched MCP application/tool failure remains a failure. An unavailable transport before dispatch may be skipped only when that later operation has a direct apphost CLI path; never use MCP failure to conceal an error from an operation that already ran.
 

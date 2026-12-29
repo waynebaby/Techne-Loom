@@ -12,24 +12,15 @@ stable NuGet 发布集合包含 8 个 .NET `Techne.Loom.Runtime.<rid>` package�
 
 ## Implementation 选择
 
-从 repository checkout 使用唯一 runtime resolver：
+根据所属 skill lock 或 package index 选择精确 package，然后直接运行该 package 的 apphost：
 
 ```bash
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --implementation dotnet
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --workflow-file ./existing-workflow.json
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --mcp skill
+loom --version
+loom --capabilities
+loom --guide
 ```
 
-普通调用时 resolver 返回 apphost 路径；提供 `--mcp agent` 或 `--mcp skill` 时返回 MCP configuration JSON。若 helper 能识别一个受支持的 host RID，`--rid` 可省略。`--feed`、`--cache` 和 `--offline` 分别选择本地 package feed、cache 目录和 offline mode。
-
-`--implementation auto` 对 stable version 选择 .NET。对 beta version 优先选择精确版本 Rust package；只有确认对应 RID 的 Rust package 缺失时，才允许选择同版本 .NET package。timeout、redirect、hash mismatch、不安全 archive、guide 无效或 startup 失败都不代表 package 缺失，不能触发 fallback。
-
-候选命令使用 `loom agent <command> ...` 或 `loom skill <command> ...`。普通输出封装为 `<ao_property>` 或 `<so_property>`，内部 JSON 含 `type`、`payload`，两个模块共用外层时间戳字段 `timestampUtc`。两个模块的 `current_step_kind` 都使用 PascalCase，例如 `WaitResume`。即使 workflow 正在等待，`status` 的退出码也为 0；run/resume 到达外部等待边界时为 3；失败时为 2。错误 frame 带有 `diagnostic` 对象，包含 `code`、`field`、`expected` 和 `actual`。`--output-format rust-v1` 为 legacy consumer 请求不带 wrapper 的 Rust JSON 兼容响应；它不代表候选已发布，也不改变 workflow 状态。只有匹配的 package index 标明精确版本和 RID 已发布后，才能将其描述为已发布版本。
-
-对于 beta Lua 5.4 SO template，运行 `python3 scripts/StartLoomSkill.py <skill> <external-workflow.json>` 可读取 skill lock 并选择匹配 template。只有配合可信本地 `--feed DIR` 时才可提供 `--version <version>` 覆盖 lock；也支持 `--offline` 和 `--cache DIR`。Helper compile 外部 workflow 副本并运行至初始 boundary。后续使用同一 implementation 恢复该文件。输出必须是 skill 目录外的新文件，并命名为 `<ownerSkillSlug>--<purpose>.json`（例如 `loom-plan-execution--trial.json`）。
-
-C# Build/Edit template 与 legacy C# workflow 使用 `--implementation dotnet`。现有 workflow 和已记录 session 始终绑定其存储的 runtime identity。解析已有 workflow 时传入 `--workflow-file` 以保留绑定。不要把 paused session 复制到另一个 implementation，也不要改写其 binding。
+stable package 使用 .NET。beta package 优先匹配的 Rust package，只有权威 feed 确认宿主 RID 对应 Rust package 缺失后才使用同版本 .NET。超时、重定向、哈希不匹配、归档不安全、guide 无效或启动失败都不能证明 package 缺失。现有 workflow 继续绑定存储的 implementation 和版本。
 
 ## 检测唯一 RID
 
