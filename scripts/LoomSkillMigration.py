@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import json
 import shutil
 import subprocess
@@ -34,6 +35,117 @@ def json_root(path: Path) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+def migration_lint(doc: dict[str, Any]) -> list[dict[str, str]]:
+    """Flag syntax and routing risks that make an unchanged Lua copy unsafe to trust."""
+    diagnostics: list[dict[str, str]] = []
+
+    def report(code: str, path: str, message: str) -> None:
+        diagnostics.append({"code": code, "path": path, "message": message})
+
+    def expression_texts(value: Any, path: str, expression_scope: bool = False) -> list[tuple[str, str]]:
+        found: list[tuple[str, str]] = []
+        if isinstance(value, dict):
+            for key, child in value.items():
+                next_path = f"{path}.{key}"
+                next_scope = expression_scope or "expression" in str(key).lower()
+                found.extend(expression_texts(child, next_path, next_scope))
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                found.extend(expression_texts(child, f"{path}[{index}]", expression_scope))
+        elif expression_scope and isinstance(value, str) and value.strip():
+            found.append((path, value))
+        return found
+
+    validation = doc.get("validation")
+    if validation is not None:
+        if not isinstance(validation, dict) or not isinstance(validation.get("gates"), dict) or not validation["gates"]:
+            report("gate_catalog_missing", "validation.gates", "Validation gates are missing or malformed; manual contract review is required.")
+        else:
+            gate_keys = {
+                "description", "failureGuidance", "instanceBinding", "passExpression",
+                "requiredHumanReviewableOutputFamilies", "requiredMachineReadableOutputFamilies",
+                "requiredOutputFamilies", "valueSemantics",
+            }
+            for gate_id, gate in validation["gates"].items():
+                path = f"validation.gates.{gate_id}"
+                if not isinstance(gate, dict):
+                    report("gate_shape_invalid", path, "Gate must be an object.")
+                    continue
+                missing = sorted(gate_keys - set(gate))
+                if missing:
+                    report("gate_fields_missing", path, f"Gate is missing required fields: {', '.join(missing)}.")
+                expression = gate.get("passExpression")
+                if not isinstance(expression, dict) or not isinstance(expression.get("source"), str) or not expression["source"].strip():
+                    report("gate_expression_missing", f"{path}.passExpression", "Gate requires a non-empty passExpression.source.")
+                    continue
+                if expression.get("kind") != "predicate" or expression.get("resultType") != "bool":
+                    report("gate_expression_contract_invalid", f"{path}.passExpression", "Gate expression must be a boolean predicate.")
+                csharp_patterns = (
+                    r"\bcontext\.(?:Get|Has|Set)\s*<",
+                    r"\bString\.IsNullOr",
+                    r"\bTask\s*<",
+                    r"\bvar\s+\w+\s*=",
+                    r"=>",
+                    r"\?\?",
+                    r"\?\.",
+                    r";\s*(?:$|\n)",
+                    r"\breturn\s+(?:true|false)\s*;",
+                )
+                for expression_path, source in expression_texts(gate, path):
+                    if any(re.search(pattern, source, re.MULTILINE) for pattern in csharp_patterns):
+                        report("gate_csharp_syntax_residue", expression_path,
+                               "C# syntax remains in a Lua-bound validation gate; preserve the source and require manual migration review.")
+                        break
+
+    nodes = doc.get("nodes")
+    if not isinstance(nodes, dict):
+        return diagnostics
+    for state_id, state in nodes.items():
+        if not isinstance(state, dict) or not isinstance(state.get("groups"), list):
+            continue
+        for group_index, group in enumerate(state["groups"]):
+            if not isinstance(group, dict):
+                continue
+            transition_ids = group.get("transitionIds")
+            if not isinstance(transition_ids, list) or len(transition_ids) < 2:
+                continue
+            if group.get("strategy", "firstPass") != "firstPass":
+                continue
+            group_path = f"nodes.{state_id}.groups[{group_index}]"
+            if "strategy" not in group:
+                report("first_pass_strategy_missing", f"{group_path}.strategy",
+                       "A multi-transition group omits strategy and may default to firstPass; review all guards for simultaneous matches.")
+            sources: list[tuple[str, str]] = []
+            has_missing = False
+            for transition_id in transition_ids:
+                transition = nodes.get(transition_id) if isinstance(transition_id, str) else None
+                guard = transition.get("guardExpression") if isinstance(transition, dict) else None
+                source = guard.get("source") if isinstance(guard, dict) else None
+                if not isinstance(source, str) or not source.strip():
+                    has_missing = True
+                    report("first_pass_guard_missing", f"{group_path}.{transition_id}",
+                           "A multi-transition firstPass group has a missing guard; an unconditional branch can win before the intended route.")
+                    continue
+                sources.append((transition_id, source.strip()))
+            if has_missing:
+                continue
+            unconditional = [index for index, (_, source) in enumerate(sources)
+                             if re.fullmatch(r"return\s+true\s*", source, re.IGNORECASE)]
+            if any(index != len(sources) - 1 for index in unconditional):
+                report("first_pass_unconditional_order", group_path,
+                       "An unconditional true guard appears before another firstPass branch and makes that later branch unreachable.")
+            by_source: dict[str, str] = {}
+            for transition_id, source in sources:
+                if re.fullmatch(r"return\s+true\s*", source, re.IGNORECASE):
+                    continue
+                if source in by_source:
+                    report("first_pass_duplicate_guard", group_path,
+                           f"Transitions '{by_source[source]}' and '{transition_id}' have identical guards and can pass together.")
+                    break
+                by_source[source] = transition_id
+    return diagnostics
+
+
 def workflow_facts(path: Path) -> dict[str, Any]:
     doc = json_root(path)
     if doc is None:
@@ -56,11 +168,16 @@ def workflow_facts(path: Path) -> dict[str, Any]:
         "activeWaitGroups": doc.get("activeWaitGroups"),
         "fanoutCancellationSignals": doc.get("fanoutCancellationSignals"),
         "hasOperationLedger": "operationLedger" in doc,
+        "migrationDiagnostics": migration_lint(doc),
     }
 
 
 def classify_template(facts: dict[str, Any]) -> tuple[str, str]:
     if facts.get("runtimeBinding") == "rust-so" and facts.get("expressionLanguage") == "lua":
+        diagnostics = facts.get("migrationDiagnostics") or []
+        if diagnostics:
+            first = diagnostics[0]
+            return "manual-decision", f"Migration lint {first['code']} at {first['path']}: {first['message']}"
         if facts.get("expressionVersion") != "5.4":
             return "manual-decision", "Only the explicit Lua 5.4 binding is supported by this prototype."
         if not facts.get("runtimeVersion"):
@@ -237,7 +354,10 @@ def make_candidate(skill_root: Path, destination: Path, preview_path: Path | Non
     preview_doc = validate_preview(root, preview_path) if preview_path else None
     lua_templates = [row for row in inventory["templates"] if row["classification"] == "deterministic-copy"]
     if not lua_templates:
-        raise ValueError("no explicitly Lua 5.4 Rust SO template is eligible for an isolated candidate")
+        linted = [f"{row['path']}: {row['reason']}" for row in inventory["templates"]
+                  if row.get("migrationDiagnostics")]
+        details = " " + " ".join(linted) if linted else ""
+        raise ValueError("no explicitly Lua 5.4 Rust SO template is eligible for an isolated candidate." + details)
     lock_versions = {row["version"] for row in inventory["locks"] if row.get("version")}
     if not lock_versions:
         raise ValueError("package lock has no resolved_version for exact template verification")

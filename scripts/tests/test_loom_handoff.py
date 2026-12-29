@@ -203,6 +203,26 @@ class LoomHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "resumeOutputKey 'result' is missing"):
             LoomHandoff.preflight(frames, 3, workflow, submission)
 
+    def test_nested_result_preserves_missing_versus_null(self) -> None:
+        frames, workflow, submission = scenario()
+        parameters = workflow["nodes"]["resume.first"]["command"]["parameters"]
+        boundary = frames[-1]["payload"]
+        parameters["resumeOutputKey"] = boundary["projection_contract"]["resume_output_key"] = "answer.review"
+        for required in (parameters["requiredInputs"], boundary["required_inputs"],
+                         boundary["projection_contract"]["required_inputs"]):
+            required[0] = "answer"
+        payload = submission["payload"]
+        payload["answer"] = {"review": payload.pop("result")}
+        self.assertEqual(LoomHandoff.preflight(frames, 3, workflow, submission)["payload"], payload)
+        payload["answer"]["review"] = None
+        with self.assertRaisesRegex(ValueError, "null"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+        boundary["context_fields"][0]["nullable"] = True
+        self.assertEqual(LoomHandoff.preflight(frames, 3, workflow, submission)["payload"], payload)
+        del payload["answer"]["review"]
+        with self.assertRaisesRegex(ValueError, "is missing"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+
     def test_result_binding_without_resume_output_key_uses_full_payload(self) -> None:
         frames, workflow, submission = scenario()
         transition = workflow["nodes"]["resume.first"]

@@ -303,18 +303,18 @@ def preflight(frames: list[dict[str, Any]], exit_code: int, workflow: dict[str, 
         wait_targets.update(path for path in bindings if isinstance(path, str) and path)
 
     result_key = projection.get("resume_output_key")
-    _need(result_key is None or isinstance(result_key, str) and result_key and "." not in result_key,
-          "resumeOutputKey must name one top-level payload key")
+    _need(result_key is None or isinstance(result_key, str) and result_key.strip(),
+          "resumeOutputKey must be a non-empty payload path")
     result_value: Any = payload
     if result_key is not None:
-        _need(result_key in payload, f"resumeOutputKey '{result_key}' is missing")
-        result_value = payload[result_key]
+        found, result_value = _resolve(payload, result_key)
+        _need(found, f"resumeOutputKey '{result_key}' is missing")
     elif transition.get("outputPath") is not None:
         _need(bool(payload), "outputPath projection requires a non-empty payload object")
 
     allowed_keys = {key.split(".", 1)[0] for key in declared_required}
     if result_key is not None:
-        allowed_keys.add(result_key)
+        allowed_keys.add(result_key.split(".", 1)[0])
     for source in bindings.values():
         _need(isinstance(source, str), "output binding source is invalid")
         if source.startswith("$payload:"):

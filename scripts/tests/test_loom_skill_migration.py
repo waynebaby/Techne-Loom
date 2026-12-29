@@ -183,5 +183,58 @@ class LoomSkillMigrationTests(unittest.TestCase):
                 MIGRATION.make_candidate(source, Path(temporary) / "candidate")
 
 
+
+    def test_safe_lua_templates_have_no_migration_lint_diagnostics(self) -> None:
+        for source in SAMPLES:
+            template = next(path for path in (source / "assets/so-workflow").glob("*so-template.lua.json"))
+            diagnostics = MIGRATION.workflow_facts(template)["migrationDiagnostics"]
+            self.assertEqual(diagnostics, [], str(template))
+
+    def test_validation_gate_csharp_syntax_and_missing_fields_require_review(self) -> None:
+        gate = {
+            "description": "check",
+            "passExpression": {"kind": "predicate", "resultType": "bool", "source": 'return ctx:has("approved")'},
+            "migrationNotes": {"fallbackExpression": {"source": 'return context.Get<bool>("approved");'}},
+            "requiredOutputFamilies": [],
+            "requiredMachineReadableOutputFamilies": [],
+            "requiredHumanReviewableOutputFamilies": [],
+            "valueSemantics": {},
+            "instanceBinding": "current_workflow_instance",
+            "failureGuidance": {"summary": "fail", "nextAction": "review", "evidenceReferences": []},
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            source = write_skill(Path(temporary) / "gate-csharp", {"validation": {"gates": {"gate.sample": gate}}})
+            template = next((source / "assets/so-workflow").glob("*so-template.lua.json"))
+            facts = MIGRATION.workflow_facts(template)
+            codes = {item["code"] for item in facts["migrationDiagnostics"]}
+            self.assertIn("gate_csharp_syntax_residue", codes)
+            self.assertEqual(MIGRATION.classify_template(facts)[0], "manual-decision")
+
+            gate.pop("requiredOutputFamilies")
+            source = write_skill(Path(temporary) / "gate-missing", {"validation": {"gates": {"gate.sample": gate}}})
+            template = next((source / "assets/so-workflow").glob("*so-template.lua.json"))
+            codes = {item["code"] for item in MIGRATION.workflow_facts(template)["migrationDiagnostics"]}
+            self.assertIn("gate_fields_missing", codes)
+
+    def test_first_pass_multi_guard_missing_or_overlapping_guards_require_review(self) -> None:
+        nodes = {
+            "state.start": {"groups": [{"strategy": "firstPass", "transitionIds": ["t.one", "t.two"]}]},
+            "t.one": {"guardExpression": {"source": 'return ctx:has("decision")'}},
+            "t.two": {"guardExpression": {"source": 'return ctx:has("decision")'}},
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            source = write_skill(Path(temporary) / "overlap", {"nodes": nodes})
+            template = next((source / "assets/so-workflow").glob("*so-template.lua.json"))
+            facts = MIGRATION.workflow_facts(template)
+            codes = {item["code"] for item in facts["migrationDiagnostics"]}
+            self.assertIn("first_pass_duplicate_guard", codes)
+            self.assertEqual(MIGRATION.classify_template(facts)[0], "manual-decision")
+
+            nodes["t.two"] = {}
+            source = write_skill(Path(temporary) / "missing-guard", {"nodes": nodes})
+            template = next((source / "assets/so-workflow").glob("*so-template.lua.json"))
+            codes = {item["code"] for item in MIGRATION.workflow_facts(template)["migrationDiagnostics"]}
+            self.assertIn("first_pass_guard_missing", codes)
+
 if __name__ == "__main__":
     unittest.main()
