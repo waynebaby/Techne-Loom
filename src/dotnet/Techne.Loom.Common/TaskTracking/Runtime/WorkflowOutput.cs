@@ -10,7 +10,11 @@ internal sealed record WorkflowOutput(
 {
     private static readonly Lazy<IReadOnlyDictionary<WorkflowStatus, WorkflowOutput>> Catalog = new(Load);
 
-    internal static void EnsureAvailable() => _ = Catalog.Value;
+    internal static void EnsureAvailable()
+    {
+        _ = Catalog.Value;
+        WorkflowPolicy.EnsureAvailable();
+    }
 
     internal static WorkflowOutput For(WorkflowStatus status) => Catalog.Value[status];
 

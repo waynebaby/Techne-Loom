@@ -1,5 +1,6 @@
 use super::*;
 use std::collections::BTreeSet;
+use techne_loom_script_engine::handoff_policy;
 
 fn pending_transition_ids(w: &V) -> Vec<String> {
     let Some(waits) = w.get("activeWaitGroups").and_then(V::as_array) else {
@@ -149,7 +150,7 @@ fn transition_inputs(transition: Option<&V>, module: &str) -> Vec<String> {
             .map(str::to_owned)
             .collect();
     }
-    strings(transition.pointer("/command/parameters/requiredInputs"))
+    handoff_policy::required_inputs(transition)
 }
 
 fn context_inputs(transition: &V) -> Vec<String> {
@@ -159,21 +160,6 @@ fn context_inputs(transition: &V) -> Vec<String> {
     inputs.sort();
     inputs.dedup();
     inputs
-}
-
-fn memory(context: &V) -> V {
-    let mut out = serde_json::Map::new();
-    if let Some(fields) = context.as_object() {
-        for (key, value) in fields {
-            if ["memory", "summary", "note"]
-                .iter()
-                .any(|needle| key.to_lowercase().contains(needle))
-            {
-                out.insert(key.clone(), value.clone());
-            }
-        }
-    }
-    V::Object(out)
 }
 
 fn context_fields(w: &V, transitions: &[&V], inputs: &[String]) -> Result<V> {
@@ -568,7 +554,6 @@ pub(super) fn metadata(w: &V, module: &str) -> Result<V> {
     let transition = transitions.first().copied();
     let required_inputs = transition_inputs(transition, module);
     let transition_id = transition.and_then(|t| t.get("id")).cloned();
-    let parameters = transition.and_then(|t| t.pointer("/command/parameters"));
     let raw_kind = transition
         .and_then(|t| t.get("stepKind"))
         .and_then(V::as_str);
@@ -605,9 +590,9 @@ pub(super) fn metadata(w: &V, module: &str) -> Result<V> {
     )?;
     let projection = json!({
         "required_inputs": required_inputs,
-        "resume_output_key": parameters.and_then(|p| p.get("resumeOutputKey")).cloned().unwrap_or(V::Null),
-        "output_path": transition.and_then(|t| t.get("outputPath")).cloned().unwrap_or(V::Null),
-        "projection_mode": parameters.and_then(|p| p.get("projectionMode")).cloned().unwrap_or(V::Null),
+        "resume_output_key": transition.and_then(|t| handoff_policy::projection_value(t, "resumeOutputKey")).cloned().unwrap_or(V::Null),
+        "output_path": transition.and_then(|t| handoff_policy::projection_value(t, "outputPath")).cloned().unwrap_or(V::Null),
+        "projection_mode": transition.and_then(|t| handoff_policy::projection_value(t, "projectionMode")).cloned().unwrap_or(V::Null),
     });
     let skill_hint = boundary_hint(w, transition, module)?;
     Ok(json!({
@@ -618,7 +603,7 @@ pub(super) fn metadata(w: &V, module: &str) -> Result<V> {
         "context_field_warnings": [],
         "projection_contract": projection,
         "required_inputs": required_inputs,
-        "memory_for_next_step": memory(&w["context"]),
+        "memory_for_next_step": handoff_policy::memory_for_next_step(&w["context"]),
         "skill_hint": skill_hint,
     }))
 }

@@ -37,6 +37,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(LoomLuaEngine)' == ''">
     <EmbeddedResource Include="../../rust/script-engine/workflow-output.v1.json" LogicalName="Loom.WorkflowOutput.v1" />
+    <EmbeddedResource Include="../../rust/script-engine/workflow-policy.v1.json" LogicalName="Loom.WorkflowPolicy.v1" />
   </ItemGroup>
 
   <Import Project="..\Techne.Loom.DirectDocs.targets" />

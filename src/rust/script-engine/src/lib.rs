@@ -11,10 +11,14 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+pub mod admission;
 mod context;
+pub mod diagnostic;
 mod ffi;
+pub mod handoff_policy;
 mod json_value;
 pub mod workflow_output;
+pub mod workflow_policy;
 pub use context::{ContextCatalog, ContextError, FieldKind, FieldSpec, parse_context_json};
 
 const HOOK_INTERVAL: u32 = 1_000;

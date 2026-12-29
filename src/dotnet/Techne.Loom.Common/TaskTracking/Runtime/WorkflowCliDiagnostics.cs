@@ -13,15 +13,17 @@ public static class WorkflowCliDiagnostics
         string? expected = null,
         string? actual = null)
     {
-        exception.Data[typeof(WorkflowCliDiagnostic)] = new WorkflowCliDiagnostic(code, field, expected, actual);
+        var defaults = Defaults(code);
+        exception.Data[typeof(WorkflowCliDiagnostic)] = new WorkflowCliDiagnostic(
+            code, field, expected ?? defaults.Expected, actual ?? defaults.Actual);
         return exception;
     }
 
     public static InvalidOperationException MissingInput(this InvalidOperationException exception, string field)
-        => exception.WithDiagnostic("MISSING_REQUIRED_INPUT", field, "present", "missing");
+        => exception.WithDiagnostic("MISSING_REQUIRED_INPUT", field);
 
     internal static InvalidOperationException RuntimeOwned(this InvalidOperationException exception, string field)
-        => exception.WithDiagnostic("RUNTIME_OWNED_FIELD", field, "runtime", "external");
+        => exception.WithDiagnostic("RUNTIME_OWNED_FIELD", field);
 
     internal static InvalidOperationException TypeMismatch(
         this InvalidOperationException exception, string path, string type, JsonElement value)
@@ -42,4 +44,26 @@ public static class WorkflowCliDiagnostics
 
         return new WorkflowCliDiagnostic(command == "compile" ? "COMPILE_FAILED" : "COMMAND_FAILED");
     }
+
+    private static (string? Expected, string? Actual) Defaults(string code)
+    {
+        try
+        {
+            var catalog = WorkflowPolicy.Section("diagnostics");
+            if (catalog.ValueKind == JsonValueKind.Object && catalog.TryGetProperty(code, out var entry))
+            {
+                return (ReadOptional(entry, "expected"), ReadOptional(entry, "actual"));
+            }
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException
+            or BadImageFormatException or InvalidOperationException or JsonException)
+        {
+            // Keep the original error if a native dependency cannot be loaded.
+        }
+        return (null, null);
+    }
+
+    private static string? ReadOptional(JsonElement element, string name)
+        => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

@@ -92,6 +92,7 @@ pub struct ContextCatalog {
     fields: BTreeMap<String, FieldSpec>,
     caller_inputs: BTreeSet<String>,
     runtime_outputs: BTreeSet<String>,
+    owners: BTreeMap<String, String>,
 }
 
 impl ContextCatalog {
@@ -117,6 +118,7 @@ impl ContextCatalog {
             .map_err(|error| ContextError::InvalidCatalog(error.to_string()))?;
         let mut caller_inputs = BTreeSet::new();
         let mut runtime_outputs = BTreeSet::new();
+        let mut owners = BTreeMap::new();
         let fields = raw
             .as_array()
             .ok_or_else(|| ContextError::InvalidCatalog("root must be an array".to_owned()))?
@@ -153,10 +155,20 @@ impl ContextCatalog {
                     .get("itemType")
                     .and_then(Value::as_str)
                     .and_then(parse_kind);
-                if item["owner"] == "runtime" {
+                let owner = object
+                    .get("owner")
+                    .and_then(Value::as_str)
+                    .unwrap_or("caller");
+                let owner_policy = crate::admission::owner_policy(owner).ok_or_else(|| {
+                    ContextError::InvalidCatalog(format!(
+                        "unsupported field owner '{owner}' for {path}"
+                    ))
+                })?;
+                owners.insert(path.clone(), owner.to_owned());
+                if !owner_policy.context_delta && owner_policy.wait_resume_output {
                     runtime_outputs.insert(path.clone());
                 }
-                if item["owner"] == "caller" {
+                if owner_policy.name == "caller" {
                     caller_inputs.insert(path.clone());
                 }
                 Ok(FieldSpec {
@@ -170,6 +182,7 @@ impl ContextCatalog {
         let mut catalog = Self::new(fields)?;
         catalog.caller_inputs = caller_inputs;
         catalog.runtime_outputs = runtime_outputs;
+        catalog.owners = owners;
         Ok(catalog)
     }
 
@@ -199,6 +212,11 @@ impl ContextCatalog {
 
     pub fn is_caller_input(&self, path: &str) -> bool {
         self.caller_inputs.contains(path)
+    }
+
+    /// Return the declared ownership class, defaulting legacy programmatic specs to caller.
+    pub fn owner(&self, path: &str) -> Option<&str> {
+        self.owners.get(path).map(String::as_str)
     }
 
     fn check<'a>(&self, path: &str, root: &'a Value) -> Result<Option<&'a Value>, ContextError> {
@@ -677,6 +695,38 @@ mod tests {
             .to_string();
         assert!(large.contains("INTEGER_OUT_OF_RANGE"));
         assert!(decimal.contains("DECIMAL_UNSUPPORTED"));
+    }
+
+    #[test]
+    fn json_catalog_preserves_owner_and_legacy_caller_default() {
+        let catalog = ContextCatalog::from_json(
+            r#"[
+                {"path":"input","type":"string","nullable":false,"owner":"caller"},
+                {"path":"result","type":"string","nullable":false,"owner":"runtime"},
+                {"path":"legacy","type":"boolean","nullable":false}
+            ]"#,
+        )
+        .unwrap();
+        assert_eq!(catalog.owner("input"), Some("caller"));
+        assert_eq!(catalog.owner("result"), Some("runtime"));
+        assert_eq!(catalog.owner("legacy"), Some("caller"));
+        assert!(catalog.is_caller_input("input"));
+        assert!(catalog.is_caller_input("legacy"));
+        assert_eq!(catalog.runtime_output("result.child"), Some("result"));
+        assert_eq!(catalog.runtime_output("input"), None);
+    }
+
+    #[test]
+    fn json_catalog_rejects_unknown_ownership_class() {
+        let error = ContextCatalog::from_json(
+            r#"[{"path":"value","type":"string","nullable":false,"owner":"service"}]"#,
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("unsupported field owner 'service'")
+        );
     }
 
     #[test]

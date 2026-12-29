@@ -1539,12 +1539,13 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
     private static IReadOnlyList<string> ExtractRequiredInputs(TransitionBase? transition)
     {
-        if (transition is not CommandTransition commandTransition || commandTransition.Command.Parameters?.TryGetValue("requiredInputs", out var value) != true || value is not IEnumerable<object?> items)
+        var parameterKey = HandoffParameterName("requiredInputs");
+        if (transition is not CommandTransition commandTransition || commandTransition.Command.Parameters?.TryGetValue(parameterKey, out var value) != true || value is not IEnumerable<object?> items)
         {
             return Array.Empty<string>();
         }
 
-        return items.Select(Convert.ToString).Where(static item => !string.IsNullOrWhiteSpace(item)).Cast<string>().ToArray();
+        return items.OfType<string>().Where(static key => !string.IsNullOrWhiteSpace(key)).ToArray();
     }
 
     private static PendingWaitGroup? GetNextPendingWaitGroup(WorkflowInstance instance)
@@ -1564,13 +1565,26 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         var parameters = transition is CommandTransition commandTransition
             ? commandTransition.Command.Parameters
             : null;
+        var policy = HandoffProjectionPolicy();
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["required_inputs"] = ExtractRequiredInputs(transition),
-            ["resume_output_key"] = GetParameterString(parameters, "resumeOutputKey"),
+            ["resume_output_key"] = GetParameterString(parameters, HandoffParameterName(policy, "resumeOutputKey")),
             ["output_path"] = transition?.OutputPath,
-            ["projection_mode"] = GetParameterString(parameters, "projectionMode"),
+            ["projection_mode"] = GetParameterString(parameters, HandoffParameterName(policy, "projectionMode")),
         };
+    }
+
+    private static JsonElement HandoffProjectionPolicy()
+        => WorkflowPolicy.Section("handoff").GetProperty("projection");
+
+    private static string HandoffParameterName(string ruleName)
+        => HandoffParameterName(HandoffProjectionPolicy(), ruleName);
+
+    private static string HandoffParameterName(JsonElement projection, string ruleName)
+    {
+        var path = projection.GetProperty(ruleName).GetString() ?? throw new InvalidOperationException($"Handoff policy '{ruleName}' path is missing.");
+        return path.Split('/', StringSplitOptions.RemoveEmptyEntries).Last();
     }
 
     private static string? GetParameterString(IReadOnlyDictionary<string, object?>? parameters, string key)
@@ -1581,8 +1595,16 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
     }
     private static object ExtractMemoryForNextStep(IReadOnlyDictionary<string, object?> context)
     {
+        var policy = WorkflowPolicy.Section("handoff").GetProperty("memoryForNextStep");
+        var fragments = policy.GetProperty("contextKeyContainsAny").EnumerateArray().Select(static item => item.GetString()).Where(static item => !string.IsNullOrEmpty(item)).Cast<string>().ToArray();
+        var comparison = policy.GetProperty("comparison").GetString() switch
+        {
+            "ordinalIgnoreCase" => StringComparison.OrdinalIgnoreCase,
+            "ordinal" => StringComparison.Ordinal,
+            var value => throw new InvalidOperationException($"Unsupported handoff key comparison '{value}'."),
+        };
         var selected = context
-            .Where(pair => pair.Key.Contains("memory", StringComparison.OrdinalIgnoreCase) || pair.Key.Contains("summary", StringComparison.OrdinalIgnoreCase) || pair.Key.Contains("note", StringComparison.OrdinalIgnoreCase))
+            .Where(pair => fragments.Any(fragment => pair.Key.Contains(fragment, comparison)))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 
         return selected.Count > 0 ? selected : new Dictionary<string, object?>(StringComparer.Ordinal);

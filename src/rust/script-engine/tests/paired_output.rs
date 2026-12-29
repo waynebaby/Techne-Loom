@@ -56,3 +56,43 @@ fn status_after_rejection_and_completion_is_read_only_on_both_hosts() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires both apphosts"]
+fn file_diagnostics_agree_on_both_hosts() {
+    let root = required("LOOM_SUBTITLE_ARTIFACTS");
+    let missing = root.join("there-is-no-workflow.json");
+    assert!(root.is_dir() && !missing.exists());
+    for app in [
+        required("LOOM_DOTNET_APPHOST"),
+        required("LOOM_RUST_APPHOST"),
+    ] {
+        for (path, code, expected, actual) in [
+            (&root, "EXPECTED_FILE", "file", "directory"),
+            (&missing, "FILE_NOT_FOUND", "existing file", "missing"),
+        ] {
+            let result = Command::new(&app)
+                .args(["skill", "run", "--workflow-file"])
+                .arg(path)
+                .output()
+                .unwrap();
+            assert_eq!(result.status.code(), Some(2), "{app:?}: {result:?}");
+            let text = std::str::from_utf8(&result.stdout).unwrap();
+            let frame: Value = serde_json::from_str(
+                text.trim()
+                    .strip_prefix("<so_property>")
+                    .and_then(|s| s.strip_suffix("</so_property>"))
+                    .unwrap_or_else(|| panic!("{app:?}: {text}")),
+            )
+            .unwrap();
+            assert_eq!(frame["type"], "error");
+            assert_eq!(
+                frame["payload"]["diagnostic"],
+                serde_json::json!({
+                    "code":code, "field":"--workflow-file", "expected":expected, "actual":actual
+                }),
+                "{app:?}: {text}"
+            );
+        }
+    }
+}

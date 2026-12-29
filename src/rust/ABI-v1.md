@@ -19,6 +19,13 @@ the call returns.
 
 ## Workflow output catalog
 
+The companion export `loom_workflow_policy_catalog_v1` uses the same buffer,
+length and status conventions. It produces an immutable UTF-8 JSON object with
+`version` 1 and required `diagnostics`, `admission` and `handoff` sections. It
+accepts no user data. The managed host checks the version and sections before
+writes and caps the response at 65,536 bytes. The same export example refreshes
+both standalone snapshots. Native builds require both symbols.
+
 `loom_workflow_output_catalog_v1` returns the public output policy from
 [the Rust core](script-engine/src/workflow_output.rs) in the same shared
 library. Call `loom_lua_abi_version()` first and require version 1.

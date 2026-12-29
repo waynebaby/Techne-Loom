@@ -321,39 +321,57 @@ impl std::fmt::Display for Diagnostic {
 }
 impl std::error::Error for Diagnostic {}
 fn detail(code: &str, field: Option<&str>, expected: Option<&str>, actual: Option<&str>) -> V {
-    json!({"code":code,"field":field,"expected":expected,"actual":actual})
+    let (default_expected, default_actual) = techne_loom_script_engine::diagnostic::defaults(code);
+    json!({"code":code,"field":field,"expected":expected.or(default_expected),"actual":actual.or(default_actual)})
 }
 pub(super) fn problem(
     code: &str,
     field: &str,
     message: impl Into<String>,
 ) -> Box<dyn std::error::Error> {
-    let (expected, actual) = match code {
-        "MISSING_REQUIRED_INPUT" => (Some("present"), Some("missing")),
-        "RUNTIME_OWNED_FIELD" => (Some("runtime"), Some("external")),
-        _ => (None, None),
-    };
     Box::new(Diagnostic {
         message: message.into(),
-        detail: detail(code, Some(field), expected, actual),
+        detail: detail(code, Some(field), None, None),
     })
 }
 pub(super) fn require_file(key: &str, file: &str) -> Result<()> {
+    if file.trim().is_empty() {
+        return Err(problem(
+            "FILE_PATH_REQUIRED",
+            key,
+            format!("File option '{key}' requires a path to an existing file."),
+        ));
+    }
     let path = std::path::absolute(file)?;
+    if path.is_dir() {
+        return Err(problem(
+            "EXPECTED_FILE",
+            key,
+            format!(
+                "File option '{key}' requires a file, but '{}' is a directory.",
+                path.display()
+            ),
+        ));
+    }
     if !path.is_file() {
         return Err(Box::new(Diagnostic {
             message: format!(
                 "File option '{key}' requires an existing file, but '{}' was not found.",
                 path.display()
             ),
-            detail: detail(
-                "FILE_NOT_FOUND",
-                Some(key),
-                Some("existing file"),
-                Some("missing"),
-            ),
+            detail: detail("FILE_NOT_FOUND", Some(key), None, None),
         }));
     }
+    fs::File::open(&path).map_err(|_| {
+        problem(
+            "FILE_UNREADABLE",
+            key,
+            format!(
+                "File option '{key}' requires a readable file, but '{}' could not be opened.",
+                path.display()
+            ),
+        )
+    })?;
     Ok(())
 }
 pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)) -> ExitCode {

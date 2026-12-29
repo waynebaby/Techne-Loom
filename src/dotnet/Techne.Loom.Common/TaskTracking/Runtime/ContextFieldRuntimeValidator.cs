@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Techne.Loom.Abstractions.TaskTracking.Model;
 
 namespace Techne.Loom.Common.TaskTracking.Runtime;
@@ -15,6 +16,11 @@ public static class ContextFieldRuntimeValidator
     {
         ArgumentNullException.ThrowIfNull(instance);
         ArgumentNullException.ThrowIfNull(catalog);
+
+        foreach (var field in catalog.Fields.Values)
+        {
+            EnsureTypeAdmitted(field.Type);
+        }
 
         var projectionDiagnostics = ContextFieldProjectionValidator.Validate(instance, catalog, sourcePath);
         if (projectionDiagnostics.Count > 0)
@@ -76,14 +82,18 @@ public static class ContextFieldRuntimeValidator
                 throw new InvalidOperationException($"Context update '{key}' is not declared by context_fields.");
             }
 
-            foreach (var field in catalog.Fields.Values.Where(static field => field.Owner == "runtime"))
+            foreach (var field in catalog.Fields.Values)
             {
+                EnsureTypeAdmitted(field.Type);
                 if (string.Equals(key, field.Path, StringComparison.Ordinal)
                     || key.StartsWith(field.Path + ".", StringComparison.Ordinal)
                     || field.Path.StartsWith(key + ".", StringComparison.Ordinal))
                 {
-                    throw new InvalidOperationException($"Context update '{key}' attempts to write runtime-owned field '{field.Path}'.")
-                        .RuntimeOwned(field.Path);
+                    if (!IsAdmissionAllowed(field.Owner, "context_delta"))
+                    {
+                        throw new InvalidOperationException($"Context update '{key}' attempts to write {field.Owner}-owned field '{field.Path}'.")
+                            .RuntimeOwned(field.Path);
+                    }
                 }
             }
         }
@@ -95,6 +105,36 @@ public static class ContextFieldRuntimeValidator
         }
 
         catalog.ValidateContextValues(candidateContext, sourcePath);
+    }
+
+    private static bool IsAdmissionAllowed(string owner, string boundary)
+    {
+        var catalog = WorkflowPolicy.Section("admission");
+        if (catalog.ValueKind != JsonValueKind.Object
+            || !catalog.TryGetProperty("owners", out var owners)
+            || owners.ValueKind != JsonValueKind.Object
+            || !owners.TryGetProperty(owner, out var ownerPolicy)
+            || ownerPolicy.ValueKind != JsonValueKind.Object
+            || !ownerPolicy.TryGetProperty(boundary, out var decision)
+            || decision.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            throw new InvalidOperationException($"Shared admission policy is missing ownership decision '{owner}.{boundary}'.");
+        }
+
+        return decision.GetBoolean();
+    }
+
+    private static void EnsureTypeAdmitted(string type)
+    {
+        var catalog = WorkflowPolicy.Section("admission");
+        if (catalog.ValueKind != JsonValueKind.Object
+            || !catalog.TryGetProperty("types", out var types)
+            || types.ValueKind != JsonValueKind.Object
+            || !types.TryGetProperty(type, out var policy)
+            || policy.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidOperationException($"Shared admission policy does not support context field type '{type}'.");
+        }
     }
 
     private static bool IsDeclaredContextPathOrContainer(ContextFieldCatalog catalog, string path)
@@ -208,18 +248,18 @@ public static class ContextFieldRuntimeValidator
             }
             foreach (var pair in admittedPayload)
             {
-                foreach (var field in catalog.Fields.Values.Where(static field => field.Owner == "runtime"))
+                foreach (var field in catalog.Fields.Values)
                 {
-                    if (allowsRuntimeOwnedOutputs && declaredTransitionOutputs.Any(outputPath =>
-                            string.Equals(pair.Key, outputPath, StringComparison.Ordinal)
-                            || pair.Key.StartsWith(outputPath + ".", StringComparison.Ordinal)))
+                    EnsureTypeAdmitted(field.Type);
+                    var isDeclaredWaitOutput = allowsRuntimeOwnedOutputs
+                        && declaredTransitionOutputs.Any(outputPath =>
+                            string.Equals(field.Path, outputPath, StringComparison.Ordinal)
+                            || field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal));
+                    var boundary = isDeclaredWaitOutput ? "wait_resume_output" : "resume_payload";
+                    if (PayloadContainsContextPath(pair.Key, pair.Value, field.Path)
+                        && !IsAdmissionAllowed(field.Owner, boundary))
                     {
-                        continue;
-                    }
-
-                    if (PayloadContainsContextPath(pair.Key, pair.Value, field.Path))
-                    {
-                        throw new InvalidOperationException($"Resume payload cannot write runtime-owned context field '{field.Path}'.")
+                        throw new InvalidOperationException($"Resume payload cannot write {field.Owner}-owned context field '{field.Path}'.")
                             .RuntimeOwned(field.Path);
                     }
                 }

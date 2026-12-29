@@ -51,6 +51,42 @@ pub unsafe extern "C" fn loom_workflow_output_catalog_v1(
     output_capacity: usize,
     output_len_ptr: *mut usize,
 ) -> i32 {
+    unsafe {
+        write_catalog(
+            output_ptr,
+            output_capacity,
+            output_len_ptr,
+            crate::workflow_output::catalog_v1,
+        )
+    }
+}
+
+/// Export the Rust workflow policies as UTF-8 JSON.
+///
+/// # Safety
+/// The output and length must satisfy the same contract as loom_workflow_output_catalog_v1.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_workflow_policy_catalog_v1(
+    output_ptr: *mut u8,
+    output_capacity: usize,
+    output_len_ptr: *mut usize,
+) -> i32 {
+    unsafe {
+        write_catalog(
+            output_ptr,
+            output_capacity,
+            output_len_ptr,
+            crate::workflow_policy::catalog_v1,
+        )
+    }
+}
+
+unsafe fn write_catalog(
+    output_ptr: *mut u8,
+    output_capacity: usize,
+    output_len_ptr: *mut usize,
+    catalog: fn() -> String,
+) -> i32 {
     if output_len_ptr.is_null() || output_capacity > isize::MAX as usize {
         return STATUS_INVALID_ARGUMENT;
     }
@@ -58,7 +94,7 @@ pub unsafe extern "C" fn loom_workflow_output_catalog_v1(
         let Ok(output) = (unsafe { output_slice(output_ptr, output_capacity) }) else {
             return STATUS_INVALID_ARGUMENT;
         };
-        let json = crate::workflow_output::catalog_v1();
+        let json = catalog();
         unsafe { output_len_ptr.write(json.len()) };
         if output.len() < json.len() {
             return STATUS_OUTPUT_BUFFER_TOO_SMALL;
