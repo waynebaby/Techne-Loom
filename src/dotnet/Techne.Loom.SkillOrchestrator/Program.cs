@@ -1133,7 +1133,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         writer.WriteSoProperty(new SoPropertyEnvelope(
             "status",
             DateTimeOffset.UtcNow,
-            new SkillStatusPayload(workflowFile, status.InstanceId, MapPublicStatus(status.Status), status.CurrentNodeId, null, GetEventsFile(workflowFile), Array.Empty<string>(), BuildWorkflowLocationSummary(MapPublicStatus(status.Status), status.CurrentNodeId, null, null, renderChanged: false), CanResume: WorkflowResumePolicy.CanResume(statusInstance), FreshInstanceRequired: WorkflowResumePolicy.RequiresFreshInstance(statusInstance), CaseId: statusInstance.CaseId, RunId: statusInstance.RunId, FanoutCancellationSignals: statusInstance.FanoutCancellationSignals)));
+            new SkillStatusPayload(workflowFile, status.InstanceId, MapPublicStatus(status.Status), status.CurrentNodeId, null, GetEventsFile(workflowFile), Array.Empty<string>(), BuildWorkflowLocationSummary(MapPublicStatus(status.Status), status.CurrentNodeId, null, null, renderChanged: false), CanResume: WorkflowResumePolicy.CanResume(statusInstance), FreshInstanceRequired: WorkflowResumePolicy.RequiresFreshInstance(statusInstance), CaseId: statusInstance.CaseId, RunId: statusInstance.RunId, FanoutCancellationSignals: statusInstance.FanoutCancellationSignals) { PendingWaits = WorkflowPendingWait.From(statusInstance) }));
         return 0;
     }
 
@@ -1372,7 +1372,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
                         progressAuditArtifacts,
                         CaseId: currentInstance.CaseId,
                         RunId: currentInstance.RunId,
-                        FanoutCancellationSignals: currentInstance.FanoutCancellationSignals)));
+                        FanoutCancellationSignals: currentInstance.FanoutCancellationSignals) { PendingWaits = WorkflowPendingWait.From(currentInstance) }));
             }
         }
         while (tick.Progressed && !tick.Suspended && !tick.Failed && tick.StatusProjection.Status != WorkflowStatus.Succeeded);
@@ -1440,7 +1440,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
                     CaseId: instance.CaseId,
                     RunId: instance.RunId,
                     FanoutCancellationSignals: instance.FanoutCancellationSignals,
-                    ContextFieldWarnings: contextFieldWarnings)));
+                    ContextFieldWarnings: contextFieldWarnings) { PendingWaits = WorkflowPendingWait.From(instance) }));
         }
 
         return tick;
@@ -1474,7 +1474,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             RunId: instance.RunId,
             FanoutCancellationSignals: instance.FanoutCancellationSignals,
             ContextFields: ContextFieldWeaveOutMetadataBuilder.Build(instance, contextFieldCatalog, transition),
-            ContextFieldWarnings: contextFieldWarnings);
+            ContextFieldWarnings: contextFieldWarnings) { PendingWaits = WorkflowPendingWait.From(instance) };
     }
 
     private static async Task<WorkflowAuditArtifacts> WriteAuditArtifactsAsync(
@@ -1902,9 +1902,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
     private static WorkflowInstance CreateLsWorkflow(string path, ContractBinding contractBinding)
     {
-        var (commandName, commandArgs) = OperatingSystem.IsWindows()
-            ? ("cmd", $"/c dir /b \"{path}\"")
-            : ("ls", $"-1 \"{path}\"");
+
 
         var start = new StateNode
         {
@@ -1938,11 +1936,11 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             StepKind = WorkflowStepKind.ToolCall,
             Command = new CommandInvocation
             {
-                Kind = CommandInvocationKind.CommandLine,
-                Name = commandName,
+                Kind = CommandInvocationKind.NativeCode,
+                Name = "directory.list",
                 Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["args"] = commandArgs,
+                    ["path"] = path,
                 },
             },
         };

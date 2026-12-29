@@ -1333,7 +1333,7 @@ public sealed class AgentOrchestratorBehaviorTests
         Assert.Equal("plan", payload.GetProperty("prompt_kind").GetString());
         Assert.True(payload.GetProperty("requires_terminal_tbr_path").GetBoolean());
         Assert.Contains("state", payload.GetProperty("allowed_node_kinds").EnumerateArray().Select(static item => item.GetString()));
-        Assert.Contains("pythonScript", payload.GetProperty("allowed_command_kinds").EnumerateArray().Select(static item => item.GetString()));
+        Assert.DoesNotContain("pythonScript", payload.GetProperty("allowed_command_kinds").EnumerateArray().Select(static item => item.GetString()));
         Assert.False(payload.TryGetProperty("sections", out _));
 
         var outputSchemaBlock = FindPromptBlock(payload, "workflow.output-schema");

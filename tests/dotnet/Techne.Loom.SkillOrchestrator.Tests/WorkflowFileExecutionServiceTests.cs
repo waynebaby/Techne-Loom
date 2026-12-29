@@ -76,6 +76,13 @@ public sealed class WorkflowFileExecutionServiceTests
             var result = await new WorkflowFileExecutionService().GetStatusAsync(workflowFile);
 
             Assert.Equal(selected.Id, result.PendingTransitionId);
+            Assert.Equal(selected.Id, result.TransitionId);
+            Assert.Equal(primaryWait.Entries[0].WaitId, result.WaitId);
+            Assert.Equal(new[]
+            {
+                new WorkflowPendingWait(selected.Id, primaryWait.Entries[0].WaitId),
+                new WorkflowPendingWait(ask.Id, askWait.Entries[0].WaitId),
+            }, result.PendingWaits);
             Assert.Equal(WorkflowStepKind.ToolCall, result.PendingStepKind);
             var hint = Assert.IsType<string>(result.SkillHint);
             Assert.Contains("Additional active AskUser transition 'transition.ask'", hint, StringComparison.Ordinal);

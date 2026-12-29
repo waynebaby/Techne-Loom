@@ -45,8 +45,7 @@ public sealed class GuideDocumentationContractTests
         foreach (var readmePath in new[] { "README.md", "README.zh-CN.md" })
         {
             var readme = Read(readmePath);
-            Assert.Contains("scripts/ResolveLoomRuntime.py", readme, StringComparison.Ordinal);
-            Assert.Contains("--mcp agent|skill", readme, StringComparison.Ordinal);
+            Assert.Contains("loom --capabilities", readme, StringComparison.Ordinal);
             Assert.Contains("Rust", readme, StringComparison.Ordinal);
         }
 
@@ -55,21 +54,16 @@ public sealed class GuideDocumentationContractTests
             var platform = Read($"docs/{language}/reference/runtime/platform-detection.md");
             var mcp = Read($"docs/{language}/reference/mcp.md");
             var guide = Read($"docs/{language}/guides/rust-native-runtime-guide.md");
-            Assert.Contains("scripts/ResolveLoomRuntime.py", platform, StringComparison.Ordinal);
-            Assert.Contains("scripts/StartLoomSkill.py", platform, StringComparison.Ordinal);
-            Assert.Contains("--mcp agent|skill", mcp, StringComparison.Ordinal);
-            Assert.Contains("scripts/StartLoomSkill.py", guide, StringComparison.Ordinal);
-            Assert.Contains("--feed ./candidate", guide, StringComparison.Ordinal);
-            foreach (var line in platform.Split('\n').Concat(guide.Split('\n')).Where(line => line.Contains("--version 0.5.14-beta", StringComparison.Ordinal)))
-            {
-                Assert.Contains("--feed ./candidate", line, StringComparison.Ordinal);
-            }
+            Assert.Contains("loom --capabilities", platform, StringComparison.Ordinal);
+            Assert.Contains("loom skill mcp stdio", mcp, StringComparison.Ordinal);
+            Assert.Contains("loom skill start --skill-root", guide, StringComparison.Ordinal);
+            Assert.Contains("loom skill compile --workflow-file", guide, StringComparison.Ordinal);
         }
 
         var rules = Read("AGENTS.md");
         Assert.Contains("Stable releases default to the .NET runtime", rules, StringComparison.Ordinal);
         Assert.Contains("beta auto-selection prefers the exact-version Rust runtime", rules, StringComparison.Ordinal);
-        Assert.Contains("scripts/ResolveLoomRuntime.py", Read(".github/instructions/loom-runtime.instructions.md"), StringComparison.Ordinal);
+        Assert.Contains("loom --capabilities", Read(".github/instructions/loom-runtime.instructions.md"), StringComparison.Ordinal);
     }
 
     [Fact]

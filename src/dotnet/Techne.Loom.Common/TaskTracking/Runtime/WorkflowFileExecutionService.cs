@@ -519,6 +519,7 @@ public sealed class WorkflowFileExecutionService
                 ? fields
                 : null,
             ContextFieldWarnings = contextFieldWarnings is { Count: > 0 } ? contextFieldWarnings : null,
+            PendingWaits = WorkflowPendingWait.From(instance),
         };
     }
 

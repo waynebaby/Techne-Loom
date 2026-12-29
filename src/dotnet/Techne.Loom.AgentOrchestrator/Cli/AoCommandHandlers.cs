@@ -873,6 +873,8 @@ internal static class AoCommandHandlers
             result.Status.CurrentNodeId,
             stepKind,
             result.PendingTransitionId,
+            result.WaitId,
+            result.PendingWaits,
             result.ResultFile,
             result.RequiredInputs,
             summaryResult.Summary,

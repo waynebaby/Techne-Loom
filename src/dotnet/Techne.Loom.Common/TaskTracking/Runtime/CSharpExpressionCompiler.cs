@@ -289,8 +289,12 @@ public sealed class CSharpExpressionCompiler
         };
     }
 
-    private static IEnumerable<MetadataReference> GetReferences()
-        => GetReferencePaths().Select(static path => MetadataReference.CreateFromFile(path));
+    // The trusted platform list and its identity are fixed for the lifetime of this host.
+    // Reuse Roslyn's immutable metadata instead of opening every assembly for every guard.
+    private static readonly Lazy<MetadataReference[]> References = new(() =>
+        GetReferencePaths().Select(static path => MetadataReference.CreateFromFile(path)).ToArray());
+
+    private static IEnumerable<MetadataReference> GetReferences() => References.Value;
 
     private static IEnumerable<string> GetReferencePaths()
     {

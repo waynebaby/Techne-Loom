@@ -389,13 +389,14 @@ public sealed class SkillOrchestratorExecutionTests : SkillOrchestratorBehaviorT
                 Name = "noop",
                 Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["resumeOutputKey"] = "resolved_runtime",
+                    ["resumeOutputKey"] = "resolved_runtime.payload",
                     ["requiredInputs"] = new List<object?> { "resolved_runtime", "runtime_preflight_result" },
                     ["outputBindings"] = new ReadOnlyDictionary<string, object?>(
                         new Dictionary<string, object?>(StringComparer.Ordinal)
                         {
                             ["resolved.runtime_copy"] = "$result",
                             ["resolved.preflight"] = "$context:runtime_preflight_result",
+                            ["resolved.version_copy"] = "$context:resolved.runtime.version",
                         }),
                 },
             },
@@ -433,7 +434,10 @@ public sealed class SkillOrchestratorExecutionTests : SkillOrchestratorBehaviorT
                 ["runtime_preflight_result"] = "ok",
                 ["resolved_runtime"] = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["version"] = "1.2.3",
+                    ["payload"] = new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        ["version"] = "1.2.3",
+                    },
                 },
             });
 
@@ -445,10 +449,11 @@ public sealed class SkillOrchestratorExecutionTests : SkillOrchestratorBehaviorT
         var storedOutput = Assert.IsAssignableFrom<IDictionary<string, object?>>(PathValueAccessor.GetValue(saved!.Context, "resolved.runtime"));
         Assert.Equal("1.2.3", Convert.ToString(storedOutput["version"]));
         Assert.Equal("ok", Convert.ToString(saved.Context["runtime_preflight_result"]));
-        Assert.False(storedOutput.TryGetValue("runtime_preflight_result", out _));
+        Assert.False(storedOutput.ContainsKey("runtime_preflight_result"));
 
         var copiedOutput = Assert.IsAssignableFrom<IDictionary<string, object?>>(PathValueAccessor.GetValue(saved.Context, "resolved.runtime_copy"));
         Assert.Equal("1.2.3", Convert.ToString(copiedOutput["version"]));
+        Assert.Equal("1.2.3", Convert.ToString(PathValueAccessor.GetValue(saved.Context, "resolved.version_copy")));
         Assert.Equal("ok", Convert.ToString(PathValueAccessor.GetValue(saved.Context, "resolved.preflight")));
     }
 

@@ -179,9 +179,13 @@ public static class ContextFieldRuntimeValidator
         CommandTransition? pendingTransition = instance.Nodes.TryGetValue(transitionId, out var pendingNode)
             ? pendingNode as CommandTransition
             : null;
-        var outputKey = pendingTransition?.Command.Parameters?.TryGetValue("resumeOutputKey", out var outputKeyValue) == true
-            ? Convert.ToString(outputKeyValue)
-            : null;
+        object? outputKeyValue = null;
+        var hasResumeOutputKey = pendingTransition?.Command.Parameters?.TryGetValue("resumeOutputKey", out outputKeyValue) == true;
+        var outputKey = hasResumeOutputKey ? outputKeyValue as string : null;
+        if (hasResumeOutputKey && string.IsNullOrWhiteSpace(outputKey))
+        {
+            throw new InvalidOperationException("Declared resumeOutputKey must be a non-empty string.");
+        }
         if (!string.IsNullOrWhiteSpace(outputKey))
         {
             allowedRoots.Add(GetRootPath(outputKey));
@@ -237,8 +241,7 @@ public static class ContextFieldRuntimeValidator
                             && source.StartsWith("$context:", StringComparison.Ordinal)
                             ? source[9..]
                             : null;
-                        var isTrustedContextPassThrough = contextSourcePath is not null
-                            && !IsContextPathFromExternalResult(pendingTransition, contextSourcePath);
+                        var isTrustedContextPassThrough = string.Equals(contextSourcePath, outputBinding.Key, StringComparison.Ordinal);
                         if (!allowsRuntimeOwnedOutputs && !isTrustedContextPassThrough)
                         {
                             ValidateRuntimeOwnedOutputPath(catalog, outputBinding.Key, transitionId);
@@ -285,9 +288,14 @@ public static class ContextFieldRuntimeValidator
                     .MissingInput(outputKey);
             }
         }
+        var projectedContext = instance.Context.ToDictionary(
+            static pair => pair.Key,
+            static pair => DeepValueCloner.Clone(pair.Value),
+            StringComparer.Ordinal);
         if (!string.IsNullOrWhiteSpace(pendingTransition.OutputPath))
         {
             catalog.ValidateFieldValue(pendingTransition.OutputPath, output, sourcePath);
+            PathValueAccessor.SetValue(projectedContext, pendingTransition.OutputPath, DeepValueCloner.Clone(output));
         }
 
         if (pendingTransition.Command.Parameters?.TryGetValue("outputBindings", out var bindingsValue) == true
@@ -298,7 +306,7 @@ public static class ContextFieldRuntimeValidator
                 object? value = binding.Value switch
                 {
                     string text when string.Equals(text, "$result", StringComparison.Ordinal) => output,
-                    string text when text.StartsWith("$context:", StringComparison.Ordinal) => GetResumeProjectionValue(instance, pendingTransition, output, text[9..]),
+                    string text when text.StartsWith("$context:", StringComparison.Ordinal) => GetResumeProjectionValue(projectedContext, text[9..]),
                     string text when text.StartsWith("$payload:", StringComparison.Ordinal) => GetResumePayloadValue(admittedPayload, text[9..]),
                     _ => binding.Value,
                 };
@@ -340,42 +348,9 @@ public static class ContextFieldRuntimeValidator
         return value;
     }
 
-    private static bool IsContextPathFromExternalResult(CommandTransition transition, string contextPath)
+    private static object? GetResumeProjectionValue(IReadOnlyDictionary<string, object?> projectedContext, string contextPath)
     {
-        var outputPath = transition.OutputPath;
-        return !string.IsNullOrWhiteSpace(outputPath)
-            && (string.Equals(contextPath, outputPath, StringComparison.Ordinal)
-                || contextPath.StartsWith(outputPath + ".", StringComparison.Ordinal));
-    }
-
-    private static object? GetResumeProjectionValue(
-        WorkflowInstance instance,
-        CommandTransition transition,
-        object? output,
-        string contextPath)
-    {
-        var outputPath = transition.OutputPath;
-        if (!string.IsNullOrWhiteSpace(outputPath))
-        {
-            if (string.Equals(contextPath, outputPath, StringComparison.Ordinal))
-            {
-                return output;
-            }
-
-            var outputPrefix = outputPath + ".";
-            if (contextPath.StartsWith(outputPrefix, StringComparison.Ordinal))
-            {
-                var outputContext = new Dictionary<string, object?>(StringComparer.Ordinal) { ["output"] = output };
-                if (!PathValueAccessor.TryGetValue(outputContext, "output." + contextPath[outputPrefix.Length..], out var nestedValue))
-                {
-                    throw new InvalidOperationException($"Resume projection source '{contextPath}' is missing from the submitted result.");
-                }
-
-                return nestedValue;
-            }
-        }
-
-        if (!PathValueAccessor.TryGetValue(instance.Context, contextPath, out var contextValue))
+        if (string.IsNullOrWhiteSpace(contextPath) || !PathValueAccessor.TryGetValue(projectedContext, contextPath, out var contextValue))
         {
             throw new InvalidOperationException($"Resume projection source '{contextPath}' is missing from the existing workflow context.");
         }

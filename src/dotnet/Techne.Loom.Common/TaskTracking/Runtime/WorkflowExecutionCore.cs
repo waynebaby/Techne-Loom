@@ -1056,8 +1056,18 @@ public sealed class WorkflowExecutionCore
             return payload;
         }
 
-        var outputKey = Convert.ToString(outputKeyValue);
-        return string.IsNullOrWhiteSpace(outputKey) ? payload : PathValueAccessor.GetValue(payload, outputKey);
+        if (outputKeyValue is not string outputKey || string.IsNullOrWhiteSpace(outputKey))
+        {
+            throw new InvalidOperationException("Declared resumeOutputKey must be a non-empty string.");
+        }
+
+        if (!PathValueAccessor.TryGetValue(payload, outputKey, out var output))
+        {
+            throw new InvalidOperationException($"Resume payload is missing declared resumeOutputKey '{outputKey}'.")
+                .MissingInput(outputKey);
+        }
+
+        return output;
     }
 
     private static string? ResolveTargetStateId(TransitionBase transition)
@@ -1193,17 +1203,43 @@ public sealed class WorkflowExecutionCore
             return;
         }
 
+        var contextSnapshot = CloneContext(context);
+        var projected = new List<KeyValuePair<string, object?>>();
         foreach (var binding in bindings)
         {
+            if (binding.Value is string marker
+                && (string.Equals(marker, "$result", StringComparison.Ordinal)
+                    && string.Equals(binding.Key, transition.OutputPath, StringComparison.Ordinal)
+                    || marker.StartsWith("$context:", StringComparison.Ordinal)
+                    && string.Equals(marker[9..], binding.Key, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
             object? value = binding.Value switch
             {
                 string text when string.Equals(text, "$result", StringComparison.Ordinal) => result,
-                string text when text.StartsWith("$context:", StringComparison.Ordinal) => PathValueAccessor.GetValue(context, text[9..]),
+                string text when text.StartsWith("$context:", StringComparison.Ordinal) => GetContextProjectionValue(contextSnapshot, text[9..]),
                 string text when text.StartsWith("$payload:", StringComparison.Ordinal) => GetResumePayloadProjectionValue(resumePayload, text[9..]),
                 _ => binding.Value,
             };
-            PathValueAccessor.SetValue(context, binding.Key, value);
+            projected.Add(new KeyValuePair<string, object?>(binding.Key, value));
         }
+
+        foreach (var binding in projected)
+        {
+            PathValueAccessor.SetValue(context, binding.Key, binding.Value);
+        }
+    }
+
+    private static object? GetContextProjectionValue(IReadOnlyDictionary<string, object?> context, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !PathValueAccessor.TryGetValue(context, path, out var value))
+        {
+            throw new InvalidOperationException($"Resume projection source '{path}' is missing from the existing workflow context.");
+        }
+
+        return value;
     }
 
     private static object? GetResumePayloadProjectionValue(IReadOnlyDictionary<string, object?>? resumePayload, string path)
@@ -1218,7 +1254,7 @@ public sealed class WorkflowExecutionCore
         return value;
     }
 
-    private static bool IsExternalStep(WorkflowStepKind stepKind)
+    internal static bool IsExternalStep(WorkflowStepKind stepKind)
         => stepKind is WorkflowStepKind.ModelThink
             or WorkflowStepKind.Plan
             or WorkflowStepKind.McpCall
