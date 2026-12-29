@@ -5,6 +5,31 @@ The development workflow validates and freezes the candidate before publishing.
 read-only NuGet observations in the publishing job using the existing no-redirect
 client. Neither script accepts a publishing credential or uploads packages.
 
+## Verified branch candidate
+
+[Run 52446480559](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559/job/162244288744)
+verified the 17-package `0.5.16-beta` candidate for commit
+`9f5d7bc5c1b1103e9dc86d473dfd5fbe76d21805`. The downloaded
+[package evidence](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559/artifacts/18114335869)
+matched the uploaded ZIP digest. The manifest digest was independently recomputed
+as `a8c70e55d9e400d3a0eee32e877a160d71d229781c0b65d0acfcd2afc05e71cc`.
+The package inventory and frozen manifest contained the same 17 filenames.
+The run did not upload packages to NuGet. The figures are compressed NuGet
+package sizes in MiB, rounded to two decimals. Actions artifacts expire.
+
+| RID | .NET | Rust |
+|---|---:|---:|
+| linux-arm64 | 35.55 | 1.08 |
+| linux-x64 | 36.96 | 1.12 |
+| linux-musl-arm64 | 35.56 | 1.17 |
+| linux-musl-x64 | 36.96 | 1.22 |
+| osx-arm64 | 35.15 | 1.00 |
+| osx-x64 | 37.27 | 1.06 |
+| win-arm64 | 35.74 | 0.88 |
+| win-x64 | 36.89 | 0.94 |
+
+The separate no-RID Abstractions SDK was 0.16 MiB.
+
 ## Beta execution
 
 The read-only version job provides one exact version. Full .NET tests run in parallel
@@ -40,7 +65,10 @@ sidecars, metadata, and required files. The extra license checks require .NET
 and SDK nuspecs to declare `MIT` with `https://licenses.nuget.org/MIT`, as verified
 by packing the SDK locally with .NET 9. Rust nuspecs use file-based `LICENSE` with
 `https://aka.ms/deprecateLicenseUrl`. The root and RID licenses must match the
-repository `LICENSE`.
+repository `LICENSE`. Rust packing converts CRLF to LF before writing both
+entries. The validator compares their bytes to the same canonical license and
+keeps strict package hashes. A Windows checkout must not introduce a content
+difference when a Linux runner verifies the candidate.
 
 ```sh
 python scripts/PublicationResume.py prepare --packages-dir p --version 0.5.16-beta --commit <full-commit> --output-file c.json
@@ -123,6 +151,15 @@ candidate. For GitHub, validate against the exact adjacent `.nupkg.sha512` from
 the selected release index; do not compare GitHub bytes to a NuGet-signed file.
 
 ## B08 failure matrix and rollback
+
+A separate offline integration pass exercised the unmodified closure validator
+with all 17 fixture packages. A Windows-style CRLF input was packed and the
+manifest frozen against an LF checkout. The package root was copied to a new
+location. The probe recorded nine attempts with only eight visible and required
+a blocked decision. Once the ninth appeared, exactly eight names were eligible.
+Simulated signing added a signature member and a new catalog hash. The final
+download check accepted all 17 and produced an empty upload list. The run never
+contacted a publishing service.
 
 | Interruption | Recovery decision | Required evidence |
 |---|---|---|

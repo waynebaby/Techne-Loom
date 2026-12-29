@@ -2,7 +2,7 @@
 
 [返回实施计划](../loom-efficiency-plan.md) · [核对历史记录与计算结果](analysis.md)
 
-本页区分已完成的历史复算和待实施的宿主实验。共同基线为 [89c60f60](https://github.com/waynebaby/Techne-Loom/commit/89c60f606cb9610b8e26fd90101b33d50e57bc19) 的双端 SO CLI 代码。原始 Rust 运行仅用于还原步骤。每端分别做自身的前后对照，两端之间核对语义。
+本页区分已完成的历史复算和本轮宿主实验。共同基线为 [89c60f60](https://github.com/waynebaby/Techne-Loom/commit/89c60f606cb9610b8e26fd90101b33d50e57bc19) 的双端 SO CLI 代码。原始 Rust 运行仅用于还原步骤。每端分别做自身的前后对照，两端之间核对语义。
 
 ## 1. 样本和计数范围
 

@@ -44,7 +44,7 @@ The Rust fan-out fixture can exercise real independent waits without touching li
 
 It runs two disposable two-entry wait groups. `whenAllPass` submits one result through the existing single-item MCP resume tool, reconnects, verifies the sibling wait remains active, and submits the second. Replaying the same operation ID and result file must return the same semantic result without changing the workflow. `whenAnyResponse` records cancellation for the sibling after the first response; a later sibling result is sent through the existing tool and must leave the completed workflow byte-for-byte unchanged. The observed runtime may return its current terminal status rather than an explicit rejection for that late result, so report this as a no-effect check rather than a rejected-call count.
 
-An observed Rust `0.5.14-beta` run passed both scenarios with two distinct waits in one concurrency group. The first `whenAllPass` submission preserved the sibling wait across a new MCP process, the second completed the workflow, and an identical replay preserved the final bytes. The `whenAnyResponse` winner marked its sibling cancelled, and the late result had no effect. This is real two-wait serial scheduling evidence, not a claim about 10/100-item runtime throughput; those sizes remain synthetic helper tests. No batch endpoint was introduced.
+An observed Rust `0.5.14-beta` run passed both scenarios with two distinct waits in one concurrency group. The first `whenAllPass` submission preserved the sibling wait across a new MCP process, the second completed the workflow, and an identical replay preserved the final bytes. The `whenAnyResponse` winner marked its sibling cancelled, and the late result had no effect. No batch endpoint was introduced.
 
 ## Batch helper contract
 
@@ -56,4 +56,17 @@ The caller materializes each complete result file before `arguments()` returns. 
 
 `scripts/tests/test_loom_mcp_session.py` exercises a synthetic 10-item and 100-item independent group, size and identity guards, stale middle waits, tool errors, first-success cancellation, uncertain transport outcomes, module separation, replay reporting, and one fake stdio process. Synthetic results establish helper behavior only. They do not count as runtime MCP evidence.
 
-Both hosts passed the serial AO and SO reconnect probe. The current Rust development apphost and the installed Rust beta passed the real two-wait probe. A late canceled submission may report the existing terminal success. Always inspect the active wait before writing and the persisted state after an uncertain response. Batch throughput beyond two waits and a reduction in total tool calls have not been demonstrated. Keep the single-item protocol and opt-in session reuse.
+Both hosts passed the serial AO and SO reconnect probe. The current Rust development apphost and the installed Rust beta passed the real two-wait probe. A late canceled submission may report the existing terminal success. Always inspect the active wait before writing and the persisted state after an uncertain response. Unknown receipts stop the group. The offline helper rejects file aliases and unbounded input before dispatch.
+
+## B04c · Real Rust MCP group measurements
+
+Run `mcp_scale_probe.py --apphost /absolute/path/to/loom --artifacts /new/temporary/folder` with the shared Python environment. The 10 and 100 waits are generated, mutually independent SO tasks. The host is the installed Rust `0.5.14-beta` executable on Linux x64. This separate experiment invokes its existing tools directly. The CLI-frame preflight helper needs a complete boundary and projection contract, which this MCP response does not contain. The probes do not simulate a model, invoke external roles, or change a real skill.
+
+The interval starts with an established group and ends after verifying terminal state. Cold mode reconnects, initializes, discovers and inspects before each submission. Serial mode keeps a session and inspects for every item. Group mode reads the group once via MCP. All modes reread the authoritative workflow locally before **each** individual write, check remaining identities, and use distinct operation IDs and result files. Counts below exclude initialization, tool discovery and the common initial run.
+
+| Waits | Group calls / ms | Serial calls / ms | Cold calls / ms | Operations / events | History entries |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 11 / 697.52 | 20 / 1,092.55 | 20 / 873.61 | 11 / 11 | 12 |
+| 100 | 101 / 121,462.51 | 200 / 178,242.39 | 200 / 233,979.58 | 101 / 101 | 102 |
+
+Each row is a single local comparison with other work running on the same machine. Every copy reached `succeeded` with the same context across all three modes. The 100-item workflows retained roughly 2.63 MB per final instance, including their operation ledgers. Group reading removed 99 inspection calls at that size. The 10-item serial/cold reversal illustrates timing noise. Do not turn these single runs into a latency guarantee. CI repeats the checks at two and ten items with no timing threshold. Keep single-item writes and opt-in session reuse. The dependent subtitle path remains serial.
