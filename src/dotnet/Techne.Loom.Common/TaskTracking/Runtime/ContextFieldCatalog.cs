@@ -69,6 +69,22 @@ public sealed class ContextFieldCatalog
         return false;
     }
 
+    // A declared child can have a different owner from its container. Replacing
+    // a subtree still overwrites every protected descendant in that subtree.
+    internal ContextFieldDefinition? FindRuntimeOwnedOutput(string path)
+    {
+        var declared = TryGetField(path, out var target);
+        if (declared && target.Owner == "runtime")
+        {
+            return target;
+        }
+
+        var prefix = path + ".";
+        return _fields.Values.FirstOrDefault(field => field.Owner == "runtime"
+            && (field.Path.StartsWith(prefix, StringComparison.Ordinal)
+                || (!declared && path.StartsWith(field.Path + ".", StringComparison.Ordinal))));
+    }
+
     public void ValidateContextValues(
         IReadOnlyDictionary<string, object?> context,
         string sourcePath,

@@ -235,9 +235,7 @@ public static class ContextFieldProjectionValidator
         string transitionId,
         ICollection<ContextFieldProjectionDiagnostic> diagnostics)
     {
-        var runtimeField = catalog.Fields.Values
-            .Where(static field => string.Equals(field.Owner, "runtime", StringComparison.Ordinal))
-            .FirstOrDefault(field => PathsOverlap(outputPath, field.Path));
+        var runtimeField = catalog.FindRuntimeOwnedOutput(outputPath);
         if (runtimeField is null)
         {
             return;

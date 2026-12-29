@@ -357,37 +357,17 @@ public static class ContextFieldRuntimeValidator
 
         return contextValue;
     }
+
     private static void ValidateRuntimeOwnedOutputPath(ContextFieldCatalog catalog, string outputPath, string transitionId)
     {
-        if (catalog.TryGetField(outputPath, out var targetField))
+        if (catalog.FindRuntimeOwnedOutput(outputPath) is { } field)
         {
-            if (targetField.Owner == "runtime"
-                || catalog.Fields.Values.Any(field => field.Owner == "runtime"
-                    && field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal)))
-            {
-                var runtimeFieldPath = targetField.Owner == "runtime"
-                    ? targetField.Path
-                    : catalog.Fields.Values.First(field => field.Owner == "runtime"
-                        && field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal)).Path;
-                throw new InvalidOperationException(
-                    $"External transition '{transitionId}' cannot project runtime-owned context field '{runtimeFieldPath}' outside a WaitResume boundary.")
-                        .RuntimeOwned(runtimeFieldPath);
-            }
-
-            return;
-        }
-
-        foreach (var field in catalog.Fields.Values.Where(static field => field.Owner == "runtime"))
-        {
-            if (outputPath.StartsWith(field.Path + ".", StringComparison.Ordinal)
-                || field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException(
-                    $"External transition '{transitionId}' cannot project runtime-owned context field '{field.Path}' outside a WaitResume boundary.")
-                        .RuntimeOwned(field.Path);
-            }
+            throw new InvalidOperationException(
+                $"External transition '{transitionId}' cannot project runtime-owned context field '{field.Path}' outside a WaitResume boundary.")
+                .RuntimeOwned(field.Path);
         }
     }
+
     private static string GetRootPath(string path)
     {
         var separator = path.IndexOf('.', StringComparison.Ordinal);
