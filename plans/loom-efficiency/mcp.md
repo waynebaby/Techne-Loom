@@ -13,7 +13,16 @@ Run once per binary and module from the repository root. Keep reports outside so
 
 The probe launches three fresh stdio processes by default and measures process startup, `initialize`, and `tools/list` separately. It then measures ten ordered `ping` and `tools/list` requests on one reused session. It records the discovered tool names, relevant wait-inspection/status/resume tools, ordered request IDs, and server stderr. Use the same host, platform, and apphost provenance when comparing .NET and Rust. These observations measure protocol/connection overhead only; they do not imply that workflow runs or model calls are faster.
 
-The probe deliberately does not call a workflow tool: it has no supplied, currently waiting workflow copy or confirmed independent wait group. A future real batch probe must begin from an authorized disposable B04c workflow and preserve its identity and files.
+Use the separate workflow probes below for mutations. Standalone discovery does not read or write workflows.
+
+Three cold starts and ten reused requests per module on the local linux-x64 development builds gave the following medians, in milliseconds. These operations cover process startup, handshake and discovery on a shared machine. They do not predict workflow or model latency.
+
+| Host | Module | Cold total | Reused request |
+|---|---|---:|---:|
+| .NET | AO | 1479.43 | 1.96 |
+| .NET | SO | 870.34 | 0.55 |
+| Rust | AO | 27.66 | 0.13 |
+| Rust | SO | 15.34 | 0.55 |
 
 ## Disposable MCP workflow run/resume
 
@@ -25,6 +34,18 @@ Use this separate probe to verify actual AO and SO MCP run/resume behavior on di
 
 For each module it reads the runtime implementation/version from the apphost and checks that the MCP initialize version agrees. It creates one small workflow from the existing paired-workflow fixture and a copied contract, runs it through the existing `*_run_workflow` tool, inspects the current active wait, closes that process, starts a fresh stdio session, re-reads status and the same wait from the authoritative file, and resumes once with a complete result file through `*_resume_workflow`. A final fresh session checks terminal status. All artifact files are under the requested output directory and remain available for inspection. This confirms one serial wait, not parallel batching or B04c scale.
 
+## Parallel wait scheduling probe
+
+The Rust fan-out fixture can exercise real independent waits without touching live workflow data:
+
+```bash
+~/.venv/bin/python plans/loom-efficiency/mcp_parallel_probe.py --apphost /absolute/path/to/rust-loom --artifacts artifacts/regression/mcp-parallel-rust
+```
+
+It runs two disposable two-entry wait groups. `whenAllPass` submits one result through the existing single-item MCP resume tool, reconnects, verifies the sibling wait remains active, and submits the second. Replaying the same operation ID and result file must return the same semantic result without changing the workflow. `whenAnyResponse` records cancellation for the sibling after the first response; a later sibling result is sent through the existing tool and must leave the completed workflow byte-for-byte unchanged. The observed runtime may return its current terminal status rather than an explicit rejection for that late result, so report this as a no-effect check rather than a rejected-call count.
+
+An observed Rust `0.5.14-beta` run passed both scenarios with two distinct waits in one concurrency group. The first `whenAllPass` submission preserved the sibling wait across a new MCP process, the second completed the workflow, and an identical replay preserved the final bytes. The `whenAnyResponse` winner marked its sibling cancelled, and the late result had no effect. This is real two-wait serial scheduling evidence, not a claim about 10/100-item runtime throughput; those sizes remain synthetic helper tests. No batch endpoint was introduced.
+
 ## Batch helper contract
 
 `scripts/LoomMcpSession.py` exposes `McpSession.inspect_workflow_fragment`, `BatchItem`, `validate_independent_batch`, and `submit_independent_batch`. The bounded fragment helper uses the existing `*_inspect_workflow_fragment` tool; callers can request `/activeWaitGroups` and parse the returned authoritative disk state. Before every MCP submission, each item refreshes its caller-supplied boundary frames and workflow state through `prepare()`. The helper calls `LoomHandoff.preflight` on those current values, verifies the selected module’s existing `*_resume_workflow` tool and result-file/operation identity, then dispatches serially on the reusable connection.
@@ -35,4 +56,4 @@ The caller materializes each complete result file before `arguments()` returns. 
 
 `scripts/tests/test_loom_mcp_session.py` exercises a synthetic 10-item and 100-item independent group, size and identity guards, stale middle waits, tool errors, first-success cancellation, uncertain transport outcomes, module separation, replay reporting, and one fake stdio process. Synthetic results establish helper behavior only. They do not count as runtime MCP evidence.
 
-No actual B04c parallel workflow or independent group was supplied for this slice. The disposable probe can verify one real run/resume and cross-process state re-read, but does not establish parallel batch throughput. Therefore R6.2 and R6.3 remain unmeasured against either executable. R6.4's cancellation and failure cases are covered at the helper level; late-response and duplicate-result behavior still need a disposable parallel workflow probe. Do not reuse a workflow mutation or retry an uncertain tool dispatch without first reading its current disk state.
+Both hosts passed the serial AO and SO reconnect probe. The current Rust development apphost and the installed Rust beta passed the real two-wait probe. A late canceled submission may report the existing terminal success. Always inspect the active wait before writing and the persisted state after an uncertain response. Batch throughput beyond two waits and a reduction in total tool calls have not been demonstrated. Keep the single-item protocol and opt-in session reuse.

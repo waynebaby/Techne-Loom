@@ -38,23 +38,100 @@ pub fn project(path: &Path, w: &V) -> Result<()> {
     };
     let mut name = path.as_os_str().to_owned();
     name.push(".events.jsonl");
-    replace(Path::new(&name), false, |file| {
-        for event in events {
-            serde_json::to_writer(&mut *file, event)?;
-            file.write_all(b"\n")?;
+    let sidecar = Path::new(&name);
+    if let Some((mut file, count)) = verified_prefix(sidecar, events)? {
+        if count == events.len() {
+            return Ok(());
         }
-        Ok(())
-    })
+        // A crash after a partial append is safe. The instance already contains
+        // the complete history. The next retry replaces any unverified tail.
+
+        // Windows does not provide stable hard-link counts via std. Retain atomic replacement.
+        if !cfg!(unix) {
+            drop(file);
+            return replace(sidecar, false, |file| write_events(file, events));
+        }
+        write_events(&mut file, &events[count..])?;
+        file.sync_all()?;
+        return Ok(());
+    }
+    replace(sidecar, false, |file| write_events(file, events))
+}
+
+fn write_events(file: &mut fs::File, events: &[V]) -> Result<()> {
+    for event in events {
+        serde_json::to_writer(&mut *file, event)?;
+        file.write_all(b"\n")?;
+    }
+    Ok(())
+}
+
+fn verified_prefix(path: &Path, events: &[V]) -> Result<Option<(fs::File, usize)>> {
+    use std::io::{BufReader, Read};
+    let meta = match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        result => result?,
+    };
+    if !meta.is_file() {
+        return Err("expected regular event projection".into());
+    }
+    let mut file = fs::OpenOptions::new().read(true).append(true).open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let opened = file.metadata()?;
+        if opened.nlink() != 1 || opened.ino() != meta.ino() || opened.dev() != meta.dev() {
+            return Ok(None);
+        }
+    }
+    let mut reader = BufReader::new(&mut file);
+    let mut length = meta.len();
+    for (index, event) in events.iter().enumerate() {
+        if length == 0 {
+            return Ok(Some((file, index)));
+        }
+        let mut expected = serde_json::to_vec(event)?;
+        expected.push(b'\n');
+        if length < expected.len() as u64 {
+            return Ok(None);
+        }
+        let mut actual = vec![0u8; expected.len()];
+        reader.read_exact(&mut actual)?;
+        if actual != expected {
+            return Ok(None);
+        }
+        length -= expected.len() as u64;
+    }
+    Ok((length == 0).then_some((file, events.len())))
+}
+
+#[test]
+fn repairs_uncommitted_corrupt_and_duplicate_event_tails() {
+    let root = std::env::temp_dir().join(format!("loom-event-test-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let path = root.join("w");
+    let side = root.join("w.events.jsonl");
+    let w = json!({"executionEvents":[{"id":1},{"id":2}]});
+    project(&path, &w).unwrap();
+    let original = fs::read(&side).unwrap();
+    for tail in [
+        "",
+        "{\"id\":1}\n",
+        "{\"id\":1}\n{",
+        "{\"id\":9}\n",
+        "{\"id\":1}\n{\"id\":1}\n",
+    ] {
+        fs::write(&side, tail).unwrap();
+        project(&path, &w).unwrap();
+        assert_eq!(fs::read(&side).unwrap(), original);
+    }
+    project(&path, &w).unwrap();
+    assert_eq!(fs::read(&side).unwrap(), original);
+    fs::remove_dir_all(root).unwrap();
 }
 
 pub fn audit_path(directory: &str, id: &str) -> Result<std::path::PathBuf> {
-    if directory.trim().is_empty()
-        || id.is_empty()
-        || id.len() > 128
-        || !id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-    {
+    if directory.trim().is_empty() || !journal::valid_operation(id) {
         return Err("invalid audit path or operation id".into());
     }
     fs::create_dir_all(directory)?;

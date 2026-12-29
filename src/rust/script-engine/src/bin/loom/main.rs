@@ -3,6 +3,7 @@ use serde_json::{Value as V, json};
 use std::{env, fs, io::Write, path::Path, process::ExitCode};
 use techne_loom_script_engine::{
     ContextCatalog, EvalLimits, compile_source, eval_authoring_json, eval_bool_with_context,
+    journal,
 };
 mod ask;
 mod cli;
@@ -75,10 +76,7 @@ fn compile_feedback_response(
     status: &str,
     diagnostics: Vec<V>,
 ) -> Result<V> {
-    if !operation_id
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-    {
+    if !journal::valid_operation(operation_id) {
         return Err("invalid compile operation id".into());
     }
     let feedback = json!({
@@ -375,9 +373,23 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
             }
         }
     }
-    // Lock the current generation before reading. A second writer opening the
-    // replacement file sees the completed generation, never a partial write.
-    let writer = if matches!(cmd.as_str(), "run" | "resume") {
+    // The sidecar lock survives atomic generation replacement. Hold it until
+    // the event projection and any operation audit have also been persisted.
+    let _generation_lock = if matches!(cmd.as_str(), "run" | "resume") {
+        let mut name = path.as_os_str().to_owned();
+        name.push(".lock");
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(name)?;
+        file.try_lock()?;
+        Some(file)
+    } else {
+        None
+    };
+    let writer = if _generation_lock.is_some() {
         let file = fs::OpenOptions::new().read(true).write(true).open(path)?;
         file.try_lock()?;
         Some(file)
@@ -416,7 +428,7 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 && options.contains_key("--operation-id") =>
         {
             let operation_id = options.get("--operation-id").copied().unwrap();
-            if operation_id.trim().is_empty() || operation_id.len() > 128 {
+            if !journal::valid_operation(operation_id) {
                 return Err("invalid operation id".into());
             }
             let diagnostic = json!({
@@ -462,7 +474,7 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 return cli::compile(&w, module, path, audit_root);
             }
             if let Some(operation_id) = options.get("--operation-id").copied() {
-                if operation_id.trim().is_empty() || operation_id.len() > 128 {
+                if !journal::valid_operation(operation_id) {
                     return Err("invalid operation id".into());
                 }
                 return compile_feedback_response(
@@ -501,12 +513,21 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 });
             }
             if let Some(id) = operation {
-                if id.trim().is_empty() || id.len() > 128 {
+                if !journal::valid_operation(id) {
                     return Err("invalid operation id".into());
                 }
                 if let Some(prior) = w["operationLedger"].get(id) {
-                    if prior["request"] != request {
-                        return Err("operation id used for different input".into());
+                    match journal::replay(
+                        prior["request"] == request,
+                        false,
+                        true,
+                        prior["response"].is_object(),
+                    ) {
+                        journal::Replay::Reuse => {}
+                        journal::Replay::Conflict => {
+                            return Err("operation id used for different input".into());
+                        }
+                        _ => return Err("operation result is missing or invalid".into()),
                     }
                     events::project(path, &w)?;
                     if let Some(output) = &audit {

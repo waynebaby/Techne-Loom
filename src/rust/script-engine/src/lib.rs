@@ -17,6 +17,7 @@ pub mod decisions;
 pub mod diagnostic;
 mod ffi;
 pub mod handoff_policy;
+pub mod journal;
 mod json_value;
 pub mod workflow_output;
 pub mod workflow_policy;
