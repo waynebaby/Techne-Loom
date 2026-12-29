@@ -206,9 +206,13 @@ public sealed class SoStandaloneAskCliTests
                     using var client = new TcpClient();
                     await client.ConnectAsync(endpoint.Host, endpoint.Port, shutdownDeadline.Token);
                 }
-                catch (SocketException exception) when (exception.SocketErrorCode is SocketError.ConnectionRefused or SocketError.ConnectionReset)
+                catch (SocketException exception) when (exception.SocketErrorCode == SocketError.ConnectionRefused)
                 {
                     return;
+                }
+                catch (SocketException exception) when (exception.SocketErrorCode == SocketError.ConnectionReset)
+                {
+                    // Shutdown can reset an in-flight connect. Poll until the listener actually refuses.
                 }
 
                 await Task.Delay(TimeSpan.FromMilliseconds(100), shutdownDeadline.Token);

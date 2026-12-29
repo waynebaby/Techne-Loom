@@ -21,7 +21,7 @@ public static class ContextFieldWeaveOutMetadataBuilder
         }
 
         var pendingTransitions = GetBoundaryTransitions(instance, pendingTransition);
-        var consumers = GetConsumerExpressions(instance, pendingTransitions);
+        var consumers = GetConsumerExpressions(instance, catalog, pendingTransitions);
         var relevantPaths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var transition in pendingTransitions)
         {
@@ -111,6 +111,7 @@ public static class ContextFieldWeaveOutMetadataBuilder
 
     private static Dictionary<string, IReadOnlyList<ContextFieldConsumerExpression>> GetConsumerExpressions(
         WorkflowInstance instance,
+        ContextFieldCatalog catalog,
         IReadOnlyList<TransitionBase> pendingTransitions)
     {
         var selectedTransitions = new HashSet<string>(StringComparer.Ordinal);
@@ -135,8 +136,8 @@ public static class ContextFieldWeaveOutMetadataBuilder
                 continue;
             }
 
-            AddExpressionConsumers(consumers, $"transition:{transitionId}/guardExpression", transition.GuardExpression.Source);
-            AddExpressionConsumers(consumers, $"transition:{transitionId}/succeedExpression", transition.SucceedExpression.Source);
+            AddExpressionConsumers(consumers, instance.ExpressionBinding, catalog, $"transition:{transitionId}/guardExpression", transition.GuardExpression.Source);
+            AddExpressionConsumers(consumers, instance.ExpressionBinding, catalog, $"transition:{transitionId}/succeedExpression", transition.SucceedExpression.Source);
 
             var gateIds = new HashSet<string>(transition.SatisfiesGateIds ?? [], StringComparer.Ordinal);
             if (transition is CommandTransition commandTransition)
@@ -177,7 +178,7 @@ public static class ContextFieldWeaveOutMetadataBuilder
                     if (instance.Validation.Gates.TryGetValue(gateId, out var gate)
                         && gate.PassExpression is { } passExpression)
                     {
-                        AddExpressionConsumers(consumers, $"validation.gates.{gateId}/passExpression", passExpression.Source);
+                        AddExpressionConsumers(consumers, instance.ExpressionBinding, catalog, $"validation.gates.{gateId}/passExpression", passExpression.Source);
                     }
                 }
             }
@@ -250,9 +251,41 @@ public static class ContextFieldWeaveOutMetadataBuilder
 
     private static void AddExpressionConsumers(
         IDictionary<string, List<ContextFieldConsumerExpression>> consumers,
+        ExpressionBinding binding,
+        ContextFieldCatalog catalog,
         string location,
         string source)
     {
+        if (binding.Language == LuaExpressionCompiler.Language)
+        {
+            foreach (var call in LuaExpressionCompiler.ReadStaticContextCalls(source))
+            {
+                if (call.Path is not { } path || !catalog.TryGetField(path, out var field))
+                {
+                    continue;
+                }
+
+                var readAs = call.Method switch
+                {
+                    "has" => "presence",
+                    "bool" => "bool",
+                    "integer" => "long",
+                    "text" => "string",
+                    "nonblank" => "nonblank",
+                    "list" => "IReadOnlyList<string>",
+                    _ => field.Type switch
+                    {
+                        "boolean" => "bool",
+                        "integer" => "long",
+                        _ => field.Type,
+                    },
+                };
+                AddConsumer(consumers, path, new ContextFieldConsumerExpression(location, source, readAs));
+            }
+
+            return;
+        }
+
         var expression = SyntaxFactory.ParseExpression(source);
         foreach (var invocation in expression.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>())
         {

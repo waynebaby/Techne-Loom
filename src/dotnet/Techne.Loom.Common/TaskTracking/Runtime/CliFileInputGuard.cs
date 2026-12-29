@@ -32,7 +32,8 @@ public static class CliFileInputGuard
 
         if (string.IsNullOrWhiteSpace(path))
         {
-            throw new InvalidOperationException($"File option '{optionName}' requires a path to an existing file.");
+            throw new InvalidOperationException($"File option '{optionName}' requires a path to an existing file.")
+                .WithDiagnostic("FILE_PATH_REQUIRED", optionName);
         }
 
         string fullPath;
@@ -42,17 +43,20 @@ public static class CliFileInputGuard
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            throw new InvalidOperationException($"File option '{optionName}' received an invalid file path.", exception);
-        }
-
-        if (!File.Exists(fullPath))
-        {
-            throw new InvalidOperationException($"File option '{optionName}' requires an existing file, but '{fullPath}' was not found.");
+            throw new InvalidOperationException($"File option '{optionName}' received an invalid file path.", exception)
+                .WithDiagnostic("INVALID_FILE_PATH", optionName);
         }
 
         if (Directory.Exists(fullPath))
         {
-            throw new InvalidOperationException($"File option '{optionName}' requires a file, but '{fullPath}' is a directory.");
+            throw new InvalidOperationException($"File option '{optionName}' requires a file, but '{fullPath}' is a directory.")
+                .WithDiagnostic("EXPECTED_FILE", optionName);
+        }
+
+        if (!File.Exists(fullPath))
+        {
+            throw new InvalidOperationException($"File option '{optionName}' requires an existing file, but '{fullPath}' was not found.")
+                .WithDiagnostic("FILE_NOT_FOUND", optionName);
         }
 
         try
@@ -61,7 +65,8 @@ public static class CliFileInputGuard
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            throw new InvalidOperationException($"File option '{optionName}' requires a readable file, but '{fullPath}' could not be opened.", exception);
+            throw new InvalidOperationException($"File option '{optionName}' requires a readable file, but '{fullPath}' could not be opened.", exception)
+                .WithDiagnostic("FILE_UNREADABLE", optionName);
         }
 
         return fullPath;
@@ -104,7 +109,7 @@ public static class CliFileInputGuard
         {
             throw new InvalidOperationException(
                 $"File options '{firstOptionName}' and '{secondOptionName}' could not be verified as distinct files.",
-                exception);
+                exception).WithDiagnostic("FILE_IDENTITY_CHECK_FAILED", $"{firstOptionName},{secondOptionName}");
         }
     }
 
@@ -125,11 +130,13 @@ public static class CliFileInputGuard
             }
 
             throw new InvalidOperationException(
-                $"{operation} accepts file paths only. '{argument}' is inline content and is not supported. Prepare every input file on disk before starting the command.");
+                $"{operation} accepts file paths only. '{argument}' is inline content and is not supported. Prepare every input file on disk before starting the command.")
+                .WithDiagnostic("INLINE_CONTENT_NOT_SUPPORTED", argument);
         }
     }
     private static InvalidOperationException CreateSameFileException(string firstOptionName, string secondOptionName)
-        => new($"File options '{firstOptionName}' and '{secondOptionName}' must not refer to the same file to avoid overwriting an input file.");
+        => new InvalidOperationException($"File options '{firstOptionName}' and '{secondOptionName}' must not refer to the same file to avoid overwriting an input file.")
+            .WithDiagnostic("SAME_FILE_PATH", $"{firstOptionName},{secondOptionName}");
 
     private readonly record struct FileIdentity(ulong Device, ulong FileIndexHigh, ulong FileIndexLow);
 

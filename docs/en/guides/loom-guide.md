@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/loom-guide.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.15-beta
-Build: published package 0.5.15-beta
+Version: 0.5.14-beta
+Build: published package 0.5.14-beta
 <!-- guide-version:end -->
 
 
@@ -57,6 +57,8 @@ The unified Loom runtime package family consists of eight self-contained RID pac
 Verify the exact package identity, version, RID, checksum, manifest, and archive paths before extraction. Invoke the extracted apphost directly; do not launch a DLL or switch to another package or source build.
 
 ## Module Guides
+
+- [Lua predicate types, approval gates and regression tests](rust-native-runtime-guide.md#lua-predicate-types)
 
 - [Loom Agent Plan-Execution Orchestrator](ao-guide.md)
 - [Loom Skill Orchestrator](so-guide.md)

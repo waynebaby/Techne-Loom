@@ -138,7 +138,7 @@ public static class DocumentationBundleInstaller
             : Path.Combine(processDirectory, "docs", "en");
     }
 
-    private static string ResolveVersion(Assembly assembly)
+    public static string ResolveVersion(Assembly assembly)
     {
         var informationalVersion = assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()

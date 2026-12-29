@@ -307,6 +307,7 @@ public sealed class WorkflowContextFieldExecutionTests
             var persisted = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile));
             Assert.Equal("approved", PathValueAccessor.GetValue(persisted.Context, "topic"));
             Assert.False(persisted.Context.ContainsKey("unexpected"));
+            Assert.False(persisted.Context.ContainsKey("result"));
         }
         finally
         {

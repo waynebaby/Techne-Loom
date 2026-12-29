@@ -3,8 +3,8 @@
 [English](../../en/guides/loom-guide.md) | [根目录](../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.15-beta
-构建：已发布的 0.5.15-beta 包
+版本：0.5.14-beta
+构建：已发布的 0.5.14-beta 包
 <!-- guide-version:end -->
 
 
@@ -57,6 +57,8 @@ loom ask start --contract-file ./question-contract.json
 解压前验证精确 package 身份、版本、RID、校验和、manifest 与归档路径。直接运行解压后的 apphost；不要启动 DLL，也不要切换到其他 package 或源码构建。
 
 ## 模块指南
+
+- [Lua 条件表达式类型、放行规则与回归测试](rust-native-runtime-guide.md#lua-条件表达式的类型)
 
 - [Loom Agent Plan-Execution Orchestrator](ao-guide.md)
 - [Loom Skill Orchestrator](so-guide.md)

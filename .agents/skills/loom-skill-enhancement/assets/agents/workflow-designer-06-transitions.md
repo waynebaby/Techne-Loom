@@ -2,9 +2,9 @@
 
 ### Expression Producer Contract (Required)
 
-Every workflow-designer dispatch must receive and preserve one root expression contract. The machine-readable dispatch payload must include `runtimeBinding`, `expressionBinding.language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `allowedExpressionForms`. The current supported combination is `dotnet-so` with C# and `detailedCompileFeedbackV1`.
+Every workflow-designer dispatch must receive and preserve one root expression contract. The machine-readable dispatch payload must include `runtimeBinding`, `expressionBinding.language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `allowedExpressionForms`. Use the selected apphost's verified binding and `detailedCompileFeedbackV1`. Rust uses Lua 5.4 through the shared engine. C# remains the .NET default.
 
-Allowed C# forms are `predicate`, `lambda`, and `method`; each generated `ExpressionDefinition` must include `kind`, `source`, `entryPoint`, and `resultType`, with boolean result type for guards, success predicates, and gate pass expressions. The designer must use the read-only contract API (`context.Get<T>("path")` or an equivalent approved context read) and must not emit legacy non-C# syntax, implicit bare context identifiers, or per-node language overrides. Before writing expressions, read the owning contract's versioned `context_fields` catalog; declare every path, match each `Get<T>` type and output projection to its JSON type, and use `context.Has(path)` only for presence checks.
+For a C# binding, allowed forms are `predicate`, `lambda`, and `method`; each generated `ExpressionDefinition` must include `kind`, `source`, `entryPoint`, and `resultType`, with boolean result type for guards, success predicates, and gate pass expressions. Lua uses the shared engine’s versioned expression forms and typed read-only context API, and is permitted only when the root binding selects that verified engine. The designer must not emit implicit bare context identifiers, unsupported language values, or per-node language overrides. Before writing expressions, read the owning contract's versioned `context_fields` catalog; declare every path, match each `Get<T>` type and output projection to its JSON type, and use `context.Has(path)` only for presence checks.
 
 The dispatch must also include the contract code fragment used to author expressions. `skillHint` may explain the skill being enhanced context, but it is not a substitute for these machine-readable fields. Every expression compile response must preserve `ExpressionCompileFeedback` fields and the `detailedCompileFeedbackV1` contract; raw compiler text alone is insufficient.
 
@@ -29,6 +29,18 @@ Each transition must include:
 - explicit fallback transition or blocked seam when success predicates fail
 
 Reject transitions that contain only verbs such as "analyze", "review", "handle", or "continue" without predicates, ownership, and evidence outputs.
+
+### Lua scalar and presence rules
+
+Keep the catalog's JSON types for storage, output bindings and resume payloads. Decide missing and nullable-null behavior before writing each guard, pass expression, group join or gate. Every Lua guard, pass, group and gate predicate must use one final Boolean comparison, `return (<boolean expression>) == true` or `return (<boolean expression>) == false`, with the right-hand Boolean literal unquoted. Use direct calls with literal field paths. Reject local aliases, computed paths and wrapper functions, including reads inside short-circuited branches.
+
+- For a Boolean scalar, a positive condition is `return (ctx:has("approved") and ctx:bool("approved")) == true`. `ctx:bool` accepts a native Boolean or the exact lowercase text `"true"` / `"false"`; it rejects nil, invalid text, numbers, arrays and objects. Calling it on a missing field throws, so guard every read with `ctx:has` unless the field is guaranteed present.
+- For a negative route when the field may be missing, use `return (ctx:has("approved") and not ctx:bool("approved")) == true`; missing then denies the route. Do not write `(ctx:has("approved") and ctx:bool("approved")) == false`, because a missing field would pass that negative condition. If the flag is guaranteed present, `return (ctx:bool("approved")) == false` is valid.
+- `has` is true for a present nullable null, while `bool` rejects that null. For a nullable Boolean that must be non-null, use `return (ctx:has("approved") and ctx:get("approved") ~= nil and ctx:bool("approved")) == true`; handle an intentional null case separately.
+- For equality or inequality between two scalar context fields, guard both fields with `ctx:has` and normalize both with `ctx:text`, for example `return (ctx:has("left") and ctx:has("right") and ctx:text("left") == ctx:text("right")) == true`. Do not use `ctx:text` for a field-to-literal comparison. A present nullable null becomes nil; both null values compare equal. If null must not match, also require each `ctx:get` value to be non-nil.
+- For a field compared with a constant, use `ctx:get` and keep the constant in the field's declared type: a string field against `"ready"`, or an integer field against an integer literal. Guard possibly missing values with `ctx:has`; a present nullable null reads as nil and does not equal a non-null constant. Wrap the complete comparison in the required final Boolean comparison.
+- For numeric ordering, explicitly parse with `return (ctx:integer("count") >= 10) == true`. Preserve leading zeros when an identifier is compared as text. Invalid, null or out-of-range numeric values must not become zero.
+- Never rely on Lua truthiness: `"false"`, `""` and `0` are truthy. Never stringify a table or guess a dynamic value's type. Use these helpers only under the verified Lua 5.4 root binding; keep C# expressions typed and use no per-node language override.
 
 ## Canonical Resume Envelope (Required)
 

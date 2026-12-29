@@ -1,0 +1,485 @@
+{
+  "case_id": "S02",
+  "runtime": "dotnet",
+  "platform": "linux-x64",
+  "scope": "Canonical workflow projections plus verified CLI frames, field order, diagnostic details, exit codes and audit references.",
+  "observations": [
+    {
+      "operation": "S02-run-start",
+      "status": "waitingExternal",
+      "node": "state.start",
+      "case": "case.paired-s02",
+      "run": "run.paired-s02",
+      "context": {},
+      "pending": [
+        "second"
+      ],
+      "cancelled": {},
+      "results": [],
+      "output": {
+        "exit": 3,
+        "frames": [
+          {
+            "type": "boundary",
+            "timestampUtc": "<utc>",
+            "payload": {
+              "status": "blocked",
+              "workflow_file": "<workflow>",
+              "event_log_file": "<events>",
+              "instance_id": "workflow.paired-s02",
+              "current_node_id": "state.start",
+              "current_step_kind": "WaitResume",
+              "transition_id": "second",
+              "wait_id": "<wait:second>",
+              "pending_waits": [
+                {
+                  "transition_id": "second",
+                  "wait_id": "<wait:second>"
+                }
+              ],
+              "result_file": null,
+              "required_inputs": [
+                "value"
+              ],
+              "summary": {
+                "instanceId": "workflow.paired-s02",
+                "templateKind": null,
+                "taskType": null,
+                "workflowKind": null,
+                "caseId": "case.paired-s02",
+                "runId": "run.paired-s02",
+                "status": "waitingExternal",
+                "startNodeId": "state.start",
+                "currentNodeId": "state.start",
+                "endNodeId": "state.end",
+                "version": 1,
+                "nodeCount": 4,
+                "transitionCount": 2,
+                "historyCount": 2,
+                "activeWaitGroupCount": 1,
+                "lastActivityUtc": "<utc>",
+                "contextKeys": [],
+                "contextKeysTruncated": false,
+                "currentTransitions": [
+                  {
+                    "id": "first",
+                    "name": "first",
+                    "stepKind": "waitResume",
+                    "targetNodeId": "state.end"
+                  },
+                  {
+                    "id": "second",
+                    "name": "second",
+                    "stepKind": "waitResume",
+                    "targetNodeId": "state.end"
+                  }
+                ],
+                "ownerSkillSlug": null
+              },
+              "error": null,
+              "ask_user_endpoints": [],
+              "fanout_cancellation_signals": [],
+              "context_fields": [
+                {
+                  "path": "result.second.value",
+                  "type": "string",
+                  "nullable": true,
+                  "owner": "caller",
+                  "description": "Normalized output from the second branch.",
+                  "item_type": null,
+                  "value_type": null,
+                  "minimum": null,
+                  "maximum": null,
+                  "allowed_values": [],
+                  "suggested_values": [],
+                  "suggestion_reason": null,
+                  "consumer_expressions": [],
+                  "host_decision_guidance": null
+                },
+                {
+                  "path": "value",
+                  "type": "string",
+                  "nullable": true,
+                  "owner": "caller",
+                  "description": "Top-level payload key for paired external results.",
+                  "item_type": null,
+                  "value_type": null,
+                  "minimum": null,
+                  "maximum": null,
+                  "allowed_values": [],
+                  "suggested_values": [],
+                  "suggestion_reason": null,
+                  "consumer_expressions": [],
+                  "host_decision_guidance": null
+                }
+              ]
+            }
+          }
+        ],
+        "payload_order": [
+          [
+            "status",
+            "workflow_file",
+            "event_log_file",
+            "instance_id",
+            "current_node_id",
+            "current_step_kind",
+            "transition_id",
+            "wait_id",
+            "pending_waits",
+            "result_file",
+            "required_inputs",
+            "summary",
+            "error",
+            "ask_user_endpoints",
+            "fanout_cancellation_signals",
+            "context_fields"
+          ]
+        ]
+      }
+    },
+    {
+      "operation": "S02-status-start-waitingExternal",
+      "status": "waitingExternal",
+      "node": "state.start",
+      "case": "case.paired-s02",
+      "run": "run.paired-s02",
+      "context": {},
+      "pending": [
+        "second"
+      ],
+      "cancelled": {},
+      "results": [],
+      "output": {
+        "exit": 0,
+        "frames": [
+          {
+            "type": "boundary",
+            "timestampUtc": "<utc>",
+            "payload": {
+              "status": "blocked",
+              "workflow_file": "<workflow>",
+              "event_log_file": "<events>",
+              "instance_id": "workflow.paired-s02",
+              "current_node_id": "state.start",
+              "current_step_kind": "WaitResume",
+              "transition_id": "second",
+              "wait_id": "<wait:second>",
+              "pending_waits": [
+                {
+                  "transition_id": "second",
+                  "wait_id": "<wait:second>"
+                }
+              ],
+              "result_file": null,
+              "required_inputs": [
+                "value"
+              ],
+              "summary": {
+                "instanceId": "workflow.paired-s02",
+                "templateKind": null,
+                "taskType": null,
+                "workflowKind": null,
+                "caseId": "case.paired-s02",
+                "runId": "run.paired-s02",
+                "status": "waitingExternal",
+                "startNodeId": "state.start",
+                "currentNodeId": "state.start",
+                "endNodeId": "state.end",
+                "version": 1,
+                "nodeCount": 4,
+                "transitionCount": 2,
+                "historyCount": 2,
+                "activeWaitGroupCount": 1,
+                "lastActivityUtc": "<utc>",
+                "contextKeys": [],
+                "contextKeysTruncated": false,
+                "currentTransitions": [
+                  {
+                    "id": "first",
+                    "name": "first",
+                    "stepKind": "waitResume",
+                    "targetNodeId": "state.end"
+                  },
+                  {
+                    "id": "second",
+                    "name": "second",
+                    "stepKind": "waitResume",
+                    "targetNodeId": "state.end"
+                  }
+                ],
+                "ownerSkillSlug": null
+              },
+              "error": null,
+              "ask_user_endpoints": [],
+              "fanout_cancellation_signals": [],
+              "context_fields": [
+                {
+                  "path": "result.second.value",
+                  "type": "string",
+                  "nullable": true,
+                  "owner": "caller",
+                  "description": "Normalized output from the second branch.",
+                  "item_type": null,
+                  "value_type": null,
+                  "minimum": null,
+                  "maximum": null,
+                  "allowed_values": [],
+                  "suggested_values": [],
+                  "suggestion_reason": null,
+                  "consumer_expressions": [],
+                  "host_decision_guidance": null
+                },
+                {
+                  "path": "value",
+                  "type": "string",
+                  "nullable": true,
+                  "owner": "caller",
+                  "description": "Top-level payload key for paired external results.",
+                  "item_type": null,
+                  "value_type": null,
+                  "minimum": null,
+                  "maximum": null,
+                  "allowed_values": [],
+                  "suggested_values": [],
+                  "suggestion_reason": null,
+                  "consumer_expressions": [],
+                  "host_decision_guidance": null
+                }
+              ]
+            }
+          }
+        ],
+        "payload_order": [
+          [
+            "status",
+            "workflow_file",
+            "event_log_file",
+            "instance_id",
+            "current_node_id",
+            "current_step_kind",
+            "transition_id",
+            "wait_id",
+            "pending_waits",
+            "result_file",
+            "required_inputs",
+            "summary",
+            "error",
+            "ask_user_endpoints",
+            "fanout_cancellation_signals",
+            "context_fields"
+          ]
+        ]
+      }
+    },
+    {
+      "operation": "stale",
+      "output": {
+        "type": "error",
+        "timestampUtc": "<utc>",
+        "payload": {
+          "session_id": null,
+          "workflow_file": "<dir>/workflow.json",
+          "workflow_instance_file": null,
+          "event_log_file": "",
+          "status": "failed",
+          "message": "Active wait group 'first' was not found.",
+          "result_file": "<dir>/stale.json",
+          "must_show_to_user_files": [
+            "file://<dir>/workflow.json",
+            "file://<dir>/stale.json"
+          ],
+          "workflow_location_summary": "AO CLI failed during 'resume' while working from workflow '<dir>/workflow.json'.",
+          "audit_artifacts": null,
+          "compile_feedback": null,
+          "diagnostic": {
+            "code": "TRANSITION_NOT_PENDING",
+            "field": "transition_id",
+            "expected": null,
+            "actual": null
+          }
+        }
+      }
+    },
+    {
+      "operation": "S02-resume-second",
+      "status": "succeeded",
+      "node": "state.end",
+      "case": "case.paired-s02",
+      "run": "run.paired-s02",
+      "context": {
+        "result": {
+          "second": {
+            "value": "second"
+          }
+        }
+      },
+      "pending": [],
+      "cancelled": {},
+      "results": [
+        [
+          "second",
+          true
+        ]
+      ],
+      "output": {
+        "exit": 0,
+        "frames": [
+          {
+            "type": "result",
+            "timestampUtc": "<utc>",
+            "payload": {
+              "status": "completed",
+              "workflow_file": "<workflow>",
+              "event_log_file": "<events>",
+              "instance_id": "workflow.paired-s02",
+              "current_node_id": "state.end",
+              "current_step_kind": null,
+              "transition_id": null,
+              "wait_id": null,
+              "pending_waits": [],
+              "result_file": null,
+              "required_inputs": [],
+              "summary": {
+                "instanceId": "workflow.paired-s02",
+                "templateKind": null,
+                "taskType": null,
+                "workflowKind": null,
+                "caseId": "case.paired-s02",
+                "runId": "run.paired-s02",
+                "status": "succeeded",
+                "startNodeId": "state.start",
+                "currentNodeId": "state.end",
+                "endNodeId": "state.end",
+                "version": 2,
+                "nodeCount": 4,
+                "transitionCount": 2,
+                "historyCount": 4,
+                "activeWaitGroupCount": 0,
+                "lastActivityUtc": "<utc>",
+                "contextKeys": [
+                  "result"
+                ],
+                "contextKeysTruncated": false,
+                "currentTransitions": [],
+                "ownerSkillSlug": null
+              },
+              "error": null,
+              "ask_user_endpoints": [],
+              "fanout_cancellation_signals": []
+            }
+          }
+        ],
+        "payload_order": [
+          [
+            "status",
+            "workflow_file",
+            "event_log_file",
+            "instance_id",
+            "current_node_id",
+            "current_step_kind",
+            "transition_id",
+            "wait_id",
+            "pending_waits",
+            "result_file",
+            "required_inputs",
+            "summary",
+            "error",
+            "ask_user_endpoints",
+            "fanout_cancellation_signals"
+          ]
+        ]
+      }
+    },
+    {
+      "operation": "S02-status-start-succeeded",
+      "status": "succeeded",
+      "node": "state.end",
+      "case": "case.paired-s02",
+      "run": "run.paired-s02",
+      "context": {
+        "result": {
+          "second": {
+            "value": "second"
+          }
+        }
+      },
+      "pending": [],
+      "cancelled": {},
+      "results": [
+        [
+          "second",
+          true
+        ]
+      ],
+      "output": {
+        "exit": 0,
+        "frames": [
+          {
+            "type": "result",
+            "timestampUtc": "<utc>",
+            "payload": {
+              "status": "completed",
+              "workflow_file": "<workflow>",
+              "event_log_file": "<events>",
+              "instance_id": "workflow.paired-s02",
+              "current_node_id": "state.end",
+              "current_step_kind": null,
+              "transition_id": null,
+              "wait_id": null,
+              "pending_waits": [],
+              "result_file": null,
+              "required_inputs": [],
+              "summary": {
+                "instanceId": "workflow.paired-s02",
+                "templateKind": null,
+                "taskType": null,
+                "workflowKind": null,
+                "caseId": "case.paired-s02",
+                "runId": "run.paired-s02",
+                "status": "succeeded",
+                "startNodeId": "state.start",
+                "currentNodeId": "state.end",
+                "endNodeId": "state.end",
+                "version": 2,
+                "nodeCount": 4,
+                "transitionCount": 2,
+                "historyCount": 4,
+                "activeWaitGroupCount": 0,
+                "lastActivityUtc": "<utc>",
+                "contextKeys": [
+                  "result"
+                ],
+                "contextKeysTruncated": false,
+                "currentTransitions": [],
+                "ownerSkillSlug": null
+              },
+              "error": null,
+              "ask_user_endpoints": [],
+              "fanout_cancellation_signals": []
+            }
+          }
+        ],
+        "payload_order": [
+          [
+            "status",
+            "workflow_file",
+            "event_log_file",
+            "instance_id",
+            "current_node_id",
+            "current_step_kind",
+            "transition_id",
+            "wait_id",
+            "pending_waits",
+            "result_file",
+            "required_inputs",
+            "summary",
+            "error",
+            "ask_user_endpoints",
+            "fanout_cancellation_signals"
+          ]
+        ]
+      }
+    }
+  ]
+}

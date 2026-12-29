@@ -18,7 +18,9 @@ MCP 只是后续 workflow 步骤的可选能力。获取 package、运行 `--gui
 .\loom.exe skill mcp generate-config --output-file outputs\mcp.json --format vscode
 ```
 
-Unix 使用 `loom skill mcp generate-config ...`。配置会绑定当前 product、精确版本、RID、apphost 路径、启动参数和 executable hash。不要创建或使用 resolver-owned descriptor。只有 server 报告的版本和 apphost identity 都匹配请求 package 时，才可复用该 server。如果后续操作不需要 MCP，就不要注册 server。
+Unix 使用 `loom skill mcp generate-config ...`。配置会绑定当前 product、精确版本、RID、apphost 路径、启动参数和 executable hash。只有 server 报告的版本和 apphost identity 都匹配请求 package 时，才可复用该 server。如果后续操作不需要 MCP，就不要注册 server。
+
+直接使用已安装 apphost，并先检查 `loom --version`、`loom --capabilities` 和 `loom --guide`。然后运行 `loom agent mcp stdio` 或 `loom skill mcp stdio`；已有 workflow 继续绑定其存储的 implementation 和版本。
 
 MCP 应用或工具在派发后失败时，必须如实保留失败。派发前发现传输不可用时，只有当该后续操作有直接 apphost CLI 路径才可以跳过 MCP；不能用 MCP 重试掩盖已经执行过的命令错误。
 

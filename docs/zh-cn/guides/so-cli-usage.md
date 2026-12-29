@@ -111,6 +111,8 @@ loom skill fragment-design compose --session-dir <path> [--audit-output <directo
 
 `--mode export` 从 `--input-file` 读取符合条件的 draft 或未启动 workflow JSON，并通过 `--output-file` 写出 `Edit(WorkflowInstance, WorkflowScriptInput)` C# 起始脚本；该模式不使用 `--script-file`。`--mode build` 执行包含 `Build(WorkflowScriptInput)` 的磁盘脚本以新建 workflow。`--mode edit` 执行包含 `Edit(WorkflowInstance, WorkflowScriptInput)` 的磁盘脚本，并从 `--base-workflow-file` 读取外部 base JSON。Build 和 edit 需要 `--script-file` 与 workflow-script 输入文件；edit 还需要 `--base-workflow-file`。调用 apphost 前，先把所有输入文件完整写入磁盘。
 
+当前 SO package guide 使用 C# builder source 和现有 .NET apphost。本分支迁移目标会通过共享引擎增加显式 Lua 5.4；R03 门限通过且对应 package guide 发布前，当前 apphost 不宣称支持执行 Lua。
+
 Package 中的 `workflow-instance-builder.csx.md` 是 Markdown 参考文本，不是可执行文件。新建 workflow 必须使用 `Build`，修订必须使用 `Edit`。脚本和候选 JSON 应放在 skill bundle 之外。脚本不得嵌入完整 workflow JSON 或执行文件 I/O：apphost 会读取并反序列化外部 base JSON，并写出规范候选。Authoring 和 compile 必须使用同一个精确版本的 apphost。完整的中英 authoring route 见[使用指南](skill-usage.md)。
 ## 文件编辑
 
@@ -189,7 +191,7 @@ Unix 使用 `./loom --guide` 查看共享指南，并通过 `./loom skill` 前�
 
 ## 输出形状与执行状态
 
-`so` 会把套壳执行输出与 SO 自己的控制数据分开。
+`so` 会把套壳执行输出与 SO 自己的控制数据分开。AO 与 SO property envelope 都使用 `type`、`timestampUtc` 和 `payload` 外层字段；`current_step_kind` 使用 PascalCase 值，例如 `WaitResume`。即使 workflow 正在等待，`status` 也返回退出码 0；`run` 和 `resume` 到达外部等待边界时返回 3；操作失败时返回 2。错误 frame 包含 `code`、`field`、`expected` 和 `actual` 诊断信息。
 
 - 外部命令的流式输出按逐行 XML-like 片段发到 stdout：
   `<wrapped_exec>`

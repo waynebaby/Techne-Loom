@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Start a new external SO workflow using the owning skill's exact runtime lock."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import uuid
+
+SKILLS = Path(__file__).resolve().parents[1] / ".agents/skills"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("skill", choices=("loom-plan-execution", "loom-skill-enhancement"))
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--feed", type=Path, help="trusted local package feed")
+    parser.add_argument("--version", help="candidate version override, local feed only")
+    parser.add_argument("--cache", type=Path)
+    parser.add_argument("--context-file", type=Path, help="initial caller context for loom skill run")
+    parser.add_argument("--offline", action="store_true")
+    args = parser.parse_args()
+    if args.version and not args.feed:
+        parser.error("only a local candidate feed may override the skill lock")
+    if args.context_file is not None and not args.context_file.is_file():
+        parser.error("--context-file must point to an existing JSON file")
+    output = args.output.absolute()
+    prefix = args.skill + "--"
+    if not output.name.startswith(prefix) or not output.name.endswith(".json") or len(output.name) <= len(prefix) + 5:
+        parser.error(f"the workflow filename must be {prefix}<purpose>.json")
+    if output.resolve().is_relative_to(SKILLS.resolve()) or output.exists() or output.is_symlink():
+        parser.error("choose a fresh workflow file outside the skills directory")
+    root = SKILLS / args.skill
+    assets = root / "assets/so-workflow"
+    lock = json.loads((assets / "so-package-lock.json").read_text(encoding="utf-8-sig"))
+    version = args.version or lock["resolved_version"]
+    command = [sys.executable, Path(__file__).with_name("ResolveLoomRuntime.py"), "--version", version]
+    if args.feed:
+        command.extend(["--feed", args.feed])
+    if args.cache:
+        command.extend(["--cache", args.cache])
+    if args.offline:
+        command.append("--offline")
+    app = Path(subprocess.check_output(command, text=True).strip())
+    manifest = json.loads((app.parent / "runtime.json").read_text(encoding="utf-8-sig"))
+    rust = manifest.get("implementation") == "rust"
+    selection = lock["runtime_implementation_selection"]
+    policy = selection["new_beta_so_workflow" if rust else "legacy_and_dotnet_fallback_so_workflow"]
+    template = (root / policy["template"]).resolve()
+    if not template.is_relative_to(assets.resolve()):
+        parser.error("template outside owning skill")
+    workflow = json.loads(template.read_text(encoding="utf-8-sig"))
+    if workflow["runtimeBinding"] != policy["runtime_binding"] or workflow["status"] != "readyToStart":
+        parser.error("unexpected workflow owner or initial state")
+    workflow["runtimeVersion"] = version
+    workflow["instanceId"] = f"{args.skill}-{uuid.uuid4().hex}"
+    workflow["contractBinding"]["assetRootPath"] = str(root)
+    workflow["context"]["target_skill_path"] = str(root)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x", encoding="utf-8") as stream:
+        json.dump(workflow, stream, ensure_ascii=False, indent=2)
+    subprocess.run([app, "skill", "compile", "--workflow-file", output], check=True, stdout=subprocess.DEVNULL)
+    run = [app, "skill", "run", "--workflow-file", output]
+    if args.context_file is not None:
+        run.extend(["--context-file", args.context_file.resolve()])
+    return subprocess.call(run)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

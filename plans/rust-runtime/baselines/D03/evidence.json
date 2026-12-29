@@ -1,0 +1,43 @@
+{
+  "case_id": "D03",
+  "runtime": "dotnet",
+  "platform": "linux-x64",
+  "scope": "Typed Lua outcomes emitted by the managed C ABI consumer for the checked-in vectors.",
+  "observations": [
+    {
+      "case_id": "D03",
+      "case_name": "boolean-false",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D03",
+      "case_name": "boolean-true",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D03",
+      "case_name": "nil-is-not-truthy-result",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.NON_BOOLEAN"
+    },
+    {
+      "case_id": "D03",
+      "case_name": "number-is-not-truthy-result",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.NON_BOOLEAN"
+    },
+    {
+      "case_id": "D03",
+      "case_name": "string-is-not-truthy-result",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.NON_BOOLEAN"
+    }
+  ]
+}

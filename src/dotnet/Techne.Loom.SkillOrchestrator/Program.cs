@@ -138,6 +138,11 @@ internal static class SkillCli
                 return await HandleSchemaDemoOutputAsync(tokens).ConfigureAwait(false);
             }
 
+            if (tokens[0] is "run" or "resume" or "status")
+            {
+                WorkflowOutput.EnsureAvailable();
+            }
+
             return tokens[0] switch
             {
                 "ask" => await StandaloneAskCli.RunAsync(tokens.Skip(1).ToList()).ConfigureAwait(false),
@@ -249,8 +254,12 @@ internal static class SkillCli
             null,
             CurrentNodeId: currentNodeId,
             CaseId: caseId,
+            RunId: runId,
             CompileFeedback: compileFeedback,
-            FanoutCancellationSignals: fanoutCancellationSignals);
+            FanoutCancellationSignals: fanoutCancellationSignals)
+        {
+            Diagnostic = WorkflowCliDiagnostics.FromException(ex, command),
+        };
     }
 
 
@@ -464,10 +473,17 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             baseWorkflow = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(baseWorkflowFile!).ConfigureAwait(false));
         }
 
+        WorkflowScriptBindingPolicy.EnsureSupported(input.ScriptBinding);
+        var isLua = WorkflowScriptBindingPolicy.IsLua(input.ScriptBinding);
         var host = new WorkflowScriptHost();
+        var luaHost = isLua ? new LuaWorkflowScriptHost() : null;
         var execution = mode == "edit"
-            ? await host.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
-            : await host.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false);
+            ? isLua
+                ? await luaHost!.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
+                : await host.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
+            : isLua
+                ? await luaHost!.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false)
+                : await host.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false);
         EnsureWorkflowScriptSucceeded(execution);
         var workflowJson = WorkflowJsonSerializer.Serialize(execution.Value!);
         var instance = WorkflowJsonSerializer.Deserialize(workflowJson);
@@ -518,11 +534,9 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
                 model,
                 workflowJson,
                 referenceJson);
-            var verificationExecution = await host.ExecuteVerifierAsync(
-                verifyScript,
-                instance,
-                reference,
-                model).ConfigureAwait(false);
+            var verificationExecution = isLua
+                ? await luaHost!.ExecuteVerifierAsync(verifyScript, instance, reference, model).ConfigureAwait(false)
+                : await host.ExecuteVerifierAsync(verifyScript, instance, reference, model).ConfigureAwait(false);
             EnsureWorkflowScriptSucceeded(verificationExecution);
             var scriptVerification = verificationExecution.Value!;
             verification = WorkflowScriptVerificationResultMerger.Merge(builtInVerification, scriptVerification);
@@ -599,10 +613,12 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         RuntimeArtifactPathGuard.EnsureAuditOutputOutsideSkillDirectory(auditOutput);
         RuntimeArtifactPathGuard.EnsureWorkspaceRootOutsideSkillDirectory(workspaceRoot);
-        CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile), ("--context-file", contextFile));
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
+        CliFileInputGuard.RequireExistingFiles(("--context-file", contextFile));
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         var contextDelta = await LoadContextDeltaAsync(contextFile).ConfigureAwait(false);
         var instance = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile).ConfigureAwait(false));
+        WorkflowFileExecutionService.EnsureRuntimeOwner(instance, "dotnet-so");
         CanonicalWorkflowFileStore.EnsureSkillFileName(instance, workflowFile);
         AskScopedSubmissionWorkflow.ValidateBoundaryHints(instance);
         var contextFieldCatalog = (await WorkflowContextFieldCatalogLoader.ReadRequiredAsync(instance).ConfigureAwait(false)).Catalog;
@@ -623,7 +639,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         await MaterializeRuntimeIdentityIfNeededAsync(workflowFile).ConfigureAwait(false);
         using var bufferedOutput = operationId is null ? null : new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
         var writer = new XmlFragmentWriter(bufferedOutput ?? Console.Out);
-        var session = await LoadSessionAsync(workflowFile, writer).ConfigureAwait(false);
+        var session = await LoadSessionAsync(workflowFile, writer, contextFieldCatalog).ConfigureAwait(false);
         var existingAskWaitIds = await GetActiveAskWaitIdsAsync(session.Service, session.InstanceId).ConfigureAwait(false);
         var auditReuseRequest = CreateAuditReuseRequest(args);
         var lastTick = await RunUntilBoundaryAsync(
@@ -684,7 +700,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         var workspaceRoot = GetOption(args, "--workspace-root");
         RuntimeArtifactPathGuard.EnsureAuditOutputOutsideSkillDirectory(auditOutput);
         RuntimeArtifactPathGuard.EnsureWorkspaceRootOutsideSkillDirectory(workspaceRoot);
-        CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile));
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         EnsureOptionAbsent(args, "--description-file", "compile");
         EnsureOptionAbsent(args, "--context-file", "compile");
@@ -921,8 +937,8 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         RuntimeArtifactPathGuard.EnsureAuditOutputOutsideSkillDirectory(auditOutput);
         RuntimeArtifactPathGuard.EnsureWorkspaceRootOutsideSkillDirectory(workspaceRoot);
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
         CliFileInputGuard.RequireExistingFiles(
-            ("--workflow-file", workflowFile),
             ("--result-file", resultFile),
             ("--offline-submission-file", offlineSubmissionFile));
         AskScopedSubmissionStore? waitingSubmissionStore = null;
@@ -937,6 +953,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         var instance = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile).ConfigureAwait(false));
+        WorkflowFileExecutionService.EnsureRuntimeOwner(instance, "dotnet-so");
         CanonicalWorkflowFileStore.EnsureSkillFileName(instance, workflowFile);
         AskScopedSubmissionWorkflow.ValidateBoundaryHints(instance);
         var contextFieldCatalog = (await WorkflowContextFieldCatalogLoader.ReadRequiredAsync(instance).ConfigureAwait(false)).Catalog;
@@ -1021,7 +1038,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
         using var bufferedOutput = operationId is null ? null : new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
         var writer = new XmlFragmentWriter(bufferedOutput ?? Console.Out);
-        var session = await LoadSessionAsync(workflowFile, writer).ConfigureAwait(false);
+        var session = await LoadSessionAsync(workflowFile, writer, contextFieldCatalog).ConfigureAwait(false);
         var existingAskWaitIds = await GetActiveAskWaitIdsAsync(session.Service, session.InstanceId).ConfigureAwait(false);
         await session.Service.ResumeAsync(
             session.InstanceId,
@@ -1106,7 +1123,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
     private static async Task<int> HandleStatusAsync(IReadOnlyList<string> args)
     {
         var workflowFile = GetRequiredOption(args, "--workflow-file");
-        CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile));
+        workflowFile = CliFileInputGuard.RequireExistingFile(workflowFile, "--workflow-file");
         await using var workflowLock = await WorkflowFileLock.AcquireAsync(workflowFile).ConfigureAwait(false);
         var writer = new XmlFragmentWriter(Console.Out);
         var session = await LoadSessionAsync(workflowFile, writer).ConfigureAwait(false);
@@ -1116,7 +1133,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         writer.WriteSoProperty(new SoPropertyEnvelope(
             "status",
             DateTimeOffset.UtcNow,
-            new SkillStatusPayload(workflowFile, status.InstanceId, MapPublicStatus(status.Status), status.CurrentNodeId, null, GetEventsFile(workflowFile), Array.Empty<string>(), BuildWorkflowLocationSummary(MapPublicStatus(status.Status), status.CurrentNodeId, null, null, renderChanged: false), CanResume: WorkflowResumePolicy.CanResume(statusInstance), FreshInstanceRequired: WorkflowResumePolicy.RequiresFreshInstance(statusInstance), CaseId: statusInstance.CaseId, RunId: statusInstance.RunId, FanoutCancellationSignals: statusInstance.FanoutCancellationSignals)));
+            new SkillStatusPayload(workflowFile, status.InstanceId, MapPublicStatus(status.Status), status.CurrentNodeId, null, GetEventsFile(workflowFile), Array.Empty<string>(), BuildWorkflowLocationSummary(MapPublicStatus(status.Status), status.CurrentNodeId, null, null, renderChanged: false), CanResume: WorkflowResumePolicy.CanResume(statusInstance), FreshInstanceRequired: WorkflowResumePolicy.RequiresFreshInstance(statusInstance), CaseId: statusInstance.CaseId, RunId: statusInstance.RunId, FanoutCancellationSignals: statusInstance.FanoutCancellationSignals) { PendingWaits = WorkflowPendingWait.From(statusInstance) }));
         return 0;
     }
 
@@ -1266,16 +1283,19 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         await WriteTextAtomicallyAsync(workflowFile, WorkflowJsonSerializer.Serialize(instance)).ConfigureAwait(false);
     }
 
-    private static async Task<(DefaultWorkflowTaskTrackingService Service, string InstanceId)> LoadSessionAsync(string workflowFile, XmlFragmentWriter writer)
+    private static async Task<(DefaultWorkflowTaskTrackingService Service, string InstanceId)> LoadSessionAsync(string workflowFile, XmlFragmentWriter writer, ContextFieldCatalog? catalog = null)
     {
         var instance = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile).ConfigureAwait(false));
         CanonicalWorkflowFileStore.EnsureSkillFileName(instance, workflowFile);
-        (await WorkflowValidator.ValidateWithContextFieldCatalogAsync(instance, workflowFile: workflowFile).ConfigureAwait(false)).ThrowIfInvalid();
-        var service = await CreateServiceForVisualizationAsync(instance, writer).ConfigureAwait(false);
+        var validation = catalog is null
+            ? await WorkflowValidator.ValidateWithContextFieldCatalogAsync(instance, workflowFile: workflowFile).ConfigureAwait(false)
+            : WorkflowValidator.ValidateWithContextFieldCatalog(instance, catalog, workflowFile);
+        validation.ThrowIfInvalid();
+        var service = await CreateServiceForVisualizationAsync(instance, writer, catalog).ConfigureAwait(false);
         return (service, instance.InstanceId);
     }
 
-    private static async Task<DefaultWorkflowTaskTrackingService> CreateServiceForVisualizationAsync(WorkflowInstance instance, XmlFragmentWriter? writer = null)
+    private static async Task<DefaultWorkflowTaskTrackingService> CreateServiceForVisualizationAsync(WorkflowInstance instance, XmlFragmentWriter? writer = null, ContextFieldCatalog? catalog = null)
     {
         var store = new InMemoryInstanceStore();
         await store.LoadExistingAsync(instance).ConfigureAwait(false);
@@ -1301,7 +1321,8 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             }
         });
 
-        var engine = new DefaultTaskTrackingEngine(store, commandProgress: progress);
+        var evaluator = new CSharpExpressionEvaluator(instance.ExpressionBinding, catalog);
+        var engine = new DefaultTaskTrackingEngine(store, expressionEvaluator: evaluator, commandProgress: progress);
         return new DefaultWorkflowTaskTrackingService(engine);
     }
 
@@ -1355,7 +1376,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
                         progressAuditArtifacts,
                         CaseId: currentInstance.CaseId,
                         RunId: currentInstance.RunId,
-                        FanoutCancellationSignals: currentInstance.FanoutCancellationSignals)));
+                        FanoutCancellationSignals: currentInstance.FanoutCancellationSignals) { PendingWaits = WorkflowPendingWait.From(currentInstance) }));
             }
         }
         while (tick.Progressed && !tick.Suspended && !tick.Failed && tick.StatusProjection.Status != WorkflowStatus.Succeeded);
@@ -1423,7 +1444,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
                     CaseId: instance.CaseId,
                     RunId: instance.RunId,
                     FanoutCancellationSignals: instance.FanoutCancellationSignals,
-                    ContextFieldWarnings: contextFieldWarnings)));
+                    ContextFieldWarnings: contextFieldWarnings) { PendingWaits = WorkflowPendingWait.From(instance) }));
         }
 
         return tick;
@@ -1457,7 +1478,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             RunId: instance.RunId,
             FanoutCancellationSignals: instance.FanoutCancellationSignals,
             ContextFields: ContextFieldWeaveOutMetadataBuilder.Build(instance, contextFieldCatalog, transition),
-            ContextFieldWarnings: contextFieldWarnings);
+            ContextFieldWarnings: contextFieldWarnings) { PendingWaits = WorkflowPendingWait.From(instance) };
     }
 
     private static async Task<WorkflowAuditArtifacts> WriteAuditArtifactsAsync(
@@ -1522,12 +1543,13 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
     private static IReadOnlyList<string> ExtractRequiredInputs(TransitionBase? transition)
     {
-        if (transition is not CommandTransition commandTransition || commandTransition.Command.Parameters?.TryGetValue("requiredInputs", out var value) != true || value is not IEnumerable<object?> items)
+        var parameterKey = HandoffParameterName("requiredInputs");
+        if (transition is not CommandTransition commandTransition || commandTransition.Command.Parameters?.TryGetValue(parameterKey, out var value) != true || value is not IEnumerable<object?> items)
         {
             return Array.Empty<string>();
         }
 
-        return items.Select(Convert.ToString).Where(static item => !string.IsNullOrWhiteSpace(item)).Cast<string>().ToArray();
+        return items.OfType<string>().Where(static key => !string.IsNullOrWhiteSpace(key)).ToArray();
     }
 
     private static PendingWaitGroup? GetNextPendingWaitGroup(WorkflowInstance instance)
@@ -1547,13 +1569,26 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         var parameters = transition is CommandTransition commandTransition
             ? commandTransition.Command.Parameters
             : null;
+        var policy = HandoffProjectionPolicy();
         return new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["required_inputs"] = ExtractRequiredInputs(transition),
-            ["resume_output_key"] = GetParameterString(parameters, "resumeOutputKey"),
+            ["resume_output_key"] = GetParameterString(parameters, HandoffParameterName(policy, "resumeOutputKey")),
             ["output_path"] = transition?.OutputPath,
-            ["projection_mode"] = GetParameterString(parameters, "projectionMode"),
+            ["projection_mode"] = GetParameterString(parameters, HandoffParameterName(policy, "projectionMode")),
         };
+    }
+
+    private static JsonElement HandoffProjectionPolicy()
+        => WorkflowPolicy.Section("handoff").GetProperty("projection");
+
+    private static string HandoffParameterName(string ruleName)
+        => HandoffParameterName(HandoffProjectionPolicy(), ruleName);
+
+    private static string HandoffParameterName(JsonElement projection, string ruleName)
+    {
+        var path = projection.GetProperty(ruleName).GetString() ?? throw new InvalidOperationException($"Handoff policy '{ruleName}' path is missing.");
+        return path.Split('/', StringSplitOptions.RemoveEmptyEntries).Last();
     }
 
     private static string? GetParameterString(IReadOnlyDictionary<string, object?>? parameters, string key)
@@ -1564,8 +1599,16 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
     }
     private static object ExtractMemoryForNextStep(IReadOnlyDictionary<string, object?> context)
     {
+        var policy = WorkflowPolicy.Section("handoff").GetProperty("memoryForNextStep");
+        var fragments = policy.GetProperty("contextKeyContainsAny").EnumerateArray().Select(static item => item.GetString()).Where(static item => !string.IsNullOrEmpty(item)).Cast<string>().ToArray();
+        var comparison = policy.GetProperty("comparison").GetString() switch
+        {
+            "ordinalIgnoreCase" => StringComparison.OrdinalIgnoreCase,
+            "ordinal" => StringComparison.Ordinal,
+            var value => throw new InvalidOperationException($"Unsupported handoff key comparison '{value}'."),
+        };
         var selected = context
-            .Where(pair => pair.Key.Contains("memory", StringComparison.OrdinalIgnoreCase) || pair.Key.Contains("summary", StringComparison.OrdinalIgnoreCase) || pair.Key.Contains("note", StringComparison.OrdinalIgnoreCase))
+            .Where(pair => fragments.Any(fragment => pair.Key.Contains(fragment, comparison)))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 
         return selected.Count > 0 ? selected : new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -1863,9 +1906,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
     private static WorkflowInstance CreateLsWorkflow(string path, ContractBinding contractBinding)
     {
-        var (commandName, commandArgs) = OperatingSystem.IsWindows()
-            ? ("cmd", $"/c dir /b \"{path}\"")
-            : ("ls", $"-1 \"{path}\"");
+
 
         var start = new StateNode
         {
@@ -1899,11 +1940,11 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             StepKind = WorkflowStepKind.ToolCall,
             Command = new CommandInvocation
             {
-                Kind = CommandInvocationKind.CommandLine,
-                Name = commandName,
+                Kind = CommandInvocationKind.NativeCode,
+                Name = "directory.list",
                 Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["args"] = commandArgs,
+                    ["path"] = path,
                 },
             },
         };
@@ -2009,22 +2050,16 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
     private static int MapExitCode(WorkflowStatus status, bool suspended, bool failed)
     {
-        if (failed || status == WorkflowStatus.Failed)
+        // The tick may fail before the persisted status catches up.
+        if (failed)
         {
-            return 2;
+            status = WorkflowStatus.Failed;
         }
-
-        if (status == WorkflowStatus.Succeeded)
+        else if (suspended && status is not (WorkflowStatus.Succeeded or WorkflowStatus.Failed))
         {
-            return 0;
+            status = WorkflowStatus.WaitingExternal;
         }
-
-        if (suspended || status == WorkflowStatus.WaitingExternal || status == WorkflowStatus.Running || status == WorkflowStatus.ReadyToStart || status == WorkflowStatus.Drafting)
-        {
-            return 3;
-        }
-
-        return 2;
+        return WorkflowOutput.For(status).SkillExit;
     }
 
 
@@ -2163,13 +2198,5 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
     }
 
     private static string MapPublicStatus(WorkflowStatus workflowStatus)
-    {
-        return workflowStatus switch
-        {
-            WorkflowStatus.WaitingExternal => "blocked",
-            WorkflowStatus.Succeeded => "completed",
-            WorkflowStatus.Failed => "failed",
-            _ => "active",
-        };
-    }
+        => WorkflowOutput.For(workflowStatus).Cli;
 }

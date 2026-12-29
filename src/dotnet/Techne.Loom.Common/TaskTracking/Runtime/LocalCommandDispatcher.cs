@@ -26,7 +26,6 @@ public sealed class LocalCommandDispatcher : ICommandDispatcher
         {
             CommandInvocationKind.Tool or CommandInvocationKind.NativeCode => await ExecuteToolAsync(invocation, ct).ConfigureAwait(false),
             CommandInvocationKind.CommandLine => await ExecuteProcessAsync(invocation, progress, ct).ConfigureAwait(false),
-            CommandInvocationKind.PythonScript => await ExecutePythonScriptAsync(invocation, progress, ct).ConfigureAwait(false),
             CommandInvocationKind.Http => await ExecuteHttpAsync(invocation, ct).ConfigureAwait(false),
             _ => throw new NotSupportedException($"Unsupported command invocation kind '{invocation.Kind}'."),
         };
@@ -67,24 +66,6 @@ public sealed class LocalCommandDispatcher : ICommandDispatcher
         return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
     }
 
-    private static async Task<object?> ExecutePythonScriptAsync(CommandInvocation invocation, IProgress<object>? progress, CancellationToken ct)
-    {
-        var parameters = invocation.Parameters ?? new Dictionary<string, object?>(StringComparer.Ordinal);
-        var scriptArguments = parameters.TryGetValue("args", out var argsValue) ? Convert.ToString(argsValue) : string.Empty;
-        return await ExecuteProcessAsync(
-            new CommandInvocation
-            {
-                Kind = CommandInvocationKind.CommandLine,
-                Name = "python",
-                Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
-                {
-                    ["args"] = $"\"{invocation.Name}\" {scriptArguments}".Trim(),
-                    ["workingDirectory"] = parameters.TryGetValue("workingDirectory", out var directory) ? directory : Environment.CurrentDirectory,
-                },
-            },
-            progress,
-            ct).ConfigureAwait(false);
-    }
 
     private static async Task<object?> ExecuteProcessAsync(CommandInvocation invocation, IProgress<object>? progress, CancellationToken ct)
     {

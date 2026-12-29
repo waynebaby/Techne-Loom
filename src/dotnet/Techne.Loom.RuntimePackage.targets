@@ -34,6 +34,11 @@
     <MakeDir Directories="$(RuntimePackageStagingDirectory)\tools\$(RuntimeIdentifier)" />
     <Error Condition="!Exists('$(RuntimePublishDirectory)\$(RuntimePublishedEntryPointFile)')" Text="The self-contained publish did not produce the source entry point '$(RuntimePublishDirectory)\$(RuntimePublishedEntryPointFile)'." />
     <Copy SourceFiles="$(RuntimePublishDirectory)\$(RuntimePublishedEntryPointFile)" DestinationFiles="$(RuntimePackageStagingDirectory)\tools\$(RuntimeIdentifier)\$(RuntimeEntryPointFile)" />
+    <Copy Condition="'$(LoomLuaEngine)' != ''"
+          SourceFiles="$(MSBuildThisFileDirectory)../rust/THIRD-PARTY-NOTICES.md;$(MSBuildThisFileDirectory)../rust/THIRD-PARTY-LICENSES.txt;$(MSBuildThisFileDirectory)../rust/Cargo.lock"
+          DestinationFolder="$(RuntimePackageStagingDirectory)/tools/$(RuntimeIdentifier)" />
+    <Exec Condition="'$(LoomLuaEngine)' != ''"
+          Command="python &quot;$(MSBuildThisFileDirectory)../../scripts/RustCandidate.py&quot; managed-sbom $(RuntimeIdentifier) $(RuntimePackageVersion) &quot;$(RuntimePackageStagingDirectory)/tools/$(RuntimeIdentifier)&quot; &quot;$(RuntimeEntryPointFile)&quot;" />
     <TechneLoomDirectDocsTask
       SourceRoot="$(RuntimeDocsSourceRoot)"
       StagingRoot="$(RuntimePackageStagingDirectory)\tools\$(RuntimeIdentifier)\docs\en"

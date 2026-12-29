@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `ao`
 - source_channel: `beta`
-- source_version: `0.5.15-beta`
-- source_sha256: `7d7591e4310295f6b1ce7709b403fb1dc838f57824d37421c21bb3717d92712c`
-- source_package_sha512: `m4ObSsU6aLQE7DFf76fyEGM8/zUQYiroKJsY3QBUtwetugkgdBgTP0CXZcwPTvfDVhOnV6S2aCzJlA3k/NceTg==`
-- target_bound_version: `0.5.15-beta`
+- source_version: `0.5.14-beta`
+- source_sha256: `d3341da65054a8e547f60caf883c1cbcb28ccda9b96c5b038659d31faf8f2500`
+- source_package_sha512: `shcLqiwgtL1cyrh+sM2NwtHK/kA9Z9y1c0rlHuLzTiAS6vlOOHGzrFX1i6TLMHBtDdo6myIap1ZhNVVrNrg30g==`
+- target_bound_version: `0.5.14-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -25,8 +25,8 @@ This target-local file is the complete AO behavior page extracted from the exact
 [Hub](ao-guide.md) | [Flow](ao-guide-flow.md) | [Index](ao-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.15-beta
-Build: published package 0.5.15-beta
+Version: 0.5.14-beta
+Build: published package 0.5.14-beta
 <!-- guide-version:end -->
 
 

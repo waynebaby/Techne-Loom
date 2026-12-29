@@ -541,10 +541,17 @@ internal static class AoCommandHandlers
             baseWorkflow = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(baseWorkflowFile!).ConfigureAwait(false));
         }
 
+        WorkflowScriptBindingPolicy.EnsureSupported(input.ScriptBinding);
+        var isLua = WorkflowScriptBindingPolicy.IsLua(input.ScriptBinding);
         var host = new WorkflowScriptHost();
+        var luaHost = isLua ? new LuaWorkflowScriptHost() : null;
         var execution = mode == "edit"
-            ? await host.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
-            : await host.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false);
+            ? isLua
+                ? await luaHost!.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
+                : await host.ExecuteEditorAsync(scriptFile, baseWorkflow!, input).ConfigureAwait(false)
+            : isLua
+                ? await luaHost!.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false)
+                : await host.ExecuteBuilderAsync(scriptFile, input).ConfigureAwait(false);
         EnsureWorkflowScriptSucceeded(execution);
         var workflowJson = WorkflowJsonSerializer.Serialize(execution.Value!);
         var instance = WorkflowJsonSerializer.Deserialize(workflowJson);
@@ -594,11 +601,9 @@ internal static class AoCommandHandlers
                 model,
                 workflowJson,
                 referenceJson);
-            var verificationExecution = await host.ExecuteVerifierAsync(
-                verifyScript,
-                instance,
-                reference,
-                model).ConfigureAwait(false);
+            var verificationExecution = isLua
+                ? await luaHost!.ExecuteVerifierAsync(verifyScript, instance, reference, model).ConfigureAwait(false)
+                : await host.ExecuteVerifierAsync(verifyScript, instance, reference, model).ConfigureAwait(false);
             EnsureWorkflowScriptSucceeded(verificationExecution);
             var scriptVerification = verificationExecution.Value!;
             verification = WorkflowScriptVerificationResultMerger.Merge(builtInVerification, scriptVerification);
@@ -764,7 +769,7 @@ internal static class AoCommandHandlers
         CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile), ("--context-file", contextFile));
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         var context = await LoadContextAsync(contextFile).ConfigureAwait(false);
-        var result = await new WorkflowFileExecutionService().RunAsync(workflowFile, context, operationId: operationId).ConfigureAwait(false);
+        var result = await new WorkflowFileExecutionService { ExpectedRuntimeBinding = "dotnet-ao" }.RunAsync(workflowFile, context, operationId: operationId).ConfigureAwait(false);
         return await WriteWorkflowFilePayloadAsync(writer, result).ConfigureAwait(false);
     }
 
@@ -812,7 +817,7 @@ internal static class AoCommandHandlers
             ("--result-file", resultFile),
             ("--offline-submission-file", offlineSubmissionFile));
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
-        var service = new WorkflowFileExecutionService();
+        var service = new WorkflowFileExecutionService { ExpectedRuntimeBinding = "dotnet-ao" };
         WorkflowFileExecutionResult result;
         if (!string.IsNullOrWhiteSpace(askId))
         {
@@ -850,21 +855,16 @@ internal static class AoCommandHandlers
         CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile));
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         var result = await new WorkflowFileExecutionService().GetStatusAsync(workflowFile).ConfigureAwait(false);
-        return await WriteWorkflowFilePayloadAsync(writer, result).ConfigureAwait(false);
+        await WriteWorkflowFilePayloadAsync(writer, result).ConfigureAwait(false);
+        return 0;
     }
 
     private static async Task<int> WriteWorkflowFilePayloadAsync(AoPropertyWriter writer, WorkflowFileExecutionResult result)
     {
         var summaryResult = await WorkflowFragmentReader.ReadAsync(result.WorkflowFile).ConfigureAwait(false);
-        var status = result.Status.Status switch
-        {
-            WorkflowStatus.Succeeded => "completed",
-            WorkflowStatus.Failed => "failed",
-            _ => "blocked",
-        };
-        var stepKind = result.PendingStepKind is { } value
-            ? JsonSerializer.Serialize(value, WorkflowJsonSerializer.CreateDefaultOptions(indented: false)).Trim('"')
-            : null;
+        var output = WorkflowOutput.For(result.Status.Status);
+        var status = output.Cli;
+        var stepKind = result.PendingStepKind?.ToString();
         var payload = new AoWorkflowFilePayload(
             status,
             result.WorkflowFile,
@@ -873,6 +873,8 @@ internal static class AoCommandHandlers
             result.Status.CurrentNodeId,
             stepKind,
             result.PendingTransitionId,
+            result.WaitId,
+            result.PendingWaits,
             result.ResultFile,
             result.RequiredInputs,
             summaryResult.Summary,
@@ -883,9 +885,10 @@ internal static class AoCommandHandlers
             SkillHint = result.SkillHint,
             ContextFields = result.ContextFields,
             ContextFieldWarnings = result.ContextFieldWarnings,
+            Diagnostic = status == "failed" ? new("COMMAND_FAILED") : null,
         };
-        writer.WriteAoProperty(new AoPropertyEnvelope(status == "completed" ? "result" : status == "failed" ? "error" : "boundary", DateTimeOffset.UtcNow, payload));
-        return AoExitCodeMapper.Map(status);
+        writer.WriteAoProperty(new AoPropertyEnvelope(output.AgentFrame, DateTimeOffset.UtcNow, payload));
+        return output.AgentExit;
     }
 
     private static void WriteRunPayload(AoPropertyWriter writer, AoControlPayload payload)

@@ -6,24 +6,32 @@ This index covers the published beta runtime package set. Each RID-specific `Tec
 ## Active Release Set
 
 <!-- active-runtime-set:start -->
-The unified Loom release set contains eight self-contained RID runtime packages plus one same-version, no-RID `Techne.Loom.Abstractions` contract SDK (9 packages total). Select one runtime package using the host OS, architecture, and Linux libc.
+The beta package closure contains eight .NET RID runtime packages, eight Rust RID runtime packages, and one same-version Abstractions SDK (17 total). Choose one implementation and its matching RID.
 
-| RID | Loom runtime package | Apphost |
-| --- | --- | --- |
-| `win-x64` | `Techne.Loom.Runtime.win-x64` | `loom.exe` |
-| `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `loom.exe` |
-| `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `loom` |
-| `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `loom` |
-| `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `loom` |
-| `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `loom` |
-| `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `loom` |
-| `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `loom` |
+| Implementation | RID | Loom runtime package | Apphost |
+| --- | --- | --- | --- |
+| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `loom.exe` |
+| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `loom.exe` |
+| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `loom` |
+| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `loom` |
+| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `loom` |
+| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `loom` |
+| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `loom` |
+| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `loom` |
+| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `loom.exe` |
+| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `loom.exe` |
+| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `loom` |
+| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `loom` |
+| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `loom` |
+| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `loom` |
+| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `loom` |
+| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `loom` |
 <!-- active-runtime-set:end -->
 
 ## Version
 
 <!-- package-version-block:start -->
-- The latest published beta package version is `0.5.15-beta` for all eight Loom RID runtime packages and the no-RID `Techne.Loom.Abstractions` contract SDK.
+- The latest published beta package version is `0.5.14-beta` for all eight Loom RID runtime packages and the no-RID `Techne.Loom.Abstractions` contract SDK.
 - Development publishing selects the next numeric version after the highest published stable or beta package, then appends `-beta`.
 <!-- package-version-block:end -->
 
@@ -34,15 +42,23 @@ Use the exact version above. Do not request `latest`, a range, or another RID.
 <!-- package-dotnet-block:start -->
 | Product | RID | Runtime package | NuGet acquisition | GitHub fallback |
 | --- | --- | --- | --- | --- |
-| Loom Runtime | `win-x64` | `Techne.Loom.Runtime.win-x64` | `dotnet add package Techne.Loom.Runtime.win-x64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-x64.0.5.15-beta.nupkg) |
-| Loom Runtime | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `dotnet add package Techne.Loom.Runtime.win-arm64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-arm64.0.5.15-beta.nupkg) |
-| Loom Runtime | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `dotnet add package Techne.Loom.Runtime.linux-x64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-x64.0.5.15-beta.nupkg) |
-| Loom Runtime | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `dotnet add package Techne.Loom.Runtime.linux-arm64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-arm64.0.5.15-beta.nupkg) |
-| Loom Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `dotnet add package Techne.Loom.Runtime.linux-musl-x64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.15-beta.nupkg) |
-| Loom Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `dotnet add package Techne.Loom.Runtime.linux-musl-arm64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.15-beta.nupkg) |
-| Loom Runtime | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `dotnet add package Techne.Loom.Runtime.osx-x64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-x64.0.5.15-beta.nupkg) |
-| Loom Runtime | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `dotnet add package Techne.Loom.Runtime.osx-arm64 --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-arm64.0.5.15-beta.nupkg) |
-| SDK | `—` | `Techne.Loom.Abstractions` | `dotnet add package Techne.Loom.Abstractions --version 0.5.15-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Abstractions.0.5.15-beta.nupkg) |
+| Loom Runtime | `win-x64` | `Techne.Loom.Runtime.win-x64` | `dotnet add package Techne.Loom.Runtime.win-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `dotnet add package Techne.Loom.Runtime.win-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.win-arm64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `dotnet add package Techne.Loom.Runtime.linux-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `dotnet add package Techne.Loom.Runtime.linux-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-arm64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `dotnet add package Techne.Loom.Runtime.linux-musl-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `dotnet add package Techne.Loom.Runtime.linux-musl-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.14-beta.nupkg) |
+| Loom Runtime | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `dotnet add package Techne.Loom.Runtime.osx-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-x64.0.5.14-beta.nupkg) |
+| Loom Runtime | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `dotnet add package Techne.Loom.Runtime.osx-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.osx-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `dotnet add package Techne.Loom.Runtime.Rust.win-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.win-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.win-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.win-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-musl-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-musl-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.linux-musl-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.linux-musl-arm64.0.5.14-beta.nupkg) |
+| Rust Runtime | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `dotnet add package Techne.Loom.Runtime.Rust.osx-x64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.osx-x64.0.5.14-beta.nupkg) |
+| Rust Runtime | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `dotnet add package Techne.Loom.Runtime.Rust.osx-arm64 --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Runtime.Rust.osx-arm64.0.5.14-beta.nupkg) |
+| SDK | `—` | `Techne.Loom.Abstractions` | `dotnet add package Techne.Loom.Abstractions --version 0.5.14-beta` | [exact `.nupkg` + `.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/Techne.Loom.Abstractions.0.5.14-beta.nupkg) |
 <!-- package-dotnet-block:end -->
 
 ## Acquire And Verify
@@ -54,14 +70,14 @@ Detect one supported RID from the host OS, architecture, and Linux libc, then ac
 NuGet exact package URL:
 
 ```text
-https://api.nuget.org/v3-flatcontainer/<package-id-lowercase>/0.5.15-beta/<package-id-lowercase>.0.5.15-beta.nupkg
+https://api.nuget.org/v3-flatcontainer/<package-id-lowercase>/0.5.14-beta/<package-id-lowercase>.0.5.14-beta.nupkg
 ```
 
 GitHub exact package and checksum use the same filename under the beta release:
 
 ```text
-https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.15-beta.nupkg
-https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.15-beta.nupkg.sha512
+https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.14-beta.nupkg
+https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/<PackageId>.0.5.14-beta.nupkg.sha512
 ```
 
 Before extraction, verify package identity, exact version, RID, nuspec, `tools/<rid>/runtime.json`, archive paths and sizes, apphost, and English guide files. Reject mismatches and unsafe ZIP entries.

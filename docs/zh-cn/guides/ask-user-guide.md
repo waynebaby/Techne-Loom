@@ -3,8 +3,8 @@
 [English](../../en/guides/ask-user-guide.md) | [指南索引](README.md) | [设计](../architecture/ask-user-design.md)
 
 <!-- guide-version:start -->
-版本：0.5.15-beta
-构建：已发布的 0.5.15-beta 包
+版本：0.5.14-beta
+构建：已发布的 0.5.14-beta 包
 <!-- guide-version:end -->
 
 
@@ -93,14 +93,14 @@ Standalone `ask start --contract-file <path>`、`ask result --ask-id <id>` 和 `
 | L0 | 已有本地 artifact 或 cache | 检查共享 Loom runtime cache、NuGet cache、workspace、已配置 package cache 和已知本地路径；只有精确身份/版本/RID 与所需完整性验证通过才复用。 |
 | L1 | Agent/Host 受控 fetch | 从已配置的主来源获取精确 package；不得启动 downloader 子进程。 |
 | L2 | 已安装的 `nuget.exe` | 仅当它已经安装且可执行时用于精确 NuGet package。不得安装 `nuget.exe`、.NET Framework 或 .NET SDK。 |
-| L3 | 已有 runtime 的原生 HTTP API | 使用已安装 runtime 的进程内 API，例如 Node `fetch`、Python `urllib` 或 .NET `HttpClient`；不得启动 downloader 子进程，也不得安装 runtime。 |
+| L3 | 已有 runtime 的原生 HTTP API | 使用已安装 runtime 的进程内 API，例如 Node `fetch`、Node `fetch` 或 .NET `HttpClient`；不得启动 downloader 子进程，也不得安装 runtime。 |
 | L4 | 已知 GitHub MCP release asset | 仅使用预先配置并批准的 repository、精确 release tag/asset 和匹配的 `.sha512` sidecar。若能力并未预先提供则跳过；fresh `--guide` 前不得注册或探测 MCP。 |
 | L5 | 其他已批准 Host/MCP 来源 | 仅使用已存在、已配置的来源与精确 artifact，并取得所需完整性证据。 |
 | L6 | 通用 network CLI | 仅在 L0-L5 都不可用后作为最后方案；必须针对单次操作明确批准 tool、source/host、精确 artifact/version、destination 和 purpose。 |
 
 PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`、`curl`、`gh`、`wget`、BITS tools/cmdlets 以及同类第一方或第三方下载 CLI 都属于 L6；预装或第一方身份不构成豁免。唯一更早的 CLI 例外是 L2 的既有 `nuget.exe`。PowerShell 中直接在进程内调用 .NET `HttpClient` 属于 L3；PowerShell web cmdlets 仍属于 L6。请求失败后，不要自动切换传输方式重试同一个 artifact/source。未被安全策略阻止的来源，只有在 L0-L5 已用尽并且用户明确批准这次精确的 L6 CLI 操作后，才可重试。来源或请求被网络/安全策略明确阻止或拒绝后，必须停止通过所有传输方式访问该来源；只有在存在另一个独立配置并获准的来源时才可继续。用户批准不能覆盖 host 安全策略，也不能保证安全告警不会触发。
 
-**精确 NuGet 获取完成规则。** 对 `/loom-ask-user`、`/loom-plan-execution`、`/loom-skill-enhancement` 以及由 `/loom-skill-enhancement` 创建或更新的每个 skill，允许并且必须下载缺失的精确版本 NuGet package。本地缺失绝不能结束运行，也绝不允许改用其他版本、RID、channel、本地/测试构建或 agent 原生替代方案。L0-L2 未得到已验证的 package 时，agent 在源码和 skill 目录之外写一个简短的单一用途下载程序文件，并通过已安装 runtime 的进程内 HTTP API 运行它：由 PowerShell 或 `dotnet` 承载的 .NET `HttpClient`、Python `urllib.request` 或 Node `fetch`。在 Windows 上，PowerShell 承载的 `HttpClient` 始终可用。只要存在这样的 runtime，agent 就绝不调用 `curl`、`wget`、`gh`、BITS、`Invoke-WebRequest` 或 `Invoke-RestMethod`，重试时也不行；重试方式是重新运行同一个下载程序。只有没有任何已安装 runtime 提供进程内 HTTP API 时，才使用已批准的 L6 CLI。未被阻止的失败发生后，agent 还会尝试每一个独立配置的同版本备用来源。在精确版本 package 下载并验证通过之前，运行绝不完成、跳过或终止。遇到安全策略阻止或拒绝、用户拒绝所需 L6 批准、精确版本在所有获准来源都尚未发布，或完整性反复不匹配时，绝不绕过这些控制：agent 只停止访问该来源或工具，让运行进入可恢复的“等待获取”暂停，向用户请求获准的新来源、凭据、策略调整或等待发布，然后继续获取同一个精确版本。对精确 NuGet package 而言，上面通用策略中的每个“停止”结果都指这种暂停，且暂停绝不能报告为完成。
+**精确 NuGet 获取完成规则。** 对 `/loom-ask-user`、`/loom-plan-execution`、`/loom-skill-enhancement` 以及由 `/loom-skill-enhancement` 创建或更新的每个 skill，允许并且必须下载缺失的精确版本 NuGet package。本地缺失绝不能结束运行，也绝不允许改用其他版本、RID、channel、本地/测试构建或 agent 原生替代方案。L0-L2 未得到已验证的 package 时，agent 在源码和 skill 目录之外写一个简短的单一用途下载程序文件，并通过已安装 runtime 的进程内 HTTP API 运行它：由 PowerShell 或 `dotnet` 承载的 .NET `HttpClient`、Node `fetch`。在 Windows 上，PowerShell 承载的 `HttpClient` 始终可用。只要存在这样的 runtime，agent 就绝不调用 `curl`、`wget`、`gh`、BITS、`Invoke-WebRequest` 或 `Invoke-RestMethod`，重试时也不行；重试方式是重新运行同一个下载程序。只有没有任何已安装 runtime 提供进程内 HTTP API 时，才使用已批准的 L6 CLI。未被阻止的失败发生后，agent 还会尝试每一个独立配置的同版本备用来源。在精确版本 package 下载并验证通过之前，运行绝不完成、跳过或终止。遇到安全策略阻止或拒绝、用户拒绝所需 L6 批准、精确版本在所有获准来源都尚未发布，或完整性反复不匹配时，绝不绕过这些控制：agent 只停止访问该来源或工具，让运行进入可恢复的“等待获取”暂停，向用户请求获准的新来源、凭据、策略调整或等待发布，然后继续获取同一个精确版本。对精确 NuGet package 而言，上面通用策略中的每个“停止”结果都指这种暂停，且暂停绝不能报告为完成。
 
 每个 NuGet package 都必须与精确 registration `catalogEntry.packageHash`（SHA-512）匹配，并在提取前验证 package 身份、版本、RID、nuspec、`runtime.json`、archive 大小和安全路径、apphost 与英文 guide。GitHub package 必须来自独立配置并获准的同版本 release asset，且有匹配的 `.sha512` sidecar。
 

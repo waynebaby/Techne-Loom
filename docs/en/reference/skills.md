@@ -26,7 +26,7 @@ For operator-facing usage, demos, and entrypoint selection, start with [Using Te
 Across AO, SO, and skills being enhanced under Loom Skill Orchestrator governance, workflow definition files are canonical English information carriers. Use English for workflow-owned schema keys, node and transition names/descriptions, workflow phases, expressions, hints, failure guidance, evidence references, and control metadata. Keep user/business payload values and localized user-facing output in their source or requested language; localization belongs in the presentation layer and must not change workflow keys or control semantics.
 ## Runtime Selection
 
-The active release contains eight self-contained `Techne.Loom.Runtime.<rid>` packages and one same-version, no-RID `Techne.Loom.Abstractions` SDK. Each runtime package contains the unified `loom` apphost for both independent modules. Use the owning skill's exact version; the host detects OS, architecture, and Linux libc and selects one supported RID. Package acquisition never probes for `dotnet` or selects a DLL mode.
+Stable releases contain eight self-contained .NET `Techne.Loom.Runtime.<rid>` packages and one same-version, no-RID `Techne.Loom.Abstractions` SDK. Beta releases may also contain `Techne.Loom.Runtime.Rust.<rid>`. Use the selected installed Loom apphost directly. Check `loom --version`, `loom --capabilities`, and `loom --guide`; stable packages use .NET, while beta packages prefer the matching Rust package and use same-version .NET only after confirming Rust is absent for the host RID. Existing workflows and recorded sessions remain pinned to their stored implementation and version.
 
 - First reuse a verified generation in the shared current-user OS-temp cache at `<OS-temp>/TechneLoom/runtime-cache/`, keyed by exact package ID, version, RID, and full `.nupkg` SHA-512; recheck its hash and package identity before use. Check the standard NuGet global-packages cache next.
 - A same-version GitHub Release fallback requires a valid `.sha512` sidecar. Do not use floating package aliases.
@@ -53,7 +53,7 @@ It also uses Loom Agent Plan-Execution Orchestrator governance: Loom Agent Plan-
 
 ### /loom-plan-execution Default assumptions
 - use the absolute URL of the released or beta package index matching the current CI/CD-managed version block as package guidance
-- before Loom runtime package acquisition, follow [Platform Detection Steps](runtime/platform-detection.md), detect one RID, and acquire only the exact `Techne.Loom.Runtime.<rid>` package
+- before Loom runtime package acquisition, follow [Platform Detection Steps](runtime/platform-detection.md), detect one RID, and acquire only the exact implementation package for the selected RID (`Techne.Loom.Runtime.<rid>` for .NET or `Techne.Loom.Runtime.Rust.<rid>` for Rust)
 - prefer a verified exact package in the standard NuGet cache; otherwise verify the exact NuGet registration hash or same-version GitHub `.sha512` sidecar before extraction
 - when the caller explicitly requests `repo-src-debug` inside this repository, build and use the Agent implementation module only for local debugging; do not treat it as official package execution
 - require adopting products to preserve released and beta package-index absolute URLs, with localized mirrors when available
@@ -109,7 +109,7 @@ When the skill being enhanced already shows Loom Skill Orchestrator governance s
 ### /loom-skill-enhancement Default assumptions
 - use the absolute released/beta package-index URL matching the bound Loom runtime version as acquisition guidance
 - on every enhancement pass, read the exact version from `assets/so-workflow/so-package-lock.json`, detect one host RID, acquire the exact unified Loom runtime package, verify it, extract it safely, and run its direct apphost `--guide` before editing or collecting downstream inputs
-- Prefer a verified generation from the shared current-user OS-temp cache at `<OS-temp>/TechneLoom/runtime-cache/`, keyed by exact package ID, version, RID, and full `.nupkg` SHA-512; check the standard NuGet cache next. Acquire the exact package only on a complete miss and verify it against registration SHA-512 or the same-version GitHub `.sha512` sidecar. Do not add a fixed bootstrap script, per-skill/workspace cache, cache lock, or second resolver.
+- Prefer a verified generation from the shared current-user OS-temp cache at `<OS-temp>/TechneLoom/runtime-cache/`, keyed by exact package ID, version, RID, and full `.nupkg` SHA-512; check the standard NuGet cache next. Acquire the exact package only on a complete miss and verify it against registration SHA-512 or the same-version GitHub `.sha512` sidecar. Use the package index and the selected apphost's version, capabilities, and guide as runtime evidence; do not add a second resolver, per-skill/workspace cache, or cache lock.
 - keep stable SO-owned templates, locks, references, and maps under `<target-skill-root>/assets/so-workflow/`; keep plans and mutable run files under the external execution output root
 - keep the checked-in workflow template immutable; copy it to one external runtime workflow file before compile/run, and keep every resume on that same workflow copy and persisted state
 - write the package lock with the exact Loom runtime version and active package identity; the host supplies transient RID, apphost, hash, and extraction facts as runtime evidence
@@ -139,7 +139,7 @@ When the skill being enhanced already shows Loom Skill Orchestrator governance s
 - workflow-template evidence that no node hides a multistep plan
 ### /loom-skill-enhancement Runtime handoff
 - Directly run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first Loom runtime operation; verify the fresh JSON and readable guide path before downstream work.
-- Let the agent acquire and verify the exact locked `Techne.Loom.Runtime.<rid>` package using host-native tools; use the `loom skill` route for Skill Orchestrator operations. No runtime resolver or fixed bootstrap script is required.
+- Use the exact package selected by its package index and checked-in skill lock. Inspect the installed apphost with `loom --version`, `loom --capabilities`, and `loom --guide`; use the .NET apphost for C# builder templates and `loom skill` for Skill Orchestrator operations.
 - Execute `loom skill compile`, `loom skill run`, and `loom skill resume` directly from that extracted package. Keep the same apphost, external workflow copy, and persisted state across the full chain.
 - Clone the checked-in template to a fresh external workflow copy before each new run; never mutate the checked-in source during execution.
 - Compile verifies the template but does not complete a full-delivery slice. Continue direct apphost run/resume through final `Done` on the same workflow copy.
