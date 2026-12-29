@@ -3,8 +3,8 @@
 [English](../../en/guides/rust-native-runtime-guide.md) | [根目录](../../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.14-beta
-构建：源码树候选说明；这不能证明 0.5.14-beta package 已发布
+版本：0.5.16-beta
+构建：已发布的 0.5.16-beta 包
 <!-- guide-version:end -->
 
 
