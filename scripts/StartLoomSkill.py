@@ -17,10 +17,13 @@ def main():
     parser.add_argument("--feed", type=Path, help="trusted local package feed")
     parser.add_argument("--version", help="candidate version override, local feed only")
     parser.add_argument("--cache", type=Path)
+    parser.add_argument("--context-file", type=Path, help="initial caller context for loom skill run")
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     if args.version and not args.feed:
         parser.error("only a local candidate feed may override the skill lock")
+    if args.context_file is not None and not args.context_file.is_file():
+        parser.error("--context-file must point to an existing JSON file")
     output = args.output.absolute()
     prefix = args.skill + "--"
     if not output.name.startswith(prefix) or not output.name.endswith(".json") or len(output.name) <= len(prefix) + 5:
@@ -57,7 +60,10 @@ def main():
     with output.open("x", encoding="utf-8") as stream:
         json.dump(workflow, stream, ensure_ascii=False, indent=2)
     subprocess.run([app, "skill", "compile", "--workflow-file", output], check=True, stdout=subprocess.DEVNULL)
-    return subprocess.call([app, "skill", "run", "--workflow-file", output])
+    run = [app, "skill", "run", "--workflow-file", output]
+    if args.context_file is not None:
+        run.extend(["--context-file", args.context_file.resolve()])
+    return subprocess.call(run)
 
 
 if __name__ == "__main__":

@@ -21,10 +21,12 @@ The resolver accepts `--feed DIR`, `--cache DIR`, and `--offline` for controlled
 A selected candidate CLI invocation is `loom agent <command> ...` or `loom skill <command> ...`. Each normal workflow response is emitted as an `<ao_property>` or `<so_property>` block containing a JSON frame with `type`, `payload`, and the outer `timestampUtc` field for both modules. `current_step_kind` uses PascalCase values such as `WaitResume`. `status` returns exit code 0 even while waiting; `run` and `resume` return 3 at an external wait boundary, and failed workflow or command operations return 2. For legacy consumers only, append `--output-format rust-v1` to a workflow command to request the unwrapped Rust JSON response; it does not change runtime selection or workflow semantics. Error frames include a `diagnostic` object with `code`, `field`, `expected`, and `actual` details.
 ## Starting a Native SO Workflow
 
-The beta-native SO templates for `/loom-plan-execution` and `/loom-skill-enhancement` are Lua 5.4 workflows bound to `rust-so`. Create an external execution copy and start it with:
+The beta SO templates for `/loom-plan-execution` and `/loom-skill-enhancement` use Lua 5.4 and `rust-so`. Use `--context-file` to pass initial caller data to `loom skill run`.
+
+For `/loom-plan-execution`, save a JSON object in `caller.json` with a nested `plan` object. Set its `requested_business_outcome` string to the business outcome the user confirmed. The scope step reads this value to set `terminal_business_objective`. If it is missing, the runtime rejects the submission and preserves the wait.
 
 ```bash
-python3 scripts/StartLoomSkill.py loom-plan-execution ./loom-plan-execution--trial.json --version 0.5.14-beta --feed ./candidate
+python3 scripts/StartLoomSkill.py loom-plan-execution ./loom-plan-execution--trial.json --context-file ./caller.json --version 0.5.14-beta --feed ./candidate
 ```
 
 `StartLoomSkill.py` resolves and verifies the runtime first, then chooses the matching template from the owning skill’s lock, writes a fresh external workflow copy, compiles it, and runs it to its first boundary. The filename must be `<ownerSkillSlug>--<purpose>.json`; here `ownerSkillSlug` is `loom-plan-execution`. The file must be new and outside the skill directory. `--version` overrides the lock only with an explicit local `--feed DIR`; `--offline` and `--cache DIR` are also supported. Resume the same copy through the same selected implementation.

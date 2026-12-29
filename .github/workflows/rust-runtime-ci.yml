@@ -299,6 +299,7 @@ jobs:
           python tests/rust/cli_smoke.py "$app"
           python tests/rust/subtitle_smoke.py "$app"
           python tests/rust/enhancement_handoff_smoke.py "$app"
+          python tests/rust/enhancement_strategy_resume_smoke.py "$app"
       - name: Verify standalone loopback Ask
         if: matrix.install_musl != true
         timeout-minutes: 3
@@ -345,6 +346,7 @@ jobs:
             python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/subtitle_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/enhancement_handoff_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/enhancement_strategy_resume_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/attachment_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/workflow_ask_smoke.py extracted/tools/${{ matrix.rid }}/loom

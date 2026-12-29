@@ -55,10 +55,16 @@ is excluded from native builds.
   catalog and a JSON context. Catalog entries use `path`, `kind`, and
   `nullable`; supported kind strings are `null`, `boolean`, `integer`,
   `decimal`, `string`, `array`, and `object`. The .NET `type` field is accepted
-  as an alias for `kind`; arrays with values require a supported primitive
-  `itemType`, and every object child must have a corresponding catalog path.
-  Lua scripts access only registered fields through `ctx:get(path)` and
-  `ctx:has(path)`.
+  as an alias for `kind`. Nonempty arrays require a supported `itemType`.
+  Primitive items are projected as ordinary Lua values. `array<object>` items
+  are validated recursively for signed-integer range, unsupported decimals,
+  and maximum context depth, then exposed as read-only opaque Lua userdata.
+  Scripts can count items and test their presence. Item fields are private.
+  This preserves the declared object-item shape without exposing undeclared
+  nested paths. Direct array items of type `array` remain unsupported. For an
+  ordinary `object` field, every accessed child must have a corresponding
+  catalog path. Lua scripts access registered fields through `ctx:get(path)`
+  and `ctx:has(path)`.
 - `loom_lua_cancel_flag_init_v1` initializes one caller-allocated byte as an
   atomic cancellation flag; `loom_lua_cancel_flag_request_v1` sets it. The
   caller must keep that byte allocated until the evaluation call returns and

@@ -103,7 +103,7 @@ class LoomHandoffTests(unittest.TestCase):
     def test_rejects_missing_required_extra_and_wrong_typed_values(self) -> None:
         frames, workflow, submission = scenario()
         del submission["payload"]["request"]
-        with self.assertRaisesRegex(ValueError, "required payload input 'request'"):
+        with self.assertRaisesRegex(ValueError, "missing from payload and workflow context"):
             LoomHandoff.preflight(frames, 3, workflow, submission)
         submission["payload"]["request"] = "translate"
         submission["payload"]["surprise"] = True
@@ -121,6 +121,144 @@ class LoomHandoffTests(unittest.TestCase):
         frames, workflow, submission = scenario()
         submission["payload"]["result"] = None
         with self.assertRaisesRegex(ValueError, "not nullable"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_accepts_nonempty_array_of_objects_output(self) -> None:
+        frames, workflow, submission = scenario()
+        declaration = frames[-1]["payload"]["context_fields"][0]
+        declaration["type"] = "array"
+        declaration["itemType"] = "object"
+        submission["payload"]["result"] = [{"id": "one"}, {"id": "two"}]
+        self.assertEqual(LoomHandoff.preflight(frames, 3, workflow, submission)["payload"], submission["payload"])
+
+    def test_rejects_non_object_item_in_array_object_output(self) -> None:
+        frames, workflow, submission = scenario()
+        declaration = frames[-1]["payload"]["context_fields"][0]
+        declaration["type"] = "array"
+        declaration["itemType"] = "object"
+        submission["payload"]["result"] = [{"id": "one"}, "wrong"]
+        with self.assertRaisesRegex(ValueError, "outside JSON type 'object'"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_context_binding_reads_same_step_output_path_projection(self) -> None:
+        frames, workflow, submission = scenario()
+        transition = workflow["nodes"]["resume.first"]
+        transition["command"]["parameters"]["outputBindings"] = {
+            "copyRoot": "$context:out",
+            "copyItems": "$context:out.items",
+        }
+        submission["payload"]["result"] = {"items": [{"id": "one"}]}
+        declarations = frames[-1]["payload"]["context_fields"]
+        declarations.extend([
+            {"path": "out.items", "type": "array", "itemType": "object", "nullable": False, "owner": "agent"},
+            {"path": "copyRoot", "type": "object", "nullable": False, "owner": "agent"},
+            {"path": "copyItems", "type": "array", "itemType": "object", "nullable": False, "owner": "agent"},
+        ])
+        original_context = {"existing": "from-context"}
+        result = LoomHandoff.preflight(frames, 3, workflow, submission)
+        self.assertEqual(result["payload"], submission["payload"])
+        self.assertEqual(workflow["context"], original_context)
+
+    def test_required_inputs_accept_present_non_null_context_values(self) -> None:
+        cases = [("", "string", None), ([], "array", "object"), ({}, "object", None)]
+        for value, json_type, item_type in cases:
+            frames, workflow, submission = scenario()
+            workflow["nodes"]["resume.first"]["command"]["parameters"]["requiredInputs"].append("existing")
+            frames[-1]["payload"]["required_inputs"].append("existing")
+            frames[-1]["payload"]["projection_contract"]["required_inputs"].append("existing")
+            declaration = {"path": "existing", "type": json_type, "nullable": False, "owner": "runtime"}
+            if item_type is not None:
+                declaration["itemType"] = item_type
+            frames[-1]["payload"]["context_fields"].append(declaration)
+            workflow["context"]["existing"] = value
+            workflow["nodes"]["resume.first"]["command"]["parameters"]["outputBindings"]["copy"] = "$payload:request"
+            with self.subTest(value=value):
+                self.assertEqual(LoomHandoff.preflight(frames, 3, workflow, submission)["transition_id"], "resume.first")
+
+    def test_required_inputs_reject_null_or_missing_context_values(self) -> None:
+        frames, workflow, submission = scenario()
+        workflow["nodes"]["resume.first"]["command"]["parameters"]["requiredInputs"].append("existing")
+        frames[-1]["payload"]["required_inputs"].append("existing")
+        frames[-1]["payload"]["projection_contract"]["required_inputs"].append("existing")
+        frames[-1]["payload"]["context_fields"].append({
+            "path": "existing", "type": "string", "nullable": True, "owner": "runtime",
+        })
+        workflow["context"]["existing"] = None
+        with self.assertRaisesRegex(ValueError, "missing from payload and workflow context"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+        frames, workflow, submission = scenario()
+        workflow["nodes"]["resume.first"]["command"]["parameters"]["requiredInputs"].append("missing_context")
+        frames[-1]["payload"]["required_inputs"].append("missing_context")
+        frames[-1]["payload"]["projection_contract"]["required_inputs"].append("missing_context")
+        with self.assertRaisesRegex(ValueError, "missing from payload and workflow context"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_resume_output_key_is_required_even_when_other_inputs_are_in_context(self) -> None:
+        frames, workflow, submission = scenario()
+        del submission["payload"]["result"]
+        for fields in (workflow["nodes"]["resume.first"]["command"]["parameters"],
+                       frames[-1]["payload"], frames[-1]["payload"]["projection_contract"]):
+            key = "requiredInputs" if "requiredInputs" in fields else "required_inputs"
+            fields[key].remove("result")
+        with self.assertRaisesRegex(ValueError, "resumeOutputKey 'result' is missing"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_result_binding_without_resume_output_key_uses_full_payload(self) -> None:
+        frames, workflow, submission = scenario()
+        transition = workflow["nodes"]["resume.first"]
+        transition["command"]["parameters"]["resumeOutputKey"] = None
+        frames[-1]["payload"]["projection_contract"]["resume_output_key"] = None
+        transition["command"]["parameters"]["outputBindings"]["fullPayload"] = "$result"
+        frames[-1]["payload"]["context_fields"].append({
+            "path": "fullPayload", "type": "object", "nullable": False, "owner": "agent",
+        })
+        self.assertEqual(LoomHandoff.preflight(frames, 3, workflow, submission)["transition_id"], "resume.first")
+
+    def test_runtime_owned_context_passthrough_binding_is_not_a_write(self) -> None:
+        frames, workflow, submission = scenario()
+        workflow["context"]["runtime_copy"] = "keep"
+        frames[-1]["payload"]["context_fields"].append({
+            "path": "runtime_copy", "type": "string", "nullable": False, "owner": "runtime",
+        })
+        transition = workflow["nodes"]["resume.first"]
+        transition["command"]["parameters"]["outputBindings"]["runtime_copy"] = "$context:runtime_copy"
+        self.assertEqual(LoomHandoff.preflight(frames, 3, workflow, submission)["transition_id"], "resume.first")
+
+    def test_runtime_owned_context_redirect_remains_rejected(self) -> None:
+        frames, workflow, submission = scenario()
+        frames[-1]["payload"]["context_fields"].append({
+            "path": "runtime_copy", "type": "string", "nullable": False, "owner": "runtime",
+        })
+        transition = workflow["nodes"]["resume.first"]
+        transition["command"]["parameters"]["outputBindings"]["runtime_copy"] = "$context:existing"
+        with self.assertRaisesRegex(ValueError, "runtime-owned"):
+            LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_wait_resume_can_project_explicit_runtime_owned_targets_only(self) -> None:
+        frames, workflow, submission = scenario(output_owner="runtime")
+        transition = workflow["nodes"]["resume.first"]
+        transition["stepKind"] = "waitResume"
+        frames[-1]["payload"]["context_fields"].append({
+            "path": "runtime_copy", "type": "string", "nullable": False, "owner": "runtime",
+        })
+        frames[-1]["payload"]["context_fields"].append({
+            "path": "caller_attached", "type": "string", "nullable": False, "owner": "runtime",
+        })
+        transition["command"]["parameters"]["outputBindings"]["runtime_copy"] = "$context:existing"
+        transition["command"]["parameters"]["outputBindings"]["caller_attached"] = "$payload:caller_attached"
+        submission["payload"]["caller_attached"] = "caller-result"
+        self.assertEqual(LoomHandoff.preflight(frames, 3, workflow, submission)["transition_id"], "resume.first")
+
+    def test_wait_resume_still_rejects_unrelated_runtime_owned_payload(self) -> None:
+        frames, workflow, submission = scenario()
+        transition = workflow["nodes"]["resume.first"]
+        transition["stepKind"] = "waitResume"
+        frames[-1]["payload"]["context_fields"].append({
+            "path": "runtime_secret", "type": "string", "nullable": False, "owner": "runtime",
+        })
+        transition["command"]["parameters"]["outputBindings"]["copy"] = "$payload:runtime_secret"
+        submission["payload"]["runtime_secret"] = "unrelated"
+        with self.assertRaisesRegex(ValueError, "runtime-owned"):
             LoomHandoff.preflight(frames, 3, workflow, submission)
 
     def test_rejects_boundary_projection_stale_against_current_workflow(self) -> None:

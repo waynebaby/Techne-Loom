@@ -20,10 +20,12 @@ python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate -
 Resolver 支持通过 `--feed DIR`、`--cache DIR` 和 `--offline` 使用受控本地 package。可以通过 `--workflow-file PATH` 按 workflow 选择实现；通过 `--mcp agent|skill` 选择 MCP 输出。直接操作 package 前请阅读精确 package index 和[平台检测契约](../reference/runtime/platform-detection.md)。
 ## 启动原生 SO Workflow
 
-`/loom-plan-execution` 和 `/loom-skill-enhancement` 的 beta 原生 SO template 是绑定 `rust-so` 的 Lua 5.4 workflow。创建外部执行副本并启动：
+`/loom-plan-execution` 和 `/loom-skill-enhancement` 的 beta 版 SO 模板使用 Lua 5.4 和 `rust-so`。启动时可以通过 `--context-file` 把调用方的初始数据传给 `loom skill run`。
+
+运行 `/loom-plan-execution` 前，先在 `caller.json` 中保存一个 JSON 对象。在它的 `plan` 子对象中，将 `requested_business_outcome` 字符串设为用户已确认的业务目标。收集治理范围时，运行时会把该值写入 `terminal_business_objective`。缺少目标时，运行时会拒绝这次提交并保留原等待点。
 
 ```bash
-python3 scripts/StartLoomSkill.py loom-plan-execution ./loom-plan-execution--trial.json --version 0.5.14-beta --feed ./candidate
+python3 scripts/StartLoomSkill.py loom-plan-execution ./loom-plan-execution--trial.json --context-file ./caller.json --version 0.5.14-beta --feed ./candidate
 ```
 
 `StartLoomSkill.py` 先解析并校验 runtime，再按 owning skill 的 lock 选择匹配 template，创建全新的外部 workflow 副本，随后 compile 并运行到第一个 boundary。文件必须命名为 `<ownerSkillSlug>--<purpose>.json`；本例中的 `ownerSkillSlug` 为 `loom-plan-execution`。文件必须是新文件并位于 skill 目录之外。只有显式提供本地 `--feed DIR` 时，`--version` 才可覆盖 lock；同时支持 `--offline` 和 `--cache DIR`。通过同一 implementation 恢复同一副本。

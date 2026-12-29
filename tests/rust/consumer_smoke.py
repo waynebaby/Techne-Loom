@@ -61,13 +61,17 @@ def main(feed, version):
             assert Path(select(feed, "--workflow-file", workflow)) == app
             assert json.loads(workflow.read_text(encoding="utf-8"))["runtimeBinding"] == "rust-so"
             if skill == "loom-plan-execution":
-                # Check mapped preflight evidence survives across waits and the Lua scope
-                # predicate rejects whitespace. Use separate runs for pass and failure.
-                for index, scope in enumerate(("   ", "Review the plan")):
-                    if index:
-                        workflow = root / f"{skill}--valid-scope.json"
+                objective = "Deliver the reviewed plan"
+                caller = root / "caller.json"
+                caller.write_text(json.dumps({"plan": {"requested_business_outcome": objective}}),
+                                  encoding="utf-8")
+                # No caller objective must fail without consuming the wait. With
+                # the objective present, the Lua scope predicate still applies.
+                for case, scope in [("missing", "Review the plan"), ("blank", "   "), ("valid", "Review the plan")]:
+                    if case != "missing":
+                        workflow = root / f"{skill}--{case}-scope.json"
                         start[3] = workflow
-                        boundary(start)
+                        boundary([*start, "--context-file", caller])
                     for transition, payload in [
                         ("reacquire_runtime", {"resolved_so_runtime": {}, "runtime_preflight_result": "ready",
                             "published_package_workflow_evidence": "fixture://verified-package",
@@ -83,10 +87,21 @@ def main(feed, version):
                         result = root / "result.json"
                         result.write_text(json.dumps({"transition_id": pending["transitionId"],
                             "wait_id": pending["waitId"], "payload": payload}), encoding="utf-8")
-                        boundary([app, "skill", "resume", "--workflow-file", workflow, "--result-file", result])
+                        resume_command = [app, "skill", "resume", "--workflow-file", workflow, "--result-file", result]
+                        if case == "missing" and transition == "collect_governance_scope":
+                            before = workflow.read_bytes()
+                            rejected = subprocess.run(resume_command, capture_output=True, text=True, timeout=90)
+                            assert rejected.returncode == 2
+                            diagnostic = json.loads(rejected.stdout.splitlines()[1])["payload"]["diagnostic"]
+                            assert diagnostic["code"] == "MISSING_REQUIRED_INPUT"
+                            assert diagnostic["field"] == "plan.requested_business_outcome"
+                            assert workflow.read_bytes() == before
+                        else:
+                            boundary(resume_command)
                     state = json.loads(workflow.read_text(encoding="utf-8"))
-                    if index:
+                    if case == "valid":
                         assert state["status"] == "waitingExternal" and state["currentNodeId"] == "state.review"
+                        assert state["context"]["terminal_business_objective"] == objective
                     else:
                         assert "governanceScope" not in state["context"]
                         assert state["currentNodeId"] != "state.review"

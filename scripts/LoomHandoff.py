@@ -24,11 +24,15 @@ def _field(value: dict[str, Any], snake: str, camel: str | None = None) -> Any:
 
 
 def _resolve(root: Any, path: str) -> tuple[bool, Any]:
-    """Resolve a dotted JSON path while preserving missing versus null."""
+    """Resolve a direct or dotted JSON path while preserving missing versus null."""
     if not isinstance(path, str) or not path:
         return False, None
+    parts = path.split(".")
+    _need(all(part.strip() for part in parts), "path contains an empty segment")
+    if isinstance(root, dict) and path in root:
+        return True, root[path]
     current = root
-    for part in path.split("."):
+    for part in parts:
         if isinstance(current, dict) and part in current:
             current = current[part]
         else:
@@ -132,12 +136,34 @@ def _declaration_map(fields: Any) -> dict[str, dict[str, Any]]:
     return result
 
 
-def _validate_destination(path: str, value: Any, declarations: dict[str, dict[str, Any]]) -> None:
+def _runtime_owned_path(path: str, declarations: dict[str, dict[str, Any]]) -> str | None:
+    if declarations.get(path, {}).get("owner") == "runtime":
+        return path
+    path_is_declared = path in declarations
+    for field_path, declaration in declarations.items():
+        if declaration.get("owner") != "runtime":
+            continue
+        if field_path.startswith(path + ".") or (
+            not path_is_declared and path.startswith(field_path + ".")
+        ):
+            return field_path
+    return None
+
+
+def _is_declared_wait_target(path: str, targets: set[str]) -> bool:
+    return any(path == target or path.startswith(target + ".") for target in targets)
+
+
+def _validate_destination(path: str, value: Any, declarations: dict[str, dict[str, Any]],
+                          *, allow_runtime_owner: bool = False) -> None:
     declaration = declarations.get(path)
     _need(declaration is not None, f"projection destination '{path}' is not in the context-field catalog")
     owner = declaration.get("owner")
-    _need(owner in ("caller", "user", "agent"),
-          f"projection destination '{path}' is runtime-owned or has unknown ownership")
+    _need(owner in ("caller", "user", "agent", "runtime"),
+          f"projection destination '{path}' has unknown ownership")
+    runtime_path = _runtime_owned_path(path, declarations)
+    _need(runtime_path is None or allow_runtime_owner,
+          f"projection destination '{path}' is runtime-owned")
     _check_type(path, value, declaration)
 
 
@@ -150,6 +176,23 @@ def _source_value(source: Any, payload: dict[str, Any], context: dict[str, Any],
     if source.startswith("$context:"):
         return _resolve(context, source[len("$context:"):])
     raise ValueError(f"unsupported output binding source '{source}'")
+
+
+def _project_context(context: dict[str, Any], path: str, value: Any) -> dict[str, Any]:
+    """Mirror runtime outputPath projection without mutating the persisted workflow."""
+    parts = path.split(".")
+    _need(all(part.strip() for part in parts), "outputPath contains an empty path segment")
+    # Copy only the containers on the write path. The rest of the snapshot,
+    # including potentially large manifests, is only read by _source_value.
+    projected = context.copy()
+    current = projected
+    for part in parts[:-1]:
+        child = current.get(part, {})
+        _need(isinstance(child, dict), "outputPath collides with persisted workflow context")
+        current[part] = child.copy()
+        current = current[part]
+    current[parts[-1]] = value
+    return projected
 
 
 def preflight(frames: list[dict[str, Any]], exit_code: int, workflow: dict[str, Any], submission: dict[str, Any]) -> dict[str, Any]:
@@ -245,52 +288,73 @@ def preflight(frames: list[dict[str, Any]], exit_code: int, workflow: dict[str, 
 
     payload = submission.get("payload")
     _need(isinstance(payload, dict), "submission payload must be an object")
-    for key in declared_required:
-        _need(key in payload, f"required payload input '{key}' is missing")
 
     bindings = parameters.get("outputBindings", {})
     _need(isinstance(bindings, dict), "transition outputBindings are invalid")
+    declarations = _declaration_map(boundary.get("context_fields"))
+    context = workflow.get("context")
+    _need(isinstance(context, dict), "persisted workflow context is invalid")
+    is_wait_resume = transition.get("stepKind") == "waitResume"
+    wait_targets: set[str] = set()
+    if is_wait_resume:
+        output_target = projection.get("output_path")
+        if isinstance(output_target, str) and output_target:
+            wait_targets.add(output_target)
+        wait_targets.update(path for path in bindings if isinstance(path, str) and path)
+
     result_key = projection.get("resume_output_key")
     _need(result_key is None or isinstance(result_key, str) and result_key and "." not in result_key,
           "resumeOutputKey must name one top-level payload key")
-    result_value: Any = None
+    result_value: Any = payload
     if result_key is not None:
         _need(result_key in payload, f"resumeOutputKey '{result_key}' is missing")
         result_value = payload[result_key]
     elif transition.get("outputPath") is not None:
         _need(bool(payload), "outputPath projection requires a non-empty payload object")
 
-    allowed_keys = set(declared_required)
+    allowed_keys = {key.split(".", 1)[0] for key in declared_required}
     if result_key is not None:
         allowed_keys.add(result_key)
     for source in bindings.values():
         _need(isinstance(source, str), "output binding source is invalid")
         if source.startswith("$payload:"):
             allowed_keys.add(source[len("$payload:"):].split(".", 1)[0])
+    if is_wait_resume:
+        allowed_keys.update(key for key in payload if _is_declared_wait_target(key, wait_targets))
     _need(set(payload).issubset(allowed_keys),
           f"payload contains undeclared top-level keys: {sorted(set(payload) - allowed_keys)}")
-
-    declarations = _declaration_map(boundary.get("context_fields"))
-    context = workflow.get("context")
-    _need(isinstance(context, dict), "persisted workflow context is invalid")
-    for key in declared_required:
-        declaration = declarations.get(key)
-        if declaration is not None:
-            _need(declaration.get("owner") in ("caller", "user", "agent"),
-                  f"required input '{key}' is runtime-owned or has unknown ownership")
-            _check_type(key, payload[key], declaration)
+    for key in payload:
+        runtime_path = _runtime_owned_path(key, declarations)
+        _need(runtime_path is None or is_wait_resume and _is_declared_wait_target(key, wait_targets),
+              f"payload field '{key}' is runtime-owned")
 
     output_path = projection.get("output_path")
+    projected_context = context
     if isinstance(output_path, str) and output_path:
-        _validate_destination(output_path, result_value if result_key is not None else payload, declarations)
+        _validate_destination(output_path, result_value, declarations, allow_runtime_owner=is_wait_resume)
+        projected_context = _project_context(context, output_path, result_value)
     elif output_path is not None:
         raise ValueError("outputPath must be a string when present")
 
+    # Required inputs can come from prior steps, never from this step's outputs.
+    for key in declared_required:
+        _, value = _resolve(payload, key)
+        if value is None:
+            _, value = _resolve(context, key)
+        _need(value is not None, f"required input '{key}' is missing from payload and workflow context")
+        declaration = declarations.get(key)
+        if declaration is not None:
+            _need(declaration.get("owner") in ("caller", "user", "agent", "runtime"),
+                  f"required input '{key}' has unknown ownership")
+            _check_type(key, value, declaration)
+
     for destination, source in bindings.items():
         _need(isinstance(destination, str) and destination, "output binding destination is invalid")
-        present, value = _source_value(source, payload, context, result_value)
+        present, value = _source_value(source, payload, projected_context, result_value)
         _need(present, f"output binding source for '{destination}' is missing")
-        _validate_destination(destination, value, declarations)
+        passthrough = source == f"$context:{destination}"
+        _validate_destination(destination, value, declarations,
+                              allow_runtime_owner=is_wait_resume or passthrough)
 
     result = {"transition_id": transition_id, "payload": payload}
     if supplied_wait is not None:

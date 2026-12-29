@@ -137,6 +137,51 @@ pub(super) fn validate_file(w: &V, path: &Path) -> Result<()> {
     }
     Ok(())
 }
+// Validation and compile feedback must identify the same conflicting paths.
+// A binding of the primary path itself counts as one output per branch.
+pub(super) fn overlapping_outputs(w: &V) -> Option<[&str; 6]> {
+    let nodes = w.get("nodes")?.as_object()?;
+    for (state, node) in nodes {
+        let Some(groups) = node.get("groups").and_then(V::as_array) else {
+            continue;
+        };
+        for group in groups {
+            if strategy(group).ok()? == "firstPass" {
+                continue;
+            }
+            let mut seen: Vec<(&str, &str)> = Vec::new();
+            for tid in group.get("transitionIds")?.as_array()? {
+                let id = tid.as_str()?;
+                let tr = nodes.get(id)?;
+                let primary = tr.get("outputPath")?.as_str()?;
+                let aliases = tr["command"]["parameters"]["outputBindings"]
+                    .as_object()
+                    .into_iter()
+                    .flat_map(|map| map.keys().map(String::as_str))
+                    .filter(|path| *path != primary);
+                for path in std::iter::once(primary).chain(aliases) {
+                    if let Some(&(previous_id, previous)) = seen.iter().find(|(_, p)| {
+                        *p == path
+                            || p.starts_with(&format!("{path}."))
+                            || path.starts_with(&format!("{p}."))
+                    }) {
+                        return Some([
+                            state,
+                            group.get("id")?.as_str()?,
+                            previous_id,
+                            id,
+                            previous,
+                            path,
+                        ]);
+                    }
+                    seen.push((id, path));
+                }
+            }
+        }
+    }
+    None
+}
+
 pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     field(w, "instanceId")?;
     if w["runtimeBinding"] != binding || w["runtimeVersion"] != VERSION {
@@ -187,7 +232,6 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
         }
     }
     let mut owned = HashSet::new();
-    let mut overlapping_outputs = false;
     for (id, n) in nodes {
         if field(n, "id")? != id {
             return Err("node id mismatch".into());
@@ -246,7 +290,6 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                             state(field(g, key)?)?;
                         }
                     }
-                    let mut outputs: Vec<&str> = vec![];
                     for t in list(g, "transitionIds")? {
                         let tid = t.as_str().ok_or("invalid transition id")?;
                         let tr = nodes.get(tid).ok_or("missing transition")?;
@@ -264,15 +307,7 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                                         .into(),
                                 );
                             }
-                            let path = field(tr, "outputPath")?;
-                            if outputs.iter().any(|p| {
-                                *p == path
-                                    || p.starts_with(&format!("{path}."))
-                                    || path.starts_with(&format!("{p}."))
-                            }) {
-                                overlapping_outputs = true;
-                            }
-                            outputs.push(path);
+                            field(tr, "outputPath")?;
                         }
                     }
                 }
@@ -316,7 +351,7 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
         ContextCatalog::default()
     };
     catalog.validate_data(&w["context"])?;
-    if overlapping_outputs {
+    if overlapping_outputs(w).is_some() {
         return Err("overlapping outputs".into());
     }
     Ok(catalog)
@@ -345,36 +380,113 @@ fn record(w: &mut V, event: V) -> Result<()> {
         .push(event);
     Ok(())
 }
-fn project(w: &mut V, tr: &V, payload: &V) -> Result<()> {
-    if let Some(path) = tr.get("outputPath") {
-        let mut obj = &mut w["context"];
-        for part in path.as_str().ok_or("invalid output path")?.split('.') {
-            if part.is_empty() {
-                return Err("empty output segment".into());
-            }
-            obj = obj
-                .as_object_mut()
-                .ok_or("output path collision")?
-                .entry(part)
-                .or_insert(json!({}));
+fn set_output(context: &mut V, path: &str, value: V) -> Result<()> {
+    let mut slot = context;
+    for part in path.split('.') {
+        if part.trim().is_empty() {
+            return Err("empty output segment".into());
         }
-        let parameters = &tr["command"]["parameters"];
-        let mut value = payload;
-        if parameters.get("resumeOutputKey").is_some() {
-            let output_key = field(parameters, "resumeOutputKey")?;
-            for key in output_key.split('.') {
-                value = value.get(key).filter(|_| !key.is_empty()).ok_or_else(|| {
-                    cli::problem(
-                        "MISSING_REQUIRED_INPUT",
-                        output_key,
-                        format!(
-                            "Resume payload is missing declared resumeOutputKey '{output_key}'."
-                        ),
-                    )
-                })?;
-            }
+        slot = slot
+            .as_object_mut()
+            .ok_or("output path collision")?
+            .entry(part)
+            .or_insert_with(|| json!({}));
+    }
+    *slot = value;
+    Ok(())
+}
+
+fn projection_source<'a>(root: &'a V, path: &str) -> Result<&'a V> {
+    if path.split('.').any(|key| key.trim().is_empty()) {
+        return Err("empty projection source segment".into());
+    }
+    // Presence, including an explicit null, is checked separately from the
+    // destination's type and nullability.
+    root.get(path)
+        .or_else(|| path.split('.').try_fold(root, |v, key| v.get(key)))
+        .ok_or_else(|| {
+            cli::problem(
+                "MISSING_REQUIRED_INPUT",
+                path,
+                format!("Resume projection source '{path}' is missing."),
+            )
+        })
+}
+
+fn projections<'a>(
+    c: &ContextCatalog,
+    base: &V,
+    tr: &'a V,
+    payload: &V,
+) -> Result<Vec<(&'a str, V)>> {
+    let params = &tr["command"]["parameters"];
+    let result = if params.get("resumeOutputKey").is_some() {
+        let key = field(params, "resumeOutputKey")?;
+        key.split('.')
+            .try_fold(payload, |v, part| v.get(part).filter(|_| !part.is_empty()))
+            .ok_or_else(|| {
+                cli::problem(
+                    "MISSING_REQUIRED_INPUT",
+                    key,
+                    format!("Resume payload is missing declared resumeOutputKey '{key}'."),
+                )
+            })?
+    } else {
+        payload
+    };
+    let mut writes = Vec::new();
+    let output = tr
+        .get("outputPath")
+        .map(|_| field(tr, "outputPath"))
+        .transpose()?;
+    if let Some(path) = output {
+        writes.push((path, result.clone()));
+    }
+    let Some(bindings) = params.get("outputBindings").filter(|v| !v.is_null()) else {
+        return Ok(writes);
+    };
+    // All bindings read the same post-outputPath snapshot. Neither map order
+    // nor an earlier sibling in a fan-out may affect what a binding sees.
+    let bindings = bindings.as_object().ok_or("invalid outputBindings")?;
+    let projected;
+    let context = if let Some(path) = output {
+        let mut next = base.clone();
+        set_output(&mut next, path, result.clone())?;
+        // An invalid primary result must be diagnosed before secondary sources
+        // are read, even if the same submission also omits a binding.
+        c.validate_data(&next)?;
+        projected = next;
+        &projected
+    } else {
+        base
+    };
+    for (path, source) in bindings {
+        if !c.declares(path) {
+            return Err(format!("undeclared output binding destination '{path}'").into());
         }
-        *obj = value.clone();
+        let value = match source.as_str() {
+            Some("$result") if Some(path.as_str()) == output => continue,
+            Some("$result") => result,
+            Some(text) if text.starts_with("$payload:") => {
+                projection_source(payload, &text["$payload:".len()..])?
+            }
+            Some(text) if text.starts_with("$context:") => {
+                let key = &text["$context:".len()..];
+                if !c.declares(key) {
+                    return Err(format!("undeclared output binding source '{key}'").into());
+                }
+                projection_source(context, key)?
+            }
+            _ => source,
+        };
+        writes.push((path.as_str(), value.clone()));
+    }
+    Ok(writes)
+}
+
+fn project(c: &ContextCatalog, w: &mut V, tr: &V, payload: &V) -> Result<()> {
+    for (path, value) in projections(c, &w["context"], tr, payload)? {
+        set_output(&mut w["context"], path, value)?;
     }
     Ok(())
 }
@@ -437,17 +549,10 @@ fn validate_external_outputs(
     if let Some(bindings) = params["outputBindings"].as_object() {
         for (path, source) in bindings {
             declared.insert(path.as_str());
-            let passthrough = source
-                .as_str()
-                .and_then(|s| s.strip_prefix("$context:"))
-                .is_some_and(|src| {
-                    !output.is_some_and(|out| {
-                        src == out
-                            || src
-                                .strip_prefix(out)
-                                .is_some_and(|tail| tail.starts_with('.'))
-                    })
-                });
+            // Forwarding the identical context path does not change ownership.
+            // Redirecting any other source is a write, including a $context alias.
+            let passthrough =
+                source.as_str().and_then(|s| s.strip_prefix("$context:")) == Some(path.as_str());
             if !passthrough {
                 check(path)?;
             }
@@ -599,22 +704,22 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         if s == "firstPass" {
             let bindings = &tr["command"]["parameters"]["outputBindings"];
             for (key, value) in payload {
-                // Only explicitly mapped, catalogued SO result fields may supplement outputPath.
-                let mapped = w["runtimeBinding"] == "rust-so"
-                    && c.declares(key)
-                    && !key.contains('.')
-                    && bindings
-                        .get(key)
-                        .and_then(V::as_str)
-                        .and_then(|s| s.strip_prefix("$payload:"))
-                        == Some(key.as_str());
+                // Only caller inputs pass through implicitly. Explicit bindings
+                // are resolved together after extracting the primary result.
                 // Transport fields (including a dotted key's root) do not
                 // become context just because they are declared as caller input.
                 let transport = tr
                     .pointer("/command/parameters/resumeOutputKey")
                     .and_then(V::as_str)
                     .is_some_and(|path| path == key || path.split('.').next() == Some(key));
-                if (c.is_caller_input(key) && !transport) || mapped {
+                let bound = bindings.as_object().is_some_and(|map| {
+                    map.values().filter_map(V::as_str).any(|source| {
+                        source
+                            .strip_prefix("$payload:")
+                            .is_some_and(|path| path == key || path.split('.').next() == Some(key))
+                    })
+                });
+                if c.is_caller_input(key) && !transport && !bound {
                     w["context"][key] = value.clone();
                 }
             }
@@ -622,7 +727,7 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
             // Keep branch results private until the join selects its outputs.
             e["payload"] = r["payload"].clone();
         }
-        project(w, &tr, &r["payload"])?;
+        project(c, w, &tr, &r["payload"])?;
         c.validate_data(&w["context"])?;
         if w["runtimeBinding"] == "rust-so" && tr["stepKind"] != "askUser" {
             validate_inputs(&tr, &original, &r["payload"])?;
@@ -656,11 +761,15 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         return Ok(());
     }
     if s != "firstPass" {
-        w["context"] = original.clone();
+        let mut merged = original.clone();
         for entry in entries.iter().filter(|v| v.get("payload").is_some()) {
-            let branch = w["nodes"][field(entry, "transitionId")?].clone();
-            project(w, &branch, &entry["payload"])?;
+            let branch = &w["nodes"][field(entry, "transitionId")?];
+            for (path, value) in projections(c, &original, branch, &entry["payload"])? {
+                set_output(&mut merged, path, value)?;
+            }
         }
+        c.validate_data(&merged)?;
+        w["context"] = merged;
     }
     let all = entries.iter().all(|v| v["completed"] == true);
     let error = entries.iter().any(|v| v.get("error").is_some());
@@ -707,7 +816,7 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         w["context"] = original;
     } else if s != "firstPass" && outcome == Outcome::Winner {
         w["context"] = original;
-        project(w, &tr, &r["payload"])?;
+        project(c, w, &tr, &r["payload"])?;
     }
     let target = match outcome {
         Outcome::Winner => &tr["targetNodeId"],
@@ -938,6 +1047,77 @@ pub fn advance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn projection_catalog() -> ContextCatalog {
+        ContextCatalog::from_json(
+            r#"[
+                {"path":"review","type":"object","nullable":false},
+                {"path":"review.strategy","type":"string","nullable":false},
+                {"path":"evidence","type":"object","nullable":false},
+                {"path":"evidence.strategy","type":"string","nullable":false},
+                {"path":"decision.strategy","type":"string","nullable":false},
+                {"path":"strategy","type":"string","nullable":false},
+                {"path":"copy","type":"object","nullable":false},
+                {"path":"copy.strategy","type":"string","nullable":false},
+                {"path":"flag","type":"boolean","nullable":false},
+                {"path":"label","type":"string","nullable":false},
+                {"path":"saved","type":"string","nullable":false}
+            ]"#,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn projection_reads_new_result_and_one_context_snapshot() {
+        let mut w = json!({"context":{"review":{"strategy":"old"},"label":"original"}});
+        let t = json!({"outputPath":"review","command":{"parameters":{
+            "resumeOutputKey":"answer.review",
+            "outputBindings":{
+                "evidence":"$context:review","decision.strategy":"$context:review.strategy",
+                "copy":"$result","flag":"$payload:answer.ok",
+                "label":"updated","saved":"$context:label"
+            }
+        }}});
+        let input = json!({"answer":{"review":{"strategy":"structural_refactor"},"ok":false}});
+        let catalog = projection_catalog();
+        project(&catalog, &mut w, &t, &input).unwrap();
+        catalog.validate_data(&w["context"]).unwrap();
+        let context = &w["context"];
+        assert_eq!(context["decision"]["strategy"], "structural_refactor");
+        assert_eq!(context["evidence"], input["answer"]["review"]);
+        assert_eq!(context["copy"], context["review"]);
+        assert_eq!(context["flag"], false);
+        assert_eq!(context["label"], "updated");
+        assert_eq!(context["saved"], "original");
+    }
+
+    #[test]
+    fn projection_does_not_reuse_stale_context_or_missing_payload() {
+        let mut w = json!({"context":{"review":{"strategy":"old"}}});
+        for source in ["$context:review.strategy", "$payload:missing"] {
+            let t = json!({"outputPath":"review","command":{"parameters":{
+                "resumeOutputKey":"result","outputBindings":{"strategy":source}
+            }}});
+            let error =
+                project(&projection_catalog(), &mut w, &t, &json!({"result":{}})).unwrap_err();
+            assert!(error.to_string().contains("missing"));
+        }
+    }
+
+    #[test]
+    fn projection_cannot_redirect_a_context_value_to_a_runtime_owned_field() {
+        let catalog = ContextCatalog::from_json(
+            r#"[{"path":"locked","type":"string","nullable":false,"owner":"runtime"}]"#,
+        )
+        .unwrap();
+        let mut t = json!({"id":"t","stepKind":"modelThink","command":{"parameters":{
+            "outputBindings":{"locked":"$context:other"}
+        }}});
+        let payload = serde_json::Map::new();
+        assert!(validate_external_outputs(&catalog, &t, &payload).is_err());
+        t["command"]["parameters"]["outputBindings"]["locked"] = json!("$context:locked");
+        validate_external_outputs(&catalog, &t, &payload).unwrap();
+    }
 
     fn catalog(description: Option<&str>, versioned: bool) -> V {
         let mut field = json!({

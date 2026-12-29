@@ -17,54 +17,6 @@ fn full_path(path: &Path) -> String {
         .into_owned()
 }
 
-fn overlap(w: &V) -> Option<(String, String, String, String, String)> {
-    let nodes = w.get("nodes")?.as_object()?;
-    for (state_id, state) in nodes {
-        let Some(groups) = state.get("groups").and_then(V::as_array) else {
-            continue;
-        };
-        for group in groups {
-            let Some(transition_ids) = group.get("transitionIds").and_then(V::as_array) else {
-                continue;
-            };
-            let ids: Vec<&str> = transition_ids.iter().filter_map(V::as_str).collect();
-            let mut seen: Vec<(&str, String)> = Vec::new();
-            for id in ids {
-                let Some(transition) = nodes.get(id) else {
-                    continue;
-                };
-                let mut outputs = Vec::new();
-                if let Some(path) = transition.get("outputPath").and_then(V::as_str) {
-                    outputs.push(path.to_owned());
-                }
-                if let Some(bindings) = transition
-                    .pointer("/command/parameters/outputBindings")
-                    .and_then(V::as_object)
-                {
-                    outputs.extend(bindings.keys().cloned());
-                }
-                for path in outputs {
-                    if let Some((previous_id, previous_path)) = seen.iter().find(|(_, previous)| {
-                        previous == &path
-                            || previous.starts_with(&format!("{path}."))
-                            || path.starts_with(&format!("{previous}."))
-                    }) {
-                        return Some((
-                            state_id.clone(),
-                            group.get("id")?.as_str()?.to_owned(),
-                            (*previous_id).to_owned(),
-                            id.to_owned(),
-                            format!("{previous_path}\u{1f}{path}"),
-                        ));
-                    }
-                    seen.push((id, path));
-                }
-            }
-        }
-    }
-    None
-}
-
 fn phase_feedback(module: &str, failed: &str, diagnostic_count: usize, parse_ok: bool) -> Vec<V> {
     let mut phases = Vec::new();
     for (index, (name, prerequisites)) in PHASES.iter().enumerate() {
@@ -178,17 +130,24 @@ pub(super) fn compile(path: &Path, module: &str, message: &str) -> V {
         ),
         Ok(workflow) => {
             let is_overlap = message.contains("overlapping outputs");
-            let found = if is_overlap { overlap(&workflow) } else { None };
+            let found = if is_overlap {
+                workflow::overlapping_outputs(&workflow)
+            } else {
+                None
+            };
             let context_catalog_invalid = message.contains("context_fields.fields[")
                 && message.contains(".description must be a non-empty string");
             let (rule, code, category, phase, location, suggested_fix, diagnostic_message) =
-                if let Some((state, group, left, right, paths)) = found {
-                    let mut paths = paths.split('\u{1f}');
-                    let left_path = paths.next().unwrap_or_default();
-                    let right_path = paths.next().unwrap_or_default();
-                    let conflict = format!(
-                        "Transitions '{left}' and '{right}' declare overlapping output projections '{left_path}' and '{right_path}'."
-                    );
+                if let Some([state, group, left, right, left_path, right_path]) = found {
+                    let conflict = if left == right {
+                        format!(
+                            "Transition '{left}' declares overlapping output projections '{left_path}' and '{right_path}'."
+                        )
+                    } else {
+                        format!(
+                            "Transitions '{left}' and '{right}' declare overlapping output projections '{left_path}' and '{right_path}'."
+                        )
+                    };
                     (
                         if module == "agent" {
                             "AO1000"
@@ -359,7 +318,7 @@ mod tests {
     #[test]
     fn reports_overlapping_projection_with_real_state_and_transition_ids() {
         let path = file(
-            r#"{"nodes":{"state.start":{"groups":[{"id":"group.main","transitionIds":["first","second"]}]},"first":{"outputPath":"result.x"},"second":{"outputPath":"result.x"}}}"#,
+            r#"{"nodes":{"state.start":{"groups":[{"id":"group.main","strategy":"whenAllPass","transitionIds":["first","second"]}]},"first":{"outputPath":"result.x"},"second":{"outputPath":"result.x"}}}"#,
         );
         let feedback = compile(&path, "skill", "overlapping outputs");
         let _ = fs::remove_file(path);

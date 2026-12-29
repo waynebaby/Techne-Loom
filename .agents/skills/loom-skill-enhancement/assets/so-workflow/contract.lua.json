@@ -1269,6 +1269,57 @@
         "description": "Runtime-owned"
       },
       {
+        "path": "reenhancement_template_change_evidence.strategy",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Projected strategy review field strategy."
+      },
+      {
+        "path": "reenhancement_template_change_evidence.summary",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Projected strategy review field summary."
+      },
+      {
+        "path": "reenhancement_template_change_evidence.impact_scope",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Projected strategy review field impact_scope."
+      },
+      {
+        "path": "reenhancement_template_change_evidence.conflicts",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object",
+        "description": "Projected strategy review field conflicts."
+      },
+      {
+        "path": "reenhancement_template_change_evidence.baseline_inputs",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Projected strategy review field baseline_inputs."
+      },
+      {
+        "path": "reenhancement_template_change_evidence.template_authoring_plan",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Projected strategy review field template_authoring_plan."
+      },
+      {
+        "path": "reenhancement_template_change_evidence.evidence_references",
+        "type": "array",
+        "nullable": false,
+        "owner": "agent",
+        "itemType": "object",
+        "description": "Projected strategy review field evidence_references."
+      },
+      {
         "path": "reenhancement_template_change_strategy",
         "type": "string",
         "nullable": false,

@@ -37,6 +37,13 @@ pub struct FieldSpec {
     pub item_kind: Option<FieldKind>,
 }
 
+/// Marker for an object stored in a declared object-array field. Its contents
+/// stay in the private context snapshot; no undeclared member is exposed to Lua.
+#[derive(Debug)]
+struct OpaqueArrayObject;
+
+impl UserData for OpaqueArrayObject {}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContextError {
     InvalidCatalog(String),
@@ -298,14 +305,16 @@ impl ContextCatalog {
                         for (index, item) in items.iter().enumerate() {
                             let item_path = format!("{path}[{}]", index + 1);
                             let actual = FieldKind::of(item);
-                            if actual != item_kind
-                                || matches!(item_kind, FieldKind::Array | FieldKind::Object)
-                            {
+                            if actual != item_kind || item_kind == FieldKind::Array {
                                 return Err(ContextError::TypeMismatch {
                                     path: item_path,
                                     expected: item_kind,
                                     actual,
                                 });
+                            }
+                            if item_kind == FieldKind::Object {
+                                validate_opaque_json(&item_path, item, 0)?;
+                                continue;
                             }
                             if let Value::Number(number) = item {
                                 if number.as_u64().is_some_and(|value| value > i64::MAX as u64) {
@@ -345,6 +354,35 @@ fn is_valid_path(path: &str) -> bool {
             matches!(chars.next(), Some(ch) if ch == '_' || ch.is_ascii_alphabetic())
                 && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
         })
+}
+
+/// Recursively validate JSON hidden by an opaque object-array item. Hidden
+/// values still obey the context's integer, decimal, and depth constraints.
+fn validate_opaque_json(path: &str, value: &Value, depth: usize) -> Result<(), ContextError> {
+    if depth > MAX_CONTEXT_DEPTH {
+        return Err(ContextError::TooDeep(path.to_owned()));
+    }
+    match value {
+        Value::Number(number) if number.as_u64().is_some_and(|value| value > i64::MAX as u64) => {
+            Err(ContextError::IntegerOutOfRange(path.to_owned()))
+        }
+        Value::Number(number) if !number.is_i64() && !number.is_u64() => {
+            Err(ContextError::DecimalUnsupported(path.to_owned()))
+        }
+        Value::Array(items) => {
+            for (index, item) in items.iter().enumerate() {
+                validate_opaque_json(&format!("{path}[{}]", index + 1), item, depth + 1)?;
+            }
+            Ok(())
+        }
+        Value::Object(children) => {
+            for (key, child) in children {
+                validate_opaque_json(&format!("{path}.{key}"), child, depth + 1)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
 }
 
 #[derive(Clone)]
@@ -426,17 +464,19 @@ fn json_to_lua(
             let table = lua.create_table_with_capacity(values.len(), 0)?;
             for (index, value) in values.iter().enumerate() {
                 let item_path = format!("{path}[{}]", index + 1);
-                if FieldKind::of(value) != item_kind
-                    || matches!(item_kind, FieldKind::Array | FieldKind::Object)
-                {
+                if FieldKind::of(value) != item_kind || item_kind == FieldKind::Array {
                     return Err(mlua::Error::RuntimeError(format!(
                         "LOOM.LUA.CONTEXT.TYPE_MISMATCH: {item_path}: unsupported array item type"
                     )));
                 }
-                table.raw_set(
-                    index + 1,
-                    json_to_lua(lua, value, &item_path, depth + 1, catalog, root)?,
-                )?;
+                let lua_item = if item_kind == FieldKind::Object {
+                    // No array-item member schema exists, so expose an opaque
+                    // marker instead of a table with unregistered properties.
+                    LuaValue::UserData(lua.create_userdata(OpaqueArrayObject)?)
+                } else {
+                    json_to_lua(lua, value, &item_path, depth + 1, catalog, root)?
+                };
+                table.raw_set(index + 1, lua_item)?;
             }
             Ok(LuaValue::Table(table))
         }
@@ -620,6 +660,121 @@ mod tests {
             .eval()
             .unwrap();
         assert!(result);
+    }
+
+    #[test]
+    fn object_arrays_validate_and_expose_only_opaque_items() {
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "records".to_owned(),
+            kind: FieldKind::Array,
+            nullable: false,
+            item_kind: Some(FieldKind::Object),
+        }])
+        .unwrap();
+        let data = serde_json::json!({
+            "records": [
+                {"name": "first", "nested": [{"value": 1}]},
+                {"name": "second"}
+            ]
+        });
+        catalog.validate_data(&data).unwrap();
+        let environment = install_context(&lua, catalog.clone(), data, false).unwrap();
+        let visible: bool = lua
+            .load("local rows = ctx:get('records'); return ctx:has('records') and #rows == 2 and rows[1] ~= nil and rows[2] ~= nil")
+            .set_environment(environment.clone())
+            .eval()
+            .unwrap();
+        assert!(visible);
+
+        for expr in [
+            "return ctx:get('records')[1].name",
+            "ctx:get('records')[1].name = 'changed'",
+        ] {
+            let access = lua
+                .load(expr)
+                .set_environment(environment.clone())
+                .eval::<LuaValue>();
+            assert!(access.is_err(), "member access must fail: {expr}");
+        }
+
+        let unknown_environment = install_context(
+            &lua,
+            catalog,
+            serde_json::json!({"records": [{"name": "first"}]}),
+            false,
+        )
+        .unwrap();
+        let unknown_path = lua
+            .load("return ctx:get('records.name')")
+            .set_environment(unknown_environment)
+            .eval::<LuaValue>()
+            .unwrap_err()
+            .to_string();
+        assert!(unknown_path.contains("LOOM.LUA.CONTEXT.UNKNOWN_PATH: records.name"));
+    }
+
+    #[test]
+    fn object_array_rejects_wrong_items_and_validates_hidden_numbers_and_depth() {
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "records".to_owned(),
+            kind: FieldKind::Array,
+            nullable: false,
+            item_kind: Some(FieldKind::Object),
+        }])
+        .unwrap();
+        assert!(matches!(
+            catalog.validate_data(&serde_json::json!({"records": ["wrong"]})),
+            Err(ContextError::TypeMismatch {
+                path,
+                expected: FieldKind::Object,
+                actual: FieldKind::String,
+            }) if path == "records[1]"
+        ));
+        assert_eq!(
+            catalog.validate_data(&serde_json::json!({"records": [{"ratio": 1.25}]})),
+            Err(ContextError::DecimalUnsupported(
+                "records[1].ratio".to_owned()
+            ))
+        );
+        assert_eq!(
+            catalog.validate_data(&serde_json::json!({
+                "records": [{"large": 18446744073709551615u64}]
+            })),
+            Err(ContextError::IntegerOutOfRange(
+                "records[1].large".to_owned()
+            ))
+        );
+
+        let mut nested = Value::Null;
+        for _ in 0..=MAX_CONTEXT_DEPTH {
+            let mut child = Map::new();
+            child.insert("next".to_owned(), nested);
+            nested = Value::Object(child);
+        }
+        assert!(matches!(
+            catalog.validate_data(&serde_json::json!({"records": [nested]})),
+            Err(ContextError::TooDeep(_))
+        ));
+    }
+
+    #[test]
+    fn object_array_rejects_nested_array_as_direct_item() {
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "records".to_owned(),
+            kind: FieldKind::Array,
+            nullable: false,
+            item_kind: Some(FieldKind::Object),
+        }])
+        .unwrap();
+        assert!(matches!(
+            catalog.validate_data(&serde_json::json!({"records": [["nested"]]})),
+            Err(ContextError::TypeMismatch {
+                path,
+                expected: FieldKind::Object,
+                actual: FieldKind::Array,
+            }) if path == "records[1]"
+        ));
     }
 
     #[test]
