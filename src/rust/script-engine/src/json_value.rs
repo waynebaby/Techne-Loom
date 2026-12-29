@@ -15,6 +15,57 @@ impl UserData for JsonNull {}
 pub(crate) fn install_helpers(lua: &Lua, backing: &Table) -> mlua::Result<()> {
     let helpers = lua.create_table()?;
     helpers.set("null", lua.create_userdata(JsonNull)?)?;
+    // Expose only iteration and scalar operations. Keep package, IO, debug,
+    // metatable mutation and the unrestricted standard libraries unavailable.
+    for key in ["pairs", "ipairs"] {
+        helpers.set(key, lua.globals().get::<mlua::Function>(key)?)?;
+    }
+    helpers.set(
+        "kind",
+        lua.create_function(|_, value: Value| {
+            Ok(match value {
+                Value::Table(table) => table
+                    .metatable()
+                    .and_then(|mt| mt.get::<String>(TABLE_KIND_KEY).ok())
+                    .unwrap_or_else(|| "table".to_owned()),
+                Value::UserData(ref item) if item.is::<JsonNull>() => "null".to_owned(),
+                Value::Integer(_) | Value::Number(_) => "number".to_owned(),
+                other => other.type_name().to_owned(),
+            })
+        })?,
+    )?;
+    helpers.set(
+        "slug",
+        lua.create_function(|_, text: String| {
+            let mut id = String::new();
+            for part in text
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .filter(|p| !p.is_empty())
+            {
+                if !id.is_empty() {
+                    id.push('_');
+                }
+                id.push_str(part);
+            }
+            id.make_ascii_lowercase();
+            Ok(id)
+        })?,
+    )?;
+    helpers.set(
+        "text",
+        lua.create_function(|_, value: Value| match value {
+            Value::Integer(v) => Ok(v.to_string()),
+            Value::Boolean(v) => Ok(v.to_string()),
+            Value::Number(v) => Ok(v.to_string()),
+            Value::String(v) => Ok(v.to_str()?.to_string()),
+            Value::Nil => Ok("nil".to_owned()),
+            _ => Err(mlua::Error::runtime("loom.text expects a scalar")),
+        })?,
+    )?;
+    helpers.set(
+        "fail",
+        lua.create_function(|_, message: String| Err::<(), _>(mlua::Error::runtime(message)))?,
+    )?;
     helpers.set(
         "object",
         lua.create_function(|lua, table: Table| {
