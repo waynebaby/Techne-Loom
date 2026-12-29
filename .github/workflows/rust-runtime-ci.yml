@@ -437,6 +437,7 @@ jobs:
           python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost artifacts/r02-apphost/Techne.Loom --artifacts artifacts/regression/mcp-reconnect-dotnet
           python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-reconnect-rust
           python3 plans/loom-efficiency/mcp_parallel_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-parallel-rust
+          python3 plans/loom-efficiency/mcp_scale_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-scale-rust --counts 2 10
       - name: Require reports for every registered conformance case
         run: python3 plans/rust-runtime/check_evidence.py artifacts/regression
       - uses: actions/upload-artifact@v4

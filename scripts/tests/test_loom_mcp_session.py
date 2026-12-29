@@ -56,7 +56,8 @@ class FakeSession:
         if self.fail_at == index:
             raise TimeoutError("synthetic unknown dispatch outcome")
         self.calls.append((name, arguments))
-        result = {"isError": self.error_result_at == index, "content": []}
+        result = {"isError": self.error_result_at == index, "content": [],
+                  "structuredContent": {"status": "waitingExternal"}}
         if self.replay_at == index:
             result["structuredContent"] = {"status": "replayed"}
         if self.semantic_error_at == index:
@@ -87,6 +88,37 @@ def items_for(count: int, cases: list[tuple[list[dict[str, Any]], int, dict, dic
 
 
 class LoomMcpBatchTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        previous = tempfile.tempdir
+        self.addCleanup(setattr, tempfile, "tempdir", previous)
+        tempfile.tempdir = directory.name
+
+    def test_unrecognized_receipt_stops_without_claiming_success(self):
+        class UnclearSession(FakeSession):
+            def call_tool(self, name, arguments):
+                self.calls.append((name, arguments))
+                return McpResponse(1, "tools/call", {"content": []}, None, 0.2)
+        cases, _ = scenario(2)
+        session = UnclearSession()
+        records = submit_independent_batch(session, items_for(2, cases), module_prefix="so")
+        self.assertEqual([r["status"] for r in records], ["uncertain", "not_processed"])
+        self.assertEqual(len(session.calls), 1)
+
+    def test_batch_refuses_result_aliases_and_unbounded_iterators(self):
+        cases, _ = scenario(2)
+        items = items_for(2, cases)
+        items[0].result_file = items[0].workflow_file
+        with self.assertRaisesRegex(ValueError, "workflow alias"):
+            validate_independent_batch(items, max_items=2, max_bytes=1024)
+        def excessive():
+            yield from items
+            yield items[0]
+            self.fail("read past batch bound")
+        with self.assertRaisesRegex(ValueError, "count"):
+            validate_independent_batch(excessive(), max_items=2, max_bytes=1024)
+
     def test_stdio_session_measures_startup_handshake_discovery_and_reuse(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             apphost = Path(temporary) / "fake-loom"

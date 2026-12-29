@@ -195,17 +195,32 @@ class BatchItem:
 
 
 def validate_independent_batch(items: Iterable[BatchItem], *, max_items: int, max_bytes: int) -> list[BatchItem]:
-    batch = list(items)
+    # Avoid materializing an unbounded iterator before checking the item cap.
+    from itertools import islice
+    if max_items <= 0 or max_bytes <= 0:
+        raise ValueError("batch limits must be positive")
+    batch = list(islice(items, max_items + 1))
     if not batch or len(batch) > max_items:
         raise ValueError("batch item count is outside configured bounds")
+    if any(type(item.estimated_bytes) is not int or item.estimated_bytes < 0 for item in batch):
+        raise ValueError("invalid estimated input size")
+    if any(not isinstance(value, str) or not value.strip() for item in batch
+           for value in (item.group_id, item.operation_id, item.transition_id, item.wait_id)):
+        raise ValueError("batch item identity is missing")
     if sum(item.estimated_bytes for item in batch) > max_bytes:
         raise ValueError("batch estimated input bytes exceed configured bound")
     if len({item.operation_id for item in batch}) != len(batch):
         raise ValueError("duplicate operation id in batch")
     if len({item.wait_id for item in batch}) != len(batch):
         raise ValueError("duplicate wait id in batch")
-    if len({item.result_file for item in batch}) != len(batch):
-        raise ValueError("shared result file in independent batch")
+    results = [Path(item.result_file) for item in batch]
+    workflows = [Path(item.workflow_file) for item in batch]
+    if any(not path.is_absolute() for path in results + workflows):
+        raise ValueError("MCP result and workflow paths must be absolute")
+    if any(p.is_symlink() or (p.exists() and (not p.is_file() or p.stat().st_nlink != 1)) for p in results):
+        raise ValueError("result file is not an independent regular file")
+    if len({path.resolve() for path in results + workflows}) != len(batch) + 1:
+        raise ValueError("shared result file or workflow alias in independent batch")
     if len({item.group_id for item in batch}) != 1:
         raise ValueError("batch items must belong to one confirmed wait group")
     if len({str(Path(item.workflow_file).resolve()) for item in batch}) != 1:
@@ -265,14 +280,17 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
     """Serially dispatch independent items with fresh per-item preflight; never retry uncertainty."""
     if module_prefix != "so":
         raise ValueError("AO batches require a separate AO admission and preflight implementation")
+    if cancel_after_success is not None and cancel_after_success < 1:
+        raise ValueError("cancellation threshold must be positive")
     batch = validate_independent_batch(items, max_items=max_items, max_bytes=max_bytes)
     records: list[dict[str, Any]] = []
-    stopped = False
+    stopped = ""
     actual_bytes = 0
+    success_count = 0
     for item in batch:
         if stopped:
             records.append({"operation_id": item.operation_id, "status": "not_processed",
-                            "reason": "cancelled after earlier successful item"})
+                            "reason": stopped})
             continue
         try:
             frames, exit_code, workflow, submission = item.prepare()
@@ -296,8 +314,11 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
             if (args.get("operation_id") != item.operation_id or args.get("workflow_file") is None
                     or args.get("result_file") != item.result_file):
                 raise ValueError("prepared MCP tool arguments do not preserve operation/workflow identity")
-            if not Path(item.result_file).is_file():
-                raise ValueError("prepared result file does not exist before MCP submission")
+            path = Path(item.result_file)
+            if not path.is_file() or path.is_symlink() or path.stat().st_nlink != 1:
+                raise ValueError("prepared result is not an independent file")
+            if actual_bytes + path.stat().st_size > max_bytes:
+                raise ValueError("result file exceeds remaining byte bound")
             try:
                 result_file_value = json.loads(Path(item.result_file).read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as error:
@@ -315,19 +336,19 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
         except Exception as error:
             records.append({"operation_id": item.operation_id, "status": "invalidated",
                             "error": str(error), "submitted": False})
-            stopped = True
+            stopped = "preflight rejected an earlier item"
             continue
         try:
             response = session.call_tool(item.tool_name, args)
         except Exception as error:
             records.append({"operation_id": item.operation_id, "status": "uncertain",
                             "error": str(error), "submitted": "unknown"})
-            stopped = True
+            stopped = "stopped after " + records[-1]["status"]
             continue
-        if response.error:
+        if response.error is not None:
             records.append({"operation_id": item.operation_id, "status": "failed",
                             "request_id": response.request_id, "error": response.error})
-            stopped = True
+            stopped = "stopped after " + records[-1]["status"]
             continue
         result = response.result or {}
         is_error = result.get("isError") is True
@@ -345,10 +366,18 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
                         break
         is_error = is_error or outcome in ("failed", "error", "rejected", "cancelled")
         replayed = outcome in ("replayed", "already_applied", "alreadyApplied", "duplicate")
+        if not is_error and not replayed and outcome not in (
+                "active", "blocked", "waiting", "waitingExternal", "succeeded", "completed"):
+            stopped = "missing or unrecognized workflow status"
+            records.append({"operation_id": item.operation_id, "status": "uncertain",
+                            "request_id": response.request_id, "submitted": "unknown", "reason": stopped})
+            continue
         records.append({"operation_id": item.operation_id,
                         "status": "failed" if is_error else "replayed" if replayed else "succeeded",
                         "request_id": response.request_id, "latency_ms": response.latency_ms,
                         "result": result})
-        if is_error or cancel_after_success == len([row for row in records if row["status"] == "succeeded"]):
-            stopped = True
+        if not is_error and not replayed:
+            success_count += 1
+        if is_error or cancel_after_success == success_count:
+            stopped = "earlier item failed" if is_error else "cancelled after earlier successful item"
     return records
