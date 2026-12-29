@@ -251,6 +251,9 @@ def run_host(apphost: Path, artifact_root: Path, runtime: str, version: str,
     (host_root / "invalid-shared-context.stdout").write_text(failure.stdout, encoding="utf-8")
     (host_root / "invalid-shared-context.stderr").write_text(failure.stderr, encoding="utf-8")
     error_frames = decode(failure.stdout.encode(), "skill", failure.returncode, "failed", "resume")
+    if failure.stderr or error_frames[0]["payload"]["diagnostic"] != dict(
+            code="MISSING_REQUIRED_INPUT", field="shared_review_context", expected="present", actual="missing"):
+        raise AssertionError(f"{runtime} did not identify the missing shared context output")
     error_frames = redact_host_paths(error_frames, host_root)
     outputs.append({"exit": failure.returncode, "frames": error_frames})
 

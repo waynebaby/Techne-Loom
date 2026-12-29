@@ -3,6 +3,8 @@ import json
 import sys
 from pathlib import Path
 
+from cli_output import same
+
 
 def inventory(root: Path) -> dict:
     def read(path):
@@ -20,7 +22,7 @@ def inventory(root: Path) -> dict:
     def compare_pin(key, observed):
         pin = Path(__file__).parent / "baselines" / key / "evidence.json"
         document = json.loads(pin.read_text(encoding="utf-8"))
-        require(document["case_id"] == key and document["observations"] == observed,
+        require(document["case_id"] == key and same(document["observations"], observed),
                 f"{key} drifted from the pinned .NET baseline")
 
     rows = {}
@@ -40,16 +42,28 @@ def inventory(root: Path) -> dict:
         require(trace["status"] == "passed" and not trace["differences"] and key not in rows, key)
         require(set(trace["runtimes"]) == {"dotnet", "rust"}, key)
         compare_pin(key, trace["runtimes"]["dotnet"])
-        require(trace["runtimes"]["rust"] == trace["runtimes"]["dotnet"], key)
+        require(same(trace["runtimes"]["rust"], trace["runtimes"]["dotnet"]), key)
         rows[key] = "workflows/comparison.json"
+    subtitle = read("subtitle/comparison.json")
+    require(subtitle["operations"] == 9 and subtitle["transition_count"] == 8 and
+            subtitle["valid_pair"] == "equal" and
+            subtitle["rejections"] == {kind: "equal" for kind in ("wrong-boolean", "missing-run-id", "runtime-owner")},
+            "subtitle lifecycle")
+    enhancement = read("enhancement/comparison.json")
+    require(enhancement["cli_calls_per_runtime"] == 9 and enhancement["normalized_full_cli_outputs"] is True
+            and enhancement["audit_outputs_validated"] is True and enhancement["final_shared_context_projected"] is True,
+            "enhancement handoff")
     mcp = read("mcp.json")
     for module in ("agent", "skill"):
+        execution = mcp["successful_execution"][module]
+        require(execution["matched_calls"] == ["run", "resume"] and execution["final_status"] == "completed",
+                f"{module} MCP successful workflow")
         session = mcp["X02"][module]
         require(session["processes_per_host"] >= 2 and session["matched_frames"], module)
     compare_pin("X02", mcp["X02"])
     rows["X02"] = "mcp.json"
     for key in ("X04", "X05"):
-        require(mcp[key]["tool_names"] and not mcp[key]["parameter_differences"], key)
+        require(len(mcp[key]["tool_names"]) == 8 and mcp[key]["common_tool_definitions"] == "exact", key)
         rows[key] = "mcp.json"
     for key in ("X01", "X03"):
         operations = read(f"baseline/{key}/evidence.json")["operations"]
@@ -57,7 +71,8 @@ def inventory(root: Path) -> dict:
         rows[key] = [f"baseline/{key}/evidence.json", str(matrix.parent.relative_to(root) / "X.json")]
     require(set(rows) == expected and len(rows) == 17, f"case coverage mismatch {set(rows) ^ expected}")
     return {"schema": "loom.candidate-evidence.v1", "case_count": len(rows), "cases": rows,
-            "scope": "Selected scenarios and common protocol fields. Module help covers shared flags only."}
+            "cli_pairs": ["subtitle/comparison.json", "enhancement/comparison.json"],
+            "scope": "Registered cases plus paired handoffs. Module help covers shared flags only."}
 
 
 if __name__ == "__main__":

@@ -20,12 +20,35 @@ def capture(app: Path, module: str, missing: Path):
     return dict(exit=result.returncode, frames=frames, order=list(payload))
 
 
-def main(dotnet, rust):
+def identity(app, implementation, packaged):
+    process = subprocess.run([app, "--version"], capture_output=True, check=True, timeout=30)
+    data = json.loads(process.stdout)
+    check(not process.stderr and list(data) == ["abi", "implementation", "lua", "version"]
+          and data["implementation"] == implementation and data["version"]
+          and data["lua"] == "5.4" and same(data["abi"], 1), "invalid runtime identity")
+    if packaged:
+        result = subprocess.run([app, "--guide"], capture_output=True, check=True, timeout=30)
+        info = json.loads(result.stdout)
+        check(list(info) == ["version", "docs_root", "guide_path", "contract_docs_root",
+                             "contract_index_path", "builder_template_path", "implementation"]
+              and info["version"] == data["version"] and info["implementation"] == implementation,
+              "guide and runtime identity differ")
+        for key in ("guide_path", "contract_index_path", "builder_template_path"):
+            path = Path(info[key])
+            check(path.is_file() and path.resolve().is_relative_to(app.parent), f"invalid {key}")
+    return data["version"]
+
+
+def main(dotnet, rust, packaged=None):
+    managed, native = Path(dotnet).resolve(strict=True), Path(rust).resolve(strict=True)
+    versions = identity(managed, "dotnet", packaged), identity(native, "rust", packaged)
+    if packaged:
+        check(versions == (packaged, packaged), f"package versions do not match {packaged}: {versions}")
     with tempfile.TemporaryDirectory(prefix="loom cli pair ") as folder:
         missing = Path(folder).resolve() / "absent--workflow.json"
         for module in ("agent", "skill"):
-            managed, native = (capture(Path(app).resolve(strict=True), module, missing) for app in (dotnet, rust))
-            check(same(managed, native), json.dumps({"dotnet": managed, "rust": native}))
+            left, right = (capture(app, module, missing) for app in (managed, native))
+            check(same(left, right), json.dumps({"dotnet": left, "rust": right}))
             print(f"{module} status error matched on both packaged CLI hosts")
 
 

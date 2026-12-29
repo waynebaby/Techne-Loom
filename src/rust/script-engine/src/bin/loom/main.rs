@@ -130,8 +130,9 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         return Ok(json!({"implementation":"rust","version":VERSION,"lua":"5.4","abi":1}));
     }
     if args == ["--guide"] {
-        let guide = root.join("docs/en/loom-guide.md");
-        let contracts = root.join("docs/en/contracts");
+        let docs = root.join("docs").join("en");
+        let guide = docs.join("loom-guide.md");
+        let contracts = docs.join("contracts");
         let index = contracts.join("index.md");
         let builder = contracts.join("workflow-builder.lua");
         for file in [&guide, &index, &builder] {
@@ -612,7 +613,11 @@ fn main() -> ExitCode {
                 }
             };
         }
-        "help" | "--help" | "-h" => println!("{USAGE}"),
+        "help" | "--help" | "-h" => println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI."),
+        "--version" | "--guide" if !rest.is_empty() => {
+            eprintln!("The {route} command accepts no additional arguments.");
+            return ExitCode::from(2);
+        }
         "ask" if help || sub == "help" => println!("{ASK_USAGE}"),
         "ask" if !matches!(sub, "start" | "result" | "wait") => {
             eprintln!("Unknown ask command '{sub}'.\n{ASK_USAGE}");

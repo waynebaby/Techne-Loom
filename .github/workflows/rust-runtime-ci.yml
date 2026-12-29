@@ -275,7 +275,7 @@ jobs:
           "$app" --guide
           chmod +x dotnet-package/tools/${{ matrix.rid }}/loom*
           python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom*
-          python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom* "$app"
+          python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom* "$app" "$LOOM_PACKAGE_VERSION"
       - name: Verify CLI and progress append
         if: matrix.install_musl != true
         timeout-minutes: 3
@@ -326,7 +326,7 @@ jobs:
             apk add --no-cache libstdc++ libgcc icu-libs libssl3
             python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION"
             python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom
-            python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom extracted/tools/${{ matrix.rid }}/loom
+            python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom extracted/tools/${{ matrix.rid }}/loom "$LOOM_PACKAGE_VERSION"
             extracted/tools/${{ matrix.rid }}/loom --guide
             python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/subtitle_smoke.py extracted/tools/${{ matrix.rid }}/loom
@@ -387,7 +387,7 @@ jobs:
       - name: Verify AO Lua authoring route
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~AoSessionlessWorkflowTests|FullyQualifiedName~WorkflowContextFieldExecutionTests|FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
+        run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~UnifiedLoomCliTests|FullyQualifiedName~AoSessionlessWorkflowTests|FullyQualifiedName~WorkflowContextFieldExecutionTests|FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
       - name: Collect paired workflow regression evidence
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release

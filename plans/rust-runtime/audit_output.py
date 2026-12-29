@@ -1,6 +1,7 @@
 """Validate and normalize CLI workflow audit artifacts for runtime parity checks."""
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -98,7 +99,17 @@ def normalize_audit(payload: dict[str, Any], workflow: Path) -> None:
     if active and (backup.get("currentNodeId") != payload["current_node_id"]
                    or backup.get("status") != "running"):
         raise AssertionError("progress backup does not describe the emitted step")
-    for key in (("instanceId", "nodes") if active else ("instanceId", "status", "context", "currentNodeId", "nodes")):
+    if active:
+        # A later state has no entrance timestamp yet at an intermediate tick.
+        # Keep all graph fields and all timestamps that already existed exact.
+        current = backup["nodes"][payload["current_node_id"]].get("entranceTime")
+        for key, node in source["nodes"].items():
+            prior = backup["nodes"].get(key, {})
+            if current and node.get("entranceTime") and "entranceTime" not in prior:
+                if datetime.fromisoformat(node["entranceTime"]) < datetime.fromisoformat(current):
+                    raise AssertionError("progress lost an earlier state entrance")
+                del node["entranceTime"]
+    for key in ("instanceId", "context", "nodes") if active else ("instanceId", "status", "context", "currentNodeId", "nodes"):
         if backup.get(key) != source.get(key):
             raise AssertionError(f"audit workflow backup differs from persisted workflow field {key!r}")
     if "mermaid_file" in resolved:

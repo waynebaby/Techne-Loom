@@ -362,8 +362,18 @@ fn project(w: &mut V, tr: &V, payload: &V) -> Result<()> {
         if parameters.get("resumeOutputKey").is_some() {
             let output_key = field(parameters, "resumeOutputKey")?;
             for key in output_key.split('.') {
-                value = value.get(key).filter(|v| !key.is_empty() && !v.is_null())
-                    .ok_or_else(||cli::problem("MISSING_REQUIRED_INPUT",output_key,format!("Resume payload for transition '{}' must include resume output '{output_key}' for outputPath '{}'.", tr["id"].as_str().unwrap_or_default(),path.as_str().unwrap_or_default())))?;
+                value = value
+                    .get(key)
+                    .filter(|v| !key.is_empty() && !v.is_null())
+                    .ok_or_else(|| {
+                        cli::problem(
+                            "MISSING_REQUIRED_INPUT",
+                            output_key,
+                            format!(
+                                "Resume payload is missing declared resumeOutputKey '{output_key}'."
+                            ),
+                        )
+                    })?;
             }
         }
         *obj = value.clone();

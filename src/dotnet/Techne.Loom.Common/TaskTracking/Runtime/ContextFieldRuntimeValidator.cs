@@ -241,7 +241,8 @@ public static class ContextFieldRuntimeValidator
         {
             if (admittedPayload is null || !PathValueAccessor.TryGetValue(admittedPayload, outputKey, out output))
             {
-                throw new InvalidOperationException($"Resume payload is missing declared resumeOutputKey '{outputKey}'.");
+                throw new InvalidOperationException($"Resume payload is missing declared resumeOutputKey '{outputKey}'.")
+                    .MissingInput(outputKey);
             }
         }
         if (!string.IsNullOrWhiteSpace(pendingTransition.OutputPath))

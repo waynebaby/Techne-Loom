@@ -40,6 +40,20 @@ public static class LoomCli
         if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
         {
             Console.WriteLine(UsageText);
+            Console.WriteLine("Use loom --version to identify the runtime and Lua ABI.");
+            return 0;
+        }
+
+        if (args[0] == "--version")
+        {
+            if (args.Length != 1)
+            {
+                await Console.Error.WriteLineAsync("The --version command accepts no additional arguments.").ConfigureAwait(false);
+                return 2;
+            }
+
+            var version = DocumentationBundleInstaller.ResolveVersion(Assembly.GetExecutingAssembly());
+            Console.WriteLine(JsonSerializer.Serialize(new { abi = 1, implementation = "dotnet", lua = "5.4", version }));
             return 0;
         }
 
@@ -302,6 +316,7 @@ public static class LoomCli
             ["contract_docs_root"] = result.ContractsRoot,
             ["contract_index_path"] = result.ContractsIndexPath,
             ["builder_template_path"] = result.BuilderTemplatePath,
+            ["implementation"] = "dotnet",
         }));
         return 0;
     }

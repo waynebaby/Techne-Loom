@@ -310,6 +310,8 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
                 new Dictionary<string, object?>(StringComparer.Ordinal),
                 "workflow.json"));
         Assert.Contains("missing declared resumeOutputKey 'result'", missingError.Message, StringComparison.Ordinal);
+        Assert.Equal(new WorkflowCliDiagnostic("MISSING_REQUIRED_INPUT", "result", "present", "missing"),
+            WorkflowCliDiagnostics.FromException(missingError, "resume"));
         Assert.Equal("preserve this value", instance.Context["result_value"]);
 
         var explicitNull = ContextFieldRuntimeValidator.ValidateResumeProjection(
