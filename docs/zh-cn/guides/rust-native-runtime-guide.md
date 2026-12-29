@@ -23,6 +23,8 @@ stable package 使用 .NET。beta package 优先匹配的 Rust package；只有�
 
 `/loom-plan-execution` 和 `/loom-skill-enhancement` 的 beta 版 SO 模板使用 Lua 5.4 和 `rust-so`。单命令启动方式是 `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`；它按 lock 选择 template 并启动外部 workflow 副本。可以通过 `--context-file` 传入调用方的初始数据。
 
+模板的运行编号以 `template:` 开头时，每次执行 `skill start` 都会为运行副本分配新 `runId`。本次运行使用响应和事件日志中的 `run_id`，恢复时保持不变。参见[连续两次启动的包测试](../../../tests/rust/consumer_smoke.py)和[编号绑定与保留测试](../../../src/rust/script-engine/src/bin/loom/local.rs)。
+
 运行 `/loom-plan-execution` 前，先在 `caller.json` 中保存一个 JSON 对象。在它的 `plan` 子对象中，将 `requested_business_outcome` 字符串设为用户已确认的业务目标。收集治理范围时，运行时会把该值写入 `terminal_business_objective`。缺少目标时，运行时会拒绝这次提交并保留原等待点。
 
 ```bash
@@ -50,6 +52,8 @@ AO 和 SO 都可通过 `commandLine` 直接启动指定程序，支持 `args` �
 
 `and`、`or` 和 `not` 的操作数使用布尔标量。条件最终必须返回布尔值。存储的 JSON 和恢复请求保留契约声明的类型。
 
+即使 `plan` 归运行时管理，agent 仍可写入契约明确交给它的 `plan.evidence_review` 子字段。agent 不能替换整个 `plan`、覆盖受保护的后代字段或写入未声明的同级字段。参见 [Rust 字段目录测试](../../../src/rust/script-engine/tests/skill_template_decisions.rs)和 [.NET 写入权限测试](../../../tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldProjectionValidatorTests.cs)。
+
 ```lua
 return (ctx:has("approved") and ctx:bool("approved")) == true
 ```
@@ -68,6 +72,8 @@ return (ctx:has("approved") and ctx:bool("approved")) == true
 | 比较数值大小 | `ctx:integer("count") >= 10` |
 
 仅在两个上下文标量字段判等或判不等时，双方统一取文本。字符串保留空白、大小写和前导零，布尔值转为小写文本，整数转为十进制文本。业务不接受缺失或空值时，先检查这两种情况。需要比较数值大小时，显式解析有符号 64 位整数，或范围内符合 `-?[0-9]+` 的 ASCII 十进制文本。结构化数据保留原类型。用 `ctx:has` 检查存在性，用 `ctx:get` 读取原值或允许为空的 `nil`。
+
+例如，编号 `"0002"` 和 `"2"` 对应不同记录。编号判等时，两侧都用 `ctx:text`。先用 `ctx:integer` 再拼接 `.. ''` 会丢失原始写法，校验器会拒绝这种转换。
 
 条件只允许直接调用上下文方法，路径必须是固定、无转义的字符串。编译器拒绝动态路径、局部变量、函数包装、直接用文本参与逻辑运算和整体反转存在性保护条件。契约按字段类型检查每个操作数，包括短路分支。编写工作流的 Build、Edit 和 Verify 脚本仍使用独立的 Lua 环境。根绑定中 `ctx:get`、`ctx:bool`、`ctx:text`、`ctx:integer`、`ctx:nonblank`、`ctx:list` 使用 `loom.expression.context.get`，`ctx:has` 使用 `loom.expression.context.has`。
 
@@ -88,6 +94,13 @@ return (ctx:has("approved") and ctx:bool("approved")) == true
 | 布尔值 `true` 和精确的 `"true"` 放行。布尔值 `false`、`"false"` 和缺失字段返回假。空值和非法文本报错。 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `positive_gate_accepts_only_exact_true` |
 | 显式布尔期望值、返回数量和缺失字段 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `explicit_decision_requires_a_boolean_expectation_and_one_boolean_result` |
 | 动态路径、隐藏读取、额外比较和整体反转存在性检查 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses` |
+| 编号判等保留前导零，数值排序仍可用 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `numeric_identifiers_keep_leading_zeros_but_allow_integer_order` |
+| 短路分支仍检查深度边界 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `decision_depth_boundary_rejects_one_extra_group_even_in_dead_code` |
+| 单行注释在 Lua 换行处结束 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `short_comments_must_end_on_every_lua_line_break` |
+| 长字符串仅忽略首个换行 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `long_brackets_must_not_erase_repeated_line_breaks` |
+| 生成批次编号按文本匹配 | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `enhancement_generation_set_ids_must_match_as_text_or_both_be_absent` |
+| 字幕参数缺失只进入一条恢复路径 | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `subtitle_missing_profile_parameters_select_exactly_one_recovery_route` |
+| 错误输入保留等待状态，相同请求重放不重复执行，冲突请求被拒绝 | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `plan_bootstrap_rejects_bad_payloads_without_consuming_or_replaying_the_wait` |
 | 两份技能模板的全部 guard 和 pass 条件 | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `every_skill_template_decision_compiles_against_its_own_contract` |
 | 两份技能模板中 C# 条件的逐条迁移 | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `checked_in_csharp_skill_predicates_translate_to_strict_lua` |
 | 手动映射与自动迁移执行同一套校验 | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `reviewed_maps_require_the_same_decision_and_catalog_checks_as_automatic_conversion` |

@@ -188,6 +188,27 @@
     },
     {
       "case_id": "D01",
+      "case_name": "computed-context-paths",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "computed-context-paths",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "computed-context-paths",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
       "case_name": "false",
       "check_index": 0,
       "kind": "boolean",
@@ -199,6 +220,111 @@
       "check_index": 1,
       "kind": "boolean",
       "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "field-equality-preserves-identifier-text",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "field-equality-preserves-identifier-text",
+      "check_index": 1,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "field-equality-preserves-identifier-text",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "final-expectation-is-literal",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "final-expectation-is-literal",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "final-expectation-is-literal",
+      "check_index": 2,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "logic-cannot-use-text-in-dead-branches",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "logic-cannot-use-text-in-dead-branches",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "logic-cannot-use-text-in-dead-branches",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "lua-comments-end-on-each-line-break",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "lua-comments-end-on-each-line-break",
+      "check_index": 1,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "lua-comments-end-on-each-line-break",
+      "check_index": 2,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "lua-long-strings-skip-just-one-newline",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "lua-long-strings-skip-just-one-newline",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "lua-long-strings-skip-just-one-newline",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
     },
     {
       "case_id": "D01",
@@ -216,6 +342,48 @@
     },
     {
       "case_id": "D01",
+      "case_name": "missing-must-not-be-denial",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "missing-must-not-be-denial",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "missing-must-not-be-denial",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "no-implicit-boolean-normalization",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "no-implicit-boolean-normalization",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "no-implicit-boolean-normalization",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+    },
+    {
+      "case_id": "D01",
       "case_name": "null",
       "check_index": 0,
       "kind": "boolean",
@@ -227,6 +395,90 @@
       "check_index": 1,
       "kind": "boolean",
       "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "numeric-order-is-not-lexical",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "numeric-order-is-not-lexical",
+      "check_index": 1,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "numeric-order-is-not-lexical",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.INTEGER_OUT_OF_RANGE"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "numeric-reads-reject-non-decimal-text",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.INTEGER_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "numeric-reads-reject-non-decimal-text",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.INTEGER_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "numeric-reads-reject-non-decimal-text",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.INTEGER_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "only-one-result",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "only-one-result",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.NON_BOOLEAN"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "only-one-result",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "present-null-must-not-be-denial",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "present-null-must-not-be-denial",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "present-null-must-not-be-denial",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
     },
     {
       "case_id": "D01",
@@ -276,6 +528,27 @@
       "check_index": 0,
       "kind": "error",
       "diagnostic_code": "LOOM.LUA.CONTEXT.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "wrapper-functions-and-aliases",
+      "check_index": 0,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "wrapper-functions-and-aliases",
+      "check_index": 1,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "wrapper-functions-and-aliases",
+      "check_index": 2,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
     }
   ]
 }

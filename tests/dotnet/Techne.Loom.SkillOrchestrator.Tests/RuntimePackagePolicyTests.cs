@@ -162,10 +162,20 @@ public sealed class RuntimePackagePolicyTests
             }
             Assert.Contains("Verify all exact-version packages on NuGet.org", workflow, StringComparison.Ordinal);
             Assert.Contains("no-RID Abstractions SDK", workflow, StringComparison.Ordinal);
-            Assert.Contains("Techne.Loom.Abstractions {version}", workflow, StringComparison.Ordinal);
-            Assert.Contains(beta ? "eight .NET and eight Rust RID runtimes plus" :
-                "all eight Loom RID runtime packages and the no-RID Abstractions SDK", workflow, StringComparison.Ordinal);
-            Assert.Contains("table_rows_en.append(f\"| SDK |", workflow, StringComparison.Ordinal);
+            if (beta)
+            {
+                Assert.Contains("for path, block in package_version_blocks.items():", workflow, StringComparison.Ordinal);
+                Assert.Contains("eight .NET runtimes, eight Rust runtimes", workflow, StringComparison.Ordinal);
+                Assert.Contains("runtime_package_lines.append(f\"{sdk} {version}\")", workflow, StringComparison.Ordinal);
+                Assert.Contains("package_row(\"SDK\", \"—\", sdk)", workflow, StringComparison.Ordinal);
+                Assert.Contains("if channel != \"beta\" or not re.fullmatch", workflow, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("Techne.Loom.Abstractions {version}", workflow, StringComparison.Ordinal);
+                Assert.Contains("all eight Loom RID runtime packages and the no-RID Abstractions SDK", workflow, StringComparison.Ordinal);
+                Assert.Contains("table_rows_en.append(f\"| SDK |", workflow, StringComparison.Ordinal);
+            }
             Assert.Contains("abstractions-sdk-version:start", workflow, StringComparison.Ordinal);
             Assert.Contains("abstractions-sdk-version:end", workflow, StringComparison.Ordinal);
             Assert.Contains("`dotnet add package Techne.Loom.Abstractions --version {version}`", workflow, StringComparison.Ordinal);

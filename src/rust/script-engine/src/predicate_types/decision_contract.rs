@@ -22,6 +22,9 @@ enum Type {
 enum Source {
     Literal,
     Field,
+    // Parsing numeric text loses leading zeros. A parsed value is still a
+    // field for comparison, but cannot use the legacy empty-string suffix.
+    ParsedInteger,
     Projection,
     Presence,
     Guarded,
@@ -60,7 +63,7 @@ impl Operand {
         use Source::*;
         use Type::*;
         let eq = matches!(op, "==" | "~=");
-        let pair = |s| matches!(s, Field | Projection);
+        let pair = |s| matches!(s, Field | ParsedInteger | Projection);
         if eq && pair(self.1) && pair(right.1) && !(self.1 == Projection && right.1 == Projection) {
             return Err(invalid(
                 "Compare two context fields with ctx:text on both sides for equality or inequality.",
@@ -236,7 +239,7 @@ impl<'a> Parser<'a> {
                 || self.next()?.literal.as_deref() != Some("")
             {
                 return Err(invalid(
-                    "Only a string or integer field may be projected with an empty suffix.",
+                    "Only a direct ctx:get of a string or integer may use an empty suffix. Use ctx:text before any numeric conversion.",
                 ));
             }
             left = Operand(Type::Text, Source::Projection);
@@ -304,7 +307,9 @@ impl<'a> Parser<'a> {
             }
             "nonblank" if allowed(&[K::String]) => Operand(Type::Bool, Source::Computed),
             "bool" if allowed(&[K::Boolean, K::String]) => Operand(Type::Bool, Source::Field),
-            "integer" if allowed(&[K::Integer, K::String]) => Operand(Type::Integer, Source::Field),
+            "integer" if allowed(&[K::Integer, K::String]) => {
+                Operand(Type::Integer, Source::ParsedInteger)
+            }
             "text" if allowed(&[K::Boolean, K::String, K::Integer]) => {
                 Operand(Type::Text, Source::Projection)
             }

@@ -292,43 +292,118 @@ fn direct_aliases_require_explicit_text_for_cross_type_equality() {
     assert_eq!(eval(explicit, fields, context), Ok(true));
 }
 
-#[test]
-fn workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses() {
-    use techne_loom_script_engine::compile_predicate;
-    let fields = catalog(&[
+fn decision_catalog() -> ContextCatalog {
+    catalog(&[
         ("word", FieldKind::String, false),
         ("other", FieldKind::String, false),
         ("enabled", FieldKind::Boolean, true),
-    ]);
+    ])
+}
+
+fn reject_decisions(cases: &[&str]) {
+    use techne_loom_script_engine::{ScriptError, compile_predicate};
+    let fields = decision_catalog();
     let data = r#"{"word":"false","other":"false"}"#;
-    for source in [
+    for &source in cases {
+        let compile_error = compile_predicate(source.as_bytes(), &fields).expect_err(source);
+        assert!(
+            matches!(
+                compile_error,
+                ScriptError::PredicateType(_) | ScriptError::UndeclaredField(_)
+            ),
+            "{source}: {compile_error}"
+        );
+        let runtime_error = eval(source, fields.clone(), data).expect_err(source);
+        assert_eq!(runtime_error, compile_error, "{source}");
+    }
+}
+
+#[test]
+fn dynamic_paths_must_not_be_hidden_by_grouping_or_short_circuit() {
+    reject_decisions(&[
         "return (ctx:get('wo' .. 'rd') and true) == true",
         "return (ctx:get(('word')) and true) == true",
-        "return ((function() return ctx:get('word') end)() and true) == true",
         "return (ctx.get(ctx, 'word') or false) == true",
+        "return (false and ctx:has('wo' .. 'rd')) == false",
+        "return (true or ctx:get([=[word]=] .. '') == 'false') == true",
+    ]);
+}
+
+#[test]
+fn function_wrappers_cannot_use_lua_truthiness_or_discard_extra_results() {
+    reject_decisions(&[
+        "return ((function() return ctx:get('word') end)() and true) == true",
+        "return (not (function() return 'false' end)()) == true",
+        "return ((function() return true, false end)()) == true",
+        "return ((function(key) return ctx:bool(key) end)('word')) == false",
+    ]);
+}
+
+#[test]
+fn field_comparisons_use_two_unmodified_text_projections() {
+    reject_decisions(&[
         "return (ctx:get('word') == (ctx:get('other'))) == true",
         "return (ctx:bool('word') ~= ctx:bool('other')) == false",
-        "return (ctx:get('enabled') or true) == true",
+        "return (ctx:get('word') == false) == true",
+        "return (ctx:text('word') == 'false') == true",
+        "return ((ctx:integer('word') .. '') == ctx:text('other')) == true",
+        "return (ctx:text('other') ~= (ctx:integer('word') .. '')) == true",
+        "return ((ctx:integer('word') .. '') == (ctx:integer('other') .. '')) == false",
+        "return (true or ((ctx:integer('word')) .. '' == ctx:text('other'))) == true",
+        "return (ctx:get('word') == ctx:text('other')) == true",
+    ]);
+}
+
+#[test]
+fn negating_a_missing_guard_cannot_be_disguised_by_logic_or_comparison() {
+    reject_decisions(&[
         "return (ctx:has('word') and ctx:bool('word')) == false",
         "return (not (ctx:has('word') and ctx:bool('word'))) == true",
         "return ((ctx:has('word') == true) and ctx:bool('word')) == false",
         "return ((ctx:has('word') and ctx:bool('word')) or false) == false",
         "return ((not not ctx:has('enabled')) and ctx:bool('enabled')) == false",
         "return ((ctx:has('enabled') or false) and ctx:bool('enabled')) == false",
+        "return (((ctx:has('enabled') ~= false) and ctx:bool('enabled')) == false) == true",
+        "return (not ((false or ctx:has('enabled')) and not ctx:bool('enabled'))) == true",
+        "return (false or ((true == ctx:has('enabled')) and ctx:bool('enabled'))) == false",
+    ]);
+}
+
+#[test]
+fn long_brackets_must_not_erase_repeated_line_breaks() {
+    reject_decisions(&[
         "return (ctx:get('word') .. [[\r\r]] == ctx:get('other') .. '') == true",
         "return (ctx:has([[\n\nword]])) == true",
-        "return (#ctx:get('word') > 0) == true",
-        "return (ctx:get('word') == false) == true",
-        "return (ctx:text('word') == 'false') == true",
+        "return (ctx:has([==[\n\r\rword]==])) == true",
+        "return (ctx:get('word') .. [=[\r\n\n]=] == ctx:get('other') .. '') == true",
+    ]);
+}
+
+#[test]
+fn short_comments_must_end_on_every_lua_line_break() {
+    reject_decisions(&[
         "return (false or -- comment\r ctx:get('word')) == true",
         "return (true -- comment\r and ctx:get('word')\n) == true",
-    ] {
-        assert!(
-            compile_predicate(source.as_bytes(), &fields).is_err(),
-            "{source}"
-        );
-        assert!(eval(source, fields.clone(), data).is_err(), "{source}");
-    }
+        "return (true -- skip\n\r and ctx:get('word')) == true",
+        "return (true -- skip\r\n and ctx:get('word')) == true",
+    ]);
+}
+
+#[test]
+fn workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses() {
+    reject_decisions(&[
+        "return (ctx:get('enabled') or true) == true",
+        "return (#ctx:get('word') > 0) == true",
+        "return (true or (function() return ctx:get('word') end)()) == true",
+        "return (not ((ctx:has('enabled') or false) and ctx:bool('enabled'))) == true",
+    ]);
+}
+
+#[test]
+fn one_initial_newline_and_typed_reads_still_work() {
+    use techne_loom_script_engine::compile_predicate;
+    let fields = decision_catalog();
+    let data = r#"{"word":"false","other":"false"}"#;
     for source in [
         "return (ctx:text('word') == ctx:text('other')) == true",
         "return ((ctx:get('word') .. '') == (ctx:get('other') .. '')) == true",
@@ -339,5 +414,57 @@ fn workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses() {
     ] {
         compile_predicate(source.as_bytes(), &fields).unwrap();
         assert_eq!(eval(source, fields.clone(), data), Ok(true), "{source}");
+    }
+}
+
+#[test]
+fn numeric_identifiers_keep_leading_zeros_but_allow_integer_order() {
+    let fields = decision_catalog();
+    for (word, other) in [
+        ("0002", "2"),
+        ("-0", "0"),
+        ("000", "0"),
+        ("-09223372036854775808", "-9223372036854775808"),
+    ] {
+        let data = serde_json::json!({"word":word,"other":other}).to_string();
+        for source in [
+            "return (ctx:text('word') ~= ctx:text('other')) == true",
+            "return ((ctx:get('word') .. '') ~= (ctx:get('other') .. '')) == true",
+            "return (ctx:integer('word') <= ctx:integer('other')) == true",
+        ] {
+            assert_eq!(
+                eval(source, fields.clone(), &data),
+                Ok(true),
+                "{word} and {other}: {source}"
+            );
+        }
+    }
+}
+
+#[test]
+fn decision_depth_boundary_rejects_one_extra_group_even_in_dead_code() {
+    use techne_loom_script_engine::{ScriptError, compile_predicate};
+    let fields = decision_catalog();
+    for (depth, accepted) in [(94, true), (95, true), (96, false)] {
+        let source = format!(
+            "return (true or {}false{}) == true",
+            "(".repeat(depth),
+            ")".repeat(depth)
+        );
+        let compiled = compile_predicate(source.as_bytes(), &fields);
+        let result = eval(&source, fields.clone(), "{}");
+        if accepted {
+            assert_eq!(compiled, Ok(()));
+            assert_eq!(result, Ok(true));
+        } else {
+            assert!(
+                matches!(compiled, Err(ScriptError::ResourceLimit(_))),
+                "{compiled:?}"
+            );
+            assert!(
+                matches!(result, Err(ScriptError::ResourceLimit(_))),
+                "{result:?}"
+            );
+        }
     }
 }

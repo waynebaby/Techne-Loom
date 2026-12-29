@@ -6,6 +6,102 @@ namespace Techne.Loom.SkillOrchestrator.Tests;
 
 public sealed class ExpressionCompilerRouterTests
 {
+    private static (ExpressionBinding Binding, ContextFieldCatalog Catalog) DecisionCatalog()
+    {
+        var binding = new ExpressionBinding
+        {
+            Language = ExpressionContract.LuaLanguage,
+            LanguageVersion = ExpressionContract.LuaLanguageVersion,
+            ContractId = ExpressionContract.LuaContractId,
+            ContractVersion = ExpressionContract.LuaContractVersion,
+            RequiredExpressionCapabilities = [ExpressionCapabilityIds.ContextGet, ExpressionCapabilityIds.ContextHas],
+        };
+        using var document = JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[
+              {"path":"approved","type":"string","nullable":false,"owner":"caller","description":"Decision"},
+              {"path":"other","type":"string","nullable":false,"owner":"caller","description":"Other decision"},
+              {"path":"items","type":"array","itemType":"string","nullable":false,"owner":"caller","description":"Items"}
+            ]}}
+            """);
+        return (binding, ContextFieldCatalog.Parse(document.RootElement, "test"));
+    }
+
+    [Theory]
+    // Static field validation must expose its code even when the CLI omits compile_feedback.
+    [InlineData("return (ctx:has('absent')) == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED", null)]
+    [InlineData("return (ctx:bool('absent')) == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED", null)]
+    [InlineData("return (ctx:list('absent') ~= nil) == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED", null)]
+    [InlineData("return (ctx:get([=[absent]=]) == 'x') == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED", null)]
+    [InlineData("return (ctx:has('other')) == true", "LOOM.LUA.CAPABILITY.REQUIRED_MISSING", ExpressionCapabilityIds.ContextHas)]
+    [InlineData("return (ctx:get('approved') == 'true') == true", "LOOM.LUA.CAPABILITY.REQUIRED_MISSING", ExpressionCapabilityIds.ContextGet)]
+    [InlineData("return (ctx:bool('approved')) == true", "LOOM.LUA.CAPABILITY.REQUIRED_MISSING", ExpressionCapabilityIds.ContextGet)]
+    [InlineData("return (ctx:list('items') ~= nil) == true", "LOOM.LUA.CAPABILITY.REQUIRED_MISSING", ExpressionCapabilityIds.ContextGet)]
+    // Native errors already have a prefix, including unsigned or ill-typed comparisons.
+    [InlineData("return (ctx:get('approved') and true) == true", "LOOM.LUA.EXPR.TYPE_MISMATCH", null)]
+    [InlineData("return (ctx:list('items')) == true", "LOOM.LUA.EXPR.TYPE_MISMATCH", null)]
+    [InlineData("return ctx:bool('approved')", "LOOM.LUA.EXPR.TYPE_MISMATCH", null)]
+    [InlineData("return (ctx:get('approved') == false) == true", "LOOM.LUA.EXPR.TYPE_MISMATCH", null)]
+    public void LuaDiagnosticCodeSurvivesCliFormattingExactlyOnce(string source, string code, string? omitCapability)
+    {
+        var (binding, catalog) = DecisionCatalog();
+        if (omitCapability is not null)
+        {
+            binding.RequiredExpressionCapabilities.Remove(omitCapability);
+        }
+        var evaluator = new CSharpExpressionEvaluator(binding, catalog);
+        var failure = Assert.Throws<CSharpExpressionException>(
+            () => evaluator.EvaluateBoolean(source, new Dictionary<string, object?>()));
+        var feedback = failure.Feedback;
+        Assert.Equal(code, feedback.DiagnosticCode);
+        Assert.StartsWith(code + ": ", feedback.Message, StringComparison.Ordinal);
+        Assert.Equal(feedback.Message, Assert.Single(feedback.Diagnostics).Message);
+        Assert.DoesNotContain("C#", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(failure.Message.IndexOf(code, StringComparison.Ordinal),
+            failure.Message.LastIndexOf(code, StringComparison.Ordinal));
+        Assert.Contains(feedback.Message, failure.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("return (ctx:has('approved') and ctx:bool('approved') and ctx:has('approved')) == true",
+        "ctx:bool('approved')|ctx:has('approved')", true)]
+    [InlineData("return (ctx:nonblank('approved') and ctx:text('other') == ctx:text('approved')) == true",
+        "ctx:nonblank('approved')|ctx:text('approved')|ctx:text('other')", false)]
+    [InlineData("-- ctx:has('absent')\nreturn (ctx:list('items') ~= nil and ctx:integer('other') > 0) == true",
+        "ctx:integer('other')|ctx:list('items')", false)]
+    [InlineData("return (ctx:get([=[approved]=]) == 'false') == true",
+        "ctx:get('approved')", false)]
+    public void LuaCompilationReportsOnlyDistinctTypedReadsAndTheirCapabilities(string source, string symbols, bool has)
+    {
+        var (binding, catalog) = DecisionCatalog();
+        var result = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(
+            binding, new ExpressionDefinition { Source = source }, catalog, "transition:second/guardExpression");
+
+        Assert.True(result.IsSuccess, result.Feedback.Message);
+        Assert.Equal(symbols.Split('|'), result.Feedback.ReferencedSymbols);
+        var capabilities = has
+            ? new[] { ExpressionCapabilityIds.ContextGet, ExpressionCapabilityIds.ContextHas }
+            : new[] { ExpressionCapabilityIds.ContextGet };
+        Assert.Equal(capabilities, result.Feedback.Capabilities);
+    }
+
+    [Theory]
+    [InlineData("ctx:bool('approved')", "false", "true")]
+    [InlineData("ctx:integer('approved') > 5", "4", "10")]
+    [InlineData("ctx:nonblank('approved')", " ", "ok")]
+    [InlineData("ctx:get('approved') == 'true'", "false", "true")]
+    public void CachedLuaPredicatesUseTheCurrentContextForEachEvaluation(string condition, string negative, string positive)
+    {
+        var (binding, catalog) = DecisionCatalog();
+        var evaluator = new CSharpExpressionEvaluator(binding, catalog);
+        var source = $"return ({condition}) == true";
+        var context = new Dictionary<string, object?> { ["approved"] = negative };
+        Assert.False(evaluator.EvaluateBoolean(source, context));
+        context["approved"] = positive;
+        Assert.True(evaluator.EvaluateBoolean(source, context));
+        context["approved"] = negative;
+        Assert.False(evaluator.EvaluateBoolean(source, context));
+    }
+
     [Fact]
     public void LuaRuntimePredicatesUseTheVerifiedCatalogAndReadCurrentScalarValues()
     {

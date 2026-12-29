@@ -373,6 +373,51 @@ mod tests {
     }
 
     #[test]
+    fn reviewed_gate_keys_are_byte_exact_even_when_the_other_predicates_match() {
+        let mut graph = source_graph();
+        let source = "true\r\n";
+        graph["validation"] = json!({"gates":{"finish":{"passExpression":{"source":source}}}});
+        let mut review = json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return (true) == true"}});
+        for near in ["true\n", " true\r\n", "True\r\n"] {
+            let mut changed = review.clone();
+            changed["expressions"][near] = json!("return (true) == true");
+            let error = migrate(&mut graph.clone(), "rust-ao", Some(&changed)).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("validation.gates[finish].passExpression"),
+                "{error}"
+            );
+        }
+        review["expressions"][source] = json!("return (true) == true");
+        let receipt = migrate(&mut graph, "rust-ao", Some(&review)).unwrap();
+        assert_eq!(receipt["expressions"][2]["original"], source);
+    }
+
+    #[test]
+    fn reviewed_gate_must_return_a_single_checked_boolean_even_after_valid_nodes() {
+        let mut graph = source_graph();
+        graph["validation"] = json!({"gates":{"finish":{"passExpression":{"source":"false"}}}});
+        for replacement in [
+            "return (false) == 'false'",
+            "return (false) == true, false",
+            "return (false or 'false') == true",
+            "return (false) == false; return true",
+        ] {
+            let review = json!({"translator":"fixture","reviewer":"test","expressions":{
+                "true":"return (true) == true","false":replacement
+            }});
+            let error = migrate(&mut graph.clone(), "rust-ao", Some(&review)).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("validation.gates[finish].passExpression"),
+                "{replacement}: {error}"
+            );
+        }
+    }
+
+    #[test]
     fn requires_an_exact_review_including_gate_predicates() {
         let mut w = source_graph();
         w["validation"] = json!({"gates":{"g":{"passExpression":{"source":"false"}}}});
@@ -507,6 +552,9 @@ mod tests {
             ("kind", json!("method")),
             ("resultType", json!("string")),
             ("entryPoint", json!("Invoke")),
+            ("entryPoint", json!("evaluate")),
+            ("entryPoint", json!("Evaluate ")),
+            ("entryPoint", json!(true)),
         ] {
             let mut workflow = source_graph();
             workflow["nodes"]["transition.check"]["guardExpression"][key] = value;
@@ -595,6 +643,23 @@ mod tests {
                 error.contains("nodes[transition.check].guardExpression"),
                 "{invalid}: {error}"
             );
+            assert_eq!(fs::read(&source).unwrap(), bytes);
+            assert!(!output.exists());
+        }
+        // Even a whitespace-only source change invalidates the byte pin.
+        let pin = ask::sha256(&bytes);
+        for bad_pin in [
+            V::Null,
+            json!(7),
+            json!(ask::sha256(&[bytes.as_slice(), b"\n"].concat())),
+        ] {
+            assert_ne!(bad_pin, pin);
+            let review = json!({"translator":"fixture","reviewer":"test","source_sha256":bad_pin,
+                "expressions":{"true":"return (true) == true"}
+            });
+            fs::write(&review_path, review.to_string()).unwrap();
+            let error = apply(&options, "rust-ao").unwrap_err();
+            assert!(error.to_string().contains("source_sha256"), "{error}");
             assert_eq!(fs::read(&source).unwrap(), bytes);
             assert!(!output.exists());
         }

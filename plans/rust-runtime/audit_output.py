@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 from typing import Any
@@ -13,15 +13,22 @@ from typing import Any
 def _local_path(value: Any, label: str) -> Path:
     if not isinstance(value, str) or not value:
         raise AssertionError(f"audit {label} is missing")
-    # A native Windows drive is not a URI scheme. Decode escaping on file URLs only.
-    path = Path(value)
-    if path.is_absolute() and len(path.drive) == 2 and path.drive.endswith(':'):
-        return path
+    # Windows drive letters and verbatim drive paths are local filesystem
+    # syntax. The '?' in a verbatim prefix is not a query delimiter.
+    windows = PureWindowsPath(value)
+    drive = windows.drive.removeprefix("\\\\?\\")
+    if windows.is_absolute() and len(drive) == 2 and drive.endswith(":"):
+        return Path(value)
     parsed = urlsplit(value)
     if parsed.scheme:
-        if parsed.scheme != "file" or parsed.netloc not in ("", "localhost"):
+        if (parsed.scheme != "file" or parsed.netloc.lower() not in ("", "localhost")
+                or parsed.query or parsed.fragment):
             raise AssertionError(f"audit {label} is not a local file URL: {value!r}")
         value = url2pathname(parsed.path)
+        if not Path(value).is_absolute():
+            raise AssertionError(f"audit {label} is not an absolute file URL: {value!r}")
+    if value.replace("\\", "/").startswith("//"):
+        raise AssertionError(f"audit {label} is not a local drive path: {value!r}")
     return Path(value)
 
 
@@ -70,12 +77,12 @@ def normalize_audit(payload: dict[str, Any], workflow: Path) -> None:
     if manifest.get("workflow_id") != workflow_id:
         raise AssertionError(f"audit workflow identity mismatch: {manifest.get('workflow_id')!r} != {workflow_id!r}")
     step_value = manifest.get("step_directory")
-    step_path = _resolved(Path(step_value)) if isinstance(step_value, str) else None
+    step_path = _resolved(_local_path(step_value, "step_directory")) if isinstance(step_value, str) else None
     if step_path is None or not step_path.is_dir():
         raise AssertionError("audit step_directory is missing or not a directory")
     root = step_path
     output_root = manifest.get("output_root")
-    expected_root = _resolved(Path(output_root)) if isinstance(output_root, str) else None
+    expected_root = _resolved(_local_path(output_root, "output_root")) if isinstance(output_root, str) else None
     if expected_root is None or step_path.parent.parent != expected_root:
         raise AssertionError("audit step directory does not match output_root/wf-*/step-*")
     step_name = step_path.name

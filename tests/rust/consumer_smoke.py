@@ -64,7 +64,20 @@ def main(feed, version):
             lock["resolved_version"] = version
             lock_file.write_text(json.dumps(lock), encoding="utf-8")
             start = [app, "skill", "start", "--skill-root", owner, "--workflow-file", workflow]
+            template = owner / lock["runtime_implementation_selection"]["new_beta_so_workflow"]["template"]
+            original = template.read_bytes()
             initial = boundary(start)
+            second = root / f"{skill}--second.json"
+            another = boundary([*start[:-1], second])
+            for path, payload in ((workflow, initial), (second, another)):
+                state = json.loads(path.read_text(encoding="utf-8"))
+                assert payload["run_id"] == state["runId"]
+                assert state["runId"] and not state["runId"].startswith("template:"), state["runId"]
+                events = Path(f"{path}.events.jsonl").read_text(encoding="utf-8").splitlines()
+                assert events and all(json.loads(line)["run_id"] == state["runId"] for line in events)
+            assert initial["run_id"] != another["run_id"]
+            assert initial["instance_id"] != another["instance_id"]
+            assert template.read_bytes() == original
             handoff_results.append(check_template(skill, workflow, initial))
             assert Path(select(feed, "--workflow-file", workflow)) == app
             assert json.loads(workflow.read_text(encoding="utf-8"))["runtimeBinding"] == "rust-so"

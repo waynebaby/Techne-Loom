@@ -259,6 +259,15 @@ fn unique_path(path: &Path) -> PathBuf {
     path.with_file_name(format!("{stem}-{}{ext}", nonce()))
 }
 
+pub(super) fn bind_template_run(workflow: &mut V) {
+    if workflow["runId"]
+        .as_str()
+        .is_some_and(|s| s.starts_with("template:"))
+    {
+        workflow["runId"] = json!(format!("run-{:032x}", nonce()));
+    }
+}
+
 fn materialize_runtime_copy(params: &V, context: &V) -> Result<V> {
     let source = params["sourceTemplatePath"]
         .as_str()
@@ -269,12 +278,7 @@ fn materialize_runtime_copy(params: &V, context: &V) -> Result<V> {
         return Err(format!("workflow.materializeRuntimeCopy could not find source template '{source}' resolved to '{}'", source_path.display()).into());
     }
     let mut workflow: V = serde_json::from_slice(&fs::read(&source_path)?)?;
-    if workflow["runId"]
-        .as_str()
-        .is_some_and(|s| s.starts_with("template:"))
-    {
-        workflow["runId"] = json!(format!("run-{:032x}", nonce()));
-    }
+    bind_template_run(&mut workflow);
     let dir = std::env::temp_dir().join(format!("techne-loom-runtime-copy-{:032x}", nonce()));
     fs::create_dir(&dir)?;
     let file_name = workflow["ownerSkillSlug"]
@@ -323,6 +327,32 @@ fn nonce() -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bind_template_run_replaces_only_the_placeholder_once() {
+        let mut template = json!({"runId": "template:subtitle-extractslator", "caseId": "shared"});
+        bind_template_run(&mut template);
+        assert!(template["runId"].as_str().unwrap().starts_with("run-"));
+        assert_eq!(template["caseId"], "shared");
+        let bound = template.clone();
+        bind_template_run(&mut template);
+        assert_eq!(template, bound);
+    }
+
+    #[test]
+    fn bind_template_run_leaves_existing_or_invalid_identity_for_validation() {
+        for original in [
+            json!({"runId":"external-template:one"}),
+            json!({"runId":"real-run"}),
+            json!({}),
+            json!({"runId":null}),
+            json!({"runId":["template:array"]}),
+        ] {
+            let mut workflow = original.clone();
+            bind_template_run(&mut workflow);
+            assert_eq!(workflow, original);
+        }
+    }
+
     #[test]
     fn artifact_emit_preserves_authored_content_and_path() {
         let root = std::env::temp_dir().join(format!("loom-artifact-{}", nonce()));

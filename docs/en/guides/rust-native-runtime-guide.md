@@ -24,6 +24,8 @@ A selected candidate CLI invocation is `loom agent <command> ...` or `loom skill
 
 The beta SO templates for `/loom-plan-execution` and `/loom-skill-enhancement` use Lua 5.4 and `rust-so`. The one-command route is `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`; it selects the locked template and starts an external workflow copy. Use `--context-file` to pass initial caller data.
 
+When a template has a `template:` run ID, each `skill start` assigns a fresh `runId` to the runtime copy. Use the `run_id` in the response and event log for that run. Resume keeps the same ID. See [the two-start package test](../../../tests/rust/consumer_smoke.py) and [the binding and preservation tests](../../../src/rust/script-engine/src/bin/loom/local.rs).
+
 For `/loom-plan-execution`, save a JSON object in `caller.json` with a nested `plan` object. Set its `requested_business_outcome` string to the business outcome the user confirmed. The scope step reads this value to set `terminal_business_objective`. If it is missing, the runtime rejects the submission and preserves the wait.
 
 ```bash
@@ -51,6 +53,8 @@ AO and SO can launch an authored `commandLine` executable directly with `args` a
 
 Use a boolean scalar for each operand of `and`, `or` and `not`. A predicate must return a boolean. Keep stored JSON and resume payloads in their catalog types.
 
+An agent can write a declared leaf such as `plan.evidence_review` when that leaf belongs to the agent, even when `plan` belongs to the runtime. The agent cannot replace `plan`, overwrite a protected descendant, or write an undeclared sibling. Both [the Rust catalog tests](../../../src/rust/script-engine/tests/skill_template_decisions.rs) and [the .NET projection tests](../../../tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ContextFieldProjectionValidatorTests.cs) exercise this boundary.
+
 ```lua
 return (ctx:has("approved") and ctx:bool("approved")) == true
 ```
@@ -69,6 +73,8 @@ To require explicit denial, write `return (ctx:has("approved") and not ctx:bool(
 | Numeric ordering | `ctx:integer("count") >= 10` |
 
 Only normalize both operands as text for field-to-field scalar equality or inequality. Strings retain whitespace, case and leading zeros. Booleans become lowercase text and integers become decimal text. Check presence and nullable null separately before comparing if either is disallowed. For numeric ordering, explicitly parse signed 64-bit integers or in-range ASCII decimal strings matching `-?[0-9]+`. Keep structured data typed. Use `ctx:has` for presence and `ctx:get` for a typed value or nullable `nil`.
+
+For example, `"0002"` and `"2"` identify different records. Use `ctx:text` on both fields to compare identifiers. Converting a parsed `ctx:integer` back to text with `.. ''` loses the original spelling and fails validation.
 
 Use direct context methods with literal, unescaped paths. The compiler rejects dynamic paths, aliases, wrapper functions, text used as a condition and negation of a whole presence guard. It checks types in short-circuited branches too. Build, Edit and Verify scripts keep their own Lua environment. Declare `loom.expression.context.get` for `ctx:get`, `ctx:bool`, `ctx:text`, `ctx:integer`, `ctx:nonblank` and `ctx:list`, and `loom.expression.context.has` for `ctx:has`.
 
@@ -89,6 +95,13 @@ The tests below cover compilation, evaluation and translation. The last two use 
 | Boolean `true` and exact `"true"` pass. False and absence return false. Null and malformed text raise errors. | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `positive_gate_accepts_only_exact_true` |
 | Boolean expectations, result count and absent fields | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `explicit_decision_requires_a_boolean_expectation_and_one_boolean_result` |
 | Computed paths, hidden reads, extra comparisons and negated presence guards | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses` |
+| Preserve identifier text and leading zeros while permitting numeric order | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `numeric_identifiers_keep_leading_zeros_but_allow_integer_order` |
+| Check depth limits even in branches skipped at runtime | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `decision_depth_boundary_rejects_one_extra_group_even_in_dead_code` |
+| End short comments at each Lua newline | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `short_comments_must_end_on_every_lua_line_break` |
+| Ignore at most one initial line break in a long string | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `long_brackets_must_not_erase_repeated_line_breaks` |
+| Require matching generation identifiers as text | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `enhancement_generation_set_ids_must_match_as_text_or_both_be_absent` |
+| Route missing subtitle parameters to a single recovery path | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `subtitle_missing_profile_parameters_select_exactly_one_recovery_route` |
+| Keep the active wait on invalid input, replay identical results once and reject conflicting retries | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `plan_bootstrap_rejects_bad_payloads_without_consuming_or_replaying_the_wait` |
 | Guards and passes in both installed skill templates | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `every_skill_template_decision_compiles_against_its_own_contract` |
 | C# conditions from both published skill templates | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `checked_in_csharp_skill_predicates_translate_to_strict_lua` |
 | Manual and automatic migration share one compiler | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `reviewed_maps_require_the_same_decision_and_catalog_checks_as_automatic_conversion` |

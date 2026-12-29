@@ -424,11 +424,18 @@ jobs:
         run: |
           mkdir -p artifacts/regression
           python3 plans/rust-runtime/compare_lua_vectors.py --rust rust-vectors.json --dotnet dotnet-vectors.json --report artifacts/regression/vectors.json
+      - name: Run the full .NET solution before merging to development
+        if: github.event_name == 'pull_request'
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test Techne.Loom.sln -c Release --nologo
       - name: Verify router binding rejection behavior
+        if: github.event_name != 'pull_request'
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ContextFieldRuntimeAdmissionTests|FullyQualifiedName~ContextFieldWeaveOutMetadataTests|FullyQualifiedName~CliLifecycleFlagsBehaviorTests|FullyQualifiedName~ResumeAsync_ProjectsTransportValueAndGateEvidenceWithoutSyntheticContext|FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~LoomRuntimePackageTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~RuntimeDataflowBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
       - name: Verify AO Lua authoring route
+        if: github.event_name != 'pull_request'
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~UnifiedLoomCliTests|FullyQualifiedName~AoSessionlessWorkflowTests|FullyQualifiedName~WorkflowContextFieldExecutionTests|FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo

@@ -486,6 +486,200 @@ mod tests {
     }
 
     #[test]
+    fn lifted_equality_distinguishes_absent_null_empty_and_literal_false() {
+        let eq = r#"context.Get<string?>("optional") == context.Get<string>("input")"#;
+        let reverse = r#"context.Get<string>("input") != context.Get<string?>("optional")"#;
+        for (data, expected) in [
+            (json!({"optional":null}), true),
+            (json!({"optional":null,"input":""}), false),
+            (json!({"optional":"false","input":"false"}), true),
+            (json!({"optional":"false","input":"False"}), false),
+        ] {
+            assert_eq!(evaluate(eq, data.clone()), expected);
+            assert_eq!(evaluate(reverse, data.clone()), !expected);
+            assert_eq!(evaluate(&format!("!({eq})"), data), !expected);
+        }
+        let flag = r#"context.Get<bool?>("maybe") == context.Get<bool>("flag")"#;
+        assert!(!evaluate(flag, json!({"maybe":null})));
+        assert!(evaluate(flag, json!({"maybe":false})));
+        assert!(!evaluate(flag, json!({"maybe":true})));
+    }
+
+    #[test]
+    fn negated_disjunction_skips_missing_list_only_when_guarded_first() {
+        let count = r#"context.Get<IReadOnlyList<string>>("items").Count > 0"#;
+        let absence = r#"!context.Has("items")"#;
+        let guarded = format!("!({absence} || {count})");
+        assert!(!evaluate(&guarded, json!({})));
+        assert!(evaluate(&guarded, json!({"items":[]})));
+        assert!(!evaluate(&guarded, json!({"items":["x"]})));
+        for source in [
+            format!("!({count} || {absence})"),
+            format!("true && {count}"),
+        ] {
+            let lua = translate(&source, &fields()).unwrap();
+            let error =
+                eval_bool_with_context(&lua, fields(), "{}", EvalLimits::default()).unwrap_err();
+            assert!(
+                error.to_string().contains("LOOM.LUA.CONTEXT.MISSING"),
+                "{source}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn list_budget_counts_projected_utf8_and_not_json_escapes() {
+        let count = r#"context.Get<IReadOnlyList<string>>("items").Count == 2"#;
+        let escaped = "\n".repeat(16384);
+        let unicode = "🙂".repeat(4096);
+        assert!(evaluate(count, json!({"items":[escaped,unicode]})));
+        let data = json!({"items":[escaped,format!("{unicode}x")]});
+        let lua = translate(count, &fields()).unwrap();
+        let error =
+            eval_bool_with_context(&lua, fields(), &data.to_string(), EvalLimits::default())
+                .unwrap_err();
+        assert!(error.to_string().contains("COLLECTION_BYTES"), "{error}");
+        assert!(!evaluate(&format!("false && {count}"), data));
+        let empty = r#"context.Get<IReadOnlyList<string>>("items") != null"#;
+        assert!(evaluate(empty, json!({"items":vec!["";32]})));
+    }
+
+    #[test]
+    fn numeric_edges_reverse_without_rounding_or_overflow() {
+        let left = r#"-9223372036854775808L < context.Get<long>("count")"#;
+        let right = r#"!(context.Get<long>("count") <= -9223372036854775808L)"#;
+        for n in [i64::MIN, i64::MIN + 1, i64::MAX - 1, i64::MAX] {
+            let data = json!({"count":n});
+            assert_eq!(evaluate(left, data.clone()), n > i64::MIN);
+            assert_eq!(evaluate(right, data.clone()), n > i64::MIN);
+            assert_eq!(
+                evaluate(
+                    r#"9223372036854775807L == context.Get<long>("count")"#,
+                    data
+                ),
+                n == i64::MAX
+            );
+        }
+        for token in [
+            "-9223372036854775809L",
+            "9223372036854775808L",
+            "0.0L",
+            "1\nL",
+            "1\tL",
+            "-1\r\nL",
+            "-1LL",
+            "--1",
+        ] {
+            for source in [
+                format!(r#"{token} == context.Get<long>("count")"#),
+                format!(r#"context.Get<long>("count") != {token}"#),
+            ] {
+                assert!(translate(&source, &fields()).is_err(), "{source}");
+            }
+        }
+    }
+
+    #[test]
+    fn bounded_nonblank_keeps_csharp_missing_errors_and_whitespace_rules() {
+        let check = r#"Regex.IsMatch(context.Get<string>("input"), @"\S", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(100.0))"#;
+        for source in [
+            check.to_owned(),
+            format!("!{check}"),
+            format!("false || {check}"),
+        ] {
+            let lua = translate(&source, &fields()).unwrap();
+            let error =
+                eval_bool_with_context(&lua, fields(), "{}", EvalLimits::default()).unwrap_err();
+            assert!(
+                error.to_string().contains("LOOM.LUA.CONTEXT.MISSING"),
+                "{source}: {error}"
+            );
+        }
+        assert!(evaluate(&format!("true || {check}"), json!({})));
+        for (text, expected) in [
+            ("", false),
+            ("\r\n\u{2003}", false),
+            ("false", true),
+            ("\u{200b}", true),
+        ] {
+            assert_eq!(evaluate(check, json!({"input":text})), expected);
+            assert_eq!(
+                evaluate(&format!("!{check}"), json!({"input":text})),
+                !expected
+            );
+        }
+    }
+
+    #[test]
+    fn escaped_line_endings_compare_exactly_in_both_operand_orders() {
+        for (escaped, actual) in [
+            (r"\r", "\r"),
+            (r"\r\n", "\r\n"),
+            (r"\n\r", "\n\r"),
+            (r"\r\r", "\r\r"),
+        ] {
+            for source in [
+                format!(r#"context.Get<string>("input") == "{escaped}""#),
+                format!(r#""{escaped}" == context.Get<string>("input")"#),
+            ] {
+                assert!(evaluate(&source, json!({"input":actual})));
+                assert!(!evaluate(&source, json!({"input":"\n"})));
+            }
+        }
+    }
+
+    #[test]
+    fn migration_limits_use_utf8_bytes_and_apply_inside_short_circuits() {
+        // A multibyte literal at the source cap still has to compile.
+        let expr = r#"context.Get<string>("input") == "拓""#;
+        for (delta, valid) in [(-1_i32, true), (0, true), (1, false), (2, false)] {
+            let bytes = (16 * 1024 + delta) as usize;
+            let source = format!("{expr}{}", " ".repeat(bytes - expr.len()));
+            assert_eq!(
+                translate(&source, &fields()).is_ok(),
+                valid,
+                "{} bytes",
+                source.len()
+            );
+        }
+        for n in [23, 24, 25, 26] {
+            let source = format!("true || {}false{}", "!(".repeat(n), ")".repeat(n));
+            assert_eq!(
+                translate(&source, &fields()).is_ok(),
+                n <= 24,
+                "{n} nested groups"
+            );
+        }
+    }
+
+    #[test]
+    fn migration_depth_and_source_byte_limits_include_the_boundary() {
+        let nested = |n| format!("{}true{}", "(".repeat(n), ")".repeat(n));
+        assert!(evaluate(&nested(24), json!({})));
+        assert!(translate(&nested(25), &fields()).is_err());
+        let limit = format!("true{}", " ".repeat(16 * 1024 - 4));
+        assert!(evaluate(&limit, json!({})));
+        assert!(translate(&format!("{limit} "), &fields()).is_err());
+        let catalog = ContextCatalog::from_json(
+            r#"[
+            {"path":"a.b.c.d.e.f.g","type":"string","nullable":false}
+        ]"#,
+        )
+        .unwrap();
+        for source in [
+            r#"true || context.Has("a.b.c.d.e.f.g")"#,
+            r#""x" == context.Get<string>("a.b.c.d.e.f.g")"#,
+            r#"string.IsNullOrEmpty(context.Get<string>("a.b.c.d.e.f.g"))"#,
+        ] {
+            let error = translate(source, &catalog).unwrap_err();
+            assert!(
+                error.to_string().contains("CONTEXT_DEPTH"),
+                "{source}: {error}"
+            );
+        }
+    }
+
+    #[test]
     fn negation_keeps_defaults_grouping_and_short_circuit_order() {
         let source = r#"!(context.Get<bool>("flag") && context.Get<long>("count") > 0 || context.Get<string>("input") == "stop")"#;
         for (data, expected) in [
@@ -587,6 +781,8 @@ mod tests {
         assert!(evaluate(count, exact));
         for (items, code) in [
             (json!(vec!["x"; 33]), "COLLECTION_ITEMS"),
+            (json!(vec![""; 33]), "COLLECTION_ITEMS"),
+            (json!(vec!["é".repeat(512); 33]), "COLLECTION_ITEMS"),
             (json!(["é".repeat(16384), "x"]), "COLLECTION_BYTES"),
         ] {
             let data = json!({"items":items});

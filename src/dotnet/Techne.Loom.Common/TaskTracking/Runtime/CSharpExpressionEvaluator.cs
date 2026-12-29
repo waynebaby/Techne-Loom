@@ -43,7 +43,9 @@ public sealed class CSharpExpressionEvaluator : IExpressionEvaluator
 public sealed class CSharpExpressionException : InvalidOperationException
 {
     public CSharpExpressionException(string expression, ExpressionCompileFeedback feedback)
-        : base($"{(feedback.Language == LuaExpressionCompiler.Language ? "Lua" : "C#")} expression evaluation failed. Expression: '{expression}'. Diagnostic: {feedback.DiagnosticCode}. {feedback.Message}")
+        : base(feedback.Language == LuaExpressionCompiler.Language
+            ? $"Lua expression evaluation failed. Expression: '{expression}'. Diagnostic: {feedback.Message}"
+            : $"C# expression evaluation failed. Expression: '{expression}'. Diagnostic: {feedback.DiagnosticCode}. {feedback.Message}")
     {
         Expression = expression;
         Feedback = feedback;

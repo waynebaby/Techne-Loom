@@ -149,6 +149,12 @@ public sealed class LuaExpressionCompiler
         string message,
         string suggestedFix)
     {
+        // CLI validation surfaces the message even when structured feedback is omitted.
+        if (!message.StartsWith(code + ":", StringComparison.Ordinal))
+        {
+            message = $"{code}: {message}";
+        }
+
         feedback.Status = "failed";
         feedback.DiagnosticCode = code;
         feedback.DiagnosticCategory = code.Contains("CAPABILITY", StringComparison.Ordinal)

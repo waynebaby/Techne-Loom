@@ -626,24 +626,18 @@ jobs:
 
           rids = ("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-musl-x64", "linux-musl-arm64", "osx-x64", "osx-arm64")
           channel = os.environ["CHANNEL"]
-          channel_label = "beta" if channel == "beta" else "released"
-          release_tag = "nuget-beta-latest" if channel == "beta" else "nuget-stable-latest"
-          include_rust = channel == "beta"
-          package_count = 17 if include_rust else 9
-          runtime_package_lines = [f"Techne.Loom.Runtime.{rid} {version}" for rid in rids]
-          if include_rust:
-              runtime_package_lines.extend(f"Techne.Loom.Runtime.Rust.{rid} {version}" for rid in rids)
-          runtime_package_lines.append(f"Techne.Loom.Abstractions {version}")
-          runtime_selection_en = (
-              "> For beta, choose the Rust or .NET implementation and matching RID package; verify its `.sha512` sidecar before extraction."
-              if include_rust else
-              "> Install the single Loom runtime package matching the host RID; verify its `.sha512` sidecar before extraction."
-          )
-          runtime_selection_zh = (
-              "> beta 版本请先选择 Rust 或 .NET 实现，再选择匹配的 RID package；解压前校验 `.sha512` sidecar。"
-              if include_rust else
-              "> 请选择与主机 RID 匹配的统一 Loom runtime package，并在解压前校验 `.sha512` sidecar。"
-          )
+          if channel != "beta" or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-beta", version):
+              raise SystemExit("The development workflow can refresh exact beta versions only")
+          channel_label = channel
+          release_tag = "nuget-beta-latest"
+          runtime_packages = [(implementation, rid, f"Techne.Loom.Runtime.{prefix}{rid}")
+                              for implementation, prefix in ((".NET", ""), ("Rust", "Rust.")) for rid in rids]
+          sdk = "Techne.Loom.Abstractions"
+          runtime_package_lines = [f"{package} {version}" for _, _, package in runtime_packages]
+          runtime_package_lines.append(f"{sdk} {version}")
+          package_count = len(runtime_package_lines)
+          runtime_selection_en = "> Select the Rust or .NET package for your RID. Verify NuGet downloads against the registration packageHash and GitHub downloads against the matching `.sha512` file."
+          runtime_selection_zh = "> 请按 RID 选择 Rust 或 .NET 包。NuGet 下载使用注册信息中的 packageHash 校验，GitHub 下载使用配套的 `.sha512` 文件校验。"
           release_blocks = {
               Path("README.md"): "\n".join([
                   "<!-- release-notes:start -->",
@@ -712,35 +706,27 @@ jobs:
           package_version_blocks = {
               Path(f"packages.{channel}.md"): "\n".join([
                   "<!-- package-version-block:start -->",
-                  f"- The latest published `{channel}` package version is `{version}` for all {package_count} packages: {('eight .NET and eight Rust RID runtimes plus' if include_rust else 'eight RID runtimes plus')} the no-RID Abstractions SDK.",
-                  "- Both channels share one monotonic version line, beginning at `0.5.0-beta`.",
+                  f"- Version `{version}` applies to all {package_count} beta packages, including eight .NET runtimes, eight Rust runtimes and the no-RID `Techne.Loom.Abstractions` SDK.",
+                  "- Development increments the highest published stable or beta patch version and appends `-beta`.",
                   "<!-- package-version-block:end -->",
               ]),
               Path(f"packages.{channel}.zh-CN.md"): "\n".join([
                   "<!-- package-version-block:start -->",
-                  f"- 当前已发布的 `{channel}` 包版本 `{version}` 同时适用于 {('八个 .NET RID runtime、八个 Rust RID runtime 和' if include_rust else '八个 RID runtime 和')}无 RID 的 Abstractions SDK，共 {package_count} 个包。",
-                  "- 两个发布通道共享从 `0.5.0-beta` 开始的单调版本线。",
+                  f"- 当前 beta 版本 `{version}` 适用于全部 {package_count} 个包，包括 8 个 .NET 运行时包、8 个 Rust 运行时包和 1 个不区分 RID 的 `Techne.Loom.Abstractions` SDK。",
+                  "- development 在已发布的正式版和 beta 版中取最高版本，递增补丁号后追加 `-beta`。",
                   "<!-- package-version-block:end -->",
               ]),
           }
 
-          table_rows_en = []
-          table_rows_zh = []
-          for rid in rids:
-              package_id = f"Techne.Loom.Runtime.{rid}"
-              fallback = f"https://github.com/waynebaby/Techne-Loom/releases/download/{release_tag}/{package_id}.{version}.nupkg"
-              table_rows_en.append(f"| Loom Runtime | `{rid}` | `{package_id}` | `dotnet add package {package_id} --version {version}` | [exact `.nupkg` + `.sha512`]({fallback}) |")
-              table_rows_zh.append(f"| Loom Runtime | `{rid}` | `{package_id}` | `dotnet add package {package_id} --version {version}` | [精确 `.nupkg` + `.sha512`]({fallback}) |")
-          if include_rust:
-              for rid in rids:
-                  package_id = f"Techne.Loom.Runtime.Rust.{rid}"
-                  fallback = f"https://github.com/waynebaby/Techne-Loom/releases/download/{release_tag}/{package_id}.{version}.nupkg"
-                  table_rows_en.append(f"| Rust Runtime | `{rid}` | `{package_id}` | `dotnet add package {package_id} --version {version}` | [exact `.nupkg` + `.sha512`]({fallback}) |")
-                  table_rows_zh.append(f"| Rust Runtime | `{rid}` | `{package_id}` | `dotnet add package {package_id} --version {version}` | [精确 `.nupkg` + `.sha512`]({fallback}) |")
-          sdk_package_id = "Techne.Loom.Abstractions"
-          sdk_fallback = f"https://github.com/waynebaby/Techne-Loom/releases/download/{release_tag}/{sdk_package_id}.{version}.nupkg"
-          table_rows_en.append(f"| SDK | `—` | `{sdk_package_id}` | `dotnet add package {sdk_package_id} --version {version}` | [exact `.nupkg` + `.sha512`]({sdk_fallback}) |")
-          table_rows_zh.append(f"| SDK | `无 RID` | `{sdk_package_id}` | `dotnet add package {sdk_package_id} --version {version}` | [精确 `.nupkg` + `.sha512`]({sdk_fallback}) |")
+          def package_row(product, rid, package):
+              url = f"https://github.com/waynebaby/Techne-Loom/releases/download/{release_tag}/{package}.{version}.nupkg"
+              return (f"| {product} | `{rid}` | `{package}` | `dotnet add package {package} --version {version}` | "
+                      f"[`.nupkg`]({url}) + [`.sha512`]({url}.sha512) |")
+
+          rows = [package_row("Loom Runtime" if implementation == ".NET" else "Rust Runtime", rid, package)
+                  for implementation, rid, package in runtime_packages]
+          table_rows_en = [*rows, package_row("SDK", "—", sdk)]
+          table_rows_zh = [*rows, package_row("SDK", "无 RID", sdk)]
           package_dotnet_blocks = {
               Path(f"packages.{channel}.md"): "\n".join([
                   "<!-- package-dotnet-block:start -->",
@@ -761,14 +747,18 @@ jobs:
           def replace_block(text: str, start_marker: str, end_marker: str, block: str, path: Path) -> str:
               start = text.find(start_marker)
               end = text.find(end_marker)
-              if start == -1 or end == -1:
-                  raise RuntimeError(f"Could not find markers {start_marker} / {end_marker} in {path}.")
+              if text.count(start_marker) != 1 or text.count(end_marker) != 1 or end < start:
+                  raise RuntimeError(f"Invalid markers {start_marker} / {end_marker} in {path}.")
               end += len(end_marker)
               return text[:start] + block + text[end:]
 
           for path, block in release_blocks.items():
               text = path.read_text(encoding="utf-8")
               path.write_text(replace_block(text, release_start_marker, release_end_marker, block, path), encoding="utf-8")
+
+          for path, block in package_version_blocks.items():
+              text = path.read_text(encoding="utf-8")
+              path.write_text(replace_block(text, package_version_start_marker, package_version_end_marker, block, path), encoding="utf-8")
 
           for path, block in package_dotnet_blocks.items():
               text = path.read_text(encoding="utf-8")
@@ -777,31 +767,19 @@ jobs:
           active_runtime_set_start_marker = "<!-- active-runtime-set:start -->"
           active_runtime_set_end_marker = "<!-- active-runtime-set:end -->"
           active_runtime_rows_en = []
-          for rid in rids:
+          for implementation, rid, package in runtime_packages:
               apphost = "loom.exe" if rid.startswith("win-") else "loom"
-              active_runtime_rows_en.append(f"| .NET | `{rid}` | `Techne.Loom.Runtime.{rid}` | `{apphost}` |")
-          if include_rust:
-              for rid in rids:
-                  apphost = "loom.exe" if rid.startswith("win-") else "loom"
-                  active_runtime_rows_en.append(f"| Rust | `{rid}` | `Techne.Loom.Runtime.Rust.{rid}` | `{apphost}` |")
+              active_runtime_rows_en.append(f"| {implementation} | `{rid}` | `{package}` | `{version}` | `{apphost}` |")
           active_runtime_rows_zh = active_runtime_rows_en
-          active_runtime_intro_en = (
-              "The beta package closure contains eight .NET RID runtime packages, eight Rust RID runtime packages, and one same-version Abstractions SDK (17 total). Choose one implementation and its matching RID."
-              if include_rust else
-              "The unified Loom release set contains eight self-contained RID runtime packages plus one same-version, no-RID `Techne.Loom.Abstractions` contract SDK (9 packages total). Select one runtime package using the host OS, architecture, and Linux libc."
-          )
-          active_runtime_intro_zh = (
-              "beta package 闭包包含八个 .NET RID runtime package、八个 Rust RID runtime package，以及一个同版本 Abstractions SDK（共 17 个包）。请先选择实现，再选择匹配的 RID。"
-              if include_rust else
-              "统一后的 Loom 发布集合包含八个自包含、按 RID 区分的 runtime package，以及同版本、无 RID 的 `Techne.Loom.Abstractions` 契约 SDK（共 9 个包）。请根据操作系统、CPU 架构和 Linux libc 选择一个 runtime package。"
-          )
+          active_runtime_intro_en = f"The {package_count} beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Choose an implementation and the RID for your host."
+          active_runtime_intro_zh = f"全部 {package_count} 个 beta 包包括 8 个 .NET 运行时包、8 个 Rust 运行时包和 1 个 Abstractions SDK。请按实现和主机 RID 选择运行时包。"
           active_runtime_set_blocks = {
               Path(f"packages.{channel}.md"): "\n".join([
                   active_runtime_set_start_marker,
                   active_runtime_intro_en,
                   "",
-                  "| Implementation | RID | Loom runtime package | Apphost |",
-                  "| --- | --- | --- | --- |",
+                  "| Implementation | RID | Loom runtime package | Version | Apphost |",
+                  "| --- | --- | --- | --- | --- |",
                   *active_runtime_rows_en,
                   active_runtime_set_end_marker,
               ]),
@@ -809,8 +787,8 @@ jobs:
                   active_runtime_set_start_marker,
                   active_runtime_intro_zh,
                   "",
-                  "| 实现 | RID | Loom runtime package | Apphost |",
-                  "| --- | --- | --- | --- |",
+                  "| 实现 | RID | Loom runtime package | 版本 | Apphost |",
+                  "| --- | --- | --- | --- | --- |",
                   *active_runtime_rows_zh,
                   active_runtime_set_end_marker,
               ]),
@@ -824,21 +802,15 @@ jobs:
               Path(f".agents/skills/loom-skill-enhancement/reference/packages.{channel}.md"): ("Skill", "skill"),
           }
           for path, (module_name, module_route) in skill_runtime_specs.items():
-              if include_rust:
-                  intro = f"The beta release closure contains eight .NET and eight Rust Loom RID runtime packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version (17 packages total). Select the implementation and matching host RID. This skill routes {module_name} capability commands through `loom {module_route}`."
-              else:
-                  intro = f"The unified release closure contains eight self-contained Loom RID runtime packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel (9 packages total). This skill routes {module_name} capability commands through `loom {module_route}`."
-              if channel == "released":
-                  intro = f"This offline snapshot is bound to stable `{version}`. " + intro
-              runtime_rows = [f"| .NET | `{rid}` | `Techne.Loom.Runtime.{rid}` |" for rid in rids]
-              if include_rust:
-                  runtime_rows.extend(f"| Rust | `{rid}` | `Techne.Loom.Runtime.Rust.{rid}` |" for rid in rids)
+              intro = f"The {package_count} beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Choose the runtime for your host RID. This skill runs {module_name} commands through `loom {module_route}`."
+              runtime_rows = [f"| {implementation} | `{rid}` | `{package}` | `{version}` |"
+                              for implementation, rid, package in runtime_packages]
               runtime_set_block = "\n".join([
                   active_runtime_set_start_marker,
                   intro,
                   "",
-                  "| Implementation | RID | Loom runtime package |",
-                  "| --- | --- | --- |",
+                  "| Implementation | RID | Loom runtime package | Version |",
+                  "| --- | --- | --- | --- |",
                   *runtime_rows,
                   active_runtime_set_end_marker,
               ])
@@ -884,7 +856,7 @@ jobs:
             Install the version-matched SDK independently of runtime RID selection:
             `dotnet add package Techne.Loom.Abstractions --version {version}`
             {sdk_block_end}
-            """).lstrip()
+            """).strip()
 
           for path in sdk_index_paths:
               text = path.read_text(encoding="utf-8")
@@ -893,9 +865,7 @@ jobs:
               if start_count != end_count or start_count > 1:
                   raise RuntimeError(f"Skill-local package index {path} has invalid Abstractions SDK markers.")
               if start_count == 1:
-                  start = text.index(sdk_block_start)
-                  end = text.index(sdk_block_end, start) + len(sdk_block_end)
-                  text = text[:start] + sdk_block + text[end:]
+                  text = replace_block(text, sdk_block_start, sdk_block_end, sdk_block, path)
               else:
                   text = text.rstrip() + "\n\n" + sdk_block + "\n"
               path.write_text(text, encoding="utf-8")
@@ -1000,7 +970,7 @@ jobs:
               if end == -1:
                   raise RuntimeError(f"Guide {path} has an invalid guide-version marker order.")
               end += len(guide_version_end_marker)
-              return text[:start] + block + text[end:]
+              return text[:start] + block.rstrip("\r\n") + text[end:]
 
           for english_path in sorted(Path("docs/en/guides").glob("*-guide*.md")):
               chinese_path = Path("docs/zh-cn/guides") / english_path.name
@@ -1235,25 +1205,74 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import re
           from pathlib import Path
           version = os.environ["PACKAGE_VERSION"]
           rids = ("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-musl-x64", "linux-musl-arm64", "osx-x64", "osx-arm64")
           expected = [*(f"Techne.Loom.Runtime.{rid}" for rid in rids), *(f"Techne.Loom.Runtime.Rust.{rid}" for rid in rids), "Techne.Loom.Abstractions"]
           beta_indexes = [Path("README.md"), Path("README.zh-CN.md"), Path("packages.beta.md"), Path("packages.beta.zh-CN.md"), Path(".agents/skills/loom-plan-execution/reference/packages.beta.md"), Path(".agents/skills/loom-skill-enhancement/reference/packages.beta.md")]
+
+          def block(text, name):
+              start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+              if text.count(start) != 1 or text.count(end) != 1 or text.index(end) < text.index(start):
+                  raise SystemExit(f"{index} has malformed {name} markers")
+              return text.split(start)[1].split(end)[0]
+
+          def require_rows(actual, wanted, label):
+              if sorted(actual) != sorted(wanted):
+                  raise SystemExit(f"{index} has incorrect {label} for {version}")
+
+          runtime_rows = [(implementation, rid, f"Techne.Loom.Runtime.{prefix}{rid}")
+                          for implementation, prefix in ((".NET", ""), ("Rust", "Rust.")) for rid in rids]
           for index in beta_indexes:
               text = index.read_text(encoding="utf-8")
-              missing = [package_id for package_id in expected if package_id not in text]
-              if missing:
-                  raise SystemExit(f"{index} is missing beta package IDs: {missing}")
-              if version not in text:
-                  raise SystemExit(f"{index} is missing the resolved beta version {version}")
+              if index.name.startswith("README"):
+                  notes = block(text, "release-notes")
+                  require_rows([row for row in notes.splitlines() if row.startswith("Techne.Loom.")],
+                               [f"{package} {version}" for package in expected], "release rows")
+                  if f"`v{version}`" not in notes:
+                      raise SystemExit(f"{index} has an incorrect release heading")
+                  continue
+              active = block(text, "active-runtime-set")
+              rows = re.findall(r"(?m)^\| (\.NET|Rust) \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|", active)
+              require_rows(rows, [(*entry, version) for entry in runtime_rows], "runtime rows")
+              summary = block(text, "package-version-block")
+              if f"`{version}`" not in summary or not re.search(r"\b17 (?:beta packages|个 beta 包)", active):
+                  raise SystemExit(f"{index} has an incorrect beta version or package count")
+              if index.parent != Path("."):
+                  if f"`dotnet add package Techne.Loom.Abstractions --version {version}`" not in block(text, "abstractions-sdk-version"):
+                      raise SystemExit(f"{index} has an incorrect SDK version")
+                  continue
+              if not re.search(r"\b17 (?:beta packages|个包)", summary) or ".NET" not in summary or "Rust" not in summary:
+                  raise SystemExit(f"{index} is missing the 17-package version description")
+              commands = block(text, "package-dotnet-block")
+              rows = [line.split("|") for line in commands.splitlines() if "Techne.Loom." in line]
+              require_rows([row[3].strip() for row in rows if len(row) == 7],
+                           [f"`{package}`" for package in expected], "package IDs")
+              labels = {package: ("Rust Runtime" if impl == "Rust" else "Loom Runtime", rid)
+                        for impl, rid, package in runtime_rows}
+              labels["Techne.Loom.Abstractions"] = ("SDK", "无 RID" if index.name.endswith(".zh-CN.md") else "—")
+              for row in rows:
+                  if len(row) != 7:
+                      raise SystemExit(f"{index} has a malformed package row")
+                  package = row[3].strip(" `")
+                  product, rid = labels[package]
+                  if row[1].strip() != product or row[2].strip() != f"`{rid}`":
+                      raise SystemExit(f"{index} has an incorrect implementation or RID for {package}")
+                  url = f"https://github.com/waynebaby/Techne-Loom/releases/download/nuget-beta-latest/{package}.{version}.nupkg"
+                  if row[4].strip() != f"`dotnet add package {package} --version {version}`":
+                      raise SystemExit(f"{index} has an incorrect installation command for {package}")
+                  if re.findall(r"\]\(([^)]+)\)", row[5]) != [url, url + ".sha512"]:
+                      raise SystemExit(f"{index} has incorrect fallback assets for {package}")
           release_set = json.loads(Path("release-set.json").read_text(encoding="utf-8"))
           active = [f"Techne.Loom.Runtime.{rid}" for rid in release_set["packages"]["runtime"]["rids"]]
           active.extend(item["package_id"] for item in release_set["packages"]["libraries"])
-          if len(active) != 9 or any(package_id.startswith("Techne.Loom.Runtime.Rust.") for package_id in active):
+          managed = [f"Techne.Loom.Runtime.{rid}" for rid in rids] + ["Techne.Loom.Abstractions"]
+          if sorted(active) != sorted(managed):
               raise SystemExit("Stable release-set defaults must remain the nine .NET packages")
-          if len(list(Path("artifacts/active-nuget").glob("*.nupkg"))) != 9:
-              raise SystemExit("The release-set validator input must remain the nine active .NET packages")
+          filenames = [path.name for path in Path("artifacts/active-nuget").glob("*.nupkg")]
+          if sorted(filenames) != sorted(f"{package}.{version}.nupkg" for package in managed):
+              raise SystemExit("The release-set validator must receive the exact nine .NET packages at the beta version")
           print("Verified all 17 beta package IDs in generated indexes; stable release-set and validator input remain nine .NET packages.")
           PY
 
@@ -1276,6 +1295,7 @@ jobs:
           PACKAGE_VERSION: ${{ env.PACKAGE_VERSION }}
         run: |
           set -euo pipefail
+          git -C "$RELEASE_REFRESH_ROOT" diff --exit-code HEAD -- "packages.released*.md" ".agents/skills/*/reference/packages.released.md"
           python "$GITHUB_WORKSPACE/scripts/SyncReleaseVersionOnly.py" --source-root "$RELEASE_REFRESH_ROOT" --target-root "$GITHUB_WORKSPACE"
           cd "$RELEASE_REFRESH_ROOT"
           git add README.md README.zh-CN.md packages.beta.md packages.beta.zh-CN.md \
@@ -1283,7 +1303,6 @@ jobs:
             .agents/skills/loom-skill-enhancement/SKILL.md \
             .agents/skills/loom-ask-user/SKILL.md \
             .agents/skills/loom-plan-execution/reference/packages.beta.md \
-            .agents/skills/loom-plan-execution/reference/packages.released.md \
             .agents/skills/loom-plan-execution/assets/so-workflow/reference/ao \
             .agents/skills/loom-plan-execution/assets/so-workflow/reference/document-copy-manifest.json \
             .agents/skills/loom-plan-execution/assets/so-workflow/node-to-file-map.md \
@@ -1291,7 +1310,6 @@ jobs:
             .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.json \
             .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.lua.json \
             .agents/skills/loom-skill-enhancement/reference/packages.beta.md \
-            .agents/skills/loom-skill-enhancement/reference/packages.released.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/reference/so \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/reference/document-copy-manifest.json \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/node-to-file-map.md \

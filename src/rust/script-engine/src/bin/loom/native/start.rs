@@ -53,6 +53,7 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
         return Err("template requires contractBinding and context".into());
     }
     w["runtimeVersion"] = json!(VERSION);
+    local::bind_template_run(&mut w);
     w["instanceId"] = json!(format!(
         "{owner}-{}-{}",
         std::process::id(),
