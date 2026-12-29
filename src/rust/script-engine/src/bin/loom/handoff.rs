@@ -163,15 +163,10 @@ fn context_inputs(transition: &V) -> Vec<String> {
 }
 
 fn context_fields(w: &V, transitions: &[&V], inputs: &[String]) -> Result<V> {
-    let Some(binding) = w.get("contractBinding") else {
+    if w.get("contractBinding").is_none() {
         return Ok(json!([]));
-    };
-    let root = Path::new(field(binding, "assetRootPath")?).canonicalize()?;
-    let path = root.join(field(binding, "path")?).canonicalize()?;
-    if !path.starts_with(&root) {
-        return Err("contract outside root".into());
     }
-    let contract: V = serde_json::from_reader(fs::File::open(path)?)?;
+    let contract: V = serde_json::from_reader(fs::File::open(workflow::contract_path(w)?)?)?;
     let declarations = contract
         .pointer("/context_fields/fields")
         .and_then(V::as_array)

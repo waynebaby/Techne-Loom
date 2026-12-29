@@ -9,13 +9,19 @@ mod ask;
 mod cli;
 mod events;
 mod feedback;
+mod fragment;
 mod handoff;
+mod local;
 mod mcp;
+mod native;
 mod offline;
 #[cfg(test)]
 mod output_tests;
+mod phase;
 mod progress;
 mod render;
+mod reuse;
+mod session;
 mod workflow;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = match option_env!("LOOM_PACKAGE_VERSION") {
@@ -126,6 +132,21 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         return ask::run(&args[1..]);
     }
     let root = env::current_exe()?.parent().unwrap().to_owned();
+    if args == ["--capabilities"] {
+        let mut capabilities: V =
+            serde_json::from_str(include_str!("../../../../../loom-capabilities.json"))?;
+        capabilities["skill"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("start"));
+        for module in ["agent", "skill"] {
+            capabilities[module]
+                .as_array_mut()
+                .unwrap()
+                .push(json!("preflight"));
+        }
+        return Ok(json!({"implementation":"rust","version":VERSION,"capabilities":capabilities}));
+    }
     if args == ["--version"] {
         return Ok(json!({"implementation":"rust","version":VERSION,"lua":"5.4","abi":1}));
     }
@@ -153,48 +174,67 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         "skill" => "rust-so",
         _ => return Err("unsupported module".into()),
     };
+    const REUSE: [&str; 3] = [
+        "--reuse-audit-step",
+        "--reuse-audit-reason",
+        "--reuse-audit-verified-by",
+    ];
     let mut options = std::collections::BTreeMap::new();
     for pair in rest.chunks(2) {
         let [key, value] = pair else {
             return Err("missing option value".into());
         };
-        let supported = match cmd.as_str() {
-            "--workflow-script" => matches!(
-                key.as_str(),
-                "--mode"
-                    | "--input-file"
-                    | "--output-file"
-                    | "--audit-output"
-                    | "--script-file"
-                    | "--base-workflow-file"
-                    | "--verify-script"
-                    | "--reference-workflow-file"
-                    | "--verification-output-file"
-            ),
-            "resume" => matches!(
-                key.as_str(),
-                "--workflow-file"
-                    | "--offline-submission-file"
-                    | "--ask-id"
-                    | "--wait-for-ask"
-                    | "--wait-timeout-seconds"
-                    | "--audit-output"
-                    | "--result-file"
-                    | "--operation-id"
-            ),
-            "run" => matches!(
-                key.as_str(),
-                "--workflow-file" | "--operation-id" | "--context-file" | "--audit-output"
-            ),
-            "compile" => matches!(
-                key.as_str(),
-                "--workflow-file" | "--operation-id" | "--audit-output"
-            ),
-            _ => key == "--workflow-file" || (surface == Surface::Mcp && key == "--operation-id"),
-        };
+        let supported = (module == "skill"
+            && surface == Surface::Cli
+            && matches!(cmd.as_str(), "run" | "resume")
+            && REUSE.contains(&key.as_str()))
+            || match cmd.as_str() {
+                "--workflow-script" => matches!(
+                    key.as_str(),
+                    "--mode"
+                        | "--input-file"
+                        | "--output-file"
+                        | "--audit-output"
+                        | "--script-file"
+                        | "--base-workflow-file"
+                        | "--verify-script"
+                        | "--reference-workflow-file"
+                        | "--verification-output-file"
+                ),
+                "resume" => matches!(
+                    key.as_str(),
+                    "--workflow-file"
+                        | "--offline-submission-file"
+                        | "--ask-id"
+                        | "--wait-for-ask"
+                        | "--wait-timeout-seconds"
+                        | "--audit-output"
+                        | "--result-file"
+                        | "--operation-id"
+                ),
+                "run" => matches!(
+                    key.as_str(),
+                    "--workflow-file" | "--operation-id" | "--context-file" | "--audit-output"
+                ),
+                "compile" => matches!(
+                    key.as_str(),
+                    "--workflow-file" | "--operation-id" | "--audit-output"
+                ),
+                _ => {
+                    key == "--workflow-file" || (surface == Surface::Mcp && key == "--operation-id")
+                }
+            };
         if !supported || options.insert(key.as_str(), value.as_str()).is_some() {
             return Err(format!("unexpected option {key}").into());
         }
+    }
+    let reuse_requested = REUSE.iter().any(|key| options.contains_key(key));
+    if reuse_requested
+        && REUSE
+            .iter()
+            .any(|key| options.get(key).is_none_or(|value| value.trim().is_empty()))
+    {
+        return Err("audit reuse requires a step, reason, and verifier".into());
     }
     let get = |key: &str| {
         options
@@ -505,6 +545,9 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 .map(|(directory, id)| events::audit_path(directory, id))
                 .transpose()?;
             let mut request = json!({"command":cmd,"result":result,"context":context_delta,"askId":ask_id,"offline":offline_input});
+            if reuse_requested {
+                request["auditReuse"] = json!(REUSE.map(|key| options[key]));
+            }
             if surface != Surface::Legacy {
                 request["protocol"] = json!(if surface == Surface::Cli {
                     "cli"
@@ -582,6 +625,9 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 progress.append(output["frames"].as_array_mut().ok_or("missing boundary")?);
                 output["frames"] = V::Array(progress);
             }
+            if reuse_requested {
+                reuse::apply(args, &mut output)?;
+            }
             if changed {
                 if let Some(id) = operation {
                     let entry = json!({"request":request,"response":output});
@@ -619,7 +665,7 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
     response(&w)
 }
 const USAGE: &str =
-    "Usage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]
+    "Usage: loom --guide | --help | --capabilities | ask <start|result|wait> [options] | progress append [options]
        loom agent <Agent Orchestrator command> [options]
        loom skill <Skill Orchestrator command> [options]
 
@@ -649,7 +695,7 @@ fn main() -> ExitCode {
             };
         }
         "help" | "--help" | "-h" => println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI."),
-        "--version" | "--guide" if !rest.is_empty() => {
+        "--version" | "--guide" | "--capabilities" if !rest.is_empty() => {
             eprintln!("The {route} command accepts no additional arguments.");
             return ExitCode::from(2);
         }
@@ -683,9 +729,10 @@ fn main() -> ExitCode {
         "agent" | "skill" if help => println!(
             "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit --input-file <path> --output-file <path> --script-file <path> [--base-workflow-file <path>] | compile --workflow-file <path> | run --workflow-file <path> [--context-file <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask true|false] [--wait-timeout-seconds <seconds>] | status --workflow-file <path>
 compile, run and resume accept [--operation-id <id> [--audit-output <path>]].
+Use loom --capabilities for all module commands, including fragment-design, --patch, --schema-demo-output, inspect-workflow-fragment, inspect-contract-fragment, preflight, skeleton-check, phase-compile, merge and impact. Use --model-view for compact audit references.
 Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --output-format rust-v1 only for legacy consumers."
         ),
-        "agent" | "skill" | "--version" | "--guide" | "ask" => return dispatch(&args),
+        "agent" | "skill" | "--version" | "--guide" | "--capabilities" | "ask" => return dispatch(&args),
         _ => {
             eprintln!("Unknown command '{route}'.\n{USAGE}");
             return ExitCode::from(2);
@@ -696,10 +743,10 @@ Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --
 fn dispatch(args: &[String]) -> ExitCode {
     if let [module, command, transport] = args
         && matches!(module.as_str(), "agent" | "skill")
-        && command == "mcp"
+        && matches!(command.as_str(), "mcp" | "--mcp")
         && transport == "stdio"
     {
-        return match mcp::serve(module) {
+        return match native::verify_mcp(module).and_then(|_| mcp::serve(module)) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("{e}");
@@ -707,15 +754,61 @@ fn dispatch(args: &[String]) -> ExitCode {
             }
         };
     }
+    if let [module, cmd, rest @ ..] = args
+        && module == "agent"
+        && matches!(cmd.as_str(), "run" | "resume")
+        && rest.iter().any(|s| s == "--session-dir")
+        && !rest.iter().any(|s| s == "--workflow-file")
+    {
+        return session::dispatch(cmd, rest).unwrap_or_else(|e| cli::failure(args, e.as_ref()));
+    }
+    if let [module, cmd, rest @ ..] = args
+        && matches!(module.as_str(), "agent" | "skill")
+        && native::handles(cmd, rest)
+    {
+        return native::dispatch(module, cmd, rest)
+            .unwrap_or_else(|e| cli::failure(args, e.as_ref()));
+    }
     let workflow = matches!(args, [module,cmd,..] if matches!(module.as_str(),"agent"|"skill") && matches!(cmd.as_str(),"--workflow-script"|"compile"|"run"|"resume"|"status"));
     let mut command = args.to_owned();
+    let mut model_view = false;
+    let mut workspace = None;
+    if workflow {
+        let mut i = 2;
+        while i < command.len() {
+            match command[i].as_str() {
+                "--model-view" if !model_view => {
+                    command.remove(i);
+                    model_view = true;
+                    continue;
+                }
+                "--workspace-root" if workspace.is_none() && i + 1 < command.len() => {
+                    let path = std::path::PathBuf::from(&command[i + 1]);
+                    if let Err(e) = native::outside(&path) {
+                        return cli::failure(args, e.as_ref());
+                    }
+                    workspace = Some(path);
+                    command.drain(i..i + 2);
+                    continue;
+                }
+                "--wait-for-ask" if command.get(i + 1).is_none_or(|s| s.starts_with("--")) => {
+                    command.insert(i + 1, "true".into());
+                }
+                _ => {}
+            }
+            i += 2;
+        }
+        if args[1] == "--workflow-script" && !command.iter().any(|s| s == "--mode") {
+            command.extend(["--mode".into(), "build".into()]);
+        }
+    }
     let mut surface = if workflow {
         Surface::Cli
     } else {
         Surface::Legacy
     };
     if workflow
-        && let Some(i) = args[2..]
+        && let Some(i) = command[2..]
             .chunks(2)
             .position(|a| a == ["--output-format", "rust-v1"])
     {
@@ -724,7 +817,17 @@ fn dispatch(args: &[String]) -> ExitCode {
     }
     match execute_command(&command, surface) {
         Ok(v) if args == ["--guide"] => cli::print("guide", &v),
-        Ok(v) if surface == Surface::Cli => cli::print(&args[0], &v),
+        Ok(mut v) if surface == Surface::Cli => {
+            if let Some(root) = workspace
+                && let Err(e) = native::mirror(&mut v, &root)
+            {
+                return cli::failure(args, e.as_ref());
+            }
+            if model_view {
+                cli::model_view(&mut v);
+            }
+            cli::print(&args[0], &v)
+        }
         Err(e) if surface == Surface::Cli => cli::failure(args, e.as_ref()),
         Ok(v) => {
             println!("{v}");

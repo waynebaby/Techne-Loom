@@ -201,6 +201,25 @@ pub(super) fn compile(path: &Path, module: &str, message: &str) -> V {
                             "The owning context_fields catalog is required and could not be loaded. {message}"
                         ),
                     )
+                } else if message.starts_with("LOOM.CONTEXT.PROJECTION.") {
+                    let code = message
+                        .split_once(": ")
+                        .map_or("LOOM.CONTEXT.PROJECTION.INVALID", |(code, _)| code);
+                    (
+                        code,
+                        code,
+                        "contract",
+                        "local_contracts",
+                        message
+                            .split_once(": ")
+                            .and_then(|(_, detail)| {
+                                detail.split_once(' ').map(|(location, _)| location)
+                            })
+                            .unwrap_or("outputBindings")
+                            .to_owned(),
+                        "Use a declared destination and a declared, type-compatible source; list each $payload path in requiredInputs and avoid reading sibling binding destinations.",
+                        message.to_owned(),
+                    )
                 } else {
                     (
                         "LOOM.RUST.VALIDATION",

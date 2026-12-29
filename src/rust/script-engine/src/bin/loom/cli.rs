@@ -51,16 +51,16 @@ fn ordered(value: &V, names: &str) -> String {
 fn wire(module: &str, f: &V) -> String {
     let order = match (module, f["type"].as_str()) {
         ("agent", Some("error")) if f["payload"].get("session_id").is_some() => {
-            "session_id workflow_file workflow_instance_file event_log_file status message result_file must_show_to_user_files workflow_location_summary audit_artifacts compile_feedback diagnostic"
+            "session_id workflow_file workflow_instance_file event_log_file status message result_file must_show_to_user_files workflow_location_summary audit_artifacts pending_waits compile_feedback diagnostic"
         }
         ("agent", _) => {
-            "status workflow_file event_log_file instance_id current_node_id current_step_kind transition_id result_file required_inputs summary error ask_user_endpoints fanout_cancellation_signals context_fields diagnostic"
+            "status workflow_file event_log_file instance_id current_node_id current_step_kind transition_id wait_id pending_waits result_file required_inputs summary error ask_user_endpoints fanout_cancellation_signals context_fields diagnostic"
         }
         (_, Some("error")) => {
             "workflow_file instance_id status message event_log_file must_show_to_user_files workflow_location_summary audit_artifacts can_resume fresh_instance_required gate_evaluation projection_contract current_node_id case_id run_id context_field_warnings compile_feedback fanout_cancellation_signals diagnostic"
         }
         _ => {
-            "workflow_file instance_id status current_node_id next_node_id current_step_kind skill_hint memory_for_next_step required_inputs context event_log_file must_show_to_user_files workflow_location_summary audit_artifacts can_resume fresh_instance_required gate_evaluation projection_contract case_id run_id fanout_cancellation_signals context_fields context_field_warnings"
+            "workflow_file instance_id status current_node_id next_node_id current_step_kind skill_hint memory_for_next_step required_inputs context event_log_file must_show_to_user_files workflow_location_summary audit_artifacts can_resume fresh_instance_required gate_evaluation projection_contract case_id run_id fanout_cancellation_signals context_fields context_field_warnings transition_id wait_id pending_waits"
         }
     };
     let payload = ordered(&f["payload"], order);
@@ -73,6 +73,22 @@ fn wire(module: &str, f: &V) -> String {
     .replace('>', "\\u003E")
     .replace('\'', "\\u0027")
 }
+pub(super) fn model_view(output: &mut V) {
+    fn compact(value: &mut V) {
+        if value.get("audit_artifacts").is_some_and(V::is_object) {
+            value["audit_artifacts"] = render::model_view_artifacts(&value["audit_artifacts"]);
+        }
+    }
+    compact(output);
+    if let Some(frames) = output.get_mut("frames").and_then(V::as_array_mut) {
+        for frame in frames {
+            if let Some(payload) = frame.get_mut("payload") {
+                compact(payload);
+            }
+        }
+    }
+}
+
 pub(super) fn print(module: &str, output: &V) -> ExitCode {
     if let Some(frames) = output["frames"].as_array() {
         let tag = if module == "agent" {
@@ -128,9 +144,35 @@ fn shared(w: &V, path: &Path, status: &str) -> V {
             obj.insert("cancellationRequested".into(), flag);
         }
     }
+    let pending = pending_waits(w);
+    let first = pending.first().cloned().unwrap_or(V::Null);
     json!({"status":status,"workflow_file":path,"event_log_file":format!("{}.events.jsonl",path.display()),
         "instance_id":w["instanceId"],"current_node_id":w["currentNodeId"],
+        "transition_id":first["transition_id"],"wait_id":first["wait_id"],"pending_waits":pending,
         "fanout_cancellation_signals":signals})
+}
+
+pub(super) fn pending_waits(w: &V) -> Vec<V> {
+    let Some(groups) = w.get("activeWaitGroups").and_then(V::as_array) else {
+        return vec![];
+    };
+    let mut waits = Vec::new();
+    for group in groups {
+        if group["completed"] == true || group["timedOut"] == true {
+            continue;
+        }
+        let group_transition = group["transitionId"].as_str();
+        if let Some(entries) = group["entries"].as_array() {
+            for entry in entries.iter().filter(|entry| entry["completed"] != true) {
+                let transition = entry["transitionId"].as_str().or(group_transition);
+                if let (Some(transition_id), Some(wait_id)) = (transition, entry["waitId"].as_str())
+                {
+                    waits.push(json!({"transition_id":transition_id,"wait_id":wait_id}));
+                }
+            }
+        }
+    }
+    waits
 }
 fn merge(target: &mut V, value: V) {
     if let V::Object(fields) = value {
@@ -387,6 +429,12 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
     let path = std::path::absolute(file).unwrap_or_else(|_| file.into());
     let w = read(file).unwrap_or_default();
     let mut p = shared(&w, &path, "failed");
+    // Rejections are not wait boundaries. Return the same error envelope as the managed host.
+    if let Some(payload) = p.as_object_mut() {
+        for key in ["transition_id", "wait_id", "pending_waits"] {
+            payload.remove(key);
+        }
+    }
     let result = option("--result-file").and_then(|v| std::path::absolute(v).ok());
     let events = std::path::PathBuf::from(format!("{}.events.jsonl", path.display()));
     let files = std::iter::once(&path)
@@ -489,4 +537,53 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
         p["compile_feedback"] = feedback;
     }
     print(module, &response(vec![frame(module, "error", p)], 2))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_lists_every_pending_transition_wait_pair() {
+        let workflow = json!({
+            "instanceId":"fixture", "currentNodeId":"state.wait", "fanoutCancellationSignals":[],
+            "activeWaitGroups":[
+                {"transitionId":"transition.a","completed":false,"entries":[
+                    {"transitionId":"transition.a","waitId":"wait-a1","completed":false},
+                    {"transitionId":"transition.a","waitId":"wait-a2","completed":true}]},
+                {"transitionId":"transition.b","completed":false,"entries":[
+                    {"transitionId":"transition.b","waitId":"wait-b1","completed":false}]},
+                {"transitionId":"transition.c","completed":true,"entries":[
+                    {"transitionId":"transition.c","waitId":"wait-c1","completed":false}]}
+            ]
+        });
+        let payload = shared(&workflow, Path::new("workflow.json"), "blocked");
+        assert_eq!(payload["transition_id"], "transition.a");
+        assert_eq!(payload["wait_id"], "wait-a1");
+        assert_eq!(
+            payload["pending_waits"],
+            json!([
+                {"transition_id":"transition.a","wait_id":"wait-a1"},
+                {"transition_id":"transition.b","wait_id":"wait-b1"}
+            ])
+        );
+    }
+
+    #[test]
+    fn model_view_compacts_top_level_and_frame_audit_artifacts() {
+        let mut output = json!({
+            "audit_artifacts":{"workflow_id":"wf","action":"resume","sequence":4,"step_directory":"large"},
+            "frames":[{"payload":{"audit_artifacts":{"workflow_id":"wf","action":"progress","sequence":5,"mermaid_file":"large"},"status":"active"}}]
+        });
+        model_view(&mut output);
+        assert_eq!(
+            output["audit_artifacts"],
+            json!({"workflow_id":"wf","action":"resume","sequence":4})
+        );
+        assert_eq!(
+            output["frames"][0]["payload"]["audit_artifacts"],
+            json!({"workflow_id":"wf","action":"progress","sequence":5})
+        );
+        assert_eq!(output["frames"][0]["payload"]["status"], "active");
+    }
 }

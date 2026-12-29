@@ -278,6 +278,7 @@ pub(super) fn execution_result(
         .ok_or("invalid workflow status")?
         .mcp;
     let metadata = super::handoff::metadata(workflow, module)?;
+    let pending = super::cli::pending_waits(workflow);
     let pending_kind = metadata["pending_step_kind"].as_str().map(|kind| {
         let mut chars = kind.chars();
         chars
@@ -296,6 +297,9 @@ pub(super) fn execution_result(
         "current_node_id": workflow.get("currentNodeId").cloned().unwrap_or(Value::Null),
         "pending_step_kind": pending_kind,
         "pending_transition_id": metadata["pending_transition_id"],
+        "transition_id": metadata["pending_transition_id"],
+        "wait_id": pending.first().and_then(|item| item.get("wait_id")),
+        "pending_waits": pending,
         "result_file": Value::Null,
         "required_inputs": metadata["required_inputs"],
         "next_node_id": workflow.get("currentNodeId").cloned().unwrap_or(Value::Null),

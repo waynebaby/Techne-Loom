@@ -37,6 +37,14 @@ fn audit_step(
     Err("audit sequence exhausted".into())
 }
 
+pub(super) fn model_view_artifacts(artifacts: &Value) -> Value {
+    json!({
+        "workflow_id": artifacts["workflow_id"],
+        "action": artifacts["action"],
+        "sequence": artifacts["sequence"],
+    })
+}
+
 pub(super) fn write(
     w: &Value,
     module: &str,

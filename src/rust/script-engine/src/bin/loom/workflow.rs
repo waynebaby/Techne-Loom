@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use techne_loom_script_engine::decisions::{self, Outcome, meaningful};
 fn list<'a>(v: &'a V, key: &str) -> Result<&'a [V]> {
     match v.get(key) {
@@ -49,6 +49,167 @@ fn strategy(g: &V) -> Result<&str> {
 }
 
 const CONTEXT_FIELDS_SCHEMA_VERSION: &str = "loom.context-fields.v1";
+
+fn path_overlaps(left: &str, right: &str) -> bool {
+    left == right
+        || left
+            .strip_prefix(right)
+            .is_some_and(|tail| tail.starts_with('.'))
+        || right
+            .strip_prefix(left)
+            .is_some_and(|tail| tail.starts_with('.'))
+}
+
+fn projection_kind(value: &V) -> Option<&'static str> {
+    match value {
+        V::Null => Some("null"),
+        V::Bool(_) => Some("boolean"),
+        V::Number(number) if number.is_i64() || number.is_u64() => Some("integer"),
+        V::Number(_) => Some("decimal"),
+        V::String(_) => Some("string"),
+        V::Array(_) => Some("array"),
+        V::Object(_) => Some("object"),
+    }
+}
+
+fn validate_output_bindings(w: &V, catalog: &ContextCatalog, doc: Option<&V>) -> Result<()> {
+    let fields: HashMap<&str, &V> = doc
+        .and_then(|d| d.pointer("/context_fields/fields"))
+        .and_then(V::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|field| Some((field.get("path")?.as_str()?, field)))
+        .collect();
+    let nodes = w["nodes"].as_object().ok_or("missing nodes")?;
+    for (id, tr) in nodes {
+        if tr["$kind"] != "command" {
+            continue;
+        }
+        let params = &tr["command"]["parameters"];
+        let restricted = matches!(
+            tr["stepKind"].as_str(),
+            Some("modelThink" | "plan" | "mcpCall" | "subagentCall" | "askUser")
+        );
+        let Some(bindings) = params.get("outputBindings").filter(|v| !v.is_null()) else {
+            if restricted
+                && tr["outputPath"]
+                    .as_str()
+                    .is_some_and(|path| catalog.runtime_output(path).is_some())
+            {
+                let path = tr["outputPath"].as_str().unwrap_or_default();
+                let owner = catalog.runtime_output(path).unwrap_or(path);
+                return Err(format!("LOOM.CONTEXT.PROJECTION.RUNTIME_OWNED: transition:{id}/outputPath cannot write runtime-owned field '{owner}' outside WaitResume.").into());
+            }
+            continue;
+        };
+        let bindings = bindings.as_object().ok_or_else(|| {
+            format!("LOOM.CONTEXT.PROJECTION.INVALID_BINDINGS: transition:{id}/outputBindings must be an object")
+        })?;
+        let output_path = tr.get("outputPath").and_then(V::as_str);
+        let required: HashSet<&str> = params
+            .get("requiredInputs")
+            .and_then(V::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(V::as_str)
+            .collect();
+        let destinations: Vec<&str> = bindings.keys().map(String::as_str).collect();
+        if restricted && output_path.is_some_and(|path| catalog.runtime_output(path).is_some()) {
+            let path = output_path.unwrap_or_default();
+            let owner = catalog.runtime_output(path).unwrap_or(path);
+            return Err(format!("LOOM.CONTEXT.PROJECTION.RUNTIME_OWNED: transition:{id}/outputPath cannot write runtime-owned field '{owner}' outside WaitResume.").into());
+        }
+        for (target, source) in bindings {
+            if !catalog.declares(target) {
+                return Err(format!("LOOM.CONTEXT.PROJECTION.TARGET_UNDECLARED: transition:{id}/outputBindings/{target} is not declared in context_fields." ).into());
+            }
+            let (kind, nullable, item_type) =
+                fields
+                    .get(target.as_str())
+                    .map_or((None, None, None), |field| {
+                        (
+                            field
+                                .get("type")
+                                .or_else(|| field.get("kind"))
+                                .and_then(V::as_str),
+                            field.get("nullable").and_then(V::as_bool),
+                            field.get("itemType").and_then(V::as_str),
+                        )
+                    });
+            let context_passthrough = source
+                .as_str()
+                .and_then(|value| value.strip_prefix("$context:"))
+                == Some(target.as_str());
+            if restricted && catalog.runtime_output(target).is_some() && !context_passthrough {
+                let owner = catalog.runtime_output(target).unwrap_or(target);
+                return Err(format!("LOOM.CONTEXT.PROJECTION.RUNTIME_OWNED: transition:{id}/outputBindings/{target} cannot write runtime-owned field '{owner}' outside WaitResume.").into());
+            }
+            let compatible = |source_path: &str| -> Result<()> {
+                if !catalog.declares(source_path) {
+                    return Err(format!("LOOM.CONTEXT.PROJECTION.SOURCE_UNDECLARED: transition:{id}/outputBindings/{target} references undeclared context field '{source_path}'.").into());
+                }
+                let source_field = fields.get(source_path).copied();
+                if let (Some(target_kind), Some(source_field)) = (kind, source_field) {
+                    let source_kind = source_field
+                        .get("type")
+                        .or_else(|| source_field.get("kind"))
+                        .and_then(V::as_str);
+                    if source_kind.is_some_and(|source_kind| source_kind != target_kind) {
+                        return Err(format!("LOOM.CONTEXT.PROJECTION.TYPE_MISMATCH: transition:{id}/outputBindings/{target} expects {target_kind}, source '{source_path}' is {}.", source_kind.unwrap()).into());
+                    }
+                    if source_field.get("nullable").and_then(V::as_bool) == Some(true)
+                        && nullable == Some(false)
+                    {
+                        return Err(format!("LOOM.CONTEXT.PROJECTION.NULLABILITY: transition:{id}/outputBindings/{target} may receive null from '{source_path}'.").into());
+                    }
+                    if target_kind == "array"
+                        && item_type != source_field.get("itemType").and_then(V::as_str)
+                    {
+                        return Err(format!("LOOM.CONTEXT.PROJECTION.ITEM_TYPE: transition:{id}/outputBindings/{target} has an incompatible array itemType.").into());
+                    }
+                }
+                Ok(())
+            };
+            match source.as_str() {
+                Some("$result") => {
+                    if let Some(output_path) = output_path {
+                        compatible(output_path)?;
+                    }
+                }
+                Some(text) if text.starts_with("$payload:") => {
+                    if !matches!(tr["stepKind"].as_str(), Some("modelThink" | "plan" | "mcpCall" | "subagentCall" | "askUser" | "waitResume")) {
+                        return Err(format!("LOOM.CONTEXT.PROJECTION.PAYLOAD_SOURCE: transition:{id} cannot bind payload from this step kind.").into());
+                    }
+                    let path = &text[9..];
+                    if path.is_empty() || !required.contains(path) {
+                        return Err(format!("LOOM.CONTEXT.PROJECTION.REQUIRED_INPUT: transition:{id}/outputBindings/{target} requires exact path '{path}' in requiredInputs.").into());
+                    }
+                    compatible(path)?;
+                }
+                Some(text) if text.starts_with("$context:") => {
+                    let path = &text[9..];
+                    compatible(path)?;
+                    if path != target && destinations.iter().any(|other| *other != target && path_overlaps(path, other)) {
+                        return Err(format!("LOOM.CONTEXT.PROJECTION.SIBLING_SOURCE: transition:{id}/outputBindings/{target} reads sibling destination '{path}'.").into());
+                    }
+                }
+                Some(text) if text.starts_with('$') => return Err(format!("LOOM.CONTEXT.PROJECTION.UNKNOWN_MARKER: transition:{id}/outputBindings/{target} uses unsupported marker '{text}'.").into()),
+                _ => {
+                    if let (Some(expected), Some(actual)) = (kind, projection_kind(source)) {
+                        if actual == "null" {
+                            if nullable == Some(false) {
+                                return Err(format!("LOOM.CONTEXT.PROJECTION.NULLABILITY: transition:{id}/outputBindings/{target} is non-nullable.").into());
+                            }
+                        } else if expected != actual {
+                            return Err(format!("LOOM.CONTEXT.PROJECTION.TYPE_MISMATCH: transition:{id}/outputBindings/{target} expects {expected}, literal is {actual}.").into());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
 
 fn load_context_catalog(doc: &V, path: &Path) -> Result<ContextCatalog> {
     let catalog = ContextCatalog::from_json(&doc["context_fields"]["fields"].to_string())?;
@@ -180,6 +341,38 @@ pub(super) fn overlapping_outputs(w: &V) -> Option<[&str; 6]> {
         }
     }
     None
+}
+
+pub(super) fn contract_path(w: &V) -> Result<std::path::PathBuf> {
+    let b = &w["contractBinding"];
+    if b["format"]
+        .as_str()
+        .is_some_and(|v| !v.eq_ignore_ascii_case("json"))
+    {
+        return Err("only JSON contracts are supported".into());
+    }
+    let root = b["assetRootPath"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| lookup(&w["context"], b["assetRootInput"].as_str()?)?.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or("missing contract asset root")?;
+    let root = Path::new(root).canonicalize()?;
+    let path = root.join(field(b, "path")?).canonicalize()?;
+    if !path.starts_with(root) {
+        return Err("contract outside root".into());
+    }
+    Ok(path)
+}
+
+fn local_step(tr: &V) -> bool {
+    tr["$kind"] == "command"
+        && matches!(tr["command"]["kind"].as_str(), Some("nativeCode" | "tool"))
+        && matches!(
+            tr["stepKind"].as_str(),
+            Some("stateUpdate" | "memoryWrite" | "memoryRead" | "toolCall" | "artifactEmit")
+        )
+        && local::supports(tr)
 }
 
 pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
@@ -317,10 +510,16 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                     ask::validate_contract(&mut n["userInput"].clone())?;
                 }
                 if n["$kind"] == "command"
+                    && !local_step(n)
                     && (n["command"]["kind"] != "tool"
                         || !matches!(
                             field(n, "stepKind")?,
-                            "askUser" | "waitResume" | "subagentCall" | "modelThink" | "mcpCall"
+                            "askUser"
+                                | "waitResume"
+                                | "subagentCall"
+                                | "modelThink"
+                                | "plan"
+                                | "mcpCall"
                         ))
                 {
                     return Err("unsupported command step".into());
@@ -339,18 +538,22 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     {
         return Err("orphan transition".into());
     }
-    let catalog = if let Some(contract) = w.get("contractBinding") {
-        let root = Path::new(field(contract, "assetRootPath")?).canonicalize()?;
-        let path = root.join(field(contract, "path")?).canonicalize()?;
-        if !path.starts_with(root) {
-            return Err("contract outside root".into());
-        }
-        let doc: V = serde_json::from_reader(fs::File::open(&path)?)?;
-        load_context_catalog(&doc, &path)?
+    let contract_doc = if w.get("contractBinding").is_some() {
+        let path = contract_path(w)?;
+        Some((
+            serde_json::from_reader::<_, V>(fs::File::open(&path)?)?,
+            path,
+        ))
+    } else {
+        None
+    };
+    let catalog = if let Some((doc, path)) = contract_doc.as_ref() {
+        load_context_catalog(doc, path)?
     } else {
         ContextCatalog::default()
     };
     catalog.validate_data(&w["context"])?;
+    validate_output_bindings(w, &catalog, contract_doc.as_ref().map(|(doc, _)| doc))?;
     if overlapping_outputs(w).is_some() {
         return Err("overlapping outputs".into());
     }
@@ -422,8 +625,12 @@ fn projections<'a>(
     let params = &tr["command"]["parameters"];
     let result = if params.get("resumeOutputKey").is_some() {
         let key = field(params, "resumeOutputKey")?;
-        key.split('.')
-            .try_fold(payload, |v, part| v.get(part).filter(|_| !part.is_empty()))
+        payload
+            .get(key)
+            .or_else(|| {
+                key.split('.')
+                    .try_fold(payload, |v, part| v.get(part).filter(|_| !part.is_empty()))
+            })
             .ok_or_else(|| {
                 cli::problem(
                     "MISSING_REQUIRED_INPUT",
@@ -847,8 +1054,24 @@ fn state_event(w: &mut V, status: &str, message: &str) -> Result<()> {
 pub fn advance(
     w: &mut V,
     c: ContextCatalog,
+    result: Option<V>,
+    progress: &mut dyn FnMut(&V) -> Result<()>,
+) -> Result<()> {
+    advance_inner(w, c, result, progress, false)
+}
+
+// A preflight uses the same admission logic as resume. Never execute the next
+// transition or publish artifacts when validating an uncommitted submission.
+pub(super) fn preflight(w: &mut V, c: ContextCatalog, result: V) -> Result<()> {
+    advance_inner(w, c, Some(result), &mut |_| Ok(()), true)
+}
+
+fn advance_inner(
+    w: &mut V,
+    c: ContextCatalog,
     mut result: Option<V>,
     progress: &mut dyn FnMut(&V) -> Result<()>,
+    preflight: bool,
 ) -> Result<()> {
     let entry = decisions::tick(field(w, "status")?, false, true);
     if entry == "start" && w["runtimeBinding"] == "rust-ao" {
@@ -946,6 +1169,9 @@ pub fn advance(
                 w["activeWaitGroups"] = json!([]);
                 w["status"] = json!("running");
                 record(w, json!({"timedOut":true}))?;
+                if preflight {
+                    return Err("pending wait has expired".into());
+                }
                 return advance(w, c, None, progress);
             }
         }
@@ -955,6 +1181,9 @@ pub fn advance(
     }
     if let Some(r) = result {
         resume(w, &c, r)?;
+        if preflight {
+            return Ok(());
+        }
         if w["status"] != "running" {
             return Ok(());
         }
@@ -1000,6 +1229,30 @@ pub fn advance(
             );
         };
         let t = ts[0];
+        if local_step(t) {
+            let tr = t.clone();
+            let result = local::execute(&tr, &mut w["context"])?;
+            project(&c, w, &tr, &result)?;
+            c.validate_data(&w["context"])?;
+            let passed = predicate(&tr["passExpression"], &c, w)?;
+            record(
+                w,
+                json!({"transitionId":tr["id"], "passed":passed, "result":result}),
+            )?;
+            if !passed {
+                w["status"] = json!("failed");
+                return Ok(());
+            }
+            w["currentNodeId"] = tr["targetNodeId"].clone();
+            w["status"] = json!("running");
+            if w["currentNodeId"] != w["endNodeId"] {
+                if w["runtimeBinding"] == "rust-ao" {
+                    return Ok(());
+                }
+                progress(w)?;
+            }
+            continue;
+        }
         if t["$kind"] == "expr" {
             let mut passed = predicate(&t["passExpression"], &c, w)?;
             let evaluation = if passed && w["runtimeBinding"] == "rust-so" {
@@ -1067,6 +1320,57 @@ mod tests {
         .unwrap()
     }
 
+    fn binding_doc() -> V {
+        json!({"context_fields":{"fields":[
+            {"path":"result","type":"object","nullable":false,"owner":"caller"},
+            {"path":"result.child","type":"string","nullable":false,"owner":"caller"},
+            {"path":"target","type":"string","nullable":false,"owner":"caller"},
+            {"path":"sibling","type":"string","nullable":false,"owner":"caller"},
+            {"path":"input","type":"string","nullable":false,"owner":"caller"},
+            {"path":"number","type":"integer","nullable":false,"owner":"caller"}
+        ]}})
+    }
+
+    fn binding_workflow(source: V) -> V {
+        json!({"nodes":{"t":{"$kind":"command","stepKind":"waitResume","outputPath":"result",
+            "command":{"parameters":{"requiredInputs":["input"],"outputBindings":{"target":source}}}}}})
+    }
+
+    #[test]
+    fn output_bindings_compile_validation_rejects_unsafe_sources() {
+        let doc = binding_doc();
+        let catalog =
+            ContextCatalog::from_json(&doc["context_fields"]["fields"].to_string()).unwrap();
+        for source in [
+            json!("$typo:input"),
+            json!("$payload:not-required"),
+            json!("$context:missing"),
+            json!(3),
+        ] {
+            assert!(
+                validate_output_bindings(&binding_workflow(source), &catalog, Some(&doc)).is_err()
+            );
+        }
+        let mut sibling = binding_workflow(json!("$context:sibling"));
+        sibling["nodes"]["t"]["command"]["parameters"]["outputBindings"]["sibling"] =
+            json!("$context:result.child");
+        assert!(validate_output_bindings(&sibling, &catalog, Some(&doc)).is_err());
+        let mut mismatch = binding_workflow(json!("$payload:number"));
+        mismatch["nodes"]["t"]["command"]["parameters"]["requiredInputs"] = json!(["number"]);
+        assert!(validate_output_bindings(&mismatch, &catalog, Some(&doc)).is_err());
+    }
+
+    #[test]
+    fn output_bindings_allow_same_target_passthrough_and_primary_snapshot_source() {
+        let doc = binding_doc();
+        let catalog =
+            ContextCatalog::from_json(&doc["context_fields"]["fields"].to_string()).unwrap();
+        let mut workflow = binding_workflow(json!("$context:target"));
+        workflow["nodes"]["t"]["command"]["parameters"]["outputBindings"]["sibling"] =
+            json!("$context:result.child");
+        validate_output_bindings(&workflow, &catalog, Some(&doc)).unwrap();
+    }
+
     #[test]
     fn projection_reads_new_result_and_one_context_snapshot() {
         let mut w = json!({"context":{"review":{"strategy":"old"},"label":"original"}});
@@ -1101,6 +1405,30 @@ mod tests {
             let error =
                 project(&projection_catalog(), &mut w, &t, &json!({"result":{}})).unwrap_err();
             assert!(error.to_string().contains("missing"));
+        }
+    }
+
+    #[test]
+    fn runtime_outputs_are_writable_only_by_local_and_explicit_wait_steps() {
+        let catalog = ContextCatalog::from_json(
+            r#"[{"path":"locked","type":"string","nullable":false,"owner":"runtime"}]"#,
+        )
+        .unwrap();
+        let mut w = json!({"nodes":{"t":{"$kind":"command","outputPath":"locked","command":{"parameters":{}}}}});
+        for (kind, allowed) in [
+            ("toolCall", true),
+            ("memoryWrite", true),
+            ("waitResume", true),
+            ("modelThink", false),
+            ("subagentCall", false),
+            ("plan", false),
+        ] {
+            w["nodes"]["t"]["stepKind"] = json!(kind);
+            assert_eq!(
+                validate_output_bindings(&w, &catalog, None).is_ok(),
+                allowed,
+                "{kind}"
+            );
         }
     }
 
