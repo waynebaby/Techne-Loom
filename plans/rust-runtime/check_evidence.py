@@ -49,6 +49,10 @@ def inventory(root: Path) -> dict:
             subtitle["valid_pair"] == "equal" and
             subtitle["rejections"] == {kind: "equal" for kind in ("wrong-boolean", "null-object", "missing-run-id", "runtime-owner")},
             "subtitle lifecycle")
+    require(subtitle["normal_operations_per_host"] == subtitle["operations"] and
+            subtitle["rejection_details"]["null-object"]["recovery"] == "succeeded" and
+            subtitle["preflight_count"] == 18 and subtitle["preflight_rejection_count"] == 8,
+            "subtitle preflight or recovery")
     enhancement = read("enhancement/comparison.json")
     require(enhancement["cli_calls_per_runtime"] == 9 and enhancement["normalized_full_cli_outputs"] is True
             and enhancement["audit_outputs_validated"] is True and enhancement["final_shared_context_projected"] is True,

@@ -7,6 +7,17 @@ from subtitle_measurement import short_audit_model_view, staged_material_view, v
 
 
 class SubtitleMeasurementTests(unittest.TestCase):
+    def test_lifecycle_summary_preserves_registered_comparison_contract(self):
+        from compare_subtitle import lifecycle_summary
+        probes = {name: {host: {} for host in ("dotnet", "rust")}
+                  for name in ("wrong-boolean", "null-object", "missing-run-id", "runtime-owner")}
+        for result in probes["null-object"].values():
+            result["recovery_status"] = "succeeded"
+        summary = lifecycle_summary(probes)
+        self.assertEqual((summary["operations"], summary["transition_count"]), (9, 8))
+        self.assertEqual(summary["rejections"], dict.fromkeys(probes, "equal"))
+        self.assertEqual(summary["rejection_details"]["null-object"]["recovery"], "succeeded")
+
     def test_fixed_two_cue_srt_translation_preserves_timecodes_and_glossary(self) -> None:
         translated = render_fixed_translation(SOURCE_SRT)
         evidence = validate_srt_translation(SOURCE_SRT, translated)

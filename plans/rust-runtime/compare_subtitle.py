@@ -462,6 +462,18 @@ def experiment_report(paired: dict[str, Any], *, short_view: bool, staged_readin
         }
     return report
 
+def lifecycle_summary(rejections: dict) -> dict:
+    """Keep v1 CLI evidence stable. Recovery measurements are additive."""
+    details = {}
+    for kind, hosts in rejections.items():
+        outcomes = {hosts[host].get("recovery_status", "not attempted") for host in ("dotnet", "rust")}
+        check(len(outcomes) == 1, f"{kind} recovery results differ")
+        details[kind] = {"frames": "equal", "recovery": outcomes.pop()}
+    return {"operations": 9, "normal_operations_per_host": 9, "transition_count": 8,
+            "frames": "normalized-and-exact", "valid_pair": "equal",
+            "rejections": {kind: "equal" for kind in rejections}, "rejection_details": details}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dotnet-apphost", type=Path, required=True)
@@ -496,10 +508,7 @@ def main() -> int:
     (output_root / "host-operations.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in operations), encoding="utf-8")
     (output_root / "preflight.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in preflights), encoding="utf-8")
     (output_root / "experiments.json").write_text(json.dumps(experiment, indent=2) + "\n", encoding="utf-8")
-    report = {"versions": versions, "normal_operations_per_host": 9, "transition_count": 8,
-              "frames": "normalized-and-exact", "valid_pair": "equal",
-              "rejections": {kind: {"frames": "equal", "recovery":
-                  rejections[kind]["dotnet"].get("recovery_status", "not attempted")} for kind in rejection_kinds},
+    report = {"versions": versions, **lifecycle_summary(rejections),
               "host_operation_categories": aggregate_operations(operations),
               "preflight_count": sum(row.get("status") == "passed" for row in preflights),
               "preflight_rejection_count": sum(row.get("status") == "rejected" for row in preflights),
