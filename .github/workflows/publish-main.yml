@@ -1145,22 +1145,6 @@ jobs:
               if lock_data != previous_lock:
                   lock_data.setdefault("enhancement", {})["resolved_at_utc"] = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
               lock_path.write_text(json.dumps(lock_data, indent=2) + "\n", encoding="utf-8")
-
-          # Keep the C# template and its Lua sibling bound to this same published stable.
-          for skill_root, slug in (
-              (Path(".agents/skills/loom-plan-execution"), "loom-plan-execution"),
-              (Path(".agents/skills/loom-skill-enhancement"), "loom-skill-enhancement"),
-          ):
-              template_root = skill_root / "assets/so-workflow"
-              for suffix in ("--so-template.json", "--so-template.lua.json"):
-                  template_path = template_root / f"{slug}{suffix}"
-                  if not template_path.is_file():
-                      raise RuntimeError(f"Published workflow template is missing: {template_path}")
-                  template = json.loads(template_path.read_text(encoding="utf-8"))
-                  if not isinstance(template, dict) or not isinstance(template.get("runtimeVersion"), str):
-                      raise RuntimeError(f"Workflow template has no runtimeVersion: {template_path}")
-                  template["runtimeVersion"] = version
-                  template_path.write_text(json.dumps(template, indent=2) + "\n", encoding="utf-8")
           PY
 
       - name: Validate release set after surface refresh
@@ -1194,8 +1178,6 @@ jobs:
             .agents/skills/loom-plan-execution/assets/so-workflow/reference/document-copy-manifest.json \
             .agents/skills/loom-plan-execution/assets/so-workflow/node-to-file-map.md \
             .agents/skills/loom-plan-execution/assets/so-workflow/so-package-lock.json \
-            .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.json \
-            .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.lua.json \
             .agents/skills/loom-skill-enhancement/reference/packages.beta.md \
             .agents/skills/loom-skill-enhancement/reference/packages.released.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/reference/so \
@@ -1203,8 +1185,6 @@ jobs:
             .agents/skills/loom-skill-enhancement/assets/so-workflow/node-to-file-map.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/governance-notes.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/so-package-lock.json \
-            .agents/skills/loom-skill-enhancement/assets/so-workflow/loom-skill-enhancement--so-template.json \
-            .agents/skills/loom-skill-enhancement/assets/so-workflow/loom-skill-enhancement--so-template.lua.json \
             docs/en/guides docs/zh-cn/guides
           if git diff --cached --quiet; then
             echo "Release note, package index, target-local references, maps, locks, and skill version docs already up to date."

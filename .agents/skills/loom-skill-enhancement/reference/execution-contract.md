@@ -34,8 +34,7 @@ Every root `templateKind: so-governed-target-skill` workflow declares `taskType`
 
 ### Self-Bootstrap Assets
 
-- `assets/so-workflow/loom-skill-enhancement--so-template.json (dotnet-so)
-- `assets/so-workflow/loom-skill-enhancement--so-template.lua.json` (rust-so beta)`
+- `assets/so-workflow/loom-skill-enhancement--so-template.json`
 - `assets/so-workflow/so-package-lock.json`
 - `assets/agents/loom-skill-enhancement-mcp-startup.agent.md` (optional local MCP support for later operations; it is not part of package acquisition or guide capture)
 
@@ -169,7 +168,7 @@ Runtime evidence records exact package ID/version/RID, hash, archive validation,
 ## Exclusive Loom Governance Completion
 
 - The skill being enhanced states that it has switched into execution under Loom Skill Orchestrator governance.
-- The skill being enhanced states in its own `SKILL.md` and applicable local workflow-authoring prompts/hints that new workflows use `Build(WorkflowScriptInput)`, revisions use `Edit(WorkflowInstance, WorkflowScriptInput)`, the owning apphost reads external JSON and writes canonical candidates, and scripts do not embed full JSON or perform file I/O. C# is the .NET default; Lua requires a verified shared-engine root binding. The rule explicitly covers the skill's own and future workflow modifications; direct workflow JSON edits remain blocked-state-only, user-approved emergency workarounds.
+- The skill being enhanced states in its own `SKILL.md` and applicable local workflow-authoring prompts/hints that new workflows use C# `Build(WorkflowScriptInput)`, revisions use `Edit(WorkflowInstance, WorkflowScriptInput)`, the owning apphost reads external JSON and writes canonical candidates, and scripts do not embed full JSON or perform file I/O. The rule explicitly covers the skill's own and future workflow modifications; direct workflow JSON edits remain blocked-state-only, user-approved emergency workarounds.
 - The skill being enhanced states in its own `SKILL.md` that it is forced onto the route under Loom Skill Orchestrator governance: every transition must pass a boundary check on the exact external runtime copy, then receive explicit approval or structured continuation instruction before advancing; no step may proceed on inferred intent, compile success alone, prose, or direct JSON edits.
 - The skill being enhanced states in its own `SKILL.md` that direct apphost `loom.exe skill compile`/`loom skill compile` is validation evidence only and full-delivery governed completion requires the public direct apphost `run`/`resume` chain to reach final `Done` on the same runtime workflow copy.
 - MCP is optional and does not block package acquisition, guide retrieval, or official execution. If a later workflow step uses MCP, bind it to the running self-contained apphost identity; MCP does not replace official direct apphost `run`/`resume`, and Web or remote transports are unsupported.

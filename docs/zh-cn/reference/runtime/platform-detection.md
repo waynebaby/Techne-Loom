@@ -8,26 +8,7 @@
 
 使用 owning skill 的 checked-in lock 或版本区块中的精确版本。直接调用者从 package index 选择 channel。不要解析 `latest`、使用版本范围或替换为相邻版本。
 
-stable NuGet 发布集合包含 8 个 .NET `Techne.Loom.Runtime.<rid>` package，另有一个相同精确版本和渠道的无 RID `Techne.Loom.Abstractions` 契约 SDK。beta release 也可能包含 `Techne.Loom.Runtime.Rust.<rid>` package。AO 与 SO 仍是由 `loom agent` 和 `loom skill` 调用的独立实现模块，不是不同的 CLI 或 release version。
-
-## Implementation 选择
-
-从 repository checkout 使用唯一 runtime resolver：
-
-```bash
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --implementation dotnet
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --workflow-file ./existing-workflow.json
-python3 scripts/ResolveLoomRuntime.py --version 0.5.14-beta --feed ./candidate --rid linux-x64 --mcp skill
-```
-
-普通调用时 resolver 返回 apphost 路径；提供 `--mcp agent` 或 `--mcp skill` 时返回 MCP configuration JSON。若 helper 能识别一个受支持的 host RID，`--rid` 可省略。`--feed`、`--cache` 和 `--offline` 分别选择本地 package feed、cache 目录和 offline mode。
-
-`--implementation auto` 对 stable version 选择 .NET。对 beta version 优先选择精确版本 Rust package；只有确认对应 RID 的 Rust package 缺失时，才允许选择同版本 .NET package。timeout、redirect、hash mismatch、不安全 archive、guide 无效或 startup 失败都不代表 package 缺失，不能触发 fallback。
-
-对于 beta Lua 5.4 SO template，运行 `python3 scripts/StartLoomSkill.py <skill> <external-workflow.json>` 可读取 skill lock 并选择匹配 template。只有配合可信本地 `--feed DIR` 时才可提供 `--version <version>` 覆盖 lock；也支持 `--offline` 和 `--cache DIR`。Helper compile 外部 workflow 副本并运行至初始 boundary。后续使用同一 implementation 恢复该文件。
-
-C# Build/Edit template 与 legacy C# workflow 使用 `--implementation dotnet`。现有 workflow 和已记录 session 始终绑定其存储的 runtime identity。解析已有 workflow 时传入 `--workflow-file` 以保留绑定。不要把 paused session 复制到另一个 implementation，也不要改写其 binding。
+协调后的 NuGet 发布集合包含 8 个 `Techne.Loom.Runtime.<rid>` package，每个受支持 RID 一个；另有一个不绑定 RID、使用相同精确版本和渠道发布的 `Techne.Loom.Abstractions` 契约 SDK（共 9 个包）。AO 与 SO 是由 `loom agent` 和 `loom skill` 调用的独立实现模块，但不再各自发布 runtime package。
 
 ## 检测唯一 RID
 
@@ -48,11 +29,11 @@ osx-arm64
 
 ## 获取精确包
 
-只获取所选 RID 对应的精确 implementation package：Rust 使用 `Techne.Loom.Runtime.Rust.<rid>`，.NET 使用 `Techne.Loom.Runtime.<rid>`。首先在当前用户 OS temp 共享缓存 `<OS-temp>/TechneLoom/runtime-cache/` 中查找并复用经过校验的 generation。Generation identity 由精确 package ID、版本、RID 和完整、已验证 `.nupkg` SHA-512 组成；复用前重新计算哈希并校验 package identity。
+只获取所选 RID 对应的 `Techne.Loom.Runtime.<rid>`。首先在当前用户 OS temp 共享缓存 `<OS-temp>/TechneLoom/runtime-cache/` 中查找并复用经过校验的 generation。Generation identity 由精确 package ID、版本、RID 和完整、已验证 `.nupkg` SHA-512 组成；复用前重新计算哈希并校验 package identity。
 
 缓存未命中时，再检查标准 NuGet global-packages cache 中是否有通过校验的精确包。新建或修复 generation 必须先暂存并校验，再原子发布；不得覆盖其他有效或正在使用的 generation。
 
-下载的 NuGet package 必须与精确 registration catalog entry 中的 Base64 `packageHash` 匹配。同版本 GitHub Release asset 只允许作为回退，并且必须通过对应 `.nupkg.sha512` sidecar 校验。使用精确文件名，不要浮动版本。使用本 checkout resolver 作为唯一 implementation selector；不要添加第二个 resolver，也不要因为 integrity 或 startup 错误切换 implementation。
+下载的 NuGet package 必须与精确 registration catalog entry 中的 Base64 `packageHash` 匹配。同版本 GitHub Release asset 只允许作为回退，并且必须通过对应 `.nupkg.sha512` sidecar 校验。使用精确文件名，不要浮动版本。不要添加固定 bootstrap script、resolver、descriptor 文件、缓存锁或其他 runtime mode。
 
 ### NuGet SHA-512 排查
 
@@ -79,8 +60,8 @@ if ($actualHex -ine $expectedHex) { throw 'The package does not match the NuGet 
 
 ## 先运行 Guide
 
-解压后，先使用所选 apphost 运行 `--guide`。Rust package 使用对应 Rust apphost；.NET package 使用其自包含 apphost。不使用共享 host DLL 启动模式。
+解压后，Windows 直接运行 `loom.exe --guide`；Unix 直接运行 `loom --guide`。这是第一个 runtime 操作，不需要预装 .NET host。
 
 只接受成功返回的 JSON，并校验精确版本、绝对 `docs_root` 和 `guide_path`、guide 路径位于 docs root 内且文件可读。失败 stderr 不能作为 guide evidence。获取、校验、解压、启动或 guide 检查失败时，必须停止并保留失败证据。
 
-通过 guide gate 后，使用同一个已解压 apphost 通过 `loom agent` 和 `loom skill` 生成 schema/demo、compile、run 和 resume。独立提问只使用顶层 `loom ask`。apphost 启动后的命令错误就是命令失败，不能回退到其他 package 或 implementation。dispatch 后不得更换 RID、版本、workflow copy、implementation 或 package source。
+通过 guide gate 后，使用同一个已解压 apphost 通过 `loom agent` 和 `loom skill` 生成 schema/demo、compile、run 和 resume。独立提问只使用顶层 `loom ask`。apphost 启动后的命令错误就是命令失败，不能回退到其他包。dispatch 后不得更换 RID、版本、workflow copy 或 package source。

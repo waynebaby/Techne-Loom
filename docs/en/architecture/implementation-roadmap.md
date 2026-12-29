@@ -55,8 +55,8 @@ Agent and Skill remain independent implementation modules with distinct workflow
 
 - Current .NET route: C# expressions compiled by Roslyn through the canonical root `runtimeBinding` and `expressionBinding` contract. All predicate compilation emits `detailedCompileFeedbackV1`.
 - Adapter route: Node.js and Python may provide ecosystem adapters, but neither host language becomes an expression language automatically. Each future adapter must implement the same structured compile-feedback contract first.
-- Approved migration target: a Rust runtime core and the existing .NET compatibility runtime share one Lua 5.4 script engine. Rust calls it through the Rust API; .NET calls the same engine through a versioned C ABI. This is not Rust source execution. Both routes reuse `ExpressionDefinition`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `ExpressionCompileFeedback`.
-- C# and Roslyn remain the default .NET compatibility route. Lua is explicit opt-in during migration and must not be described as available before its shared-engine gate passes. Cross-language translation remains skill-owned and preserves original source, translated source, tool, review, binding, and compile evidence.
+- Future fourth route: Rust implementation of a cross-platform Loom Runtime Core with CEL as the canonical expression language. It is not Rust code execution and must reuse `ExpressionDefinition`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `ExpressionCompileFeedback`.
+- Rust+CEL milestones: (1) documentation first, (2) prototype validation, (3) contract freeze, (4) runtime implementation, (5) CLI release, and (6) .NET adapter integration. Cross-language translation remains skill-owned and must preserve source, translated source, tool, review, and compile evidence.
 
 ## Current And Next Slices
 

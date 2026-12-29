@@ -3,10 +3,9 @@
 [中文](../../zh-cn/guides/so-guide-reference-governance.md) | [Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.14-beta
-Build: published package 0.5.14-beta
+Version: 0.5.13-beta
+Build: published package 0.5.13-beta
 <!-- guide-version:end -->
-
 
 
 
@@ -108,11 +107,11 @@ Local MCP is optional and may be configured only after the package guide has bee
 
 ### Expression Contract
 
-The existing .NET default expression language is **C#**, compiled in-process by Roslyn. The branch migration target adds explicit Lua 5.4 through the shared Loom Script Engine; do not claim it is available until its R03 gate passes. The root workflow declares `runtimeBinding` and `expressionBinding`; do not add per-node language overrides. The binding includes `language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, and `compileFeedbackContract: "detailedCompileFeedbackV1"`.
+The current .NET expression language is **C#**, compiled in-process by Roslyn. The root workflow declares `runtimeBinding` and `expressionBinding`; do not add per-node language overrides. The binding includes `language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, and `compileFeedbackContract: "detailedCompileFeedbackV1"`.
 
-`guardExpression` and `passExpression` use structured `ExpressionDefinition` values with `kind`, `source`, `entryPoint`, and `resultType`. Existing string shorthand is accepted only with an explicit C# binding and is always serialized as an object; Lua source must use the structured form. Legacy `succeedExpression` is rejected and must be explicitly renamed to `passExpression`. Expressions are synchronous predicates; unsupported bindings fail closed. Use the selected language’s documented read-only typed context API rather than implicit bare identifiers.
+`guardExpression` and `passExpression` use structured `ExpressionDefinition` values with `kind`, `source`, `entryPoint`, and `resultType`. String shorthand is accepted only with an explicit C# binding and is always serialized as an object. Legacy `succeedExpression` is rejected and must be explicitly renamed to `passExpression`. Expressions are synchronous predicates; asynchronous constructs and legacy non-C# syntax fail closed. Use the read-only context contract, such as `context.Get<T>("path")`, rather than implicit bare identifiers.
 
-Every compile emits `ExpressionCompileFeedback` under `detailedCompileFeedbackV1`, including location, source span, stable code/category, severity, actionable message, suggested fix, referenced symbols, compiler identity, resolved form, result type, capabilities, and warnings. Raw compiler text alone is insufficient. The migration target is a Rust runtime using the shared Lua engine through its Rust API and a .NET adapter using that same engine through a versioned C ABI; this does not execute Rust source. Node.js and Python remain adapter routes until they implement the same contract.
+Every compile emits `ExpressionCompileFeedback` under `detailedCompileFeedbackV1`, including location, source span, stable code/category, severity, actionable message, suggested fix, referenced symbols, compiler identity, resolved form, result type, capabilities, and warnings. Raw compiler text alone is insufficient. Rust+CEL is a future fourth runtime route using the same schema and feedback contract, not Rust code execution; Node.js and Python remain adapter routes until they implement the same contract.
 ### Deterministic Gate Contract
 
 Every gate authored or reviewed for that skill must declare all of the following:

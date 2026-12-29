@@ -114,23 +114,6 @@ public sealed class LoomRuntimePackageTests
     }
 
     [Fact]
-    public void PackageValidator_AcceptsOnlyCompleteRidScopedLuaMetadata()
-    {
-        const LoomRuntimeProduct product = LoomRuntimeProduct.SkillOrchestrator;
-        const string version = "1.2.3-beta";
-        const string rid = "win-x64";
-        string[] metadata = ["tools/win-x64/Cargo.lock", "tools/win-x64/sbom.spdx.json",
-            "tools/win-x64/THIRD-PARTY-NOTICES.md", "tools/win-x64/THIRD-PARTY-LICENSES.txt"];
-        void Validate(string[] entries) => LoomRuntimePackageValidator.Validate(
-            CreateRuntimePackage(product, version, rid, additionalEntries: entries), product, version, rid);
-
-        Validate(metadata);
-        Assert.Throws<LoomRuntimeIntegrityException>(() => Validate(metadata[..3]));
-        Assert.Throws<LoomRuntimeIntegrityException>(() => Validate(["tools/linux-x64/Cargo.lock"]));
-        Assert.Throws<LoomRuntimeIntegrityException>(() => Validate([.. metadata, "tools/win-x64/Cargo.lock.bak"]));
-    }
-
-    [Fact]
     public void PackageValidator_AcceptsStandardNuGetSignatureMetadata()
     {
         var package = CreateRuntimePackage(

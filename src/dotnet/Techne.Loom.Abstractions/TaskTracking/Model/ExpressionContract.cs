@@ -10,10 +10,6 @@ public static class ExpressionContract
     public const string CurrentContractId = "loom.expression.csharp";
     public const string CurrentContractVersion = "1";
     public const string DetailedCompileFeedbackContract = "detailedCompileFeedbackV1";
-    public const string LuaLanguage = "lua";
-    public const string LuaLanguageVersion = "5.4";
-    public const string LuaContractId = "loom.expression.lua";
-    public const string LuaContractVersion = "1";
 }
 
 

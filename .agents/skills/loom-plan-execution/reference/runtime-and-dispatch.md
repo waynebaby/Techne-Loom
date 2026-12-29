@@ -2,20 +2,6 @@
 
 Before acquiring dependencies or dispatching any named agent, read this complete contract. Paths in backticks are relative to the skill root unless stated otherwise. Return to the [skill entrypoint](../SKILL.md) for the exact version and execution route.
 
-## Beta Runtime Implementation Selection
-
-For a supported beta version, bind one exact version and detected host RID. A workflow execution uses the package selected before its external copy is created and preserves that implementation on all run/resume operations. New CLI and local MCP operations prefer `Techne.Loom.Runtime.Rust.<rid>` only after the exact same-version Rust package is confirmed published in the authoritative source. Fall back to `Techne.Loom.Runtime.<rid>` only when the exact Rust package is confirmed absent there. A source error, timeout, policy denial, redirect, integrity failure, or malformed package is a blocker, not absence; do not fallback around it. Both candidates must pass their own exact identity, RID, manifest, archive safety, apphost, and guide checks.
-
-For a new beta SO workflow, copy the matching `*.lua.json` SO template into the external workflow area, set `runtimeBinding` to `rust-so` and `runtimeVersion` to the exact bound version, and set `contractBinding.assetRootPath` to the absolute owning skill root. Keep the checked-in template unchanged. Run compile/run/resume through that exact selected Rust apphost. Preserve the existing C# JSON template as the .NET fallback and legacy path; its runtime binding stays `dotnet-so`. A workflow copy or recorded session never changes implementations during resume.
-
-Keep workflow session identity pinned. C# scripts and legacy .NET workflow sessions use the exact .NET apphost/version that authored or started them, including all later resumes. Never silently resume or migrate a recorded session with Rust. A new Rust workflow is pinned to its Rust apphost/version. MCP stays optional and must launch the selected apphost through `agent mcp stdio` or `skill mcp stdio`.
-
-
-For Rust Lua workflows, host effects remain external at explicit wait/resume boundaries. `command.parameters.hostStepKind: "askUser"` means a real external human response is required and must not be synthesized as approval. `memoryRead`, `memoryWrite`, `stateUpdate`, `artifactEmit`, tool, MCP, and similar host kinds need a documented host result/path; their labels do not mean the Rust CLI performs them implicitly.
-
-
-Repository convenience only: when this checkout's helper is available, `python3 scripts/ResolveLoomRuntime.py --version <exact-version> --implementation auto` prints the selected apphost path; `--mcp agent` or `--mcp skill` prints stdio MCP configuration JSON. Pass `--workflow-file <path>` for an existing workflow so its recorded implementation and version remain pinned. This helper is optional; standalone skill installs use their exact lock/version and the package acquisition rules above.
-
 ## Dependency Acquisition Fallback Policy
 
 Apply the shared L0-L6 ladder to exact unified Loom runtime package acquisition and any dependency this skill needs; never install a runtime or downloader solely to acquire an artifact.
@@ -66,7 +52,7 @@ Every `.agent.md` named by this skill is the exact behavior contract for that ro
 
 ## Self-Contained Runtime Contract
 
-There is one package-channel apphost path per operation: the exact implementation selected by the beta policy and bound version/RID. For supported beta CLI/MCP work, prefer Rust; select the same-version .NET package only after authoritative confirmation that the Rust package is absent. Workflow sessions remain pinned to their recorded implementation.
+There is one package-channel runtime path: the exact published `Techne.Loom.Runtime.<rid>` package for the current host.
 
 - Detect exactly one supported RID from OS, architecture, and Linux libc. Use the exact unified Loom runtime version bound by the skill for this Agent module.
 - Reuse only an immutable generation from the shared current-user OS-temp Loom runtime cache when exact package ID/version/RID and full verified `.nupkg` SHA-512 match. On a miss, follow the L0-L6 acquisition policy above for the exact locked unified Loom runtime package used by the Agent module and its Exact NuGet Acquisition Completion Rule: a missing package is downloaded through a run-scoped program on an already-installed runtime's in-process HTTP API, never treated as a reason to end, and a blocker only pauses acquisition resumably; an L6 CLI is used only when no installed runtime offers an in-process HTTP API, with explicit per-operation approval. For NuGet, verify bytes only against the exact registration `catalogEntry.packageHash` and do not require a separate NuGet sidecar. For a GitHub fallback, use the exact `.nupkg.sha512` link in the selected package index and compare it with GitHub package bytes; keep checksum authorities source-specific before extraction.

@@ -978,8 +978,6 @@ public sealed class SkillOrchestratorExecutionTests : SkillOrchestratorBehaviorT
             fixtureManifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
         var workflow = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(sourceWorkflowFile));
-        // Bind the fresh test copy to this CLI before its first run. Preserve the published template.
-        workflow.RuntimeVersion = SkillCli.GetRuntimeVersion();
         workflow.Context["target_skill_path"] = skillRoot;
         var workflowAssetInspection = Assert.IsType<CommandTransition>(workflow.Nodes["transition.inspect_existing_workflow_assets"]);
         workflowAssetInspection.Command.Parameters!["documentCopySourceRootPath"] = packageRoot;
