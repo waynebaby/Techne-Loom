@@ -55,6 +55,42 @@ def scenario(*, multiple: bool = False, output_owner: str = "agent") -> tuple[li
 
 
 class LoomHandoffTests(unittest.TestCase):
+    def test_duplicate_wait_ids_cannot_disambiguate_a_resume(self):
+        for same_transition in (True, False):
+            frames, workflow, submission = scenario(multiple=True)
+            entries = workflow["activeWaitGroups"][0]["entries"]
+            entries[1]["waitId"] = entries[0]["waitId"]
+            if same_transition:
+                entries[1]["transitionId"] = entries[0]["transitionId"]
+            submission["wait_id"] = "wait-1"
+            with self.subTest(same_transition=same_transition), self.assertRaisesRegex(ValueError, "duplicate"):
+                LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_malformed_wait_is_not_silently_dropped_to_make_a_serial_wait(self):
+        for damaged in (None, 1, {"completed": "false"}, {"timedOut": 1}):
+            frames, workflow, submission = scenario(multiple=True)
+            entries = workflow["activeWaitGroups"][0]["entries"]
+            if isinstance(damaged, dict):
+                entries[1].update(damaged)
+            else:
+                entries[1] = damaged
+            submission["wait_id"] = "wait-1"
+            with self.subTest(damaged=damaged), self.assertRaisesRegex(ValueError, "invalid"):
+                LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_identity_claims_must_agree_in_both_spellings(self):
+        for key in ("caseId", "runId", "case_id", "run_id"):
+            frames, workflow, submission = scenario()
+            submission[key] = None if "_" in key else "other"
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "identity"):
+                LoomHandoff.preflight(frames, 3, workflow, submission)
+
+    def test_unambiguous_aliases_and_closed_waits_remain_compatible(self):
+        frames, workflow, submission = scenario(multiple=True)
+        submission.update(caseId="case-1", runId="run-1")
+        workflow["activeWaitGroups"][0]["entries"][1]["timedOut"] = True
+        self.assertNotIn("wait_id", LoomHandoff.preflight(frames, 3, workflow, submission))
+
     def test_valid_minimal_payload_preserves_false_and_allows_serial_wait_without_wait_id(self) -> None:
         frames, workflow, submission = scenario()
         frames.insert(0, {"type": "progress", "payload": {"status": "active"}})

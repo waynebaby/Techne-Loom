@@ -1,5 +1,7 @@
 # Loom 效率优化实施计划
 
+**development 复核。** [PR #54](https://github.com/waynebaby/Techne-Loom/pull/54) 合入后，[发布任务](https://github.com/waynebaby/Techne-Loom/actions/runs/52560938804)已发布 `0.5.16-beta` 的 17 个包。[后续复核](loom-efficiency/execution.md#development-复核)记录新增回归、并发验证和保留项。下方“未发布”仅说明归档当时的状态。
+
 **Completed · 2026-12-29 · 分支实施与实验已归档。** [本批 39 项台账](loom-efficiency/execution.md)记录交付决策、提交与证据。[最终 CI](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559) 验证代码提交 [9f5d7bc5](https://github.com/waynebaby/Techne-Loom/commit/9f5d7bc5c1b1103e9dc86d473dfd5fbe76d21805) 和 `0.5.16-beta` 分支候选。11 个任务全部通过，覆盖 8 个 RID、17 包及 17 个一致性场景。未向 NuGet 发布，也未合并至 development 或 main。
 
 以下计划条目和实施顺序保留为历史记录。勾选表示已执行该范围并作出采用、保留或不推广的决定。没有实测模型费用、通用旧 C# 转换或线上发布耗时。此前 `plan/loom-efficiency` 在 `770d4c36` 合入 `219b4cfd` 的双端 CLI 基线。本批从 `f41782a4` 开始。

@@ -97,15 +97,19 @@ class McpSession:
                 response = json.loads(line)
             except json.JSONDecodeError as error:
                 raise ValueError(f"MCP emitted invalid JSON: {line[:240]!r}") from error
-            if response.get("id") != request_id:
+            if not isinstance(response, dict) or response.get("jsonrpc") != "2.0":
+                raise ValueError("invalid MCP JSON-RPC envelope")
+            if type(response.get("id")) is not int or response["id"] != request_id:
                 raise ValueError(f"MCP response id mismatch: expected {request_id}, received {response.get('id')!r}")
+            if ("result" in response) == ("error" in response) or not isinstance(
+                    response.get("result", response.get("error")), dict):
+                raise ValueError("expected exactly one MCP result or error object")
             latency = (time.perf_counter_ns() - started) / 1_000_000
             result, error = response.get("result"), response.get("error")
             sample = {"request_id": request_id, "method": method, "latency_ms": latency,
                       "result_bytes": len(line.encode("utf-8")), "is_error": error is not None}
             self.measurements.append(sample)
-            return McpResponse(request_id, method, result if isinstance(result, dict) else None,
-                               error if isinstance(error, dict) else None, latency)
+            return McpResponse(request_id, method, result, error, latency)
 
     def initialize(self) -> dict[str, Any]:
         response = self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
@@ -197,8 +201,8 @@ class BatchItem:
 def validate_independent_batch(items: Iterable[BatchItem], *, max_items: int, max_bytes: int) -> list[BatchItem]:
     # Avoid materializing an unbounded iterator before checking the item cap.
     from itertools import islice
-    if max_items <= 0 or max_bytes <= 0:
-        raise ValueError("batch limits must be positive")
+    if any(type(value) is not int or value <= 0 for value in (max_items, max_bytes)):
+        raise ValueError("batch limits must be positive integers")
     batch = list(islice(items, max_items + 1))
     if not batch or len(batch) > max_items:
         raise ValueError("batch item count is outside configured bounds")
@@ -274,14 +278,39 @@ def _read_authoritative_workflow(path: str) -> tuple[dict[str, Any], bytes]:
     return value, content
 
 
+def _receipt_status(result: dict[str, Any]) -> str | None:
+    """Take one unambiguous workflow status from MCP's structured and text views."""
+    if type(result.get("isError", False)) is not bool or not isinstance(result.get("content", []), list):
+        return None
+    views = [result]
+    if "structuredContent" in result:
+        if not isinstance(result["structuredContent"], dict):
+            return None
+        views.append(result["structuredContent"])
+    for block in result.get("content", []):
+        if not isinstance(block, dict):
+            return None
+        if block.get("type") == "text":
+            try:
+                decoded = json.loads(block.get("text", ""))
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if isinstance(decoded, dict):
+                views.append(decoded)
+    statuses = [view["status"] for view in views if "status" in view]
+    if statuses and isinstance(statuses[0], str) and all(value == statuses[0] for value in statuses):
+        return statuses[0]
+    return None
+
+
 def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *, module_prefix: str,
                              max_items: int = 100, max_bytes: int = 8 * 1024 * 1024,
                              cancel_after_success: int | None = None) -> list[dict[str, Any]]:
     """Serially dispatch independent items with fresh per-item preflight; never retry uncertainty."""
     if module_prefix != "so":
         raise ValueError("AO batches require a separate AO admission and preflight implementation")
-    if cancel_after_success is not None and cancel_after_success < 1:
-        raise ValueError("cancellation threshold must be positive")
+    if cancel_after_success is not None and (type(cancel_after_success) is not int or cancel_after_success < 1):
+        raise ValueError("cancellation threshold must be a positive integer")
     batch = validate_independent_batch(items, max_items=max_items, max_bytes=max_bytes)
     records: list[dict[str, Any]] = []
     stopped = ""
@@ -309,8 +338,8 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
             envelope = LoomHandoff.preflight(frames, exit_code, workflow, submission)
             if item.tool_name != f"{module_prefix}_resume_workflow":
                 raise ValueError("batch submission tool does not match the selected MCP module")
-            envelope_bytes = len(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-            args = item.arguments(envelope)
+            # Preserve the admitted values even if the caller mutates its argument.
+            args = item.arguments(json.loads(json.dumps(envelope, allow_nan=False)))
             if (args.get("operation_id") != item.operation_id or args.get("workflow_file") is None
                     or args.get("result_file") != item.result_file):
                 raise ValueError("prepared MCP tool arguments do not preserve operation/workflow identity")
@@ -320,7 +349,11 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
             if actual_bytes + path.stat().st_size > max_bytes:
                 raise ValueError("result file exceeds remaining byte bound")
             try:
-                result_file_value = json.loads(Path(item.result_file).read_text(encoding="utf-8"))
+                with path.open("rb") as source:
+                    serialized = source.read(max_bytes - actual_bytes + 1)
+                if len(serialized) > max_bytes - actual_bytes:
+                    raise ValueError("result file exceeds remaining byte bound")
+                result_file_value = json.loads(serialized.decode("utf-8"))
             except (OSError, json.JSONDecodeError) as error:
                 raise ValueError("prepared result file is unreadable or invalid JSON") from error
             if not _strict_json_equal(result_file_value, envelope):
@@ -328,11 +361,11 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
             if args.get("workflow_file") != item.workflow_file:
                 raise ValueError("MCP tool arguments changed the authoritative workflow file")
             argument_bytes = len(json.dumps(args, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-            if actual_bytes + envelope_bytes + argument_bytes > max_bytes:
+            if actual_bytes + len(serialized) + argument_bytes > max_bytes:
                 raise ValueError("prepared batch payload exceeds configured total byte bound")
             if Path(item.workflow_file).read_bytes() != workflow_bytes:
                 raise ValueError("workflow changed after preflight; refusing stale submit")
-            actual_bytes += envelope_bytes + argument_bytes
+            actual_bytes += len(serialized) + argument_bytes
         except Exception as error:
             records.append({"operation_id": item.operation_id, "status": "invalidated",
                             "error": str(error), "submitted": False})
@@ -352,18 +385,7 @@ def submit_independent_batch(session: McpSession, items: Iterable[BatchItem], *,
             continue
         result = response.result or {}
         is_error = result.get("isError") is True
-        semantic = result.get("structuredContent")
-        outcome = semantic.get("status") if isinstance(semantic, dict) else result.get("status")
-        if outcome is None:
-            for content_item in result.get("content", []):
-                if isinstance(content_item, dict) and content_item.get("type") == "text":
-                    try:
-                        content_json = json.loads(content_item.get("text", ""))
-                    except (json.JSONDecodeError, TypeError):
-                        continue
-                    if isinstance(content_json, dict):
-                        outcome = content_json.get("status")
-                        break
+        outcome = _receipt_status(result)
         is_error = is_error or outcome in ("failed", "error", "rejected", "cancelled")
         replayed = outcome in ("replayed", "already_applied", "alreadyApplied", "duplicate")
         if not is_error and not replayed and outcome not in (

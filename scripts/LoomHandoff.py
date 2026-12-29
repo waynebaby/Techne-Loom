@@ -15,14 +15,6 @@ def _need(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def _field(value: dict[str, Any], snake: str, camel: str | None = None) -> Any:
-    if snake in value:
-        return value[snake]
-    if camel and camel in value:
-        return value[camel]
-    return None
-
-
 def _resolve(root: Any, path: str) -> tuple[bool, Any]:
     """Resolve a direct or dotted JSON path while preserving missing versus null."""
     if not isinstance(path, str) or not path:
@@ -101,24 +93,33 @@ def _matches_type(value: Any, expected: str) -> bool:
     return actual == expected
 
 
+def _closed_wait(item: Any) -> bool:
+    _need(isinstance(item, dict) and all(type(item.get(flag, False)) is bool for flag in ("completed", "timedOut")),
+          "invalid active wait record or completion flags")
+    return item.get("completed", False) or item.get("timedOut", False)
+
+
 def _pending_waits(workflow: dict[str, Any]) -> list[tuple[str, str]]:
     groups = workflow.get("activeWaitGroups")
     _need(isinstance(groups, list), "workflow has no active-wait catalog")
     pending: list[tuple[str, str]] = []
+    seen: set[str] = set()
     for group in groups:
-        if not isinstance(group, dict) or group.get("completed") is True or group.get("timedOut") is True:
+        if _closed_wait(group):
             continue
         entries = group.get("entries")
         _need(isinstance(entries, list), "active wait group has no entries; refusing to guess")
         for entry in entries:
-            if not isinstance(entry, dict) or entry.get("completed") is True or entry.get("timedOut") is True:
+            if _closed_wait(entry):
                 continue
             transition_id = entry.get("transitionId") or group.get("transitionId")
             wait_id = entry.get("waitId")
-            _need(isinstance(transition_id, str) and transition_id,
+            _need(isinstance(transition_id, str) and transition_id.strip(),
                   "pending wait has no transition id")
-            _need(isinstance(wait_id, str) and wait_id,
+            _need(isinstance(wait_id, str) and wait_id.strip(),
                   f"pending transition '{transition_id}' has no wait id")
+            _need(wait_id not in seen, f"duplicate active wait_id '{wait_id}'")
+            seen.add(wait_id)
             pending.append((transition_id, wait_id))
     _need(bool(pending), "workflow has no active wait to resume")
     return pending
@@ -237,12 +238,9 @@ def preflight(frames: list[dict[str, Any]], exit_code: int, workflow: dict[str, 
     _need(boundary.get("case_id") == case_id and boundary.get("run_id") == run_id
           and boundary.get("instance_id") == instance_id,
           "SO boundary identity does not match the persisted workflow")
-    claimed_case = _field(submission, "case_id", "caseId")
-    claimed_run = _field(submission, "run_id", "runId")
-    _need(claimed_case is None or claimed_case == case_id,
-          "submission case identity does not match the persisted workflow")
-    _need(claimed_run is None or claimed_run == run_id,
-          "submission run identity does not match the persisted workflow")
+    for key, expected in (("case_id", case_id), ("caseId", case_id), ("run_id", run_id), ("runId", run_id)):
+        _need(key not in submission or submission[key] == expected,
+              f"submission {key} identity does not match the persisted workflow")
 
     pending = _pending_waits(workflow)
     transition_id = submission.get("transition_id")
