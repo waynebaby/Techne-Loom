@@ -10,7 +10,7 @@ on:
     branches:
       - feature/rust-runtime
       - plan/loom-efficiency
-      - development
+      # publish-development.yml already calls this entire workflow on development pushes.
     paths:
       - '.agents/skills/loom-*/**'
       - 'src/rust/**'
@@ -49,23 +49,8 @@ jobs:
       package_version: ${{ steps.resolve.outputs.package_version }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/tests/RustCandidate.test.py
-      - run: python3 scripts/tests/InstallRuntimeCandidate.test.py
-      - run: python3 plans/rust-runtime/validate-registry.py
-      - run: python3 plans/rust-runtime/test_run_matrix.py
-      - run: python3 plans/rust-runtime/test_conformance_runner.py
-      - name: Prove CLI output drift fails the paired gate
-        run: python3 plans/rust-runtime/test_cli_output.py
-      - run: python3 scripts/tests/ResolveSharedPackageVersion.test.py
-      - run: python3 scripts/tests/ResolveLoomRuntime.test.py
-      - run: python3 scripts/tests/VerifyNuGetPackagePublication.test.py
-      - run: python3 plans/rust-runtime/test_skill_consumers.py
-      - name: Check offline handoff, migration, recovery and storage experiments
-        run: |
-          set -euo pipefail
-          for suite in scripts/tests/test_loom*.py scripts/tests/Publication*.test.py plans/loom-efficiency/test_storage_probe.py plans/rust-runtime/test_subtitle_measurement.py; do
-            python3 "$suite"
-          done
+      - name: Run isolated package, conformance and efficiency suites in parallel
+        run: python3 scripts/RunOfflineTests.py
       - id: resolve
         env:
           SHARED_VERSION: ${{ inputs.package_version }}

@@ -10,6 +10,7 @@ import platform
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 
@@ -77,21 +78,46 @@ def fetch(url, limit):
         return data
 
 
-def nuget(identity, version):
-    key = identity.lower()
+def exact_urls(identity, version):
+    key, version = identity.lower(), version.lower()
+    return (f"{NUGET}-flatcontainer/{key}/{version}/{key}.{version}.nupkg",
+            f"{NUGET}/registration5-gz-semver2/{key}/{version}.json")
+
+
+def get_if_visible(url, limit):
     try:
-        leaf = json.loads(fetch(f"{NUGET}/registration5-gz-semver2/{key}/{version}.json", 65536))
+        return fetch(url, limit)
     except urllib.error.HTTPError as error:
-        if error.code == 404:
+        if error.code != 404:
+            raise
+        return None
+
+
+def verification_metadata(url, limit):
+    for delay in (0, 1, 2):
+        if delay:
+            time.sleep(delay)
+        data = get_if_visible(url, limit)
+        if data is not None:
+            return json.loads(data)
+    raise ValueError("NuGet package downloaded, verification pending: " + url)
+
+
+def nuget(identity, version):
+    flat, registration = exact_urls(identity, version)
+    data = get_if_visible(flat, 128 * 1024**2)
+    if data is None:
+        if get_if_visible(registration, 65536) is None:
             return None
-        raise
-    url = leaf["catalogEntry"]
-    if not url.startswith(NUGET + "/catalog0/"):
-        raise ValueError("unexpected NuGet catalog source")
-    catalog = json.loads(fetch(url, 262144))
-    if (catalog["id"].lower(), catalog["version"], catalog["packageHashAlgorithm"]) != (key, version, "SHA512"):
+        raise ValueError(f"registered NuGet package is not yet downloadable: {flat}")
+    catalog = verification_metadata(registration, 65536)["catalogEntry"]
+    if isinstance(catalog, str):
+        if not catalog.startswith(NUGET + "/catalog0/"):
+            raise ValueError("unexpected NuGet catalog source")
+        catalog = verification_metadata(catalog, 262144)
+    if (catalog["id"].lower(), catalog["version"].lower(),
+            catalog["packageHashAlgorithm"].upper().replace("-", "")) != (identity.lower(), version.lower(), "SHA512"):
         raise ValueError("incorrect NuGet catalog identity or algorithm")
-    data = fetch(f"{NUGET}-flatcontainer/{key}/{version}/{key}.{version}.nupkg", 128 * 1024**2)
     return data, catalog["packageHash"]
 
 

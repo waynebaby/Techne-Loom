@@ -3,28 +3,19 @@ from __future__ import annotations
 
 import argparse
 import base64
-from ResolveLoomRuntime import fetch as nuget_fetch
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
+import tempfile
+import time
 import urllib.error
-
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 import PublicationResume as resume
-
-
-def get(url: str, limit: int) -> bytes | None:
-    if not url.startswith(("https://api.nuget.org/v3/", "https://api.nuget.org/v3-flatcontainer/")):
-        raise ValueError("unexpected NuGet metadata location")
-    try:
-        return nuget_fetch(url, limit)
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        raise
+from ResolveLoomRuntime import exact_urls, get_if_visible as get
 
 
 def contents(source: Path | io.BytesIO) -> dict[str, str]:
@@ -43,17 +34,17 @@ def contents(source: Path | io.BytesIO) -> dict[str, str]:
 def observe(row: dict, local: Path, attempted: bool, fetch=get) -> dict:
     name = row["package_id"].lower()
     version = row["version"].lower()
-    url = f"https://api.nuget.org/v3/registration5-gz-semver2/{name}/{version}.json"
-    flat = f"https://api.nuget.org/v3-flatcontainer/{name}/{version}/{name}.{version}.nupkg"
+    flat, url = exact_urls(name, version)
     result = {"package_id": row["package_id"], "version": row["version"], "provider": "nuget",
               "observed_at": datetime.now(timezone.utc).isoformat()}
-    leaf = fetch(url, 1 << 20)
     package = fetch(flat, row["candidate_size_bytes"] + (4 << 20))
+    leaf = fetch(url, 1 << 20)
     if leaf is None and package is None and not attempted:
         return dict(result, state="confirmed_missing", registration_status=404, package_status=404,
                     attempt_state="never_submitted")
     if leaf is None or package is None:
-        return dict(result, state="pending", reason="index or package not visible after a possible upload")
+        reason = "package not yet visible" if package is None else "downloaded, registration pending"
+        return dict(result, state="pending", reason=reason)
     catalog = json.loads(leaf)["catalogEntry"]
     if isinstance(catalog, str):
         if not catalog.startswith("https://api.nuget.org/v3/catalog0/"):
@@ -92,6 +83,50 @@ def prior_attempts(previous: Path | None, attempt: int, manifest: dict) -> set[s
     return attempted
 
 
+def observe_all(rows, packages, attempted, require_complete, wait_seconds, *, fetch=get):
+    """Retry pending rows only. Keep unsigned/unverified downloads out of published evidence."""
+    deadline = time.monotonic() + wait_seconds
+    proofs = {}
+    pending = list(rows)
+    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(max_workers=4) as pool:
+        def probe(row):
+            filename = row["candidate_file"]
+            stage = Path(directory) / filename
+
+            def staged_fetch(url, limit):
+                if not url.endswith(".nupkg"):
+                    return fetch(url, limit)
+                if stage.exists():
+                    return stage.read_bytes()
+                data = fetch(url, limit)
+                if data is not None:
+                    stage.write_bytes(data)
+                return data
+
+            try:
+                return observe(row, packages / filename, require_complete or filename in attempted, staged_fetch)
+            except urllib.error.HTTPError as error:
+                if error.code not in (408, 500, 502, 503, 504):
+                    raise
+                reason = f"NuGet HTTP {error.code}"
+            except (TimeoutError, urllib.error.URLError) as error:
+                reason = str(error)
+            return dict(package_id=row["package_id"], version=row["version"], provider="nuget",
+                        observed_at=datetime.now(timezone.utc).isoformat(), state="pending", reason=reason)
+
+        while pending:
+            for proof in pool.map(probe, pending):
+                proofs[proof["package_id"]] = proof
+            pending = [row for row in pending if proofs[row["package_id"]]["state"] == "pending"]
+            remaining = deadline - time.monotonic()
+            if not pending or remaining <= 0 or any(p["state"] == "conflict" for p in proofs.values()):
+                break
+            print("Waiting for NuGet:", {r["package_id"]: proofs[r["package_id"]]["reason"] for r in pending},
+                  flush=True)
+            time.sleep(min(15, remaining))
+    return [proofs[row["package_id"]] for row in rows]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -102,7 +137,10 @@ def main() -> None:
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--run-attempt", type=int, default=1)
     parser.add_argument("--require-complete", action="store_true")
+    parser.add_argument("--wait-seconds", type=int, default=0, help="retry pending exact packages within this window")
     args = parser.parse_args()
+    if args.wait_seconds < 0:
+        parser.error("--wait-seconds must be nonnegative")
     manifest = json.loads(args.manifest.read_text())
     fresh = resume.create_candidate_manifest(args.packages, args.version, args.commit)
     for key in ("commit", "version", "packages"):
@@ -111,9 +149,9 @@ def main() -> None:
     attempted = prior_attempts(args.previous, args.run_attempt, manifest)
     args.evidence.mkdir(parents=True, exist_ok=False)
     observations = []
-    for row in manifest["packages"]:
+    proofs = observe_all(manifest["packages"], args.packages, attempted, args.require_complete, args.wait_seconds)
+    for row, proof in zip(manifest["packages"], proofs, strict=True):
         filename = row["candidate_file"]
-        proof = observe(row, args.packages / filename, filename in attempted or args.require_complete)
         path = args.evidence / (filename + ".json")
         resume.write_manifest(path, proof)
         observations.append(dict(proof, evidence_file=path.name,

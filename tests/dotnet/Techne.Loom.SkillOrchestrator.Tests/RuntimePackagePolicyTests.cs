@@ -136,7 +136,8 @@ public sealed class RuntimePackagePolicyTests
                 Assert.Contains("package_version: ${{ needs.version.outputs.package_version }}", workflow, StringComparison.Ordinal);
                 Assert.Contains("pattern: candidate-pair-*", workflow, StringComparison.Ordinal);
                 Assert.Contains("scripts/RustCandidate.py validate \"$PACKAGE_VERSION\" artifacts/nuget", workflow, StringComparison.Ordinal);
-                Assert.Contains("scripts/VerifyNuGetPackagePublication.py --include-rust-candidate", workflow, StringComparison.Ordinal);
+                Assert.Contains("--require-complete --wait-seconds 3600", workflow, StringComparison.Ordinal);
+                Assert.DoesNotContain("python scripts/VerifyNuGetPackagePublication.py --include-rust-candidate", workflow, StringComparison.Ordinal);
                 Assert.Contains("Techne.Loom.Runtime.Rust.{rid}", workflow, StringComparison.Ordinal);
                 Assert.Contains("Verify generated 17-package beta indexes", workflow, StringComparison.Ordinal);
             }

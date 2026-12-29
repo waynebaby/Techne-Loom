@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import urllib.error
@@ -182,8 +183,10 @@ def collect_published_versions(
 ) -> list[str]:
     fetch = fetcher or fetch_published_versions
     published_versions: list[str] = []
-    for package_id in package_ids:
-        versions = fetch(package_id)
+    ids = list(package_ids)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(fetch, ids))
+    for package_id, versions in zip(ids, results, strict=True):
         valid_versions = [version for version in versions if NumericVersion.parse(version) is not None]
         if not valid_versions and (versions or not package_id.startswith("Techne.Loom.Runtime.")):
             raise RuntimeError(

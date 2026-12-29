@@ -5,6 +5,7 @@ import importlib.util
 import json
 import sys
 import tempfile
+import threading
 import unittest
 
 
@@ -77,6 +78,22 @@ class ResolveSharedPackageVersionTests(unittest.TestCase):
     def test_invalid_published_versions_fail_closed(self) -> None:
         with self.assertRaises(ValueError):
             MODULE.select_next_version(["not-a-version", "0.3.invalid"], "released")
+
+    def test_parallel_queries_preserve_input_order_and_accept_generators(self):
+        both = threading.Barrier(2, timeout=10)
+        def fetch(package):
+            both.wait()
+            return [f"0.1.{package}"]
+        ids = (str(i) for i in (2, 1))
+        self.assertEqual(MODULE.collect_published_versions(ids, fetch), ["0.1.2", "0.1.1"])
+
+    def test_failed_index_cannot_yield_a_partial_high_water_mark(self):
+        def fetch(package):
+            if package == "unavailable":
+                raise TimeoutError()
+            return ["0.5.1-beta"]
+        with self.assertRaises(TimeoutError):
+            MODULE.collect_published_versions(["first", "unavailable", "last"], fetch)
 
     def test_package_index_without_valid_release_fails_closed(self) -> None:
         def fetch(package_id: str) -> list[str]:

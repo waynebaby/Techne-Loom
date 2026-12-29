@@ -10,7 +10,9 @@ import unittest
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from PublicationGate import observe, prior_attempts
+from unittest.mock import patch
+from urllib.error import HTTPError
+from PublicationGate import observe, observe_all, prior_attempts
 
 
 def package(body=b"candidate", signed=False):
@@ -64,6 +66,56 @@ class GateTests(unittest.TestCase):
         manifest["candidate_manifest_sha256"] = "different"
         with self.assertRaises(ValueError):
             prior_attempts(root, 2, manifest)
+
+    def test_exact_download_precedes_registration(self):
+        visited = []
+        observe(self.row, self.local, True, lambda url, limit: visited.append(url))
+        self.assertTrue(visited[0].endswith("/test/0.1.0-beta/test.0.1.0-beta.nupkg"))
+        self.assertIn("registration5", visited[1])
+
+    @patch("time.sleep")
+    def test_delayed_catalog_does_not_redownload_or_recheck_ready_rows(self, sleep):
+        rows = [dict(self.row, package_id=name, candidate_file=name + ".nupkg") for name in ("late", "ready")]
+        data = package(signed=True)
+        for row in rows:
+            (self.local.parent / row["candidate_file"]).write_bytes(self.local.read_bytes())
+        seen = []
+        def fetch(url, limit):
+            seen.append(url)
+            if url.endswith(".nupkg"):
+                return data
+            name = "late" if "/late/" in url else "ready"
+            catalog = dict(id=name, version=self.row["version"], packageHashAlgorithm="SHA512",
+                           packageHash=base64.b64encode(hashlib.sha512(data).digest()).decode())
+            if name == "ready":
+                return json.dumps(dict(catalogEntry=catalog)).encode()
+            if "/catalog0/" in url:
+                return None if seen.count(url) == 1 else json.dumps(catalog).encode()
+            return None if seen.count(url) == 1 else b'{"catalogEntry":"https://api.nuget.org/v3/catalog0/late/a.json"}'
+        result = observe_all(rows, self.local.parent, set(), True, 60, fetch=fetch)
+        self.assertEqual([(r["package_id"], r["state"]) for r in result], [("late", "accepted"), ("ready", "accepted")])
+        self.assertEqual(sum(url.endswith(".nupkg") for url in seen), 2)
+        self.assertEqual(sum("/ready/" in url for url in seen), 2)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_incomplete_probes_never_authorize_repush(self):
+        row = dict(self.row, candidate_file=self.local.name)
+        for failure in (None, TimeoutError(), HTTPError("url", 503, "pending", {}, None)):
+            with self.subTest(failure=failure):
+                def fetch(url, limit):
+                    if failure:
+                        raise failure
+                    return None
+                result = observe_all([row], self.local.parent, {self.local.name}, False, 0, fetch=fetch)
+                self.assertEqual(result[0]["state"], "pending")
+
+    def test_denied_or_redirected_download_stops(self):
+        row = dict(self.row, candidate_file=self.local.name)
+        for code in (302, 403, 429):
+            with self.subTest(code=code), self.assertRaises(HTTPError):
+                def fetch(url, limit):
+                    raise HTTPError(url, code, "refused", {}, None)
+                observe_all([row], self.local.parent, set(), True, 60, fetch=fetch)
 
     def test_registration_lag_blocks(self):
         observation = observe(self.row, self.local, False, lambda url, limit: package() if url.endswith(".nupkg") else None)

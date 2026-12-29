@@ -40,6 +40,21 @@ class BetaWorkflowTests(unittest.TestCase):
         self.assertIn("needs: version", job(BETA, "managed-tests"))
         self.assertIn("dotnet test Techne.Loom.sln", job(BETA, "managed-tests"))
 
+    def test_development_push_builds_the_matrix_once_and_keeps_pr_checks(self):
+        triggers = RUST.split("\npermissions:", 1)[0]
+        push, pr = triggers.split("\n  pull_request:", 1)
+        self.assertNotRegex(push, r"(?m)^      - development$")
+        self.assertIn("      - development", pr)
+        self.assertIn("  workflow_call:", triggers)
+        self.assertIn("uses: ./.github/workflows/rust-runtime-ci.yml", job(BETA, "rust-candidate"))
+        self.assertIn("scripts/RunOfflineTests.py", job(RUST, "version"))
+
+    def test_post_upload_checks_do_not_wait_on_a_separate_visibility_barrier(self):
+        publish = job(BETA, "publish")
+        self.assertIn("--require-complete --wait-seconds 3600", publish)
+        self.assertNotIn("VerifyNuGetPackagePublication.py", publish)
+        self.assertLess(publish.index("--require-complete"), publish.index("gh release create"))
+
     def test_candidate_origin_and_promotion_order(self):
         self.assertNotIn("dotnet pack ", BETA)
         self.assertIn("candidate-pair-${{ matrix.rid }}", job(BETA, "runtime-packages"))

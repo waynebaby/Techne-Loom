@@ -89,7 +89,7 @@ class PublicationResumeTests(unittest.TestCase):
         PublicationResume.write_manifest(source, manifest)
         evidence = self.root / "proof"
         accepted = manifest["packages"][0]["candidate_file"]
-        def provider(row, local, attempted):
+        def provider(row, local, attempted, staged_fetch):
             def fetch(url, limit):
                 if local.name != accepted:
                     return None

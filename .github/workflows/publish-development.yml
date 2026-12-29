@@ -511,14 +511,6 @@ jobs:
           Download the exact package filename and its .sha512 sidecar from that release.
           EOF
 
-      - name: Validate NuGet package publication checker syntax
-        run: |
-          python - <<'PY'
-          import ast
-          from pathlib import Path
-
-          ast.parse(Path("scripts/VerifyNuGetPackagePublication.py").read_text(encoding="utf-8"))
-          PY
 
       - name: Download frozen 17-package evidence
         uses: actions/download-artifact@v4
@@ -569,9 +561,9 @@ jobs:
         run: |
           set -euo pipefail
           trap 'echo "Visibility checks took $SECONDS seconds." >> "$GITHUB_STEP_SUMMARY"' EXIT
-          python scripts/VerifyNuGetPackagePublication.py --include-rust-candidate
           python scripts/PublicationGate.py --manifest artifacts/frozen/manifest.json --packages artifacts/nuget \
-            --commit "$GITHUB_SHA" --version "$PACKAGE_VERSION" --require-complete --evidence artifacts/publication/visible
+            --commit "$GITHUB_SHA" --version "$PACKAGE_VERSION" --require-complete --wait-seconds 3600 \
+            --evidence artifacts/publication/visible
           echo "REFRESH_STARTED=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Retain upload attempts and signed-content decisions
