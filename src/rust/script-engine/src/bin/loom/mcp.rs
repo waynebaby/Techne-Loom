@@ -269,16 +269,14 @@ pub(super) fn execution_result(
     workflow_file: &str,
     operation_id: &str,
 ) -> super::Result<Value> {
-    let status = match workflow
-        .get("status")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-    {
-        "succeeded" | "completed" => "completed",
-        "failed" => "failed",
-        "waitingExternal" | "blocked" => "blocked",
-        _ => "running",
+    let state = match workflow["status"].as_str() {
+        Some("completed") => "succeeded",
+        Some(state) => state,
+        None => return Err("missing workflow status".into()),
     };
+    let status = techne_loom_script_engine::workflow_output::project(state)
+        .ok_or("invalid workflow status")?
+        .mcp;
     let metadata = super::handoff::metadata(workflow, module)?;
     let pending_kind = metadata["pending_step_kind"].as_str().map(|kind| {
         let mut chars = kind.chars();

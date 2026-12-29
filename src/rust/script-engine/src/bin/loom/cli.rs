@@ -203,17 +203,14 @@ pub(super) fn output(
     audit: Option<&Path>,
 ) -> Result<V> {
     let path = std::path::absolute(path)?;
-    let status = match field(w, "status")? {
-        "waitingExternal" | "blocked" => "blocked",
-        "succeeded" => "completed",
-        "failed" => "failed",
-        _ => "active",
-    };
+    let row = techne_loom_script_engine::workflow_output::project(field(w, "status")?)
+        .ok_or("invalid workflow status")?;
+    let status = row.cli;
     let waiting = status == "blocked";
-    let exit = match status {
-        "blocked" if cmd != "status" => 3,
-        "failed" if cmd != "status" => 2,
-        _ => 0,
+    let exit = match (cmd, module) {
+        ("status", _) => 0,
+        (_, "agent") => row.agent_exit,
+        _ => row.skill_exit,
     };
     let mut base = shared(w, &path, status);
     let meta = handoff::metadata(w, module)?;
@@ -229,13 +226,7 @@ pub(super) fn output(
         if status == "failed" {
             base["diagnostic"] = detail("COMMAND_FAILED", None, None, None);
         }
-        let kind = match status {
-            "completed" => "result",
-            "failed" => "error",
-            "active" => "progress",
-            _ => "boundary",
-        };
-        return Ok(response(vec![frame(module, kind, base)], exit));
+        return Ok(response(vec![frame(module, row.agent_frame, base)], exit));
     }
     let node = field(w, "currentNodeId")?;
     merge(

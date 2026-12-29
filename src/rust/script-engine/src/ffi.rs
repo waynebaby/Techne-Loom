@@ -40,6 +40,34 @@ pub extern "C" fn loom_lua_abi_version() -> u32 {
     ABI_VERSION
 }
 
+/// Export the immutable workflow projections as UTF-8 JSON.
+///
+/// # Safety
+/// The caller provides an aligned, writable length and a non-overlapping
+/// writable buffer of the supplied size. No pointer is retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_workflow_output_catalog_v1(
+    output_ptr: *mut u8,
+    output_capacity: usize,
+    output_len_ptr: *mut usize,
+) -> i32 {
+    if output_len_ptr.is_null() || output_capacity > isize::MAX as usize {
+        return STATUS_INVALID_ARGUMENT;
+    }
+    catch_unwind(|| {
+        let Ok(output) = (unsafe { output_slice(output_ptr, output_capacity) }) else {
+            return STATUS_INVALID_ARGUMENT;
+        };
+        let json = crate::workflow_output::catalog_v1();
+        unsafe { output_len_ptr.write(json.len()) };
+        if output.len() < json.len() {
+            return STATUS_OUTPUT_BUFFER_TOO_SMALL;
+        }
+        output[..json.len()].copy_from_slice(json.as_bytes());
+        STATUS_OK
+    })
+    .unwrap_or(STATUS_PANIC)
+}
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn loom_lua_compile_v1(
     source_ptr: *const u8,
@@ -546,6 +574,29 @@ unsafe fn write_error(buffer: &mut [u8], len_ptr: *mut usize, error: Option<Scri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workflow_output_abi_preserves_buffers_and_exports_the_rust_policy() {
+        use std::ptr::null_mut;
+        let mut len = 0;
+        let call =
+            |ptr, size, written| unsafe { loom_workflow_output_catalog_v1(ptr, size, written) };
+        assert_eq!(call(null_mut(), 0, null_mut()), STATUS_INVALID_ARGUMENT);
+        assert_eq!(call(null_mut(), 1, &mut len), STATUS_INVALID_ARGUMENT);
+        assert_eq!(
+            call(null_mut(), 0, &mut len),
+            STATUS_OUTPUT_BUFFER_TOO_SMALL
+        );
+        let mut output = vec![0xff; len];
+        assert_eq!(
+            call(output.as_mut_ptr(), len - 1, &mut len),
+            STATUS_OUTPUT_BUFFER_TOO_SMALL
+        );
+        assert!(output.iter().all(|b| *b == 0xff));
+        assert_eq!(len, output.len());
+        assert_eq!(call(output.as_mut_ptr(), len, &mut len), STATUS_OK);
+        assert_eq!(output, crate::workflow_output::catalog_v1().as_bytes());
+    }
 
     #[test]
     fn abi_exposes_version_and_strict_boolean_result() {

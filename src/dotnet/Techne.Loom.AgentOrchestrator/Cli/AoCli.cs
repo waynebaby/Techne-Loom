@@ -75,6 +75,11 @@ internal static class AoCli
                 return await AoCommandHandlers.HandleSchemaDemoOutputAsync(tokens).ConfigureAwait(false);
             }
 
+            if (tokens[0] is "run" or "resume" or "status")
+            {
+                WorkflowOutput.EnsureAvailable();
+            }
+
             return tokens[0] switch
             {
                 "ask" => await AoAskCommand.RunAsync(tokens.Skip(1).ToList()).ConfigureAwait(false),

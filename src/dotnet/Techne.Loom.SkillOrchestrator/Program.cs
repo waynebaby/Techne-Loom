@@ -138,6 +138,11 @@ internal static class SkillCli
                 return await HandleSchemaDemoOutputAsync(tokens).ConfigureAwait(false);
             }
 
+            if (tokens[0] is "run" or "resume" or "status")
+            {
+                WorkflowOutput.EnsureAvailable();
+            }
+
             return tokens[0] switch
             {
                 "ask" => await StandaloneAskCli.RunAsync(tokens.Skip(1).ToList()).ConfigureAwait(false),
@@ -2021,22 +2026,16 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
     private static int MapExitCode(WorkflowStatus status, bool suspended, bool failed)
     {
-        if (failed || status == WorkflowStatus.Failed)
+        // The tick may fail before the persisted status catches up.
+        if (failed)
         {
-            return 2;
+            status = WorkflowStatus.Failed;
         }
-
-        if (status == WorkflowStatus.Succeeded)
+        else if (suspended && status is not (WorkflowStatus.Succeeded or WorkflowStatus.Failed))
         {
-            return 0;
+            status = WorkflowStatus.WaitingExternal;
         }
-
-        if (suspended || status == WorkflowStatus.WaitingExternal || status == WorkflowStatus.Running || status == WorkflowStatus.ReadyToStart || status == WorkflowStatus.Drafting)
-        {
-            return 3;
-        }
-
-        return 2;
+        return WorkflowOutput.For(status).SkillExit;
     }
 
 
@@ -2175,13 +2174,5 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
     }
 
     private static string MapPublicStatus(WorkflowStatus workflowStatus)
-    {
-        return workflowStatus switch
-        {
-            WorkflowStatus.WaitingExternal => "blocked",
-            WorkflowStatus.Succeeded => "completed",
-            WorkflowStatus.Failed => "failed",
-            _ => "active",
-        };
-    }
+        => WorkflowOutput.For(workflowStatus).Cli;
 }

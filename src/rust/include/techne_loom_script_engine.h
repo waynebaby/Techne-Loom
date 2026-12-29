@@ -16,6 +16,11 @@ extern "C" {
 
 uint32_t loom_lua_abi_version(void);
 
+/* Immutable UTF-8 workflow projections, without a trailing NUL.
+ * A short buffer receives no bytes. output_len receives the required size. */
+int32_t loom_workflow_output_catalog_v1(uint8_t *output, size_t output_capacity,
+                                        size_t *output_len);
+
 int32_t loom_lua_cancel_flag_init_v1(uint8_t *flag);
 int32_t loom_lua_cancel_flag_request_v1(uint8_t *flag);
 

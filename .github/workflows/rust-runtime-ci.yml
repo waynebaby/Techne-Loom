@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - feature/rust-runtime
+      - plan/loom-efficiency
       - development
     paths:
       - '.agents/skills/loom-*/**'
@@ -393,6 +394,8 @@ jobs:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
         run: python3 plans/rust-runtime/run_matrix.py --workspace "$PWD" --apphost "$PWD/src/rust/target/release/loom" --artifacts "$PWD/artifacts/regression" --no-restore
       - name: Build unified apphost for conformance baselines
+        env:
+          LoomLuaEngine: ${{ github.workspace }}/src/rust/target/release/libtechne_loom_script_engine.so
         run: dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
       - name: Recheck pinned unified CLI and MCP baselines
         run: |
@@ -405,6 +408,13 @@ jobs:
         run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
       - name: Compare subtitle handoffs and rejected payloads on both executables
         run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle
+      - name: Check persisted SO status on both hosts from Rust
+        working-directory: src/rust
+        env:
+          LOOM_DOTNET_APPHOST: ${{ github.workspace }}/artifacts/r02-apphost/Techne.Loom
+          LOOM_RUST_APPHOST: ${{ github.workspace }}/src/rust/target/release/loom
+          LOOM_SUBTITLE_ARTIFACTS: ${{ github.workspace }}/artifacts/regression/subtitle
+        run: cargo +1.90.0 test --workspace --locked --test paired_output -- --ignored
       - name: Compare historical skill enhancement handoffs on both executables
         run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
       - name: Check common MCP contracts and record parameter differences

@@ -237,6 +237,18 @@ public static class LuaScriptEngineNative
         throw new InvalidOperationException(message);
     }
 
+    internal static byte[] ReadWorkflowOutputCatalog()
+    {
+        EnsureAbiVersion();
+        var output = new byte[4096];
+        var status = NativeMethods.WorkflowOutputCatalog(output, (nuint)output.Length, out var length);
+        if (status != 0 || length == 0 || length > (nuint)output.Length)
+        {
+            throw new InvalidOperationException($"Invalid workflow output ABI v1 response (status {status}, length {length}).");
+        }
+        return output[..(int)length];
+    }
+
     private static void EnsureAbiVersion()
     {
         if (NativeMethods.AbiVersion() != 1)
@@ -249,6 +261,9 @@ public static class LuaScriptEngineNative
     {
         [DllImport(LibraryName, EntryPoint = "loom_lua_abi_version", CallingConvention = CallingConvention.Cdecl)]
         internal static extern uint AbiVersion();
+
+        [DllImport(LibraryName, EntryPoint = "loom_workflow_output_catalog_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int WorkflowOutputCatalog([Out] byte[] output, nuint capacity, out nuint length);
 
         [DllImport(LibraryName, EntryPoint = "loom_lua_compile_v1", CallingConvention = CallingConvention.Cdecl)]
         internal static extern int Compile(

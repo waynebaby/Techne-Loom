@@ -11,6 +11,8 @@ mod feedback;
 mod handoff;
 mod mcp;
 mod offline;
+#[cfg(test)]
+mod output_tests;
 mod progress;
 mod render;
 mod workflow;

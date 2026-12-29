@@ -17,6 +17,29 @@ the caller must not read beyond `min(error_len, error_capacity)`. Result bytes
 are `0` or `1` and are written only on success. Inputs are never retained after
 the call returns.
 
+## Workflow output catalog
+
+`loom_workflow_output_catalog_v1` returns the public output policy from
+[the Rust core](script-engine/src/workflow_output.rs) in the same shared
+library. Call `loom_lua_abi_version()` first and require version 1.
+The call creates no Lua state, takes no workflow input and performs no I/O.
+It emits a UTF-8 JSON object keyed by canonical workflow status. Each row
+contains `cli`, `mcp`, `agentFrame`, `agentExit` and `skillExit`. The exit
+codes apply to execution. A successful status query exits 0.
+
+The caller owns both the output buffer and a required writable length.
+The size excludes a trailing NUL. Null output with zero capacity is a valid
+size query. Status 4 reports the required size without writing a partial
+document. Status 1 indicates an invalid pointer or capacity, and status 3
+indicates a caught panic. A successful v1 document fits in 4096 bytes.
+The .NET host reads this once before execution and rejects missing or
+incompatible libraries in native builds.
+
+Builds without `LoomLuaEngine` embed the checked-in projection generated
+by Rust. To refresh it, run `cargo run --locked --example export_workflow_output`
+from `src/rust`. The workspace tests check for drift. The generated file
+is excluded from native builds.
+
 ## Entry points
 
 - `loom_lua_compile_v1` parses a UTF-8 text chunk without executing it.

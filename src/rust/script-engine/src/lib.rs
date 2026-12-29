@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 mod context;
 mod ffi;
 mod json_value;
+pub mod workflow_output;
 pub use context::{ContextCatalog, ContextError, FieldKind, FieldSpec, parse_context_json};
 
 const HOOK_INTERVAL: u32 = 1_000;

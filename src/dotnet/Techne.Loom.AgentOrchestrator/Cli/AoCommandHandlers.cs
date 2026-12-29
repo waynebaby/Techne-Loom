@@ -862,13 +862,8 @@ internal static class AoCommandHandlers
     private static async Task<int> WriteWorkflowFilePayloadAsync(AoPropertyWriter writer, WorkflowFileExecutionResult result)
     {
         var summaryResult = await WorkflowFragmentReader.ReadAsync(result.WorkflowFile).ConfigureAwait(false);
-        var status = result.Status.Status switch
-        {
-            WorkflowStatus.Succeeded => "completed",
-            WorkflowStatus.Failed => "failed",
-            WorkflowStatus.WaitingExternal => "blocked",
-            _ => "active",
-        };
+        var output = WorkflowOutput.For(result.Status.Status);
+        var status = output.Cli;
         var stepKind = result.PendingStepKind?.ToString();
         var payload = new AoWorkflowFilePayload(
             status,
@@ -890,15 +885,8 @@ internal static class AoCommandHandlers
             ContextFieldWarnings = result.ContextFieldWarnings,
             Diagnostic = status == "failed" ? new("COMMAND_FAILED") : null,
         };
-        var kind = status switch
-        {
-            "completed" => "result",
-            "failed" => "error",
-            "active" => "progress",
-            _ => "boundary",
-        };
-        writer.WriteAoProperty(new AoPropertyEnvelope(kind, DateTimeOffset.UtcNow, payload));
-        return AoExitCodeMapper.Map(status);
+        writer.WriteAoProperty(new AoPropertyEnvelope(output.AgentFrame, DateTimeOffset.UtcNow, payload));
+        return output.AgentExit;
     }
 
     private static void WriteRunPayload(AoPropertyWriter writer, AoControlPayload payload)

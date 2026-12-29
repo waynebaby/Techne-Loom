@@ -21,6 +21,7 @@ public static class WorkflowMcpToolSet
         }
 
         ArgumentNullException.ThrowIfNull(askStoreFactory);
+        WorkflowOutput.EnsureAvailable();
         var registry = new McpToolRegistry();
         registry.Register(new CaptureGuideTool($"{toolPrefix}_capture_guide", toolPrefix));
         registry.Register(new InspectWorkflowFragmentTool($"{toolPrefix}_inspect_workflow_fragment"));
@@ -162,13 +163,7 @@ public static class WorkflowMcpToolSet
 
         protected static McpToolResult ExecutionResult(WorkflowFileExecutionResult result, string operationId)
         {
-            var status = result.Status.Status switch
-            {
-                WorkflowStatus.Succeeded => "completed",
-                WorkflowStatus.Failed => "failed",
-                WorkflowStatus.WaitingExternal => "blocked",
-                _ => "running",
-            };
+            var status = WorkflowOutput.For(result.Status.Status).Mcp;
             var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["operation_id"] = operationId,
