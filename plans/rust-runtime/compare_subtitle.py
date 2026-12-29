@@ -319,14 +319,38 @@ def rejection_pair(app: Path, runtime: str, version: str, base: Path, kind: str)
     runtime_owner = kind == "runtime-owner"
     make_contract(folder, negative_runtime_owner=runtime_owner)
     graph = workflow_for(folder, runtime, version)
+
     workflow_path = folder / "run.json"
     workflow_path.write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
     module = "skill"
     env = paired_env(runtime)
     operations: list[dict[str, Any]] = []
     preflights: list[dict[str, Any]] = []
+    compile_before = workflow_path.read_bytes()
     compile_proc = invoke(app, (module, "compile", "--workflow-file", str(workflow_path)), env=env,
                           trace=operations, host=runtime, category="probe", files=monitored_files(workflow_path))
+    if runtime_owner:
+        check(compile_proc.returncode == 2 and compile_proc.stderr == b"",
+              f"{runtime}/{kind} compile did not reject runtime-owned projection: "
+              f"{compile_proc.stderr.decode(errors='replace')} {compile_proc.stdout.decode(errors='replace')}")
+        compile_frames = decode(compile_proc.stdout, module, compile_proc.returncode, "failed", "compile")
+        check(len(compile_frames) == 1 and compile_frames[0]["type"] == "error",
+              f"{runtime}/{kind} compile rejection did not return one error frame")
+        feedback = compile_frames[0]["payload"].get("compile_feedback")
+        diagnostics = feedback.get("diagnostics") if isinstance(feedback, dict) else None
+        check(isinstance(diagnostics, list) and any(
+            isinstance(item, dict) and item.get("code") == "LOOM.CONTEXT.PROJECTION.RUNTIME_OWNED"
+            and item.get("severity") == "error" for item in diagnostics),
+            f"{runtime}/{kind} compile omitted runtime-owned diagnostic: {compile_frames[0]}")
+        check(workflow_path.read_bytes() == compile_before,
+              f"{runtime}/{kind} compile rejection mutated workflow")
+        payload = compile_frames[0]["payload"]
+        rejection = {"type": "error", "status": payload["status"], "instance_id": payload["instance_id"],
+                     "diagnostic": payload["diagnostic"], "compile_status": feedback["status"],
+                     "errors": sorted(item["code"] for item in diagnostics if item.get("severity") == "error")}
+        return {"rejection": rejection, "compile_rejection": compile_frames[0], "recovery_status": "not attempted",
+                "recovery_reason": "runtime-owned projection remains invalid; no run or resume was submitted",
+                "operations": operations, "preflights": preflights, "preflight_probes": []}
     check(compile_proc.returncode == 0, f"{runtime}/{kind} compile failed: {compile_proc.stderr}")
     context_file = folder / "context.json"
     context_file.write_text(json.dumps({"request_kind": "single", "mode": "cli", "target_language": "zh"}), encoding="utf-8")
@@ -367,14 +391,12 @@ def rejection_pair(app: Path, runtime: str, version: str, base: Path, kind: str)
         "wrong-boolean": ("CONTEXT_TYPE_MISMATCH", "normalized_request", "object", "boolean"),
         "null-object": ("CONTEXT_TYPE_MISMATCH", "normalized_request", "object", "null"),
         "missing-run-id": ("MISSING_REQUIRED_INPUT", "run_id", "present", "missing"),
-        "runtime-owner": ("RUNTIME_OWNED_FIELD", "normalized_request", "runtime", "external")
     }[kind]
     check(frame["payload"]["diagnostic"] == dict(code=code, field=field, expected=expected, actual=actual),
           f"{runtime}/{kind} wrong diagnostic: {frame}")
     check(workflow_path.read_bytes() == before, f"{runtime}/{kind} rejection mutated workflow")
     if kind != "null-object":
-        reason = ("runtime-owned catalog fault persists; resubmission is prohibited"
-                  if kind == "runtime-owner" else "rejected snapshot retained for non-mutation evidence")
+        reason = "rejected snapshot retained for non-mutation evidence"
         return {"rejection": frame, "preflight_rejection": preflight_probe,
                 "recovery_status": "not attempted", "recovery_reason": reason,
                 "operations": operations, "preflights": preflights, "preflight_probes": [preflight_probe]}

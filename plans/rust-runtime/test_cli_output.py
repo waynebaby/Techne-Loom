@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from cli_output import cancellations, check_replay, decode, same
+from cli_output import cancellations, check_replay, decode, same, verify_pending_waits
 
 
 class CliOutputTests(unittest.TestCase):
@@ -90,6 +90,47 @@ class CliOutputTests(unittest.TestCase):
                         {"reason": "other"}, {"cancellationRequested": False}):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 cancellations([{**signal, **changed}], {"second": "w"}, state)
+
+
+    def test_pending_waits_are_checked_against_disk_before_normalization(self):
+        state = {"activeWaitGroups": [
+            {"transitionId": "first", "entries": [{"waitId": "host-a", "completed": False}]},
+            {"transitionId": "second", "entries": [{"waitId": "host-b", "completed": False}]},
+        ]}
+        payload = {"transition_id": "first", "wait_id": "host-a", "pending_waits": [
+            {"transition_id": "first", "wait_id": "host-a"},
+            {"transition_id": "second", "wait_id": "host-b"},
+        ]}
+        verify_pending_waits(payload, state)
+        self.assertEqual(payload["wait_id"], "<wait:first>")
+        self.assertEqual(payload["pending_waits"], [
+            {"transition_id": "first", "wait_id": "<wait:first>"},
+            {"transition_id": "second", "wait_id": "<wait:second>"},
+        ])
+        self.assertEqual(payload["transition_id"], "first")
+
+    def test_pending_wait_validation_rejects_drift_before_normalization(self):
+        state = {"activeWaitGroups": [{"transitionId": "first", "entries": [
+            {"waitId": "persisted", "completed": False}]}]}
+        good = {"transition_id": "first", "wait_id": "persisted", "pending_waits": [
+            {"transition_id": "first", "wait_id": "persisted"}]}
+        variants = [
+            {**good, "wait_id": "other"},
+            {**good, "transition_id": "other"},
+            {**good, "pending_waits": []},
+            {**good, "pending_waits": [{"transition_id": "first", "wait_id": "other"}]},
+            {**good, "pending_waits": [{"transition_id": "first", "wait_id": "persisted", "extra": 1}]},
+        ]
+        for payload in variants:
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                verify_pending_waits(payload, state)
+
+    def test_no_pending_wait_is_explicitly_null_and_empty(self):
+        payload = {"transition_id": None, "wait_id": None, "pending_waits": []}
+        verify_pending_waits(payload, {"activeWaitGroups": [
+            {"transitionId": "done", "entries": [{"waitId": "old", "completed": True}]}]})
+        with self.assertRaises(ValueError):
+            verify_pending_waits({**payload, "wait_id": "old"}, {"activeWaitGroups": []})
 
 
 if __name__ == "__main__":

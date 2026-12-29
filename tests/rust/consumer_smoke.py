@@ -1,5 +1,6 @@
-"""Check runtime resolution, StartLoomSkill, and real native SO CLI handoffs."""
+"""Exercise package selection in the test harness and start real SO templates with only the apphost."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -54,8 +55,15 @@ def main(feed, version):
         handoff_results = []
         for skill in ("loom-plan-execution", "loom-skill-enhancement"):
             workflow = root / f"{skill}--test.json"
-            start = [sys.executable, ROOT / "scripts/StartLoomSkill.py", skill, workflow, "--version", version,
-                     "--cache", root / "cache", "--feed", feed, "--offline"]
+            # The isolated candidate may be newer than the public lock. Never
+            # retarget the source template or an existing instance.
+            owner = root / skill
+            shutil.copytree(ROOT / ".agents/skills" / skill, owner)
+            lock_file = owner / "assets/so-workflow/so-package-lock.json"
+            lock = json.loads(lock_file.read_text(encoding="utf-8"))
+            lock["resolved_version"] = version
+            lock_file.write_text(json.dumps(lock), encoding="utf-8")
+            start = [app, "skill", "start", "--skill-root", owner, "--workflow-file", workflow]
             initial = boundary(start)
             handoff_results.append(check_template(skill, workflow, initial))
             assert Path(select(feed, "--workflow-file", workflow)) == app
@@ -70,7 +78,7 @@ def main(feed, version):
                 for case, scope in [("missing", "Review the plan"), ("blank", "   "), ("valid", "Review the plan")]:
                     if case != "missing":
                         workflow = root / f"{skill}--{case}-scope.json"
-                        start[3] = workflow
+                        start[-1] = workflow
                         boundary([*start, "--context-file", caller])
                     for transition, payload in [
                         ("reacquire_runtime", {"resolved_so_runtime": {}, "runtime_preflight_result": "ready",
@@ -123,7 +131,8 @@ def main(feed, version):
 
 
 def boundary(command):
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=90)
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=90,
+                            env={**os.environ, "PATH": ""})
     assert result.returncode == 3, (result.returncode, result.stdout, result.stderr)
     lines = result.stdout.splitlines()
     assert lines[0] == "<so_property>" and lines[2] == "</so_property>", lines
@@ -199,6 +208,12 @@ def check_template(template_name, workflow_path, payload):
         raise AssertionError(f"{template_name} boundary has no pending transition")
     transition = pending_transitions[0]
     transition_id = transition["id"]
+    assert payload["transition_id"] == transition_id
+    assert payload["wait_id"] == pending_entries[0]["waitId"]
+    assert payload["pending_waits"] == [
+        {"transition_id": entry["transitionId"], "wait_id": entry["waitId"]}
+        for group in groups for entry in group.get("entries", []) if not entry.get("completed")
+    ]
     step_kind = transition.get("stepKind")
     if isinstance(step_kind, str) and step_kind:
         step_kind = step_kind[0].upper() + step_kind[1:]

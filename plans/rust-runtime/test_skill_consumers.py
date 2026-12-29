@@ -100,11 +100,22 @@ class SkillRuntimeSelectionTests(unittest.TestCase):
         for slug in ("loom-flow-weaver", "loom-plan-execution", "loom-skill-enhancement"):
             with self.subTest(skill=slug):
                 text = (SKILLS / slug / "SKILL.md").read_text(encoding="utf-8")
-                self.assertIn("Copy it to an external workflow file", text)
+                self.assertIn("loom skill start --skill-root <owning-skill-directory>", text)
+                self.assertIn("--workflow-file <fresh-external-owner--run.json>", text)
+                self.assertIn("Keep the checked-in template immutable", text)
                 self.assertIn("contractBinding.assetRootPath", text)
                 self.assertIn("do not assume unsupported command kinds execute internally", text)
                 self.assertIn('command.parameters.hostStepKind: "askUser"', text)
-                self.assertIn("scripts/ResolveLoomRuntime.py", text)
+                self.assertIn("--capabilities", text)
+                self.assertNotRegex(text, r"(?i)\bpython(?:3)?\b|\.py\b")
+
+    def test_governed_skill_runtime_paths_require_no_interpreter(self) -> None:
+        for slug in ("loom-ask-user", "loom-flow-weaver", "loom-plan-execution", "loom-skill-enhancement"):
+            root = SKILLS / slug
+            for path in [root / "SKILL.md", *(root / "reference").glob("*.md"),
+                         *(root / "assets/so-workflow").glob("*--so-template*.json")]:
+                with self.subTest(path=path):
+                    self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)\bpython(?:3)?\b|\.py\b")
 
 
 if __name__ == "__main__":

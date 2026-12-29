@@ -423,13 +423,15 @@ jobs:
         run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
       - name: Compare subtitle handoffs and rejected payloads on both executables
         run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle --short-model-view --staged-optional-reading
-      - name: Check persisted SO status on both hosts from Rust
+      - name: Check native commands and persisted SO status on both hosts from Rust
         working-directory: src/rust
         env:
           LOOM_DOTNET_APPHOST: ${{ github.workspace }}/artifacts/r02-apphost/Techne.Loom
           LOOM_RUST_APPHOST: ${{ github.workspace }}/src/rust/target/release/loom
           LOOM_SUBTITLE_ARTIFACTS: ${{ github.workspace }}/artifacts/regression/subtitle
-        run: cargo +1.90.0 test --workspace --locked --test paired_output -- --ignored
+        run: |
+          cargo +1.90.0 test --workspace --locked --test native_commands
+          cargo +1.90.0 test --workspace --locked --test paired_output -- --ignored
       - name: Compare historical skill enhancement handoffs on both executables
         run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
       - name: Check common MCP contracts and record parameter differences

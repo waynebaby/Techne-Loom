@@ -107,6 +107,46 @@ def validate_feedback(payload, path, runtime, version):
         feedback[field] = "<host>"
 
 
+def verify_pending_waits(payload, state):
+    """Verify host projections against persisted waits, then hide only host wait IDs."""
+    groups = state.get("activeWaitGroups", [])
+    check(isinstance(groups, list), "persisted activeWaitGroups is not an array")
+    expected = []
+    for group in groups:
+        check(isinstance(group, dict), "persisted active wait group is not an object")
+        if group.get("completed") or group.get("timedOut"):
+            continue
+        entries = group.get("entries", [])
+        check(isinstance(entries, list), "persisted active wait entries is not an array")
+        for entry in entries:
+            check(isinstance(entry, dict), "persisted active wait entry is not an object")
+            completed = entry.get("completed", False)
+            check(type(completed) is bool, "persisted wait completion flag is not boolean")
+            if completed:
+                continue
+            transition_id = entry.get("transitionId") or group.get("transitionId")
+            wait_id = entry.get("waitId")
+            check(isinstance(transition_id, str) and transition_id and isinstance(wait_id, str) and wait_id,
+                  "persisted pending wait is missing its transition or wait ID")
+            expected.append({"transition_id": transition_id, "wait_id": wait_id})
+    observed = payload.get("pending_waits")
+    check(isinstance(observed, list) and len(observed) == len(expected),
+          "CLI pending_waits does not match persisted active waits")
+    for item, persisted in zip(observed, expected):
+        check(isinstance(item, dict) and list(item) == ["transition_id", "wait_id"] and same(item, persisted),
+              "CLI pending wait identity differs from persisted workflow")
+    first = expected[0] if expected else None
+    check("transition_id" in payload and "wait_id" in payload and
+          payload.get("transition_id") == (first["transition_id"] if first else None) and
+          payload.get("wait_id") == (first["wait_id"] if first else None),
+          "CLI primary wait identity differs from persisted pending waits")
+    for item in observed:
+        item["wait_id"] = f"<wait:{item['transition_id']}>"
+    if first:
+        payload["wait_id"] = f"<wait:{first['transition_id']}>"
+    return observed
+
+
 def normalize_output(process, module, action, path: Path, state, ids, runtime, version):
     status = "failed" if action == "compile" else {"succeeded": "completed", "waitingExternal": "blocked"}[state["status"]]
     check(process.stderr == b"", f"unexpected stderr {process.stderr[:240]!r}")
@@ -123,10 +163,13 @@ def normalize_output(process, module, action, path: Path, state, ids, runtime, v
               "unrelated workflow or event log")
         p["workflow_file"], p["event_log_file"] = "<workflow>", "<events>"
         cancellations(p["fanout_cancellation_signals"], ids, state)
+        if action != "compile":
+            # Progress precedes the final boundary and has no pending work yet.
+            verify_pending_waits(p, {} if frame["type"] == "progress" else state)
         if module == "agent":
             summary = p["summary"]
-            check(summary["historyCount"] == len(state["history"]) and
-                  summary["version"] == state["version"], "stale AO summary")
+            check(summary["historyCount"] == len(state["history"])
+                  and summary["version"] == state["version"], "stale AO summary")
             summary["lastActivityUtc"] = timestamp(summary["lastActivityUtc"])
             summary["contextKeys"].sort()
         else:

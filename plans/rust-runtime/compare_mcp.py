@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from cli_output import verify_pending_waits
+
 
 def protocol(app, module, prefix):
     """Run the same bad calls twice in fresh processes and require a usable session afterward."""
@@ -145,6 +147,10 @@ def successful_workflow_pair(dotnet, rust, module):
             workflow_file = folder / "workflow.json"
             workflow_file.write_text(json.dumps(workflow), encoding="utf-8")
             results = [tool_call(app, folder, workflow_file, "mcp-run", f"{prefix}_run_workflow")]
+            persisted = json.loads(workflow_file.read_text(encoding="utf-8"))
+            verify_pending_waits(results[-1]["semantic"], persisted)
+            if isinstance(results[-1]["structured_content"], dict):
+                verify_pending_waits(results[-1]["structured_content"], persisted)
             for ordinal in (1,):
                 persisted = json.loads(workflow_file.read_text(encoding="utf-8"))
                 pending_pair = next(((group, entry) for group in persisted.get("activeWaitGroups", [])
@@ -166,6 +172,10 @@ def successful_workflow_pair(dotnet, rust, module):
                 }), encoding="utf-8")
                 results.append(tool_call(app, folder, workflow_file, f"mcp-resume-{ordinal}",
                                          f"{prefix}_resume_workflow", {"result_file": str(envelope)}))
+                persisted = json.loads(workflow_file.read_text(encoding="utf-8"))
+                verify_pending_waits(results[-1]["semantic"], persisted)
+                if isinstance(results[-1]["structured_content"], dict):
+                    verify_pending_waits(results[-1]["structured_content"], persisted)
             if json.loads(workflow_file.read_text(encoding="utf-8"))["status"] != "succeeded":
                 raise ValueError(f"{module}/{runtime} paired MCP workflow did not complete")
             outputs[runtime] = results
