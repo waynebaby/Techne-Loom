@@ -36,6 +36,8 @@ if (!string.Equals(compiled.Feedback.Status, "succeeded", StringComparison.Ordin
 foreach (var (source, expected) in new[]
 {
     ("return (ctx:bool('ready')) == true", "LOOM.EXPR.OK"),
+    ("-- ignored\rreturn (ctx:bool([=[\n\rready]=])) == true", "LOOM.EXPR.OK"),
+    ("return (ctx:bool([[\r\rready]])) == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
     ("return (ctx:get('ready') == 'true') == true", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
     ("return (ctx:integer('ready') == 1) == true", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
     ("return (ctx:bool('missing')) == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),

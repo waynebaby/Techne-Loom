@@ -208,7 +208,7 @@ public sealed class LuaExpressionCompiler
             return null;
         }
 
-        var lines = source.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var lines = LuaLines(source).ToArray();
         if (lineNumber < 1 || lineNumber > lines.Length)
         {
             return null;
@@ -347,6 +347,35 @@ public sealed class LuaExpressionCompiler
         return new LuaToken(LuaTokenKind.String, source[valueStart..], start, index - start, false);
     }
 
+    // Lua treats CR, LF, CRLF and LFCR as single line breaks. Use the
+    // original offsets for diagnostics and skip one initial break in long strings.
+    private static int LineBreakWidth(string source, int index)
+    {
+        if (index >= source.Length || source[index] is not ('\n' or '\r'))
+        {
+            return 0;
+        }
+
+        return index + 1 < source.Length && source[index + 1] is '\n' or '\r'
+            && source[index + 1] != source[index] ? 2 : 1;
+    }
+
+    private static IEnumerable<string> LuaLines(string source)
+    {
+        var start = 0;
+        for (var index = 0; index < source.Length; index++)
+        {
+            var width = LineBreakWidth(source, index);
+            if (width > 0)
+            {
+                yield return source[start..index];
+                start = index + width;
+                index = start - 1;
+            }
+        }
+        yield return source[start..];
+    }
+
     private static int SkipComment(string source, int contentStart)
     {
         if (contentStart < source.Length
@@ -356,7 +385,7 @@ public sealed class LuaExpressionCompiler
             return closeEnd;
         }
 
-        var newline = source.IndexOf('\n', contentStart);
+        var newline = source.IndexOfAny(['\n', '\r'], contentStart);
         return newline < 0 ? source.Length : newline + 1;
     }
 
@@ -385,6 +414,7 @@ public sealed class LuaExpressionCompiler
 
         var equalsCount = cursor - start - 1;
         contentStart = cursor + 1;
+        contentStart += LineBreakWidth(source, contentStart);
         var closing = "]" + new string('=', equalsCount) + "]";
         closeStart = source.IndexOf(closing, contentStart, StringComparison.Ordinal);
         if (closeStart < 0)
@@ -411,8 +441,10 @@ public sealed class LuaExpressionCompiler
                 endLine = startLine;
                 endColumn = startColumn;
             }
-            if (source[index] == '\n')
+            var width = LineBreakWidth(source, index);
+            if (width > 0)
             {
+                index += width - 1;
                 if (index < start)
                 {
                     startLine++;
@@ -424,7 +456,7 @@ public sealed class LuaExpressionCompiler
                     endColumn = 1;
                 }
             }
-            else
+            else if (!char.IsLowSurrogate(source[index]))
             {
                 if (index < start)
                 {

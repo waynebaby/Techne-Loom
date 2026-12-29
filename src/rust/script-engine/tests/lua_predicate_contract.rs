@@ -313,6 +313,10 @@ fn workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses() {
         "return (not (ctx:has('word') and ctx:bool('word'))) == true",
         "return ((ctx:has('word') == true) and ctx:bool('word')) == false",
         "return ((ctx:has('word') and ctx:bool('word')) or false) == false",
+        "return ((not not ctx:has('enabled')) and ctx:bool('enabled')) == false",
+        "return ((ctx:has('enabled') or false) and ctx:bool('enabled')) == false",
+        "return (ctx:get('word') .. [[\r\r]] == ctx:get('other') .. '') == true",
+        "return (ctx:has([[\n\nword]])) == true",
         "return (#ctx:get('word') > 0) == true",
         "return (ctx:get('word') == false) == true",
         "return (ctx:text('word') == 'false') == true",
@@ -330,6 +334,8 @@ fn workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses() {
         "return ((ctx:get('word') .. '') == (ctx:get('other') .. '')) == true",
         "return (ctx:has('enabled') and ctx:bool('enabled') or not ctx:bool('word')) == true",
         "return (ctx:has('enabled')) == false",
+        "return (ctx:has([=[\r\nword]=]) and ctx:has([[\n\rother]])) == true",
+        "return (ctx:get('word') .. [[\r\n]] == ctx:get('other') .. '') == true",
     ] {
         compile_predicate(source.as_bytes(), &fields).unwrap();
         assert_eq!(eval(source, fields.clone(), data), Ok(true), "{source}");

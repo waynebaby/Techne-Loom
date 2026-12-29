@@ -107,8 +107,12 @@ public sealed class ExpressionCompilerRouterTests
         Assert.Equal("LOOM.LUA.CONTEXT.CATALOG_REQUIRED", result.Feedback.DiagnosticCode);
     }
 
-    [Fact]
-    public void LuaRejectsUndeclaredLiteralContextPathsAndIgnoresCommentsAndStrings()
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r")]
+    [InlineData("\n\r")]
+    [InlineData("\r\n")]
+    public void LuaRejectsUndeclaredLiteralContextPathsAndIgnoresCommentsAndStrings(string lineBreak)
     {
         var binding = new ExpressionBinding
         {
@@ -123,7 +127,7 @@ public sealed class ExpressionCompilerRouterTests
             {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[{"path":"ready","type":"boolean","nullable":false,"owner":"runtime","description":"test"}]}}
             """);
         var catalog = ContextFieldCatalog.Parse(document.RootElement, "test");
-        const string source = "--[=[ ctx:get('comment-only') ]=]\nlocal text = [=[ctx:get('string-only')]=]\nreturn (ctx:get('missing') == true) == true";
+        var source = $"-- ctx:get('comment-only'){lineBreak}local text = [=[ctx:get('string-only')]=]{lineBreak}return (ctx:get('missing') == true) == true";
 
         var result = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(
             binding,

@@ -175,8 +175,17 @@ impl<'a> Parser<'a> {
                 operand
             }
             "not" => {
-                self.expr(5, depth + 1)?.negatable()?;
-                Operand(Type::Bool, Source::Computed)
+                let value = self.expr(5, depth + 1)?;
+                value.negatable()?;
+                // Negating a presence check changes its truth, not its role as a guard.
+                Operand(
+                    Type::Bool,
+                    if value.1 == Source::Presence {
+                        Source::Presence
+                    } else {
+                        Source::Computed
+                    },
+                )
             }
             "#" => {
                 let value = self.expr(5, depth + 1)?;
@@ -249,14 +258,16 @@ impl<'a> Parser<'a> {
             } else {
                 left.boolean()?;
                 right.boolean()?;
-                let guard = |v: Operand| matches!(v.1, Source::Presence | Source::Guarded);
+                let presence = left.1 == Source::Presence || right.1 == Source::Presence;
                 let guarded = left.1 == Source::Guarded
                     || right.1 == Source::Guarded
-                    || (op.text == "and" && (guard(left) || guard(right)));
+                    || (op.text == "and" && presence);
                 left = Operand(
                     Type::Bool,
                     if guarded {
                         Source::Guarded
+                    } else if presence {
+                        Source::Presence
                     } else {
                         Source::Computed
                     },

@@ -645,7 +645,13 @@ fn tokenize(source: &str) -> Vec<Token> {
         }
         if let Some((equals, after_open)) = long_bracket_open(bytes, i) {
             let (content_end, end) = long_bracket_parts(bytes, after_open, equals);
-            let content = source[after_open..content_end].trim_start_matches(['\n', '\r']);
+            // Lua drops only one initial newline from a long string. Further
+            // newlines are data, including when checking an empty suffix.
+            let content = &source[after_open..content_end];
+            let content = ["\r\n", "\n\r", "\r", "\n"]
+                .into_iter()
+                .find_map(|prefix| content.strip_prefix(prefix))
+                .unwrap_or(content);
             i = end;
             tokens.push(Token {
                 offset,
