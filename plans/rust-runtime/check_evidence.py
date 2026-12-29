@@ -53,6 +53,11 @@ def inventory(root: Path) -> dict:
             subtitle["rejection_details"]["null-object"]["recovery"] == "succeeded" and
             subtitle["preflight_count"] == 18 and subtitle["preflight_rejection_count"] == 8,
             "subtitle preflight or recovery")
+    probes = [json.loads(line) for line in (root / "subtitle/preflight.jsonl").read_text(encoding="utf-8").splitlines()]
+    rejected = [(row["host"], row["probe"]) for row in probes if row["status"] == "rejected"]
+    require(sorted(rejected) == sorted((host, kind) for host in ("rust", "dotnet")
+                                        for kind in ("wrong-boolean", "null-object", "missing-run-id", "stale-wait-id")),
+            "expected four distinct rejected subtitle preflights on each host")
     enhancement = read("enhancement/comparison.json")
     require(enhancement["cli_calls_per_runtime"] == 9 and enhancement["normalized_full_cli_outputs"] is True
             and enhancement["audit_outputs_validated"] is True and enhancement["final_shared_context_projected"] is True,

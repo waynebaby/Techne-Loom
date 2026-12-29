@@ -405,6 +405,19 @@ def rejection_pair(app: Path, runtime: str, version: str, base: Path, kind: str)
     valid_payload = dict(fixture.RESULTS[0])
     valid_payload["run_id"] = "published"
     recovery_candidate = {"transition_id": recovered_transition, "wait_id": recovered_wait, "payload": valid_payload}
+    # The runtime-owner case is rejected before a wait exists. Exercise an
+    # independent live-boundary failure with the otherwise valid recovery data.
+    stale = {**recovery_candidate, "wait_id": recovered_wait + "-stale"}
+    start_ns = time.perf_counter_ns()
+    try:
+        LoomHandoff.preflight(parse_frames(started.stdout), started.returncode, recovered_state, stale)
+    except ValueError as error:
+        check("wait_id is stale" in str(error), f"{runtime}: unexpected stale-wait diagnostic: {error}")
+        stale_probe = {"host": runtime, "probe": "stale-wait-id", "status": "rejected",
+                       "error": str(error), "latency_ms": (time.perf_counter_ns() - start_ns) / 1_000_000}
+    else:
+        raise ValueError(f"{runtime}: stale wait accepted before recovery")
+    check(json.loads(workflow_path.read_bytes()) == recovered_state, f"{runtime}: preflight mutated state")
     recovery_envelope = LoomHandoff.preflight(
         parse_frames(started.stdout), started.returncode,
         recovered_state, recovery_candidate)
@@ -421,7 +434,7 @@ def rejection_pair(app: Path, runtime: str, version: str, base: Path, kind: str)
           f"{runtime}/{kind} recovery did not persist resumable state")
     return {"rejection": frame, "preflight_rejection": preflight_probe,
             "recovery_status": "succeeded", "recovery_exit": recovery.returncode,
-            "operations": operations, "preflights": preflights, "preflight_probes": [preflight_probe]}
+            "operations": operations, "preflights": preflights, "preflight_probes": [preflight_probe, stale_probe]}
 
 
 def instruction_trial() -> dict[str, Any]:
