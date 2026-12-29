@@ -71,7 +71,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             return EngineTickOutcome.NoProgress(instance.CurrentNodeId);
         }
 
-        if (instance.Status == WorkflowStatus.ReadyToStart)
+        if (WorkflowDecisions.Tick(instance) == "start")
         {
             instance.Status = WorkflowStatus.Running;
             instance.CurrentNodeId = instance.StartNodeId;
@@ -79,14 +79,14 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             instance.History.Add(new WorkflowHistoryEntry(_clock.UtcNow, instance.CurrentNodeId, TaskNodeType.State, ExecutionStatus.Started, Message: "Start"));
         }
 
-        if (instance.Status is WorkflowStatus.Failed or WorkflowStatus.Succeeded)
+        if (WorkflowDecisions.Tick(instance) == "stop")
         {
             return EngineTickOutcome.NoProgress(instance.CurrentNodeId);
         }
 
         PruneExpiredWaitEntries(instance);
 
-        if (instance.Status == WorkflowStatus.WaitingExternal && instance.ActiveWaitGroups.Count > 0)
+        if (WorkflowDecisions.Tick(instance) == "wait")
         {
             return EngineTickOutcome.SuspendedAt(instance.CurrentNodeId);
         }
@@ -97,7 +97,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             return EngineTickOutcome.FailedWith($"Current node '{instance.CurrentNodeId}' is missing or not a state node.");
         }
 
-        if (string.Equals(instance.CurrentNodeId, instance.EndNodeId, StringComparison.Ordinal) && state.Groups.Count == 0)
+        if (WorkflowDecisions.Tick(instance, string.Equals(instance.CurrentNodeId, instance.EndNodeId, StringComparison.Ordinal) && state.Groups.Count == 0) == "finish")
         {
             instance.Status = WorkflowStatus.Succeeded;
             instance.History.Add(new WorkflowHistoryEntry(_clock.UtcNow, state.Id, TaskNodeType.State, ExecutionStatus.Succeeded, Message: "Reached terminal state"));
@@ -468,7 +468,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
         entry.Error = errorMessage;
         transition.CurrentRetryCount++;
 
-        var retryScheduled = transition.CurrentRetryCount <= transition.MaxRetries;
+        var retryScheduled = WorkflowDecisions.Retry(transition.CurrentRetryCount - 1, transition.MaxRetries);
         var nextWaitId = retryScheduled ? waitGroup.AddEntry(entry.ExpireAt).WaitId : null;
         if (!retryScheduled)
         {
@@ -597,174 +597,68 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
                 : "Fan-out branch did not satisfy passExpression.")));
 
         var completedGroups = batchGroups.Where(static group => group.Completed).ToArray();
-        if (resumedGroup.ErrorMessage is { } errorMessage)
+        var complete = completedGroups.Length == batchGroups.Count;
+        var executionError = completedGroups.FirstOrDefault(static group => group.ErrorMessage is not null)?.ErrorMessage;
+        var outcome = WorkflowDecisions.Join(transitionGroup.Strategy, complete, passed,
+            completedGroups.All(static group => group.Passed == true),
+            executionError is not null, resumedGroup.ErrorMessage is not null);
+        if (outcome == "Evaluate")
         {
-            if (completedGroups.Length == batchGroups.Count)
+            if (transitionGroup.PassExpression is null)
             {
-                RouteFanoutError(instance, transitionGroup, batchGroups, errorMessage);
+                RouteFanoutError(instance, transitionGroup, batchGroups, "whenExpression has no group passExpression.");
+                return;
             }
-
-            return;
+            if (!TryMergeProjectedOutputs(completedGroups, out var expressionOutputs, out var outputConflict))
+            {
+                RouteFanoutError(instance, transitionGroup, batchGroups, outputConflict!);
+                return;
+            }
+            var expressionContext = CloneContext(instance.Context);
+            ApplyProjectedOutputs(expressionContext, expressionOutputs);
+            bool? expressionPassed = null;
+            try
+            {
+                expressionPassed = _expressionEvaluator.EvaluateBoolean(
+                    transitionGroup.PassExpression.Source, expressionContext, instance.ExpressionBinding);
+            }
+            catch (Exception exception)
+            {
+                executionError = exception.Message;
+            }
+            outcome = WorkflowDecisions.Expression(complete, expressionPassed);
         }
-        switch (transitionGroup.Strategy)
+        switch (outcome)
         {
-            case ConcurrencyStrategy.WhenAnyResponse:
-                CompleteFanoutOutcome(
-                    instance,
-                    transitionGroup,
-                    batchGroups,
-                    [resumedGroup],
-                    resumedGroup.TargetStateId,
-                    passed,
-                    "whenAnyResponse selected the first returned branch.");
+            case "Wait":
                 return;
-
-            case ConcurrencyStrategy.WhenAnyPass:
-                if (passed)
-                {
-                    CompleteFanoutOutcome(
-                        instance,
-                        transitionGroup,
-                        batchGroups,
-                        [resumedGroup],
-                        resumedGroup.TargetStateId,
-                        true,
-                        "whenAnyPass selected the first passing branch.");
-                    return;
-                }
-
-                if (completedGroups.Length == batchGroups.Count)
-                {
-                    var executionError = FindFanoutExecutionError(batchGroups);
-                    if (executionError is not null)
-                    {
-                        RouteFanoutError(instance, transitionGroup, batchGroups, executionError);
-                    }
-                    else
-                    {
-                        CompleteFanoutOutcome(
-                            instance,
-                            transitionGroup,
-                            batchGroups,
-                            completedGroups,
-                            transitionGroup.NoPassTargetStateId,
-                            false,
-                            "All fan-out branches failed passExpression.");
-                    }
-                }
-
+            case "Error":
+                RouteFanoutError(instance, transitionGroup, batchGroups,
+                    resumedGroup.ErrorMessage ?? executionError ?? "Invalid fan-out execution state.");
                 return;
-
-            case ConcurrencyStrategy.WhenAllPass:
-                if (completedGroups.Length == batchGroups.Count)
-                {
-                    var executionError = FindFanoutExecutionError(batchGroups);
-                    if (executionError is not null)
-                    {
-                        RouteFanoutError(instance, transitionGroup, batchGroups, executionError);
-                    }
-                    else if (completedGroups.Any(static group => group.Passed != true))
-                    {
-                        CompleteFanoutOutcome(
-                            instance,
-                            transitionGroup,
-                            batchGroups,
-                            completedGroups,
-                            transitionGroup.NoPassTargetStateId,
-                            false,
-                            "A fan-out branch failed; whenAllPass cannot join.");
-                    }
-                    else
-                    {
-                        CompleteFanoutOutcome(
-                            instance,
-                            transitionGroup,
-                            batchGroups,
-                            completedGroups,
-                            transitionGroup.JoinTargetStateId,
-                            true,
-                            "All fan-out branches passed and joined.");
-                    }
-                }
-
+            case "Winner":
+                CompleteFanoutOutcome(instance, transitionGroup, batchGroups, [resumedGroup],
+                    resumedGroup.TargetStateId, passed, transitionGroup.Strategy == ConcurrencyStrategy.WhenAnyResponse
+                        ? "whenAnyResponse selected the first returned branch."
+                        : "whenAnyPass selected the first passing branch.");
                 return;
-
-            case ConcurrencyStrategy.WhenExpression:
-                if (transitionGroup.PassExpression is null)
-                {
-                    RouteFanoutError(instance, transitionGroup, batchGroups, "whenExpression has no group passExpression.");
-                    return;
-                }
-
-                var pendingExecutionError = FindFanoutExecutionError(batchGroups);
-                if (pendingExecutionError is not null)
-                {
-                    if (completedGroups.Length == batchGroups.Count)
-                    {
-                        RouteFanoutError(instance, transitionGroup, batchGroups, pendingExecutionError);
-                    }
-
-                    return;
-                }
-
-                if (!TryMergeProjectedOutputs(completedGroups, out var expressionOutputs, out var outputConflict))
-                {
-                    RouteFanoutError(instance, transitionGroup, batchGroups, outputConflict!);
-                    return;
-                }
-
-                var expressionContext = CloneContext(instance.Context);
-                ApplyProjectedOutputs(expressionContext, expressionOutputs);
-                bool expressionPassed;
-                try
-                {
-                    expressionPassed = _expressionEvaluator.EvaluateBoolean(transitionGroup.PassExpression.Source, expressionContext, instance.ExpressionBinding);
-                }
-                catch (Exception exception)
-                {
-                    if (completedGroups.Length == batchGroups.Count)
-                    {
-                        RouteFanoutError(instance, transitionGroup, batchGroups, exception.Message);
-                    }
-
-                    return;
-                }
-                if (expressionPassed)
-                {
-                    CompleteFanoutOutcome(
-                        instance,
-                        transitionGroup,
-                        batchGroups,
-                        completedGroups,
-                        transitionGroup.JoinTargetStateId,
-                        true,
-                        "whenExpression became true for the completed branch outputs.");
-                }
-                else if (completedGroups.Length == batchGroups.Count)
-                {
-                    var executionError = FindFanoutExecutionError(batchGroups);
-                    if (executionError is not null)
-                    {
-                        RouteFanoutError(instance, transitionGroup, batchGroups, executionError);
-                    }
-                    else
-                    {
-                        CompleteFanoutOutcome(
-                            instance,
-                            transitionGroup,
-                            batchGroups,
-                            completedGroups,
-                            transitionGroup.NoPassTargetStateId,
-                            false,
-                            "All fan-out branches completed without satisfying passExpression.");
-                    }
-                }
-
+            case "Join":
+                CompleteFanoutOutcome(instance, transitionGroup, batchGroups, completedGroups,
+                    transitionGroup.JoinTargetStateId, true, transitionGroup.Strategy == ConcurrencyStrategy.WhenExpression
+                        ? "whenExpression became true for the completed branch outputs."
+                        : "All fan-out branches passed and joined.");
                 return;
-
+            case "NoPass":
+                CompleteFanoutOutcome(instance, transitionGroup, batchGroups, completedGroups,
+                    transitionGroup.NoPassTargetStateId, false, transitionGroup.Strategy switch
+                    {
+                        ConcurrencyStrategy.WhenAllPass => "A fan-out branch failed; whenAllPass cannot join.",
+                        ConcurrencyStrategy.WhenExpression => "All fan-out branches completed without satisfying passExpression.",
+                        _ => "All fan-out branches failed passExpression.",
+                    });
+                return;
             default:
-                RouteFanoutError(instance, transitionGroup, batchGroups, $"Unsupported fan-out strategy '{transitionGroup.Strategy}'.");
-                return;
+                throw new InvalidOperationException($"Unknown Rust fan-out outcome '{outcome}'.");
         }
     }
 
@@ -1353,7 +1247,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
                 var valueSemantics = gate.ValueSemantics.TryGetValue(family, out var declaredSemantics)
                     ? declaredSemantics
                     : null;
-                if (!HasMeaningfulValue(value, valueSemantics))
+                if (!WorkflowDecisions.Meaningful(value, valueSemantics))
                 {
                     emptyFamilies.Add(family);
                 }
@@ -1452,55 +1346,6 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             ProjectedContextPaths = projectedPaths.Distinct(StringComparer.Ordinal).OrderBy(static path => path, StringComparer.Ordinal).ToArray(),
         };
     }
-    private static bool HasMeaningfulValue(object? value, string? valueSemantics)
-    {
-        if (string.IsNullOrWhiteSpace(valueSemantics))
-        {
-            return HasMeaningfulValue(value);
-        }
-
-        return valueSemantics.Trim() switch
-        {
-            "present" => value is not null && value is not System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined },
-            "nonEmptyString" => value switch
-            {
-                string text => !string.IsNullOrWhiteSpace(text),
-                System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.String } element => !string.IsNullOrWhiteSpace(element.GetString()),
-                _ => false,
-            },
-            "nonEmptyArray" => value switch
-            {
-                System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Array } element => element.GetArrayLength() > 0,
-                System.Collections.IEnumerable sequence when value is not string => sequence.GetEnumerator().MoveNext(),
-                _ => false,
-            },
-            "nonEmptyObject" => value switch
-            {
-                System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Object } element => element.EnumerateObject().Any(),
-                System.Collections.IDictionary dictionary => dictionary.Count > 0,
-                _ => false,
-            },
-            "booleanTrue" => PathValueAccessor.ToBoolean(value),
-            _ => HasMeaningfulValue(value),
-        };
-    }
-
-    private static bool HasMeaningfulValue(object? value)
-    {
-        return value switch
-        {
-            null => false,
-            string text => !string.IsNullOrWhiteSpace(text),
-            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined } => false,
-            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.String } element => !string.IsNullOrWhiteSpace(element.GetString()),
-            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Array } element => element.GetArrayLength() > 0,
-            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Object } element => element.EnumerateObject().Any(),
-            System.Collections.IDictionary dictionary => dictionary.Count > 0,
-            System.Collections.IEnumerable sequence => sequence.GetEnumerator().MoveNext(),
-            _ => true,
-        };
-    }
-
     private static List<string> GetCommandStringList(IReadOnlyDictionary<string, object?>? parameters, string key)
     {
         if (parameters?.TryGetValue(key, out var value) != true || value is null)
@@ -1982,7 +1827,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
         IReadOnlyList<PendingWaitGroup> batchGroups)
     {
         var expiredTransitionIds = batchGroups
-            .Where(group => group.Entries.Any(entry => !entry.Completed && entry.ExpireAt is { } expireAt && expireAt <= _clock.UtcNow))
+            .Where(group => group.Entries.Any(entry => !entry.Completed && entry.ExpireAt is { } expireAt && WorkflowDecisions.Expired(_clock.UtcNow, expireAt)))
             .Select(static group => group.TransitionId)
             .ToHashSet(StringComparer.Ordinal);
         if (expiredTransitionIds.Count == 0)
@@ -2077,7 +1922,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
     private void PruneExpiredSingleWait(WorkflowInstance instance, PendingWaitGroup group)
     {
         var hasExpiredEntry = false;
-        foreach (var entry in group.Entries.Where(entry => !entry.Completed && entry.ExpireAt is { } expireAt && expireAt <= _clock.UtcNow))
+        foreach (var entry in group.Entries.Where(entry => !entry.Completed && entry.ExpireAt is { } expireAt && WorkflowDecisions.Expired(_clock.UtcNow, expireAt)))
         {
             hasExpiredEntry = true;
             group.TryCompleteEntry(entry.WaitId, new Dictionary<string, object?>(StringComparer.Ordinal)

@@ -1,5 +1,6 @@
 use super::*;
 use std::collections::HashSet;
+use techne_loom_script_engine::decisions::{self, Outcome, meaningful};
 fn list<'a>(v: &'a V, key: &str) -> Result<&'a [V]> {
     match v.get(key) {
         None => Ok(&[]),
@@ -473,22 +474,6 @@ fn validate_external_outputs(
     }
     Ok(())
 }
-fn meaningful(v: &V, semantics: Option<&str>) -> bool {
-    match semantics {
-        Some("present") => !v.is_null(),
-        Some("booleanTrue") => v == true,
-        Some("nonEmptyString") => v.as_str().is_some_and(|s| !s.trim().is_empty()),
-        Some("nonEmptyArray") => v.as_array().is_some_and(|a| !a.is_empty()),
-        Some("nonEmptyObject") => v.as_object().is_some_and(|a| !a.is_empty()),
-        _ => match v {
-            V::Null => false,
-            V::String(s) => !s.trim().is_empty(),
-            V::Array(a) => !a.is_empty(),
-            V::Object(a) => !a.is_empty(),
-            _ => true,
-        },
-    }
-}
 
 // Evaluate against the projected context. Gate facts belong to the handoff
 // and must not require a synthetic catalog entry in the user's context.
@@ -590,7 +575,7 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         }
         let error = field(&r, "execution_error")?;
         let retries = e["retry"].as_u64().ok_or("invalid retry")?;
-        if retries < tr["maxRetries"].as_u64().unwrap_or(10) {
+        if decisions::retry(retries, tr["maxRetries"].as_u64().unwrap_or(10)) {
             e["retry"] = json!(retries + 1);
             e["waitId"] = json!(format!("{wait}-retry"));
             w["activeWaitGroups"][0] = pending;
@@ -679,12 +664,33 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
     }
     let all = entries.iter().all(|v| v["completed"] == true);
     let error = entries.iter().any(|v| v.get("error").is_some());
-    let passed = match s {
-        "whenExpression" => predicate(&g["passExpression"], c, w)?,
-        "whenAllPass" => entries.iter().all(|v| v["passed"] == true),
-        _ => entries.iter().any(|v| v["passed"] == true),
+    let current_passed = entries[index]["passed"] == true;
+    let mut outcome = if s == "firstPass" {
+        if current_passed {
+            Outcome::Winner
+        } else {
+            Outcome::NoPass
+        }
+    } else {
+        decisions::join(
+            s,
+            all,
+            current_passed,
+            entries.iter().all(|v| v["passed"] == true),
+            error,
+            entries[index].get("error").is_some(),
+        )
     };
-    if !all && !passed && (s != "whenAnyResponse" || entries[index].get("error").is_some()) {
+    if outcome == Outcome::Evaluate {
+        let evaluation = predicate(&g["passExpression"], c, w);
+        outcome = decisions::expression(all, evaluation.as_ref().ok().copied());
+        if let Err(reason) = evaluation
+            && outcome == Outcome::Error
+        {
+            record(w, json!({"transitionId":tid, "error":reason.to_string()}))?;
+        }
+    }
+    if outcome == Outcome::Wait {
         w["context"] = original;
         w["activeWaitGroups"][0] = pending;
         return Ok(());
@@ -697,22 +703,18 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         w["fanoutCancellationSignals"].as_array_mut().ok_or("invalid cancellation list")?.push(json!({"signalId":format!("{instance}:{}",field(loser,"waitId")?),"instanceId":instance,"concurrencyGroupId":g["id"],"requestedAtUtc":ask::utc_text(ask::now_seconds()),"waitId":loser["waitId"],"transitionId":loser["transitionId"],"cancelRequested":g["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_completed"}));
     }
     w["activeWaitGroups"] = json!([]);
-    if s != "firstPass" && error && !passed {
+    if outcome == Outcome::Error {
         w["context"] = original;
-    } else if s == "whenAnyPass" && passed {
+    } else if s != "firstPass" && outcome == Outcome::Winner {
         w["context"] = original;
         project(w, &tr, &r["payload"])?;
     }
-    let target = if (passed && matches!(s, "firstPass" | "whenAnyPass"))
-        || (s == "whenAnyResponse" && entries[index].get("error").is_none())
-    {
-        &tr["targetNodeId"]
-    } else if passed {
-        &g["joinTargetStateId"]
-    } else if error {
-        &g["errorHandlingTargetStateId"]
-    } else {
-        &g["noPassTargetStateId"]
+    let target = match outcome {
+        Outcome::Winner => &tr["targetNodeId"],
+        Outcome::Join => &g["joinTargetStateId"],
+        Outcome::Error => &g["errorHandlingTargetStateId"],
+        Outcome::NoPass => &g["noPassTargetStateId"],
+        _ => return Err("unresolved fan-out decision".into()),
     };
     if target.is_string() {
         w["currentNodeId"] = target.clone();
@@ -739,14 +741,15 @@ pub fn advance(
     mut result: Option<V>,
     progress: &mut dyn FnMut(&V) -> Result<()>,
 ) -> Result<()> {
-    if w["runtimeBinding"] == "rust-ao" && w["status"] == "readyToStart" {
+    let entry = decisions::tick(field(w, "status")?, false, true);
+    if entry == "start" && w["runtimeBinding"] == "rust-ao" {
         let name = w["nodes"][field(w, "currentNodeId")?]["name"]
             .as_str()
             .unwrap_or("Start")
             .to_owned();
         state_event(w, "started", &name)?;
     }
-    if w["status"] == "waitingExternal" {
+    if entry == "wait" {
         let pending = &w["activeWaitGroups"][0];
         let group = list(&w["nodes"][field(w, "currentNodeId")?], "groups")?
             .iter()
@@ -820,7 +823,7 @@ pub fn advance(
             let started = pending["startedUnixMs"]
                 .as_u64()
                 .ok_or("invalid wait start")?;
-            if clock_ms()?.saturating_sub(started) >= duration {
+            if decisions::expired(clock_ms()?, started.saturating_add(duration)) {
                 let target = group["timeoutTargetStateId"].clone();
                 let signals=entries.iter().filter(|e|e["completed"]==false).map(|e|json!({"signalId":format!("{}:{}",w["instanceId"].as_str().unwrap_or_default(),e["waitId"].as_str().unwrap_or_default()),"instanceId":w["instanceId"],"concurrencyGroupId":group["id"],"requestedAtUtc":ask::utc_text(ask::now_seconds()),"waitId":e["waitId"],"transitionId":e["transitionId"],"cancelRequested":group["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_timeout"})).collect::<Vec<_>>();
                 if w.get("fanoutCancellationSignals").is_none() {
@@ -846,18 +849,22 @@ pub fn advance(
         if w["status"] != "running" {
             return Ok(());
         }
-    } else if !matches!(field(w, "status")?, "running" | "readyToStart") {
+    } else if !matches!(entry, "select" | "start") {
         return Err("workflow not runnable".into());
     }
+    if entry == "start" {
+        w["status"] = json!("running");
+    }
     for _ in 0..64 {
-        if w["currentNodeId"] == w["endNodeId"] {
+        let state = &w["nodes"][field(w, "currentNodeId")?];
+        let terminal = w["currentNodeId"] == w["endNodeId"] && list(state, "groups")?.is_empty();
+        if decisions::tick(field(w, "status")?, terminal, false) == "finish" {
             w["status"] = json!("succeeded");
             if w["runtimeBinding"] == "rust-ao" {
                 state_event(w, "succeeded", "Reached terminal state")?;
             }
             return Ok(());
         }
-        let state = &w["nodes"][field(w, "currentNodeId")?];
         let mut selected = None;
         for group in list(state, "groups")? {
             let mut eligible = vec![];
@@ -865,10 +872,11 @@ pub fn advance(
                 let tr = &w["nodes"][t.as_str().ok_or("invalid transition")?];
                 if predicate(&tr["guardExpression"], &c, w)? {
                     eligible.push(tr);
-                    if strategy(group)? == "firstPass" {
-                        break;
-                    }
                 }
+            }
+            eligible.sort_by_key(|tr| tr["priority"].as_i64().unwrap_or(100));
+            if strategy(group)? == "firstPass" {
+                eligible.truncate(1);
             }
             if !eligible.is_empty() {
                 selected = Some((group, eligible));

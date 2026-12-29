@@ -23,7 +23,7 @@ internal static class WorkflowPolicy
         {
             throw new InvalidOperationException("Unsupported workflow policy catalog.");
         }
-        foreach (var name in new[] { "diagnostics", "admission", "handoff" })
+        foreach (var name in new[] { "diagnostics", "admission", "handoff", "decisions" })
         {
             if (!root.TryGetProperty(name, out var section) || section.ValueKind != JsonValueKind.Object)
             {

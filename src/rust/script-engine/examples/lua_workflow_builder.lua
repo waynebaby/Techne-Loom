@@ -56,11 +56,11 @@ local function build(input)
         local id = id_for("state", spec)
         local outgoing = array({})
         for _, transition_id in loom.ipairs(list(spec.transitionIds, "transitionIds")) do outgoing[#outgoing + 1] = transition_id end
-        state_ids[spec.key] = id
+        state_ids[spec.key or id] = id
         workflow.nodes[id] = object({
             ["$kind"] = "state", id = id, name = spec.name,
             description = spec.description,
-            groups = array({ object({
+            groups = #outgoing == 0 and array({}) or array({ object({
                 id = "group." .. loom.slug(id), strategy = "firstPass", cancelLosers = true,
                 transitionIds = outgoing,
             }) }),
@@ -128,11 +128,13 @@ local function build(input)
 
     for id, node in loom.pairs(workflow.nodes) do
         if node["$kind"] == "state" then
-            for _, transition_id in loom.ipairs(node.groups[1].transitionIds) do
+            for _, group in loom.ipairs(node.groups) do
+              for _, transition_id in loom.ipairs(group.transitionIds) do
                 if workflow.nodes[transition_id] == nil then
                     fail("LOOM.BUILDER.TRANSITION_UNKNOWN: " .. id .. " -> " .. loom.text(transition_id))
                 end
             end
+        end
         end
         if node.targetNodeId ~= nil and workflow.nodes[node.targetNodeId] == nil then
             fail("LOOM.BUILDER.TARGET_UNKNOWN: " .. id .. " -> " .. loom.text(node.targetNodeId))

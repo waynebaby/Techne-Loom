@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 pub mod admission;
 mod context;
+pub mod decisions;
 pub mod diagnostic;
 mod ffi;
 pub mod handoff_policy;

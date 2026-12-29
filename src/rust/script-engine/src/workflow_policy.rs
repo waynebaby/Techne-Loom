@@ -5,6 +5,7 @@ pub fn catalog_v1() -> String {
         "diagnostics": crate::diagnostic::catalog_v1(),
         "admission": crate::admission::catalog_v1(),
         "handoff": crate::handoff_policy::catalog_v1(),
+        "decisions": crate::decisions::catalog_v1(),
     })
     .to_string()
 }
