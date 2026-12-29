@@ -56,7 +56,7 @@ return (ctx:has("approved") and ctx:bool("approved")) == true
 
 上例中缺少批准字段会短路返回假。`ctx:bool` 接受契约声明的布尔值，或精确的字符串 `"true"` 和 `"false"`，返回 Lua 布尔值。null、其他拼写、数字、数组和对象均无效。无效输入即使取反也不能放行。Lua 本身会将 `"false"`、空字符串和零视为真。
 
-新写的 guard、pass、分组和门禁条件统一使用一条语句 `return (<布尔表达式>) == true` 或 `return (<布尔表达式>) == false`。右侧是无引号的布尔字面量。左侧只求值一次，必须恰好产生一个布尔值。即便期望值为假，非法输入也会报错。自动迁移会检查此格式。已审核的旧表达式仍可直接返回单个布尔值。
+每个 guard、pass、分组和门禁条件都必须写成一条语句 `return (<布尔表达式>) == true` 或 `return (<布尔表达式>) == false`。右侧必须是不带引号的布尔字面量。左侧只求值一次，必须恰好产生一个布尔值。即便期望值为假，非法输入也会报错。Rust 和 .NET 的工作流编译、执行及迁移都使用这一规则。旧条件要先改写并重新编译。已启动的实例继续用原版本完成。
 
 只有明确拒绝才算通过时，写 `return (ctx:has("approved") and not ctx:bool("approved")) == true`。如果把“已填写且已同意”整体与 `false` 比较，缺失字段也会通过。只有必填字段才能直接写 `return (ctx:bool("approved")) == false`。
 
@@ -69,11 +69,13 @@ return (ctx:has("approved") and ctx:bool("approved")) == true
 
 仅在两个上下文标量字段判等或判不等时，双方统一取文本。字符串保留空白、大小写和前导零，布尔值转为小写文本，整数转为十进制文本。业务不接受缺失或空值时，先检查这两种情况。需要比较数值大小时，显式解析有符号 64 位整数，或范围内符合 `-?[0-9]+` 的 ASCII 十进制文本。结构化数据保留原类型。用 `ctx:has` 检查存在性，用 `ctx:get` 读取原值或允许为空的 `nil`。
 
-带契约的检查覆盖直接读取和简单局部变量。直接把字符串当条件或混合类型比较可触发 `LOOM.LUA.EXPR.TYPE_MISMATCH`。动态计算的路径或任意 Lua 函数仍可能需要运行时判断。根绑定中 `ctx:get`、`ctx:bool`、`ctx:text` 和 `ctx:integer` 使用 `loom.expression.context.get`，`ctx:has` 使用 `loom.expression.context.has`。
+条件只允许直接调用上下文方法，路径必须是固定、无转义的字符串。编译器拒绝动态路径、局部变量、函数包装、直接用文本参与逻辑运算和整体反转存在性保护条件。契约按字段类型检查每个操作数，包括短路分支。编写工作流的 Build、Edit 和 Verify 脚本仍使用独立的 Lua 环境。根绑定中 `ctx:get`、`ctx:bool`、`ctx:text`、`ctx:integer`、`ctx:nonblank`、`ctx:list` 使用 `loom.expression.context.get`，`ctx:has` 使用 `loom.expression.context.has`。
+
+旧主机上的技能模板可用 `(ctx:get("a") .. "") == (ctx:get("b") .. "")` 对两个已确认存在且非空的字符串或整数字段做文本判等。新条件优先用 `ctx:text`。只有迁移 C# 字符串列表时才需要 `ctx:list`，它在读取时执行原来的 32 项和 32 KiB UTF-8 上限。普通数组用 `ctx:get`，必要时用 `#` 取长度。
 
 ## 显式迁移条件表达式
 
-对尚未启动的 .NET C# 12 工作流，使用 `loom skill migrate-workflow --input-file original.json --auto --output-file new.json` 或相应的 `loom agent` 命令。自动迁移支持布尔常量、括号、取反、逻辑与或、固定路径存在性检查，以及符合契约的部分布尔、字符串、对象判空和有符号整数条件。对于受支持的读取，转换会保留 C# 缺失值默认行为。转换过程不执行 C#。
+对尚未启动的 .NET C# 12 工作流，使用 `loom skill migrate-workflow --input-file original.json --auto --output-file new.json` 或相应的 `loom agent` 命令。自动迁移支持布尔常量、括号、取反、逻辑与或、固定路径存在性检查，以及符合契约的部分布尔、字符串、对象判空和有符号整数条件。对于受支持的读取，转换会保留 C# 缺失值默认行为。转换过程不执行 C#。 支持的迁移还包括固定形式的字符串非空检查、字符串列表计数和空值检查。路径最多六段。
 
 `--auto` 和 `--bindings-file review.json` 二选一。遇到不支持的自动转换，命令指出位置并停止写入。手动映射文件包含 `translator`、`reviewer` 和 `expressions`，逐条将原文映射为 Lua，包括组和门禁条件。可用 `source_sha256` 核对原文件。保留含检查方式、原文、译文和编译结果的回执。自动检查只覆盖受支持的写法。已启动的实例继续使用原运行时。
 
@@ -85,6 +87,11 @@ return (ctx:has("approved") and ctx:bool("approved")) == true
 | --- | --- | --- |
 | 布尔值 `true` 和精确的 `"true"` 放行。布尔值 `false`、`"false"` 和缺失字段返回假。空值和非法文本报错。 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `positive_gate_accepts_only_exact_true` |
 | 显式布尔期望值、返回数量和缺失字段 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `explicit_decision_requires_a_boolean_expectation_and_one_boolean_result` |
+| 动态路径、隐藏读取、额外比较和整体反转存在性检查 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses` |
+| 两份技能模板的全部 guard 和 pass 条件 | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `every_skill_template_decision_compiles_against_its_own_contract` |
+| 两份技能模板中 C# 条件的逐条迁移 | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `checked_in_csharp_skill_predicates_translate_to_strict_lua` |
+| 手动映射与自动迁移执行同一套校验 | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `reviewed_maps_require_the_same_decision_and_catalog_checks_as_automatic_conversion` |
+| 迁移后列表读取的容量限制和短路求值 | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `list_migration_enforces_projected_bytes_and_items_only_on_reads` |
 | 字符串、布尔值和整数的文本形式 | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_formats_only_strings_booleans_and_i64_values` |
 | 容器及缺失字段的读取错误 | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_rejects_objects_arrays_decimals_and_missing_values` |
 | 左右操作数交换后仍能发现混比 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `mixed_typed_reads_reject_comparisons_in_both_operand_orders` |
@@ -93,7 +100,7 @@ return (ctx:has("approved") and ctx:bool("approved")) == true
 | 缺失、空值和假值 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `has_and_get_distinguish_missing_nullable_null_and_false` |
 | 10 和 2 的文本顺序与数值顺序 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `integer_reads_order_numeric_ten_above_two_while_text_orders_lexically` |
 | 非法整数格式与溢出 | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_integer_rejects_noncanonical_text_types_and_overflow` |
-| 局部变量的混比与显式文本判等 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `direct_aliases_require_explicit_text_for_cross_type_equality` |
+| 拒绝局部变量并支持显式文本判等 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `direct_aliases_require_explicit_text_for_cross_type_equality` |
 | 布尔短路和拒绝容器 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `scalar_logic_rejects_containers_and_short_circuits` |
 | 自动迁移区分逻辑、常量比较和字段判等 | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `logical_flags_stay_boolean_and_only_field_equality_projects_text` |
 | 嵌套条件、拼接与判空 | [predicate_types.rs](../../../src/rust/script-engine/src/predicate_types.rs) | `allows_matching_nil_and_nested_boolean_comparisons` |

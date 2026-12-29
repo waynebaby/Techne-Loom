@@ -57,7 +57,7 @@ return (ctx:has("approved") and ctx:bool("approved")) == true
 
 Here an absent approval short-circuits to false. `ctx:bool` accepts a declared boolean or the exact strings `"true"` and `"false"`. It returns a Lua boolean. Null, unknown spellings, numeric values, arrays and objects are invalid. Invalid input must not grant approval under negation. In Lua even `"false"`, `""` and zero are truthy.
 
-New guard, pass, group and gate predicates use one statement, `return (<boolean expression>) == true` or `return (<boolean expression>) == false`. Use an unquoted boolean on the right. The left side is evaluated once and must yield exactly one boolean. An invalid value raises an error even when the expected value is false. Automatic migration checks this form. Existing reviewed sources may still return a single boolean directly.
+Every guard, pass, group and gate predicate requires one statement, `return (<boolean expression>) == true` or `return (<boolean expression>) == false`. The right operand must be an unquoted boolean literal. The left operand runs once and must yield exactly one boolean. Invalid inputs raise errors even when the expectation is false. Rust and .NET enforce this during workflow compilation, execution and migration. Rewrite and compile older predicates before starting a new instance. Complete active instances on their original version.
 
 To require explicit denial, write `return (ctx:has("approved") and not ctx:bool("approved")) == true`. Comparing the whole presence-and-approval condition to false would also match a missing field. Use `return (ctx:bool("approved")) == false` only when the field is required.
 
@@ -70,11 +70,13 @@ To require explicit denial, write `return (ctx:has("approved") and not ctx:bool(
 
 Only normalize both operands as text for field-to-field scalar equality or inequality. Strings retain whitespace, case and leading zeros. Booleans become lowercase text and integers become decimal text. Check presence and nullable null separately before comparing if either is disallowed. For numeric ordering, explicitly parse signed 64-bit integers or in-range ASCII decimal strings matching `-?[0-9]+`. Keep structured data typed. Use `ctx:has` for presence and `ctx:get` for a typed value or nullable `nil`.
 
-Catalog-aware checks cover direct reads and simple local aliases. A bare string used as a condition or incompatible comparison can produce `LOOM.LUA.EXPR.TYPE_MISMATCH`. Computed paths and arbitrary Lua functions can still require evaluation. In the root Lua binding, declare `loom.expression.context.get` for `ctx:get`, `ctx:bool`, `ctx:text` and `ctx:integer`, and `loom.expression.context.has` for `ctx:has`.
+Use direct context methods with literal, unescaped paths. The compiler rejects dynamic paths, aliases, wrapper functions, text used as a condition and negation of a whole presence guard. It checks types in short-circuited branches too. Build, Edit and Verify scripts keep their own Lua environment. Declare `loom.expression.context.get` for `ctx:get`, `ctx:bool`, `ctx:text`, `ctx:integer`, `ctx:nonblank` and `ctx:list`, and `loom.expression.context.has` for `ctx:has`.
+
+For compatibility with older hosts, skill templates can compare two present, non-null string or integer fields as text using `(ctx:get("a") .. "") == (ctx:get("b") .. "")`. Prefer `ctx:text` for new predicates. Migrated C# string lists use `ctx:list` to enforce the original 32-item and 32 KiB UTF-8 limits on read. Use `ctx:get` for ordinary arrays and `#` for their length.
 
 ## Explicit predicate migration
 
-For an unstarted .NET C# 12 graph use `loom skill migrate-workflow --input-file original.json --auto --output-file new.json` or the equivalent `loom agent` command. This authoring step supports boolean literals, parentheses, negation, conjunction, disjunction, literal-path presence tests and a restricted set of catalog-matched boolean, string, object-null and signed integer predicates. It preserves C# missing-value defaults for the supported reads. It never executes C#.
+For an unstarted .NET C# 12 graph use `loom skill migrate-workflow --input-file original.json --auto --output-file new.json` or the equivalent `loom agent` command. This authoring step supports boolean literals, parentheses, negation, conjunction, disjunction, literal-path presence tests and a restricted set of catalog-matched boolean, string, object-null and signed integer predicates. It preserves C# missing-value defaults for the supported reads. It never executes C#. The converter also supports specific nonblank string checks, string list counts and null tests. Context paths are limited to six segments.
 
 Use exactly one of `--auto` and `--bindings-file review.json`. An unsupported automatic conversion reports its location and leaves the output unwritten. For reviewed mappings supply `translator`, `reviewer` and `expressions` mapping each exact source to Lua, including group and gate predicates. Optional `source_sha256` pins the input. Keep the receipt with the review mode, sources and compile results. An automatic check covers only the supported forms. Keep active instances on the original runtime.
 
@@ -86,6 +88,11 @@ The tests below cover compilation, evaluation and translation. The last two use 
 | --- | --- | --- |
 | Boolean `true` and exact `"true"` pass. False and absence return false. Null and malformed text raise errors. | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `positive_gate_accepts_only_exact_true` |
 | Boolean expectations, result count and absent fields | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `explicit_decision_requires_a_boolean_expectation_and_one_boolean_result` |
+| Computed paths, hidden reads, extra comparisons and negated presence guards | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses` |
+| Guards and passes in both installed skill templates | [skill_template_decisions.rs](../../../src/rust/script-engine/tests/skill_template_decisions.rs) | `every_skill_template_decision_compiles_against_its_own_contract` |
+| C# conditions from both published skill templates | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `checked_in_csharp_skill_predicates_translate_to_strict_lua` |
+| Manual and automatic migration share one compiler | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `reviewed_maps_require_the_same_decision_and_catalog_checks_as_automatic_conversion` |
+| Migrated list limits and short-circuit evaluation | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `list_migration_enforces_projected_bytes_and_items_only_on_reads` |
 | String, boolean and integer projection | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_formats_only_strings_booleans_and_i64_values` |
 | Containers and missing reads | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_rejects_objects_arrays_decimals_and_missing_values` |
 | Mismatched literals in both operand orders | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `mixed_typed_reads_reject_comparisons_in_both_operand_orders` |
@@ -94,7 +101,7 @@ The tests below cover compilation, evaluation and translation. The last two use 
 | Missing, null and false | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `has_and_get_distinguish_missing_nullable_null_and_false` |
 | Ordering 10 and 2 as text and as integers | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `integer_reads_order_numeric_ten_above_two_while_text_orders_lexically` |
 | Invalid integer formats and overflow | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_integer_rejects_noncanonical_text_types_and_overflow` |
-| Local aliases and explicit text equality | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `direct_aliases_require_explicit_text_for_cross_type_equality` |
+| Reject aliases and allow explicit text equality | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `direct_aliases_require_explicit_text_for_cross_type_equality` |
 | Boolean short-circuiting and container rejection | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `scalar_logic_rejects_containers_and_short_circuits` |
 | Migration of logic, literal tests and field comparison | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `logical_flags_stay_boolean_and_only_field_equality_projects_text` |
 | Nested expressions, concatenation and null checks | [predicate_types.rs](../../../src/rust/script-engine/src/predicate_types.rs) | `allows_matching_nil_and_nested_boolean_comparisons` |

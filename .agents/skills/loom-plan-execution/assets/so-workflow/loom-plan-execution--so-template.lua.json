@@ -406,12 +406,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -457,12 +457,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_package_identity_ref\") and ctx:has(\"runtime_extraction_directory_ref\") and ctx:has(\"resolved_guide_surface_ref\")",
+        "source": "return (ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_package_identity_ref\") and ctx:has(\"runtime_extraction_directory_ref\") and ctx:has(\"resolved_guide_surface_ref\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_package_identity_ref\") and ctx:has(\"runtime_extraction_directory_ref\")",
+        "source": "return (ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_package_identity_ref\") and ctx:has(\"runtime_extraction_directory_ref\")) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -504,12 +504,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"governanceScope\") and ctx:nonblank(\"governanceScope\")",
+        "source": "return (ctx:has(\"governanceScope\") and ctx:nonblank(\"governanceScope\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -543,12 +543,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"skillReview\") and get(\"skillReview\") ~= nil and ctx:has(\"skillReview.schemaVersion\") and get(\"skillReview.schemaVersion\") == \"loom.plan.skill-review-summary.v2\" and ctx:has(\"skillReview.review_kind\") and get(\"skillReview.review_kind\") == \"plan-skill-markdown\" and ctx:has(\"skillReview.reviewPath\") and ctx:nonblank(\"skillReview.reviewPath\") and ctx:has(\"skillReview.verdict\") and ctx:has(\"skillReview.findingCount\") and ctx:has(\"skillReview.evidenceCount\") and get(\"skillReview.evidenceCount\") > 0 and ctx:has(\"skillReview.checked_in_skill_markdown_asset\") and get(\"skillReview.checked_in_skill_markdown_asset\") == \"SKILL.md\" and ((get(\"skillReview.verdict\") == \"passed\" and get(\"skillReview.findingCount\") == 0) or (get(\"skillReview.verdict\") == \"needs_changes\" and get(\"skillReview.findingCount\") > 0))",
+        "source": "return (ctx:has(\"skillReview\") and ctx:get(\"skillReview\") ~= nil and ctx:has(\"skillReview.schemaVersion\") and ctx:get(\"skillReview.schemaVersion\") == \"loom.plan.skill-review-summary.v2\" and ctx:has(\"skillReview.review_kind\") and ctx:get(\"skillReview.review_kind\") == \"plan-skill-markdown\" and ctx:has(\"skillReview.reviewPath\") and ctx:nonblank(\"skillReview.reviewPath\") and ctx:has(\"skillReview.verdict\") and ctx:has(\"skillReview.findingCount\") and ctx:has(\"skillReview.evidenceCount\") and ctx:get(\"skillReview.evidenceCount\") > 0 and ctx:has(\"skillReview.checked_in_skill_markdown_asset\") and ctx:get(\"skillReview.checked_in_skill_markdown_asset\") == \"SKILL.md\" and ((ctx:get(\"skillReview.verdict\") == \"passed\" and ctx:get(\"skillReview.findingCount\") == 0) or (ctx:get(\"skillReview.verdict\") == \"needs_changes\" and ctx:get(\"skillReview.findingCount\") > 0))) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "modelThink"
@@ -579,12 +579,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"designerReview\") and get(\"designerReview\") ~= nil and ctx:has(\"designerReview.schemaVersion\") and get(\"designerReview.schemaVersion\") == \"loom.plan.designer-review-summary.v2\" and ctx:has(\"designerReview.review_kind\") and get(\"designerReview.review_kind\") == \"plan-workflow-designer\" and ctx:has(\"designerReview.producerName\") and get(\"designerReview.producerName\") == \"loom-plan-execution Workflow Designer Contract Reviewer\" and ctx:has(\"designerReview.transitionId\") and get(\"designerReview.transitionId\") == \"transition.review_ao_workflow_designer\" and ctx:has(\"designerReview.targetSkillRoot\") and ctx:has(\"target_skill_path\") and get(\"designerReview.targetSkillRoot\") == get(\"target_skill_path\") and ctx:has(\"designerReview.reviewPath\") and ctx:nonblank(\"designerReview.reviewPath\") and ctx:has(\"designerReview.instanceId\") and ctx:nonblank(\"designerReview.instanceId\") and ctx:has(\"designerReview.caseId\") and ctx:nonblank(\"designerReview.caseId\") and ctx:has(\"designerReview.runId\") and ctx:nonblank(\"designerReview.runId\") and ctx:has(\"designerReview.waitId\") and ctx:nonblank(\"designerReview.waitId\") and ctx:has(\"designerReview.verdict\") and ctx:has(\"designerReview.findingCount\") and ctx:has(\"designerReview.evidenceCount\") and get(\"designerReview.evidenceCount\") > 0 and ctx:has(\"designerReview.checked_in_workflow_designer_asset\") and get(\"designerReview.checked_in_workflow_designer_asset\") == \"assets/agents/loom-plan-execution-workflow-designer.agent.md\" and ((get(\"designerReview.verdict\") == \"passed\" and get(\"designerReview.findingCount\") == 0) or (get(\"designerReview.verdict\") == \"needs_changes\" and get(\"designerReview.findingCount\") > 0))",
+        "source": "return (ctx:has(\"designerReview\") and ctx:get(\"designerReview\") ~= nil and ctx:has(\"designerReview.schemaVersion\") and ctx:get(\"designerReview.schemaVersion\") == \"loom.plan.designer-review-summary.v2\" and ctx:has(\"designerReview.review_kind\") and ctx:get(\"designerReview.review_kind\") == \"plan-workflow-designer\" and ctx:has(\"designerReview.producerName\") and ctx:get(\"designerReview.producerName\") == \"loom-plan-execution Workflow Designer Contract Reviewer\" and ctx:has(\"designerReview.transitionId\") and ctx:get(\"designerReview.transitionId\") == \"transition.review_ao_workflow_designer\" and ctx:has(\"designerReview.targetSkillRoot\") and ctx:has(\"target_skill_path\") and (ctx:get(\"designerReview.targetSkillRoot\") .. \"\") == (ctx:get(\"target_skill_path\") .. \"\") and ctx:has(\"designerReview.reviewPath\") and ctx:nonblank(\"designerReview.reviewPath\") and ctx:has(\"designerReview.instanceId\") and ctx:nonblank(\"designerReview.instanceId\") and ctx:has(\"designerReview.caseId\") and ctx:nonblank(\"designerReview.caseId\") and ctx:has(\"designerReview.runId\") and ctx:nonblank(\"designerReview.runId\") and ctx:has(\"designerReview.waitId\") and ctx:nonblank(\"designerReview.waitId\") and ctx:has(\"designerReview.verdict\") and ctx:has(\"designerReview.findingCount\") and ctx:has(\"designerReview.evidenceCount\") and ctx:get(\"designerReview.evidenceCount\") > 0 and ctx:has(\"designerReview.checked_in_workflow_designer_asset\") and ctx:get(\"designerReview.checked_in_workflow_designer_asset\") == \"assets/agents/loom-plan-execution-workflow-designer.agent.md\" and ((ctx:get(\"designerReview.verdict\") == \"passed\" and ctx:get(\"designerReview.findingCount\") == 0) or (ctx:get(\"designerReview.verdict\") == \"needs_changes\" and ctx:get(\"designerReview.findingCount\") > 0))) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -651,12 +651,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"templateRefresh\") and get(\"templateRefresh\") ~= nil and ctx:has(\"templateRefresh.schemaVersion\") and get(\"templateRefresh.schemaVersion\") == \"loom.plan.so-template-refresh.v1\" and ctx:has(\"templateRefresh.producerName\") and get(\"templateRefresh.producerName\") == \"loom-skill-enhancement Workflow Designer\" and ctx:has(\"templateRefresh.verdict\") and get(\"templateRefresh.verdict\") == \"passed\" and ctx:has(\"templateRefresh.candidate_path\") and ctx:nonblank(\"templateRefresh.candidate_path\") and ctx:has(\"templateRefresh.static_review_path\") and ctx:has(\"static_contract_review.path\") and get(\"templateRefresh.static_review_path\") == get(\"static_contract_review.path\") and ctx:has(\"phase_design_evidence\") and get(\"phase_design_evidence\") ~= nil and ctx:has(\"phase_design_evidence.verdict\") and get(\"phase_design_evidence.verdict\") == \"passed\" and ctx:has(\"phase_design_evidence.record_key\") and get(\"phase_design_evidence.record_key\") == \"phaseDesignEvidence\" and ctx:has(\"static_contract_review\") and get(\"static_contract_review\") ~= nil and ctx:has(\"static_contract_review.verdict\") and get(\"static_contract_review.verdict\") == \"passed\" and ctx:has(\"phase_design_evidence.record_path\") and ctx:has(\"static_contract_review.path\") and ctx:nonblank(\"static_contract_review.path\") and get(\"phase_design_evidence.record_path\") == get(\"static_contract_review.path\")",
+        "source": "return (ctx:has(\"templateRefresh\") and ctx:get(\"templateRefresh\") ~= nil and ctx:has(\"templateRefresh.schemaVersion\") and ctx:get(\"templateRefresh.schemaVersion\") == \"loom.plan.so-template-refresh.v1\" and ctx:has(\"templateRefresh.producerName\") and ctx:get(\"templateRefresh.producerName\") == \"loom-skill-enhancement Workflow Designer\" and ctx:has(\"templateRefresh.verdict\") and ctx:get(\"templateRefresh.verdict\") == \"passed\" and ctx:has(\"templateRefresh.candidate_path\") and ctx:nonblank(\"templateRefresh.candidate_path\") and ctx:has(\"templateRefresh.static_review_path\") and ctx:has(\"static_contract_review.path\") and (ctx:get(\"templateRefresh.static_review_path\") .. \"\") == (ctx:get(\"static_contract_review.path\") .. \"\") and ctx:has(\"phase_design_evidence\") and ctx:get(\"phase_design_evidence\") ~= nil and ctx:has(\"phase_design_evidence.verdict\") and ctx:get(\"phase_design_evidence.verdict\") == \"passed\" and ctx:has(\"phase_design_evidence.record_key\") and ctx:get(\"phase_design_evidence.record_key\") == \"phaseDesignEvidence\" and ctx:has(\"static_contract_review\") and ctx:get(\"static_contract_review\") ~= nil and ctx:has(\"static_contract_review.verdict\") and ctx:get(\"static_contract_review.verdict\") == \"passed\" and ctx:has(\"phase_design_evidence.record_path\") and ctx:has(\"static_contract_review.path\") and ctx:nonblank(\"static_contract_review.path\") and (ctx:get(\"phase_design_evidence.record_path\") .. \"\") == (ctx:get(\"static_contract_review.path\") .. \"\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "modelThink",
@@ -711,12 +711,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -746,12 +746,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -781,12 +781,12 @@
       "priority": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"runResult.status\") == \"blocked\"",
+        "source": "return ((ctx:has(\"runResult.status\") and ctx:get(\"runResult.status\") == \"blocked\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"runResult.status\") == \"blocked\"",
+        "source": "return ((ctx:has(\"runResult.status\") and ctx:get(\"runResult.status\") == \"blocked\")) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -830,12 +830,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"runResult.status\") == \"completed\" and get(\"runResult.terminal_evidence\") ~= nil",
+        "source": "return ((ctx:has(\"runResult.status\") and ctx:get(\"runResult.status\") == \"completed\") and (ctx:has(\"runResult.terminal_evidence\") and ctx:get(\"runResult.terminal_evidence\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"runResult.status\") == \"completed\" and get(\"runResult.terminal_evidence\") ~= nil",
+        "source": "return ((ctx:has(\"runResult.status\") and ctx:get(\"runResult.status\") == \"completed\") and (ctx:has(\"runResult.terminal_evidence\") and ctx:get(\"runResult.terminal_evidence\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -908,12 +908,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"replan_history\") and ctx:has(\"blocker_report\") and ctx:has(\"attempt_history\") and ctx:has(\"audit_artifacts\")",
+        "source": "return (ctx:has(\"replan_history\") and ctx:has(\"blocker_report\") and ctx:has(\"attempt_history\") and ctx:has(\"audit_artifacts\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"event_log_file\") ~= nil and ctx:has(\"workflow_runtime_copy_json\")",
+        "source": "return ((ctx:has(\"event_log_file\") and ctx:get(\"event_log_file\") ~= nil) and ctx:has(\"workflow_runtime_copy_json\")) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -971,12 +971,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") ~= nil and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") ~= nil) and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_history\") ~= nil",
+        "source": "return ((ctx:has(\"replan_history\") and ctx:get(\"replan_history\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -990,12 +990,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"continue_from_current\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"continue_from_current\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1009,12 +1009,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"rollback_to_unconfirmed\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"rollback_to_unconfirmed\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1028,12 +1028,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"redesign_from_current\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"redesign_from_current\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1047,12 +1047,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"candidate_terminal_path\") ~= nil",
+        "source": "return ((ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"full_redesign\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"full_redesign\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1066,12 +1066,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"rollback_plan.status\") == \"validated\" and ctx:has(\"rollback_plan.steps\")",
+        "source": "return ((ctx:has(\"rollback_plan.status\") and ctx:get(\"rollback_plan.status\") == \"validated\") and ctx:has(\"rollback_plan.steps\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"reversible_workaround\" and get(\"rollback_plan.status\") == \"validated\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"reversible_workaround\") and (ctx:has(\"rollback_plan.status\") and ctx:get(\"rollback_plan.status\") == \"validated\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1106,12 +1106,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"candidate_terminal_path\") ~= nil",
+        "source": "return ((ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"continue_from_current\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"continue_from_current\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -1146,12 +1146,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"candidate_terminal_path\") ~= nil",
+        "source": "return ((ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"rollback_to_unconfirmed\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"rollback_to_unconfirmed\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -1186,12 +1186,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"candidate_terminal_path\") ~= nil",
+        "source": "return ((ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"redesign_from_current\" and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"redesign_from_current\") and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -1226,12 +1226,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"candidate_terminal_path\") ~= nil",
+        "source": "return ((ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"full_redesign\"",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"full_redesign\")) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -1267,12 +1267,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"rollback_plan.status\") == \"validated\" and ctx:has(\"rollback_plan.steps\")",
+        "source": "return ((ctx:has(\"rollback_plan.status\") and ctx:get(\"rollback_plan.status\") == \"validated\") and ctx:has(\"rollback_plan.steps\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") == \"reversible_workaround\" and get(\"rollback_plan.status\") == \"validated\"",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") == \"reversible_workaround\") and (ctx:has(\"rollback_plan.status\") and ctx:get(\"rollback_plan.status\") == \"validated\")) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -1321,12 +1321,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"replan_evidence_references\") and get(\"candidate_terminal_path\") ~= nil",
+        "source": "return (ctx:has(\"replan_evidence_references\") and (ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"candidate_terminal_path\") ~= nil and get(\"replan_anchor\") ~= nil",
+        "source": "return ((ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil) and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -1356,12 +1356,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"replan_strategy\") and ctx:has(\"replan_anchor\") and ctx:has(\"candidate_terminal_path\") and ctx:has(\"replan_evidence_references\")",
+        "source": "return (ctx:has(\"replan_strategy\") and ctx:has(\"replan_anchor\") and ctx:has(\"candidate_terminal_path\") and ctx:has(\"replan_evidence_references\")) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -1394,12 +1394,12 @@
       "priority": 1000,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"runResult.status\") ~= nil",
+        "source": "return ((ctx:has(\"runResult.status\") and ctx:get(\"runResult.status\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"runResult.status\") ~= \"blocked\" and get(\"runResult.status\") ~= \"completed\" or get(\"runResult.status\") == \"completed\" and get(\"runResult.terminal_evidence\") == nil",
+        "source": "return ((not ctx:has(\"runResult.status\") or ctx:get(\"runResult.status\") ~= \"blocked\") and (not ctx:has(\"runResult.status\") or ctx:get(\"runResult.status\") ~= \"completed\") or (ctx:has(\"runResult.status\") and ctx:get(\"runResult.status\") == \"completed\") and (not ctx:has(\"runResult.terminal_evidence\") or ctx:get(\"runResult.terminal_evidence\") == nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -1437,12 +1437,12 @@
       "priority": 1000,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"replan_strategy\") ~= nil and get(\"replan_anchor\") ~= nil and get(\"candidate_terminal_path\") ~= nil",
+        "source": "return ((ctx:has(\"replan_strategy\") and ctx:get(\"replan_strategy\") ~= nil) and (ctx:has(\"replan_anchor\") and ctx:get(\"replan_anchor\") ~= nil) and (ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -1480,12 +1480,12 @@
       "priority": 1000,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"rollback_plan.status\") == \"validated\" and get(\"candidate_terminal_path\") ~= nil",
+        "source": "return ((ctx:has(\"rollback_plan.status\") and ctx:get(\"rollback_plan.status\") == \"validated\") and (ctx:has(\"candidate_terminal_path\") and ctx:get(\"candidate_terminal_path\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -1535,12 +1535,12 @@
       "priority": 0,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"resumeResult.status\") == \"blocked\"",
+        "source": "return ((ctx:has(\"resumeResult.status\") and ctx:get(\"resumeResult.status\") == \"blocked\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"resumeResult.status\") == \"blocked\"",
+        "source": "return ((ctx:has(\"resumeResult.status\") and ctx:get(\"resumeResult.status\") == \"blocked\")) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1586,12 +1586,12 @@
       "priority": 1,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"resumeResult.status\") == \"completed\" and get(\"resumeResult.terminal_evidence\") ~= nil",
+        "source": "return ((ctx:has(\"resumeResult.status\") and ctx:get(\"resumeResult.status\") == \"completed\") and (ctx:has(\"resumeResult.terminal_evidence\") and ctx:get(\"resumeResult.terminal_evidence\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"resumeResult.status\") == \"completed\" and get(\"resumeResult.terminal_evidence\") ~= nil",
+        "source": "return ((ctx:has(\"resumeResult.status\") and ctx:get(\"resumeResult.status\") == \"completed\") and (ctx:has(\"resumeResult.terminal_evidence\") and ctx:get(\"resumeResult.terminal_evidence\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1645,12 +1645,12 @@
       "priority": 1000,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"resumeResult.status\") ~= nil",
+        "source": "return ((ctx:has(\"resumeResult.status\") and ctx:get(\"resumeResult.status\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -1686,7 +1686,7 @@
         "description": "Require a fresh guide surface from the selected published SO runtime before any downstream review or authoring work.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"resolved_guide_surface_ref\")",
+          "source": "return (ctx:has(\"resolved_guide_surface_ref\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -1717,7 +1717,7 @@
         "description": "Compile-review gate for the Loom Agent Plan-Execution Orchestrator governance enhancement template.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"workflow_mermaid_md\") and ctx:has(\"workflow_html\") and ctx:has(\"workflow_analysis_json\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"workflow_compile_feedback\") and get(\"workflow_compile_feedback.status\") == \"succeeded\"",
+          "source": "return (ctx:has(\"workflow_mermaid_md\") and ctx:has(\"workflow_html\") and ctx:has(\"workflow_analysis_json\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"workflow_compile_feedback\") and (ctx:has(\"workflow_compile_feedback.status\") and ctx:get(\"workflow_compile_feedback.status\") == \"succeeded\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -1763,7 +1763,7 @@
         "description": "Strongest runtime-owned blocked-boundary evidence gate for the official runnable route.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\")",
+          "source": "return (ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -1803,7 +1803,7 @@
         "description": "Terminal gate for official runnable route to final Done.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"checked_in_skill_markdown_asset\") and ctx:has(\"checked_in_workflow_designer_asset\") and ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\") and false",
+          "source": "return (ctx:has(\"checked_in_skill_markdown_asset\") and ctx:has(\"checked_in_workflow_designer_asset\") and ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\") and false) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -1843,7 +1843,7 @@
         "description": "Blocked-route history gate proving the planner received the current state, blocker, attempts, outcomes, and evidence before redesign.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"replan_history\") and ctx:has(\"blocker_report\") and ctx:has(\"attempt_history\") and ctx:has(\"audit_artifacts\") and ctx:has(\"event_log_file\")",
+          "source": "return (ctx:has(\"replan_history\") and ctx:has(\"blocker_report\") and ctx:has(\"attempt_history\") and ctx:has(\"audit_artifacts\") and ctx:has(\"event_log_file\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -1888,7 +1888,7 @@
         "description": "Replan gate proving the selected anchor and strategy produce a viable path to the terminal business outcome.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"candidate_terminal_path\") and ctx:has(\"replan_evidence_references\") and ctx:has(\"replan_anchor\") and ctx:has(\"replan_strategy\")",
+          "source": "return (ctx:has(\"candidate_terminal_path\") and ctx:has(\"replan_evidence_references\") and ctx:has(\"replan_anchor\") and ctx:has(\"replan_strategy\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -1930,7 +1930,7 @@
         "description": "Before Plan-Execution governance work, prove the exact locked Rust SO package for this already bound rust-so workflow passed integrity checks and was safely extracted.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"published_package_workflow_evidence\") and ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_package_identity_ref\") and ctx:has(\"runtime_extraction_directory_ref\")",
+          "source": "return (ctx:has(\"published_package_workflow_evidence\") and ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_package_identity_ref\") and ctx:has(\"runtime_extraction_directory_ref\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [

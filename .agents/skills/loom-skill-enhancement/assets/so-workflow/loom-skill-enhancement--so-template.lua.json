@@ -498,12 +498,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -517,12 +517,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") == \"already_so_enhanced\"",
+        "source": "return ((ctx:has(\"governance_state\") and ctx:get(\"governance_state\") == \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") == \"already_so_enhanced\"",
+        "source": "return ((ctx:has(\"governance_state\") and ctx:get(\"governance_state\") == \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -536,12 +536,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") ~= \"already_so_enhanced\"",
+        "source": "return ((not ctx:has(\"governance_state\") or ctx:get(\"governance_state\") ~= \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") ~= \"already_so_enhanced\"",
+        "source": "return ((not ctx:has(\"governance_state\") or ctx:get(\"governance_state\") ~= \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -572,12 +572,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -608,12 +608,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -658,12 +658,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume"
@@ -707,12 +707,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"runtime_preflight_result\") == \"ready\"",
+        "source": "return ((ctx:has(\"runtime_preflight_result\") and ctx:get(\"runtime_preflight_result\") == \"ready\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -759,12 +759,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_bundle_packages_ref\") and ctx:has(\"unified_runtime_directory_ref\") and ctx:has(\"resolved_guide_surface_ref\")",
+        "source": "return (ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_bundle_packages_ref\") and ctx:has(\"unified_runtime_directory_ref\") and ctx:has(\"resolved_guide_surface_ref\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_bundle_packages_ref\") and ctx:has(\"unified_runtime_directory_ref\")",
+        "source": "return (ctx:has(\"runtime_preflight_result\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_bundle_packages_ref\") and ctx:has(\"unified_runtime_directory_ref\")) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -784,12 +784,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") == \"already_so_enhanced\"",
+        "source": "return ((ctx:has(\"governance_state\") and ctx:get(\"governance_state\") == \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") == \"already_so_enhanced\"",
+        "source": "return ((ctx:has(\"governance_state\") and ctx:get(\"governance_state\") == \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -803,12 +803,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") ~= \"already_so_enhanced\"",
+        "source": "return ((not ctx:has(\"governance_state\") or ctx:get(\"governance_state\") ~= \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"governance_state\") ~= \"already_so_enhanced\"",
+        "source": "return ((not ctx:has(\"governance_state\") or ctx:get(\"governance_state\") ~= \"already_so_enhanced\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -843,12 +843,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -883,12 +883,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -923,12 +923,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -983,12 +983,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"reenhancement_template_change_strategy\") == \"local_patch\" or get(\"reenhancement_template_change_strategy\") == \"structural_refactor\" or get(\"reenhancement_template_change_strategy\") == \"full_regeneration\"",
+        "source": "return ((ctx:has(\"reenhancement_template_change_strategy\") and ctx:get(\"reenhancement_template_change_strategy\") == \"local_patch\") or (ctx:has(\"reenhancement_template_change_strategy\") and ctx:get(\"reenhancement_template_change_strategy\") == \"structural_refactor\") or (ctx:has(\"reenhancement_template_change_strategy\") and ctx:get(\"reenhancement_template_change_strategy\") == \"full_regeneration\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"reenhancement_skill_markdown_gap_review\") and ctx:has(\"reenhancement_package_lock_gap_review\") and ctx:has(\"reenhancement_workflow_gap_review\")",
+        "source": "return (ctx:has(\"reenhancement_skill_markdown_gap_review\") and ctx:has(\"reenhancement_package_lock_gap_review\") and ctx:has(\"reenhancement_workflow_gap_review\")) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1044,12 +1044,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1094,12 +1094,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -1134,12 +1134,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall"
@@ -1269,12 +1269,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"workflow_template_json\") ~= nil and get(\"workflow_designer_dispatch_record\") ~= nil and get(\"gate_failure_guidance_review\") ~= nil and get(\"workflow_design_evidence\") ~= nil and get(\"layered_static_validation\") ~= nil and get(\"expression_audit\") ~= nil and get(\"projection_matrix\") ~= nil and get(\"gate_producer_route_matrix\") ~= nil and get(\"reference_manifest.schemaVersion\") == \"workflow-designer.reference-manifest.v1\" and get(\"static_contract_review.schemaVersion\") == \"workflow-designer.static-contract-review.v1\" and get(\"semantic_probe_report.schemaVersion\") == \"workflow-designer.semantic-probe-report.v1\" and get(\"reference_manifest.verdict\") == \"passed\" and get(\"static_contract_review.verdict\") == \"passed\" and get(\"semantic_probe_report.verdict\") == \"passed\" and get(\"reference_manifest.path\") ~= nil and get(\"reference_manifest.runtimeVersion\") ~= nil and get(\"static_contract_review.path\") ~= nil and get(\"static_contract_review.runtimeVersion\") ~= nil and get(\"semantic_probe_report.path\") ~= nil and get(\"semantic_probe_report.runtimeVersion\") ~= nil and get(\"schema_demo_input.runtime\") == \"so\" and get(\"schema_demo_input.runtimeBinding\") == \"rust-so\" and get(\"schema_demo_input.runtimeVersion\") == get(\"reference_manifest.runtimeVersion\") and get(\"schema_demo_input.generationSetId\") == get(\"reference_manifest.generationSetId\") and get(\"schema_demo_input.schemaFile\") ~= nil and get(\"schema_demo_input.demoFile\") ~= nil and get(\"schema_demo_input.demoCompileAudit\") ~= nil and get(\"phase_design_evidence\") ~= nil and get(\"phase_design_evidence.mode\") ~= nil and get(\"phase_design_evidence.authored_state_node_count\") >= 0 and get(\"phase_design_evidence.verdict\") == \"passed\" and get(\"phase_design_evidence.record_key\") == \"phaseDesignEvidence\" and get(\"phase_design_evidence.record_path\") == get(\"static_contract_review.path\")",
+        "source": "return ((ctx:has(\"workflow_template_json\") and ctx:get(\"workflow_template_json\") ~= nil) and (ctx:has(\"workflow_designer_dispatch_record\") and ctx:get(\"workflow_designer_dispatch_record\") ~= nil) and (ctx:has(\"gate_failure_guidance_review\") and ctx:get(\"gate_failure_guidance_review\") ~= nil) and (ctx:has(\"workflow_design_evidence\") and ctx:get(\"workflow_design_evidence\") ~= nil) and (ctx:has(\"layered_static_validation\") and ctx:get(\"layered_static_validation\") ~= nil) and (ctx:has(\"expression_audit\") and ctx:get(\"expression_audit\") ~= nil) and (ctx:has(\"projection_matrix\") and ctx:get(\"projection_matrix\") ~= nil) and (ctx:has(\"gate_producer_route_matrix\") and ctx:get(\"gate_producer_route_matrix\") ~= nil) and (ctx:has(\"reference_manifest.schemaVersion\") and ctx:get(\"reference_manifest.schemaVersion\") == \"workflow-designer.reference-manifest.v1\") and (ctx:has(\"static_contract_review.schemaVersion\") and ctx:get(\"static_contract_review.schemaVersion\") == \"workflow-designer.static-contract-review.v1\") and (ctx:has(\"semantic_probe_report.schemaVersion\") and ctx:get(\"semantic_probe_report.schemaVersion\") == \"workflow-designer.semantic-probe-report.v1\") and (ctx:has(\"reference_manifest.verdict\") and ctx:get(\"reference_manifest.verdict\") == \"passed\") and (ctx:has(\"static_contract_review.verdict\") and ctx:get(\"static_contract_review.verdict\") == \"passed\") and (ctx:has(\"semantic_probe_report.verdict\") and ctx:get(\"semantic_probe_report.verdict\") == \"passed\") and (ctx:has(\"reference_manifest.path\") and ctx:get(\"reference_manifest.path\") ~= nil) and (ctx:has(\"reference_manifest.runtimeVersion\") and ctx:get(\"reference_manifest.runtimeVersion\") ~= nil) and (ctx:has(\"static_contract_review.path\") and ctx:get(\"static_contract_review.path\") ~= nil) and (ctx:has(\"static_contract_review.runtimeVersion\") and ctx:get(\"static_contract_review.runtimeVersion\") ~= nil) and (ctx:has(\"semantic_probe_report.path\") and ctx:get(\"semantic_probe_report.path\") ~= nil) and (ctx:has(\"semantic_probe_report.runtimeVersion\") and ctx:get(\"semantic_probe_report.runtimeVersion\") ~= nil) and (ctx:has(\"schema_demo_input.runtime\") and ctx:get(\"schema_demo_input.runtime\") == \"so\") and (ctx:has(\"schema_demo_input.runtimeBinding\") and ctx:get(\"schema_demo_input.runtimeBinding\") == \"rust-so\") and (ctx:has(\"schema_demo_input.runtimeVersion\") and (ctx:get(\"schema_demo_input.runtimeVersion\") .. \"\") == (ctx:get(\"reference_manifest.runtimeVersion\") .. \"\")) and ((not ctx:has(\"schema_demo_input.generationSetId\") and not ctx:has(\"reference_manifest.generationSetId\")) or (ctx:has(\"schema_demo_input.generationSetId\") and ctx:has(\"reference_manifest.generationSetId\") and (ctx:get(\"schema_demo_input.generationSetId\") .. \"\") == (ctx:get(\"reference_manifest.generationSetId\") .. \"\"))) and (ctx:has(\"schema_demo_input.schemaFile\") and ctx:get(\"schema_demo_input.schemaFile\") ~= nil) and (ctx:has(\"schema_demo_input.demoFile\") and ctx:get(\"schema_demo_input.demoFile\") ~= nil) and (ctx:has(\"schema_demo_input.demoCompileAudit\") and ctx:get(\"schema_demo_input.demoCompileAudit\") ~= nil) and (ctx:has(\"phase_design_evidence\") and ctx:get(\"phase_design_evidence\") ~= nil) and (ctx:has(\"phase_design_evidence.mode\") and ctx:get(\"phase_design_evidence.mode\") ~= nil) and (ctx:has(\"phase_design_evidence.authored_state_node_count\") and ctx:get(\"phase_design_evidence.authored_state_node_count\") >= 0) and (ctx:has(\"phase_design_evidence.verdict\") and ctx:get(\"phase_design_evidence.verdict\") == \"passed\") and (ctx:has(\"phase_design_evidence.record_key\") and ctx:get(\"phase_design_evidence.record_key\") == \"phaseDesignEvidence\") and (ctx:has(\"phase_design_evidence.record_path\") and (ctx:get(\"phase_design_evidence.record_path\") .. \"\") == (ctx:get(\"static_contract_review.path\") .. \"\"))) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1345,12 +1345,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1406,12 +1406,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"weave_out_subagent_review\") ~= nil and ctx:has(\"target_skill_subagent_assets\") and ctx:has(\"target_skill_subagent_link_updates\")",
+        "source": "return ((ctx:has(\"weave_out_subagent_review\") and ctx:get(\"weave_out_subagent_review\") ~= nil) and ctx:has(\"target_skill_subagent_assets\") and ctx:has(\"target_skill_subagent_link_updates\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1450,12 +1450,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1470,12 +1470,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"approval_decision\") == \"revise\"",
+        "source": "return ((ctx:has(\"approval_decision\") and ctx:get(\"approval_decision\") == \"revise\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"approval_decision\") == \"revise\"",
+        "source": "return ((ctx:has(\"approval_decision\") and ctx:get(\"approval_decision\") == \"revise\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1489,12 +1489,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"approval_decision\") == \"approve_official_runnable\"",
+        "source": "return ((ctx:has(\"approval_decision\") and ctx:get(\"approval_decision\") == \"approve_official_runnable\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"approval_decision\") == \"approve_official_runnable\"",
+        "source": "return ((ctx:has(\"approval_decision\") and ctx:get(\"approval_decision\") == \"approve_official_runnable\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1531,12 +1531,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"pre_repair_skill_markdown_review\") ~= nil",
+        "source": "return ((ctx:has(\"pre_repair_skill_markdown_review\") and ctx:get(\"pre_repair_skill_markdown_review\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1553,12 +1553,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"review_fix_loop_evidence\") ~= nil and get(\"commit_report_ready.status\") == \"ready\" and get(\"serial_validation_evidence\") ~= nil",
+        "source": "return ((ctx:has(\"review_fix_loop_evidence\") and ctx:get(\"review_fix_loop_evidence\") ~= nil) and (ctx:has(\"commit_report_ready.status\") and ctx:get(\"commit_report_ready.status\") == \"ready\") and (ctx:has(\"serial_validation_evidence\") and ctx:get(\"serial_validation_evidence\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"review_fix_loop_evidence\") ~= nil and get(\"commit_report_ready.status\") == \"ready\" and get(\"serial_validation_evidence\") ~= nil",
+        "source": "return ((ctx:has(\"review_fix_loop_evidence\") and ctx:get(\"review_fix_loop_evidence\") ~= nil) and (ctx:has(\"commit_report_ready.status\") and ctx:get(\"commit_report_ready.status\") == \"ready\") and (ctx:has(\"serial_validation_evidence\") and ctx:get(\"serial_validation_evidence\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1589,12 +1589,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"workflow_runtime_copy_json\") ~= nil",
+        "source": "return ((ctx:has(\"workflow_runtime_copy_json\") and ctx:get(\"workflow_runtime_copy_json\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1656,12 +1656,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1725,12 +1725,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1769,12 +1769,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"resolved_guide_surface_ref\")",
+        "source": "return (ctx:has(\"resolved_guide_surface_ref\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"resolved_guide_surface_ref\")",
+        "source": "return (ctx:has(\"resolved_guide_surface_ref\")) == true",
         "resultType": "bool"
       },
       "stepKind": "conditionBranch"
@@ -1836,12 +1836,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return ctx:has(\"resolved_guide_surface_ref\")",
+        "source": "return (ctx:has(\"resolved_guide_surface_ref\")) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -1889,12 +1889,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_reenhancement_findings\") ~= nil",
+        "source": "return ((ctx:has(\"aggregated_reenhancement_findings\") and ctx:get(\"aggregated_reenhancement_findings\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -1950,12 +1950,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_plan_findings\") ~= nil",
+        "source": "return ((ctx:has(\"aggregated_plan_findings\") and ctx:get(\"aggregated_plan_findings\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2099,12 +2099,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"pre_repair_package_lock_review\") ~= nil",
+        "source": "return ((ctx:has(\"pre_repair_package_lock_review\") and ctx:get(\"pre_repair_package_lock_review\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2144,12 +2144,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"pre_repair_workflow_governance_review\") ~= nil and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces\") and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") and (get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"pass\" or get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"fail\") and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") <= get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") >= 0 and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and (get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"fail\" or (get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") == get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") and get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") == 0))",
+        "source": "return ((ctx:has(\"pre_repair_workflow_governance_review\") and ctx:get(\"pre_repair_workflow_governance_review\") ~= nil) and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces\") and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") and (ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"pass\" or ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"fail\") and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") <= ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") >= 0 and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and (ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.verdict\") == \"fail\" or ((ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.applicableSurfaceCount\") .. \"\") == (ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.reviewedSurfaceCount\") .. \"\") and ctx:get(\"pre_repair_workflow_governance_review.autopilot_ask_surfaces.missingRequirementCount\") == 0))) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2189,12 +2189,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"pre_repair_evidence_node_map_review\") ~= nil",
+        "source": "return ((ctx:has(\"pre_repair_evidence_node_map_review\") and ctx:get(\"pre_repair_evidence_node_map_review\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2237,12 +2237,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_review_findings\") ~= nil",
+        "source": "return ((ctx:has(\"aggregated_review_findings\") and ctx:get(\"aggregated_review_findings\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2289,12 +2289,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"batch_repair_evidence\") ~= nil and ctx:has(\"batch_repair_evidence.post_fix_review_sources_file\") and get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= nil and get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= \"\"",
+        "source": "return ((ctx:has(\"batch_repair_evidence\") and ctx:get(\"batch_repair_evidence\") ~= nil) and ctx:has(\"batch_repair_evidence.post_fix_review_sources_file\") and ctx:get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= nil and ctx:get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= \"\") == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_review_findings\") ~= nil and get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"aggregated_review_findings\") and ctx:get(\"aggregated_review_findings\") ~= nil) and (ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2333,12 +2333,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"post_fix_skill_markdown_validation\") ~= nil",
+        "source": "return ((ctx:has(\"post_fix_skill_markdown_validation\") and ctx:get(\"post_fix_skill_markdown_validation\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"batch_repair_evidence\") ~= nil and get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"batch_repair_evidence\") and ctx:get(\"batch_repair_evidence\") ~= nil) and (ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2377,12 +2377,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"post_fix_package_lock_validation\") ~= nil",
+        "source": "return ((ctx:has(\"post_fix_package_lock_validation\") and ctx:get(\"post_fix_package_lock_validation\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"batch_repair_evidence\") ~= nil and get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"batch_repair_evidence\") and ctx:get(\"batch_repair_evidence\") ~= nil) and (ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2421,12 +2421,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"post_fix_workflow_governance_validation\") ~= nil and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") == get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\")",
+        "source": "return ((ctx:has(\"post_fix_workflow_governance_validation\") and ctx:get(\"post_fix_workflow_governance_validation\") ~= nil) and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") .. \"\") == (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") .. \"\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"batch_repair_evidence\") ~= nil and get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"batch_repair_evidence\") and ctx:get(\"batch_repair_evidence\") ~= nil) and (ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2465,12 +2465,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"post_fix_evidence_node_map_validation\") ~= nil",
+        "source": "return ((ctx:has(\"post_fix_evidence_node_map_validation\") and ctx:get(\"post_fix_evidence_node_map_validation\") ~= nil)) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"batch_repair_evidence\") ~= nil and get(\"shared_review_context\") ~= nil",
+        "source": "return ((ctx:has(\"batch_repair_evidence\") and ctx:get(\"batch_repair_evidence\") ~= nil) and (ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2513,12 +2513,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_post_fix_validation.status\") == \"complete\" and ctx:has(\"aggregated_post_fix_validation.evidenceQuoteVerified\") and get(\"aggregated_post_fix_validation.evidenceQuoteVerified\") and ctx:has(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") and get(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") and ctx:has(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") and get(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") and ctx:has(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") and get(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") and ctx:has(\"batch_repair_evidence.post_fix_review_sources_file\") and get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= nil and get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= \"\" and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy\") and get(\"post_fix_skill_markdown_validation.selective_json_policy.verdict\") == \"pass\" and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\") and get(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\") == 0 and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\") and get(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\") ~= nil and #get(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\") == 0 and get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.path\") == \"SKILL.md\" and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") and get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") > 0 and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\") and get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\") >= get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") and get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") ~= nil and get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") ~= \"\" and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy\") and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.verdict\") == \"pass\" and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\") and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\") == 0 and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\") and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\") ~= nil and #get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\") == 0 and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.path\") == \"SKILL.md\" and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") > 0 and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\") and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\") >= get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") ~= nil and get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") ~= \"\" and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy\") and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.verdict\") == \"pass\" and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\") and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\") == 0 and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\") and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\") ~= nil and #get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\") == 0 and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.path\") == \"SKILL.md\" and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") > 0 and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\") and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\") >= get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") ~= nil and get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") ~= \"\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") == get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\")",
+        "source": "return ((ctx:has(\"aggregated_post_fix_validation.status\") and ctx:get(\"aggregated_post_fix_validation.status\") == \"complete\") and ctx:has(\"aggregated_post_fix_validation.evidenceQuoteVerified\") and ctx:get(\"aggregated_post_fix_validation.evidenceQuoteVerified\") == true and ctx:has(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") and ctx:get(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") == true and ctx:has(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") and ctx:get(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") == true and ctx:has(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") and ctx:get(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") == true and ctx:has(\"batch_repair_evidence.post_fix_review_sources_file\") and ctx:get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= nil and ctx:get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= \"\" and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy\") and (ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.verdict\") and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.verdict\") == \"pass\") and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\") and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirementCount\") == 0 and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\") and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\") ~= nil and (#ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.missingRequirements\")) == 0 and (ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.path\") and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.path\") == \"SKILL.md\") and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") > 0 and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\") and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.endLine\") >= ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.startLine\") and ctx:has(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") ~= nil and ctx:get(\"post_fix_skill_markdown_validation.selective_json_policy.evidence.quote\") ~= \"\" and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy\") and (ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.verdict\") and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.verdict\") == \"pass\") and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\") and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirementCount\") == 0 and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\") and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\") ~= nil and (#ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.missingRequirements\")) == 0 and (ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.path\") and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.path\") == \"SKILL.md\") and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") > 0 and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\") and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.endLine\") >= ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.startLine\") and ctx:has(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") ~= nil and ctx:get(\"post_fix_skill_markdown_validation.runtime_doc_resolution_policy.evidence.quote\") ~= \"\" and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy\") and (ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.verdict\") and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.verdict\") == \"pass\") and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\") and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirementCount\") == 0 and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\") and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\") ~= nil and (#ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.missingRequirements\")) == 0 and (ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.path\") and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.path\") == \"SKILL.md\") and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") > 0 and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\") and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.endLine\") >= ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.startLine\") and ctx:has(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") ~= nil and ctx:get(\"post_fix_skill_markdown_validation.autopilot_ask_policy.evidence.quote\") ~= \"\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") .. \"\") == (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") .. \"\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "return true",
+        "source": "return (true) == true",
         "resultType": "bool"
       },
       "stepKind": "subagentCall",
@@ -2566,12 +2566,12 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"serial_validation_evidence\") ~= nil and get(\"review_fix_loop_evidence\") ~= nil and get(\"commit_report_ready.status\") == \"ready\"",
+        "source": "return ((ctx:has(\"serial_validation_evidence\") and ctx:get(\"serial_validation_evidence\") ~= nil) and (ctx:has(\"review_fix_loop_evidence\") and ctx:get(\"review_fix_loop_evidence\") ~= nil) and (ctx:has(\"commit_report_ready.status\") and ctx:get(\"commit_report_ready.status\") == \"ready\")) == true",
         "resultType": "bool"
       },
       "guardExpression": {
         "kind": "predicate",
-        "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_post_fix_validation\") ~= nil",
+        "source": "return ((ctx:has(\"aggregated_post_fix_validation\") and ctx:get(\"aggregated_post_fix_validation\") ~= nil)) == true",
         "resultType": "bool"
       },
       "stepKind": "waitResume",
@@ -2618,7 +2618,7 @@
         "description": "Plan review gate for self-bootstrap evidence.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"skill_plan_md\") and ctx:has(\"review_plan_md\") and ctx:has(\"package_index_links_ref\") and ctx:has(\"internal_document_evidence\") and get(\"internal_document_evidence.target_skill_contract_evidence.parsed\") == true",
+          "source": "return (ctx:has(\"skill_plan_md\") and ctx:has(\"review_plan_md\") and ctx:has(\"package_index_links_ref\") and ctx:has(\"internal_document_evidence\") and (ctx:has(\"internal_document_evidence.target_skill_contract_evidence.parsed\") and ctx:get(\"internal_document_evidence.target_skill_contract_evidence.parsed\") == true)) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2666,7 +2666,7 @@
         "description": "Shared entry gate proving that the exact published SO RID package was verified and safely extracted before guide capture or downstream work.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"published_package_workflow_evidence\") and get(\"runtime_preflight_result\") == \"ready\" and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_bundle_packages_ref\") and ctx:has(\"unified_runtime_directory_ref\")",
+          "source": "return (ctx:has(\"published_package_workflow_evidence\") and (ctx:has(\"runtime_preflight_result\") and ctx:get(\"runtime_preflight_result\") == \"ready\") and ctx:has(\"resolved_runtime_version_ref\") and ctx:has(\"runtime_bundle_packages_ref\") and ctx:has(\"unified_runtime_directory_ref\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2727,7 +2727,7 @@
         "description": "Shared entry gate part 2 that proves the selected published unified `loom` apphost for the SO module is runnable and has produced a fresh guide result before any downstream planning, authoring, validation, compile, run, resume, or input collection work.",
         "passExpression": {
           "kind": "predicate",
-          "source": "return ctx:has(\"resolved_guide_surface_ref\")",
+          "source": "return (ctx:has(\"resolved_guide_surface_ref\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2758,7 +2758,7 @@
         "description": "Re-enhancement strategy gate. A fresh comparison must choose whether the next template pass is a local patch, a structural refactor, or a full regeneration.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"reenhancement_template_change_strategy\") and ctx:has(\"reenhancement_template_change_evidence\") and (get(\"reenhancement_template_change_strategy\") == \"local_patch\" or get(\"reenhancement_template_change_strategy\") == \"structural_refactor\" or get(\"reenhancement_template_change_strategy\") == \"full_regeneration\")",
+          "source": "return (ctx:has(\"reenhancement_template_change_strategy\") and ctx:has(\"reenhancement_template_change_evidence\") and (ctx:get(\"reenhancement_template_change_strategy\") == \"local_patch\" or ctx:get(\"reenhancement_template_change_strategy\") == \"structural_refactor\" or ctx:get(\"reenhancement_template_change_strategy\") == \"full_regeneration\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2800,7 +2800,7 @@
         "description": "Compile review gate for the self-bootstrap template audit artifacts.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"workflow_mermaid_md\") and ctx:has(\"workflow_html\") and ctx:has(\"workflow_analysis_json\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"workflow_compile_feedback\") and get(\"workflow_compile_feedback.status\") == \"succeeded\" and ctx:has(\"mermaid_delivery\") and get(\"mermaid_delivery.artifact_generated\") == true and (get(\"mermaid_delivery.status\") == \"workspace_mirror\" or get(\"mermaid_delivery.status\") == \"runtime_path_only\")",
+          "source": "return (ctx:has(\"workflow_mermaid_md\") and ctx:has(\"workflow_html\") and ctx:has(\"workflow_analysis_json\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"workflow_compile_feedback\") and (ctx:has(\"workflow_compile_feedback.status\") and ctx:get(\"workflow_compile_feedback.status\") == \"succeeded\") and ctx:has(\"mermaid_delivery\") and (ctx:has(\"mermaid_delivery.artifact_generated\") and ctx:get(\"mermaid_delivery.artifact_generated\") == true) and ((ctx:has(\"mermaid_delivery.status\") and ctx:get(\"mermaid_delivery.status\") == \"workspace_mirror\") or (ctx:has(\"mermaid_delivery.status\") and ctx:get(\"mermaid_delivery.status\") == \"runtime_path_only\"))) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2856,7 +2856,7 @@
         "description": "Blocked strongest-earned governance gate for the official runnable route.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\") and ctx:has(\"workflow_mermaid_md\") and ctx:has(\"workflow_html\") and ctx:has(\"workflow_analysis_json\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"mermaid_delivery\") and get(\"mermaid_delivery.artifact_generated\") == true and (get(\"mermaid_delivery.status\") == \"workspace_mirror\" or get(\"mermaid_delivery.status\") == \"runtime_path_only\")",
+          "source": "return (ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\") and ctx:has(\"workflow_mermaid_md\") and ctx:has(\"workflow_html\") and ctx:has(\"workflow_analysis_json\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"mermaid_delivery\") and (ctx:has(\"mermaid_delivery.artifact_generated\") and ctx:get(\"mermaid_delivery.artifact_generated\") == true) and ((ctx:has(\"mermaid_delivery.status\") and ctx:get(\"mermaid_delivery.status\") == \"workspace_mirror\") or (ctx:has(\"mermaid_delivery.status\") and ctx:get(\"mermaid_delivery.status\") == \"runtime_path_only\"))) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -2914,7 +2914,7 @@
         "description": "Done gate for the official runnable route. Final completion must be summarized through a runtime-owned completion manifest that carries the fixed governance verdict and evidence checklist for the existing runtime evidence families without self-certifying missing route-proof evidence inside the terminal step.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\") and ctx:has(\"review_fix_loop_evidence\") and ctx:has(\"commit_report_ready\") and ctx:has(\"skill_plan_md\") and ctx:has(\"governance_notes_md\") and ctx:has(\"checked_in_skill_markdown_asset\") and ctx:has(\"checked_in_package_lock_asset\") and ctx:has(\"node_to_file_map\") and ctx:has(\"internal_document_evidence\") and get(\"internal_document_evidence.target_skill_contract_evidence.parsed\") == true and ctx:has(\"completion_manifest_reference\") and ctx:has(\"completion_manifest_md\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"mermaid_delivery\") and get(\"mermaid_delivery.artifact_generated\") == true and (get(\"mermaid_delivery.status\") == \"workspace_mirror\" or get(\"mermaid_delivery.status\") == \"runtime_path_only\") and get(\"batch_repair_evidence\") ~= nil and get(\"aggregated_post_fix_validation\") ~= nil and get(\"serial_validation_evidence\") ~= nil",
+          "source": "return (ctx:has(\"workflow_runtime_copy_json\") and ctx:has(\"event_log_file\") and ctx:has(\"review_fix_loop_evidence\") and ctx:has(\"commit_report_ready\") and ctx:has(\"skill_plan_md\") and ctx:has(\"governance_notes_md\") and ctx:has(\"checked_in_skill_markdown_asset\") and ctx:has(\"checked_in_package_lock_asset\") and ctx:has(\"node_to_file_map\") and ctx:has(\"internal_document_evidence\") and (ctx:has(\"internal_document_evidence.target_skill_contract_evidence.parsed\") and ctx:get(\"internal_document_evidence.target_skill_contract_evidence.parsed\") == true) and ctx:has(\"completion_manifest_reference\") and ctx:has(\"completion_manifest_md\") and ctx:has(\"workflow_dataflow_json\") and ctx:has(\"mermaid_delivery\") and (ctx:has(\"mermaid_delivery.artifact_generated\") and ctx:get(\"mermaid_delivery.artifact_generated\") == true) and ((ctx:has(\"mermaid_delivery.status\") and ctx:get(\"mermaid_delivery.status\") == \"workspace_mirror\") or (ctx:has(\"mermaid_delivery.status\") and ctx:get(\"mermaid_delivery.status\") == \"runtime_path_only\")) and (ctx:has(\"batch_repair_evidence\") and ctx:get(\"batch_repair_evidence\") ~= nil) and (ctx:has(\"aggregated_post_fix_validation\") and ctx:get(\"aggregated_post_fix_validation\") ~= nil) and (ctx:has(\"serial_validation_evidence\") and ctx:get(\"serial_validation_evidence\") ~= nil)) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3009,7 +3009,7 @@
         "description": "Shared bounded context gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"shared_review_context\") ~= nil and get(\"shared_review_context.bounded\") == true and ctx:has(\"shared_review_context.source_manifest\")",
+          "source": "return ((ctx:has(\"shared_review_context\") and ctx:get(\"shared_review_context\") ~= nil) and (ctx:has(\"shared_review_context.bounded\") and ctx:get(\"shared_review_context.bounded\") == true) and ctx:has(\"shared_review_context.source_manifest\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3042,7 +3042,7 @@
         "description": "Complete re-enhancement review batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"reenhancement_skill_markdown_gap_review\") ~= nil and get(\"reenhancement_package_lock_gap_review\") ~= nil and get(\"reenhancement_workflow_gap_review\") ~= nil and get(\"aggregated_reenhancement_findings\") ~= nil",
+          "source": "return ((ctx:has(\"reenhancement_skill_markdown_gap_review\") and ctx:get(\"reenhancement_skill_markdown_gap_review\") ~= nil) and (ctx:has(\"reenhancement_package_lock_gap_review\") and ctx:get(\"reenhancement_package_lock_gap_review\") ~= nil) and (ctx:has(\"reenhancement_workflow_gap_review\") and ctx:get(\"reenhancement_workflow_gap_review\") ~= nil) and (ctx:has(\"aggregated_reenhancement_findings\") and ctx:get(\"aggregated_reenhancement_findings\") ~= nil)) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3081,7 +3081,7 @@
         "description": "Complete planning review batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"scope_analysis\") ~= nil and get(\"plan.route_gate_review\") ~= nil and get(\"plan.evidence_review\") ~= nil and get(\"aggregated_plan_findings\") ~= nil",
+          "source": "return ((ctx:has(\"scope_analysis\") and ctx:get(\"scope_analysis\") ~= nil) and (ctx:has(\"plan.route_gate_review\") and ctx:get(\"plan.route_gate_review\") ~= nil) and (ctx:has(\"plan.evidence_review\") and ctx:get(\"plan.evidence_review\") ~= nil) and (ctx:has(\"aggregated_plan_findings\") and ctx:get(\"aggregated_plan_findings\") ~= nil)) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3120,7 +3120,7 @@
         "description": "Complete pre-repair review batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_review_findings\") ~= nil",
+          "source": "return ((ctx:has(\"aggregated_review_findings\") and ctx:get(\"aggregated_review_findings\") ~= nil)) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3153,7 +3153,7 @@
         "description": "Complete post-fix validation batch gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"aggregated_post_fix_validation\") ~= nil and get(\"aggregated_post_fix_validation.status\") == \"complete\" and ctx:has(\"aggregated_post_fix_validation.evidenceQuoteVerified\") and get(\"aggregated_post_fix_validation.evidenceQuoteVerified\") and ctx:has(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") and get(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") and ctx:has(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") and get(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") and ctx:has(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") and get(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") and ctx:has(\"batch_repair_evidence.post_fix_review_sources_file\") and get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= nil and get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= \"\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") == get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\")",
+          "source": "return ((ctx:has(\"aggregated_post_fix_validation\") and ctx:get(\"aggregated_post_fix_validation\") ~= nil) and (ctx:has(\"aggregated_post_fix_validation.status\") and ctx:get(\"aggregated_post_fix_validation.status\") == \"complete\") and ctx:has(\"aggregated_post_fix_validation.evidenceQuoteVerified\") and ctx:get(\"aggregated_post_fix_validation.evidenceQuoteVerified\") == true and ctx:has(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") and ctx:get(\"aggregated_post_fix_validation.runtimeDocResolutionPolicyVerified\") == true and ctx:has(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") and ctx:get(\"aggregated_post_fix_validation.autopilotAskPolicyVerified\") == true and ctx:has(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") and ctx:get(\"aggregated_post_fix_validation.autopilotAskSurfacesVerified\") == true and ctx:has(\"batch_repair_evidence.post_fix_review_sources_file\") and ctx:get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= nil and ctx:get(\"batch_repair_evidence.post_fix_review_sources_file\") ~= \"\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.verdict\") == \"pass\" and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") >= 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") >= 0 and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") <= ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.missingRequirementCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= nil and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.surfaceEvidenceFile\") ~= \"\" and (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") > 0 or (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") == 0 and ctx:has(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= nil and ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.noApplicableSurfacesReason\") ~= \"\")) and (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.applicableSurfaceCount\") .. \"\") == (ctx:get(\"post_fix_workflow_governance_validation.autopilot_ask_surfaces.reviewedSurfaceCount\") .. \"\")) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
@@ -3186,7 +3186,7 @@
         "description": "Final ordered validation gate.",
         "passExpression": {
           "kind": "predicate",
-          "source": "local function get(k) if ctx:has(k) then return ctx:get(k) end end\nreturn get(\"serial_validation_evidence\") ~= nil and get(\"runtime_semantic_probe_evidence\") ~= nil and get(\"batch_migration_evidence\") ~= nil and get(\"decision_evidence_manifest\") ~= nil and get(\"review_fix_loop_evidence\") ~= nil and get(\"commit_report_ready.status\") == \"ready\" and get(\"commit_report_ready\") ~= nil",
+          "source": "return ((ctx:has(\"serial_validation_evidence\") and ctx:get(\"serial_validation_evidence\") ~= nil) and (ctx:has(\"runtime_semantic_probe_evidence\") and ctx:get(\"runtime_semantic_probe_evidence\") ~= nil) and (ctx:has(\"batch_migration_evidence\") and ctx:get(\"batch_migration_evidence\") ~= nil) and (ctx:has(\"decision_evidence_manifest\") and ctx:get(\"decision_evidence_manifest\") ~= nil) and (ctx:has(\"review_fix_loop_evidence\") and ctx:get(\"review_fix_loop_evidence\") ~= nil) and (ctx:has(\"commit_report_ready.status\") and ctx:get(\"commit_report_ready.status\") == \"ready\") and (ctx:has(\"commit_report_ready\") and ctx:get(\"commit_report_ready\") ~= nil)) == true",
           "resultType": "bool"
         },
         "requiredOutputFamilies": [
