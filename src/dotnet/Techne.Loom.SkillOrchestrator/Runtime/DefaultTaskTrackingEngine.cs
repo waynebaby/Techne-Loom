@@ -598,7 +598,9 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
 
         var completedGroups = batchGroups.Where(static group => group.Completed).ToArray();
         var complete = completedGroups.Length == batchGroups.Count;
-        var executionError = completedGroups.FirstOrDefault(static group => group.ErrorMessage is not null)?.ErrorMessage;
+        // Earlier SO instances can record exhaustion on the final wait entry only.
+        // Supply that fact to Rust before evaluating an otherwise passing group.
+        var executionError = FindFanoutExecutionError(completedGroups);
         var outcome = WorkflowDecisions.Join(transitionGroup.Strategy, complete, passed,
             completedGroups.All(static group => group.Passed == true),
             executionError is not null, resumedGroup.ErrorMessage is not null);

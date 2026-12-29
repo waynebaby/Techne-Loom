@@ -200,15 +200,18 @@ def main() -> int:
             unknown = {**second, "waitId": "unknown"}
             resume(apphost, root, path, unknown, expect_success=False)
             assert path.read_bytes() == before
-            failed = build(apphost, root, version, strategy="whenExpression",
-                           group_pass="return false", max_retries=0)
-            run(apphost, "skill", "run", "--workflow-file", str(failed))
-            left, right = entries(failed)
-            resume(apphost, root, failed, left, error="exhausted")
-            assert state(failed)["status"] == "waitingExternal"
-            resume(apphost, root, failed, right)
-            assert any(item.get("transitionId") == "mark.error" for item in state(failed)["history"])
-            assert state(failed)["context"] == {}
+            # Once a branch exhausts its retries, even a true expression on a later
+            # successful sibling must take the error edge and publish no outputs.
+            for predicate in ("return false", "return ctx:has('out.b')"):
+                failed = build(apphost, root, version, strategy="whenExpression",
+                               group_pass=predicate, max_retries=0)
+                run(apphost, "skill", "run", "--workflow-file", str(failed))
+                left, right = entries(failed)
+                resume(apphost, root, failed, left, error="exhausted")
+                assert state(failed)["status"] == "waitingExternal"
+                resume(apphost, root, failed, right)
+                assert any(item.get("transitionId") == "mark.error" for item in state(failed)["history"])
+                assert state(failed)["context"] == {}
 
         def w06() -> None:
             path = build(apphost, root, version, strategy="whenAnyPass", max_retries=1)
