@@ -556,22 +556,82 @@ fn confirmed_scope(value: &V) -> bool {
     match value {
         V::Null => false,
         V::Bool(value) => *value,
-        V::String(value) => value.parse::<bool>().unwrap_or(true),
+        // The legacy AO scope prompt also accepts free-form answers. Match Boolean.TryParse
+        // here without changing the strict Lua boolean accessor.
+        V::String(value) => !value
+            .trim_matches(|c: char| c.is_whitespace() || c == '\0')
+            .eq_ignore_ascii_case("false"),
         _ => true,
     }
+}
+
+fn plain_evidence_entry(path: &Path) -> bool {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return false;
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return false;
+        }
+    }
+    !metadata.file_type().is_symlink()
+}
+
+// Inspect the original path before canonicalization can hide a link back into the root.
+fn evidence_file(root: &Path, path: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let mut cursor = root.to_owned();
+    for part in path.components() {
+        match part {
+            Component::Normal(name) => {
+                cursor.push(name);
+                if !plain_evidence_entry(&cursor) {
+                    return None;
+                }
+            }
+            Component::CurDir => {}
+            Component::ParentDir if cursor != root => {
+                cursor.pop();
+            }
+            _ => return None,
+        }
+    }
+    let resolved = cursor.canonicalize().ok()?;
+    (resolved.starts_with(root) && resolved.is_file()).then_some(resolved)
+}
+
+// StreamReader treats CR, LF and CRLF as line endings with no trailing phantom line.
+fn evidence_lines(text: &str) -> u64 {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut lines = 0;
+    let mut previous = None;
+    for byte in text.bytes() {
+        if byte == b'\r' || (byte == b'\n' && previous != Some(b'\r')) {
+            lines += 1;
+        }
+        previous = Some(byte);
+    }
+    lines + u64::from(!matches!(previous, None | Some(b'\n' | b'\r')))
 }
 
 fn valid_evidence_references(value: &V, context: &V) -> bool {
     let Some(items) = value.as_array().filter(|items| !items.is_empty()) else {
         return false;
     };
-    let root = context
-        .get("evidence_root")
-        .or_else(|| context.get("workspace_root"))
-        .or_else(|| context.get("runtime_output_root"))
-        .and_then(V::as_str)
+    let root: PathBuf = ["evidence_root", "workspace_root", "runtime_output_root"]
+        .into_iter()
+        .filter_map(|key| context[key].as_str())
+        .find(|value| !value.trim().is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| env::current_dir().unwrap_or_default());
+        .unwrap_or_else(|| env::current_dir().unwrap_or_default())
+        .components()
+        .collect();
+    if !plain_evidence_entry(&root) {
+        return false;
+    }
     let Ok(root) = root.canonicalize() else {
         return false;
     };
@@ -579,27 +639,26 @@ fn valid_evidence_references(value: &V, context: &V) -> bool {
         return false;
     }
     for item in items {
-        let Some(path) = item["path"]
-            .as_str()
-            .filter(|path| !path.is_empty() && !Path::new(path).is_absolute())
-        else {
+        let Some(path) = item["path"].as_str().filter(|path| !path.trim().is_empty()) else {
             return false;
         };
         let start = item["start_line"].as_u64().unwrap_or(0);
         let end = item["end_line"].as_u64().unwrap_or(0);
-        if start == 0 || end < start || item["role"].as_str().is_none_or(str::is_empty) {
+        if start == 0
+            || end < start
+            || item["role"]
+                .as_str()
+                .is_none_or(|role| role.trim().is_empty())
+        {
             return false;
         }
-        let Ok(full) = root.join(path).canonicalize() else {
+        let Some(full) = evidence_file(&root, Path::new(path)) else {
             return false;
         };
-        if !full.starts_with(&root) || !full.is_file() {
-            return false;
-        }
         let Ok(text) = fs::read_to_string(full) else {
             return false;
         };
-        if (text.lines().count() as u64) < end {
+        if evidence_lines(&text) < end {
             return false;
         }
     }
@@ -1112,5 +1171,172 @@ mod tests {
             "copied"
         );
         let _ = fs::remove_dir_all(root);
+    }
+
+    fn evidence_root(case: &str) -> PathBuf {
+        let root = env::temp_dir().canonicalize().unwrap().join(format!(
+            "loom-ao-evidence-{case}-{}-{}",
+            std::process::id(),
+            now_ms().unwrap()
+        ));
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(root.join("docs")).unwrap();
+        fs::write(root.join("docs/trace.md"), "first\nlast\n").unwrap();
+        root
+    }
+
+    fn citation(path: &str, end: usize, role: &str) -> V {
+        json!({"path":path,"start_line":1,"end_line":end,"role":role})
+    }
+
+    // Both AO boundaries must reject a bad manifest atomically.
+    fn check_evidence(mut context: V, references: V, valid: bool) {
+        assert_eq!(
+            valid_evidence_references(&references, &context),
+            valid,
+            "{context} {references}"
+        );
+        context["force_boundary_reason"] = json!("weave_out_required");
+        context["evidence_references"] = references.clone();
+        let weave = plan(&context);
+        assert_eq!(weave.current, "boundary.weave_out");
+        assert_eq!(weave.pending.contains(&"evidence_references"), !valid);
+        if valid {
+            assert_eq!(weave.weave["evidence_references"], references);
+        } else {
+            assert!(weave.weave.is_null());
+        }
+        context
+            .as_object_mut()
+            .unwrap()
+            .remove("evidence_references");
+        context["force_boundary_reason"] = json!("replan_required");
+        context["replan_history"] = json!([{"blocker_report":"compile blocked"}]);
+        context["replan_strategy"] = json!("continue_from_current");
+        context["replan_anchor"] = json!("boundary.clarification");
+        context["candidate_terminal_path"] = json!(["state.replan_current", "state.done"]);
+        context["replan_evidence_references"] = references;
+        assert_eq!(
+            plan(&context).current,
+            if valid {
+                "state.replan_current"
+            } else {
+                "state.replan_strategy"
+            }
+        );
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn evidence_rejects_root_directory_and_file_links_even_inside_the_root() {
+        #[cfg(unix)]
+        use std::os::unix::fs::{symlink as symlink_dir, symlink as symlink_file};
+        #[cfg(windows)]
+        use std::os::windows::fs::{symlink_dir, symlink_file};
+        let root = evidence_root("links");
+        let docs = root.join("docs");
+        let trace = docs.join("trace.md");
+        symlink_dir(&docs, root.join("alias")).unwrap();
+        symlink_file(&trace, docs.join("file-link.md")).unwrap();
+        fs::write(root.join("outside.md"), "valid text").unwrap();
+        symlink_file(root.join("outside.md"), docs.join("outside-link.md")).unwrap();
+        let valid = citation("docs/trace.md", 2, "guide");
+        check_evidence(json!({"evidence_root":root}), json!([valid]), true);
+        for path in ["alias/trace.md", "docs/file-link.md"] {
+            check_evidence(
+                json!({"evidence_root":root}),
+                json!([valid, citation(path, 1, "guide")]),
+                false,
+            );
+        }
+        check_evidence(
+            json!({"evidence_root":root.join("alias")}),
+            json!([citation("trace.md", 1, "guide")]),
+            false,
+        );
+        check_evidence(
+            json!({"evidence_root":docs}),
+            json!([citation("outside-link.md", 1, "guide")]),
+            false,
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn evidence_rejects_blank_roles_without_dropping_just_the_bad_entry() {
+        let root = evidence_root("roles");
+        let good = citation("docs/trace.md", 1, "guide");
+        for role in ["", " ", "\t\r\n", "\u{2003}"] {
+            let bad = citation("docs/trace.md", 2, role);
+            check_evidence(json!({"evidence_root":root}), json!([good, bad]), false);
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn evidence_root_falls_back_only_for_absent_or_blank_roots() {
+        let root = evidence_root("roots");
+        let refs = json!([citation("docs/trace.md", 2, "guide")]);
+        let missing = root.join("missing");
+        for context in [
+            json!({"evidence_root":" ","workspace_root":root}),
+            json!({"evidence_root":null,"workspace_root":root,"runtime_output_root":missing}),
+            json!({"evidence_root":"\t","workspace_root":"\r\n","runtime_output_root":root}),
+            json!({"evidence_root":root,"workspace_root":missing}),
+        ] {
+            check_evidence(context, refs.clone(), true);
+        }
+        check_evidence(
+            json!({"evidence_root":missing,"workspace_root":root}),
+            refs,
+            false,
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn evidence_spans_count_cr_lf_and_crlf_like_stream_reader() {
+        let root = evidence_root("lines");
+        for (text, lines) in [
+            ("a\rb", 2),
+            ("a\r\rb\r", 3),
+            ("a\r\nb\nc\rd", 4),
+            ("a\n\rb", 3),
+            ("\r", 1),
+            ("", 0),
+        ] {
+            fs::write(root.join("docs/trace.md"), text).unwrap();
+            for end in [lines, lines + 1] {
+                check_evidence(
+                    json!({"evidence_root":root}),
+                    json!([citation("docs/trace.md", end, "guide")]),
+                    end > 0 && end == lines,
+                );
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn legacy_confirmed_scope_matches_dotnet_boolean_text_and_free_form_answers() {
+        for value in ["false", "False", "FALSE", " False ", "\tfaLse\n"] {
+            assert!(!confirmed_scope(&json!(value)));
+            assert_eq!(
+                plan(&json!({"confirmed_scope":value})).current,
+                "boundary.clarification"
+            );
+        }
+        for value in [
+            json!(true),
+            json!("true"),
+            json!(" TrUe "),
+            json!("scope approved"),
+        ] {
+            assert!(confirmed_scope(&value));
+            assert_eq!(
+                plan(&json!({"confirmed_scope":value})).current,
+                "boundary.tool_probe"
+            );
+        }
     }
 }

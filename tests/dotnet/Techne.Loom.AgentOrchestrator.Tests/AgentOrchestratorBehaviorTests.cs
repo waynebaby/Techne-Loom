@@ -442,22 +442,55 @@ public sealed class AgentOrchestratorBehaviorTests
         Assert.Contains("\"artifacts\":[\"frontier-a.json\",\"frontier-b.json\"]", run.StdOut);
     }
 
-    [Fact]
-    public async Task CliRun_WeaveOutBoundary_RejectsMixedEvidenceReferencesAtomically()
+    [Theory]
+    [InlineData(@"C:\absolute.md", 2, "invalid")]
+    [InlineData("docs/en/guides/so-guide.md", 2, "   ")]
+    [InlineData("docs/en/guides/so-guide.md", 19, "past-end")]
+    [InlineData("", 2, "missing-path")]
+    public async Task CliRun_WeaveOutBoundary_RejectsMixedEvidenceReferencesAtomically(
+        string invalidPath, int endLine, string role)
     {
-        var repoRoot = FindRepositoryRoot();
-        var objectiveFile = Path.Combine(Path.GetTempPath(), $"techne-loom-ao-weave-invalid-objective-{Guid.NewGuid():N}.md");
-        var contextFile = Path.Combine(Path.GetTempPath(), $"techne-loom-ao-weave-invalid-context-{Guid.NewGuid():N}.json");
-        var sessionDirectory = CreateSessionDirectory();
+        var workspace = Directory.CreateTempSubdirectory("techne-loom-ao-weave-");
+        try
+        {
+            // Keep the first reference valid even when the test runner's repository root uses symlinks.
+            const string guide = "docs/en/guides/so-guide.md";
+            var guideFile = Path.Combine(workspace.FullName, guide);
+            Directory.CreateDirectory(Path.GetDirectoryName(guideFile)!);
+            await File.WriteAllLinesAsync(guideFile, Enumerable.Range(1, 18).Select(line => $"Line {line}"));
+            var objectiveFile = Path.Combine(workspace.FullName, "objective.md");
+            var contextFile = Path.Combine(workspace.FullName, "context.json");
+            var sessionDirectory = Path.Combine(workspace.FullName, "sessions");
+            await File.WriteAllTextAsync(objectiveFile, "Compare two frontier options.");
+            await File.WriteAllTextAsync(contextFile, JsonSerializer.Serialize(new
+            {
+                force_boundary_reason = "weave_out_required",
+                confirmed_scope = true,
+                evidence_references = new[]
+                {
+                    new AoEvidenceReference(guide, 12, 18, "guide-contract"),
+                    new AoEvidenceReference(invalidPath, 1, endLine, role),
+                },
+            }));
 
-        await File.WriteAllTextAsync(objectiveFile, "Compare two frontier options.");
-        await File.WriteAllTextAsync(contextFile, "{\"force_boundary_reason\":\"weave_out_required\",\"confirmed_scope\":true,\"evidence_references\":[{\"path\":\"docs/en/guides/so-guide.md\",\"start_line\":12,\"end_line\":18,\"role\":\"guide-contract\"},{\"path\":\"C:\\\\absolute.md\",\"start_line\":1,\"end_line\":2,\"role\":\"invalid\"}]}");
+            var run = await RunCliAsync(workspace.FullName,
+                $"run --objective-file \"{objectiveFile}\" --context-file \"{contextFile}\" --session-dir \"{sessionDirectory}\"");
 
-        var run = await RunCliAsync(repoRoot, $"run --objective-file \"{objectiveFile}\" --context-file \"{contextFile}\" --session-dir \"{sessionDirectory}\"");
-
-        Assert.Equal(3, run.ExitCode);
-        Assert.Contains("evidence_references", run.StdOut);
-        Assert.DoesNotContain("\\\"weave_out_request\\\":{", run.StdOut);
+            Assert.Equal(3, run.ExitCode);
+            using var envelope = ReadFinalAoEnvelope(run.StdOut);
+            Assert.Equal("boundary", envelope.RootElement.GetProperty("type").GetString());
+            var payload = envelope.RootElement.GetProperty("payload");
+            Assert.Equal("blocked", payload.GetProperty("status").GetString());
+            Assert.Equal("boundary.weave_out", payload.GetProperty("current_node_id").GetString());
+            Assert.Equal("weave_out_required", payload.GetProperty("boundary_reason").GetString());
+            Assert.Equal(JsonValueKind.Null, payload.GetProperty("weave_out_request").ValueKind);
+            Assert.Equal(new[] { "weave_back_result", "evidence_references" },
+                payload.GetProperty("pending_requirements").EnumerateArray().Select(item => item.GetString()));
+        }
+        finally
+        {
+            workspace.Delete(recursive: true);
+        }
     }
 
     [Fact]

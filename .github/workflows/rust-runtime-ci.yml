@@ -462,6 +462,8 @@ jobs:
           mv artifacts/r02-apphost/Techne.Loom artifacts/r02-apphost/loom
           chmod +x artifacts/r02-apphost/loom
           test -f artifacts/r02-apphost/docs/en/guides/loom-guide.md
+      - name: Check AO evidence links, mixed references, line endings and legacy scope on both hosts
+        run: python3 tests/rust/paired_ao_evidence.py artifacts/r02-apphost/loom src/rust/target/release/loom
       - name: Recheck pinned unified CLI and MCP baselines
         run: |
           mkdir -p artifacts/regression/baseline
