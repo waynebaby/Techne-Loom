@@ -99,8 +99,18 @@ def run_case(case_path: Path, workspace: Path, artifact_root: Path, apphost: Pat
             mismatches = []
             if "exit_code" in expected and expected["exit_code"] != completed.returncode:
                 mismatches.append("exit_code")
-            if "stdout" in expected and expected["stdout"].encode("utf-8") != completed.stdout:
-                mismatches.append("stdout")
+            if "stdout" in expected:
+                pinned = expected["stdout"]
+                if "{package_version}" in pinned:
+                    # Use the build input, never a value obtained from the process
+                    # being checked. The original local dev host defaults to 0.1.0.
+                    version = os.environ.get("LOOM_PACKAGE_VERSION", "0.1.0")
+                    if not version:
+                        raise CaseError("LOOM_PACKAGE_VERSION must not be empty")
+                    row["expected_package_version"] = version
+                    pinned = pinned.replace("{package_version}", version)
+                if pinned.encode("utf-8") != completed.stdout:
+                    mismatches.append("stdout")
             if "stderr" in expected and expected["stderr"].encode("utf-8") != completed.stderr:
                 mismatches.append("stderr")
             row["expected_match"] = not mismatches

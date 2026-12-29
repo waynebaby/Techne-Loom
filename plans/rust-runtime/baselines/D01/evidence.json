@@ -6,6 +6,132 @@
   "observations": [
     {
       "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 1,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 2,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 3,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 4,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.NON_BOOLEAN"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 5,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.NON_BOOLEAN"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 6,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 7,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 8,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 9,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 10,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 11,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 12,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 13,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 14,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 15,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 16,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 17,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
       "case_name": "false",
       "check_index": 0,
       "kind": "boolean",
@@ -45,6 +171,48 @@
       "check_index": 1,
       "kind": "boolean",
       "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "strict-scalar-comparisons",
+      "check_index": 0,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "strict-scalar-comparisons",
+      "check_index": 1,
+      "kind": "boolean",
+      "value": false
+    },
+    {
+      "case_id": "D01",
+      "case_name": "strict-scalar-comparisons",
+      "check_index": 2,
+      "kind": "boolean",
+      "value": true
+    },
+    {
+      "case_id": "D01",
+      "case_name": "strict-scalar-comparisons",
+      "check_index": 3,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "strict-scalar-comparisons",
+      "check_index": 4,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "strict-scalar-comparisons",
+      "check_index": 5,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.CONTEXT.INTEGER_INVALID"
     },
     {
       "case_id": "D01",

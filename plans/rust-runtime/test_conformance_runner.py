@@ -2,10 +2,34 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from conformance_runner import CaseError, run_case
 
 class RunnerTests(unittest.TestCase):
+    def test_mcp_pin_uses_build_version_and_rejects_other_drift(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            host = root / "loom"
+            host.write_text("#!/bin/sh\necho 'loom-so-1.2.3-beta 1.2.3-beta tools'\n", encoding="utf-8")
+            host.chmod(0o755)
+            case = root / "case.json"
+            for index, (version, tools) in enumerate([
+                ("1.2.3-beta", "tools"), ("1.2.4-beta", "tools"), ("1.2.3-beta", "changed")
+            ]):
+                expected = "loom-so-{package_version} {package_version} " + tools + "\n"
+                case.write_text(json.dumps({
+                    "schema_version": "loom-conformance-case.v1", "status": "executable", "id": "X04",
+                    "execution": {"operations": [{"argv": ["{apphost}"], "expected": {"stdout": expected}}]},
+                }), encoding="utf-8")
+                with patch.dict("os.environ", LOOM_PACKAGE_VERSION=version):
+                    if index == 0:
+                        evidence = run_case(case, root, root / str(index), host)
+                        result = json.loads(evidence.read_text(encoding="utf-8"))["operations"][0]
+                        self.assertEqual(result["expected_package_version"], version)
+                    else:
+                        with self.assertRaisesRegex(CaseError, "differs from pinned baseline"):
+                            run_case(case, root, root / str(index), host)
     def test_runs_real_apphost_and_saves_state_and_streams(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

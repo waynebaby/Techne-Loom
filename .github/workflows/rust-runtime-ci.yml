@@ -53,6 +53,7 @@ jobs:
       - run: python3 scripts/tests/InstallRuntimeCandidate.test.py
       - run: python3 plans/rust-runtime/validate-registry.py
       - run: python3 plans/rust-runtime/test_run_matrix.py
+      - run: python3 plans/rust-runtime/test_conformance_runner.py
       - name: Prove CLI output drift fails the paired gate
         run: python3 plans/rust-runtime/test_cli_output.py
       - run: python3 scripts/tests/ResolveSharedPackageVersion.test.py
