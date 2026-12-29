@@ -639,7 +639,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         await MaterializeRuntimeIdentityIfNeededAsync(workflowFile).ConfigureAwait(false);
         using var bufferedOutput = operationId is null ? null : new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
         var writer = new XmlFragmentWriter(bufferedOutput ?? Console.Out);
-        var session = await LoadSessionAsync(workflowFile, writer).ConfigureAwait(false);
+        var session = await LoadSessionAsync(workflowFile, writer, contextFieldCatalog).ConfigureAwait(false);
         var existingAskWaitIds = await GetActiveAskWaitIdsAsync(session.Service, session.InstanceId).ConfigureAwait(false);
         var auditReuseRequest = CreateAuditReuseRequest(args);
         var lastTick = await RunUntilBoundaryAsync(
@@ -1038,7 +1038,7 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
 
         using var bufferedOutput = operationId is null ? null : new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
         var writer = new XmlFragmentWriter(bufferedOutput ?? Console.Out);
-        var session = await LoadSessionAsync(workflowFile, writer).ConfigureAwait(false);
+        var session = await LoadSessionAsync(workflowFile, writer, contextFieldCatalog).ConfigureAwait(false);
         var existingAskWaitIds = await GetActiveAskWaitIdsAsync(session.Service, session.InstanceId).ConfigureAwait(false);
         await session.Service.ResumeAsync(
             session.InstanceId,
@@ -1283,16 +1283,19 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
         await WriteTextAtomicallyAsync(workflowFile, WorkflowJsonSerializer.Serialize(instance)).ConfigureAwait(false);
     }
 
-    private static async Task<(DefaultWorkflowTaskTrackingService Service, string InstanceId)> LoadSessionAsync(string workflowFile, XmlFragmentWriter writer)
+    private static async Task<(DefaultWorkflowTaskTrackingService Service, string InstanceId)> LoadSessionAsync(string workflowFile, XmlFragmentWriter writer, ContextFieldCatalog? catalog = null)
     {
         var instance = WorkflowJsonSerializer.Deserialize(await File.ReadAllTextAsync(workflowFile).ConfigureAwait(false));
         CanonicalWorkflowFileStore.EnsureSkillFileName(instance, workflowFile);
-        (await WorkflowValidator.ValidateWithContextFieldCatalogAsync(instance, workflowFile: workflowFile).ConfigureAwait(false)).ThrowIfInvalid();
-        var service = await CreateServiceForVisualizationAsync(instance, writer).ConfigureAwait(false);
+        var validation = catalog is null
+            ? await WorkflowValidator.ValidateWithContextFieldCatalogAsync(instance, workflowFile: workflowFile).ConfigureAwait(false)
+            : WorkflowValidator.ValidateWithContextFieldCatalog(instance, catalog, workflowFile);
+        validation.ThrowIfInvalid();
+        var service = await CreateServiceForVisualizationAsync(instance, writer, catalog).ConfigureAwait(false);
         return (service, instance.InstanceId);
     }
 
-    private static async Task<DefaultWorkflowTaskTrackingService> CreateServiceForVisualizationAsync(WorkflowInstance instance, XmlFragmentWriter? writer = null)
+    private static async Task<DefaultWorkflowTaskTrackingService> CreateServiceForVisualizationAsync(WorkflowInstance instance, XmlFragmentWriter? writer = null, ContextFieldCatalog? catalog = null)
     {
         var store = new InMemoryInstanceStore();
         await store.LoadExistingAsync(instance).ConfigureAwait(false);
@@ -1318,7 +1321,8 @@ private static async Task<int> HandleWorkflowScriptAsync(IReadOnlyList<string> a
             }
         });
 
-        var engine = new DefaultTaskTrackingEngine(store, commandProgress: progress);
+        var evaluator = new CSharpExpressionEvaluator(instance.ExpressionBinding, catalog);
+        var engine = new DefaultTaskTrackingEngine(store, expressionEvaluator: evaluator, commandProgress: progress);
         return new DefaultWorkflowTaskTrackingService(engine);
     }
 

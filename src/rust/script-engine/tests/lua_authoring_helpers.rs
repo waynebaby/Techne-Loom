@@ -26,8 +26,8 @@ fn valid_input() -> Value {
             {"id":"transition.wait", "name":"Wait for evidence", "line":10, "target":"state.route", "commandName":"sample.wait", "wait":true, "description":"One external boundary."}
         ],
         "conditions": [{"name":"result", "line":14, "requiredOutputs":["result"], "branches":[
-            {"key":"accept", "name":"accept", "line":15, "target":"state.done", "guard":"ctx:has('result')", "pass":"ctx:has('result')", "produces":["result"], "description":"Accept complete result."},
-            {"key":"reject", "name":"reject", "line":19, "target":"state.done", "guard":"not ctx:has('result')", "pass":"not ctx:has('result')", "produces":["result"], "description":"Route incomplete result."}
+            {"key":"accept", "name":"accept", "line":15, "target":"state.done", "guard":"return (ctx:has('result')) == true", "pass":"return (ctx:has('result')) == true", "produces":["result"], "description":"Accept complete result."},
+            {"key":"reject", "name":"reject", "line":19, "target":"state.done", "guard":"return (not ctx:has('result')) == true", "pass":"return (not ctx:has('result')) == true", "produces":["result"], "description":"Route incomplete result."}
         ]}]
     });
     json!({"input": input})
@@ -52,8 +52,18 @@ fn lua_helper_composes_sequence_condition_and_one_external_wait_with_source_map(
     );
     assert_eq!(
         workflow["nodes"]["transition.accept"]["guardExpression"]["source"],
-        "ctx:has('result')"
+        "return (ctx:has('result')) == true"
     );
+    let fields = techne_loom_script_engine::ContextCatalog::from_json(
+        r#"[{"path":"result","kind":"string","nullable":false}]"#,
+    )
+    .unwrap();
+    for name in ["transition.accept", "transition.reject"] {
+        for stage in ["guardExpression", "passExpression"] {
+            let expr = workflow["nodes"][name][stage]["source"].as_str().unwrap();
+            techne_loom_script_engine::compile_predicate(expr.as_bytes(), &fields).unwrap();
+        }
+    }
     assert_eq!(
         workflow["nodes"]["transition.reject"]["targetNodeId"],
         "state.done"

@@ -2,8 +2,7 @@
 use serde_json::{Value as V, json};
 use std::{env, fs, io::Write, path::Path, process::ExitCode};
 use techne_loom_script_engine::{
-    ContextCatalog, EvalLimits, compile_source, eval_authoring_json, eval_bool_with_context,
-    journal,
+    ContextCatalog, EvalLimits, eval_authoring_json, eval_bool_with_context, journal,
 };
 mod ask;
 mod cli;

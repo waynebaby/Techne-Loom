@@ -230,11 +230,22 @@ fn context_fields(w: &V, transitions: &[&V], inputs: &[String]) -> Result<V> {
 
 fn read_expressions(source: &str) -> Vec<(String, String)> {
     let mut reads = Vec::new();
+    for (method, path) in techne_loom_script_engine::static_reads(source) {
+        let mode = match method.as_str() {
+            "has" => "presence",
+            "bool" => "bool",
+            "integer" => "long",
+            "text" => "string",
+            "list" => "IReadOnlyList<string>",
+            "nonblank" => "nonblank",
+            _ => "unknown",
+        };
+        reads.push((path, mode.to_owned()));
+    }
+    // Preserve managed expressions and the legacy local get(k) helper.
     for (marker, mode) in [
         ("context.Has(", "presence"),
         ("context.Get", "value"),
-        ("ctx:has(", "presence"),
-        ("ctx:get(", "unknown"),
         ("get(", "unknown"),
     ] {
         let mut start = 0;
@@ -670,6 +681,27 @@ mod tests {
         let ao = metadata(&workflow, "agent").unwrap();
         assert_eq!(ao["current_step_kind"], "modelThink");
         assert_eq!(ao["skill_hint"], V::Null);
+    }
+
+    #[test]
+    fn reports_typed_lua_consumers_in_source_order_without_comments_or_literals() {
+        let source = r#"local note = "ctx:has('hidden')"
+-- ctx:get('also_hidden')
+return (ctx:bool("ok") and ctx:nonblank("topic") and ctx:has('value')
+    and ctx:integer('count') > 0 and ctx:list('items') ~= nil
+    and ctx:text('left') == ctx:text('right')) == true"#;
+        assert_eq!(
+            read_expressions(source),
+            [
+                ("ok".into(), "bool".into()),
+                ("topic".into(), "nonblank".into()),
+                ("value".into(), "presence".into()),
+                ("count".into(), "long".into()),
+                ("items".into(), "IReadOnlyList<string>".into()),
+                ("left".into(), "string".into()),
+                ("right".into(), "string".into()),
+            ]
+        );
     }
 
     #[test]

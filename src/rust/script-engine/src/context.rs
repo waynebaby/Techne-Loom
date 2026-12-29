@@ -457,6 +457,36 @@ impl UserData for ContextView {
                 })?;
             json_to_lua(lua, value, &path, 0, &this.catalog, &this.data)
         });
+        // Preserve ExpressionRuntimeContext.Get<IReadOnlyList<string>> limits
+        // only when the migrated expression actually evaluates a list read.
+        methods.add_method("list", |lua, this, path: String| {
+            const MAX_ITEMS: usize = 32;
+            const MAX_BYTES: usize = 32 * 1024;
+            let value = checked_context_value(&this.catalog, &this.data, &path)?;
+            if !this.catalog.field_spec(&path).is_some_and(|spec| {
+                spec.kind == FieldKind::Array && spec.item_kind == Some(FieldKind::String)
+            }) {
+                return Err(mlua::Error::RuntimeError(format!(
+                    "LOOM.LUA.CONTEXT.TYPE_MISMATCH: {path} must be a string array"
+                )));
+            }
+            if let Value::Array(items) = value {
+                if items.len() > MAX_ITEMS {
+                    return Err(mlua::Error::RuntimeError(format!(
+                        "LOOM.EXPR.RESOURCE.COLLECTION_ITEMS: {path} exceeds 32 items"
+                    )));
+                }
+                // Projected UTF-8 content excludes JSON delimiters and escapes.
+                // json_to_lua below also checks each declared item type.
+                let bytes: usize = items.iter().filter_map(Value::as_str).map(str::len).sum();
+                if bytes > MAX_BYTES {
+                    return Err(mlua::Error::RuntimeError(format!(
+                        "LOOM.EXPR.RESOURCE.COLLECTION_BYTES: {path} exceeds 32 KiB"
+                    )));
+                }
+            }
+            json_to_lua(lua, value, &path, 0, &this.catalog, &this.data)
+        });
         methods.add_method("bool", |_, this, path: String| {
             // Lua treats every string (even "false") and zero as truthy.
             // Reject invalid tokens instead of making their negation succeed.
@@ -949,6 +979,47 @@ mod tests {
             catalog.check("count", &serde_json::json!({"count": 1.5})),
             Err(ContextError::TypeMismatch { .. })
         ));
+    }
+
+    #[test]
+    fn bounded_list_checks_only_string_arrays_and_preserves_general_get() {
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let catalog = ContextCatalog::from_json(
+            r#"[
+            {"path":"items","type":"array","itemType":"string","nullable":false},
+            {"path":"optional","type":"array","itemType":"string","nullable":true},
+            {"path":"numbers","type":"array","itemType":"integer","nullable":false}
+        ]"#,
+        )
+        .unwrap();
+        let environment = install_context(
+            &lua,
+            catalog,
+            serde_json::json!({
+                "items":vec!["x";33], "optional":null, "numbers":[1]
+            }),
+            false,
+        )
+        .unwrap();
+        let read = |source: &str| {
+            lua.load(source)
+                .set_environment(environment.clone())
+                .eval::<bool>()
+        };
+        assert!(read("return #ctx:get('items') == 33").unwrap());
+        assert!(read("return ctx:list('optional') == nil").unwrap());
+        assert!(
+            read("return ctx:list('numbers') == nil")
+                .unwrap_err()
+                .to_string()
+                .contains("TYPE_MISMATCH")
+        );
+        assert!(
+            read("return #ctx:list('items') == 33")
+                .unwrap_err()
+                .to_string()
+                .contains("COLLECTION_ITEMS")
+        );
     }
 
     #[test]

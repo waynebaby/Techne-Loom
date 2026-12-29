@@ -78,7 +78,7 @@ public sealed class WorkflowFileExecutionService
         var fromStatus = instance.Status;
         var previousAskWaitIds = GetActiveAskWaitIds(instance);
         ApplyContextDelta(instance, contextDelta);
-        var outcome = await _core.RunUntilBoundaryAsync(instance, ct: ct).ConfigureAwait(false);
+        var outcome = await _core.ForWorkflow(instance, contextFieldCatalog).RunUntilBoundaryAsync(instance, ct: ct).ConfigureAwait(false);
         contextFieldCatalog.ValidateContextValues(instance.Context, normalizedPath);
         instance.Version++;
         instance.LastActivityUtc = DateTimeOffset.UtcNow;
@@ -309,8 +309,9 @@ public sealed class WorkflowFileExecutionService
         }
 
         var fromStatus = instance.Status;
-        await _core.ResumeAsync(instance, transitionId, correlationKey, payload, resultId, ct, executionError, waitId).ConfigureAwait(false);
-        var outcome = await _core.RunUntilBoundaryAsync(instance, ct: ct).ConfigureAwait(false);
+        var core = _core.ForWorkflow(instance, contextFieldCatalog);
+        await core.ResumeAsync(instance, transitionId, correlationKey, payload, resultId, ct, executionError, waitId).ConfigureAwait(false);
+        var outcome = await core.RunUntilBoundaryAsync(instance, ct: ct).ConfigureAwait(false);
         contextFieldCatalog.ValidateContextValues(instance.Context, normalizedPath);
         instance.Version++;
         instance.LastActivityUtc = DateTimeOffset.UtcNow;

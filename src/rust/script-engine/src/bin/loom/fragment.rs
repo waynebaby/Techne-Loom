@@ -392,7 +392,7 @@ fn check_expressions(
     let mut reused = 0usize;
     for (location, source) in expressions {
         let key = digest(&format!(
-            "{manifest_sha}|{}|{}|{}|{location}|{source}",
+            "decision-v2|{manifest_sha}|{}|{}|{}|{location}|{source}",
             workflow["instanceId"], workflow["expressionBinding"], contract_sha
         ));
         if cached.contains(&key) {
@@ -400,7 +400,7 @@ fn check_expressions(
             continue;
         }
         checked += 1;
-        match compile_source(source.as_bytes()) {
+        match techne_loom_script_engine::compile_decision_syntax(source.as_bytes()) {
             Ok(_) => {
                 cached.insert(key);
             }
@@ -999,7 +999,7 @@ mod tests {
         let manifest = root.join("blueprint.json");
         let cache = root.join("cache");
         fs::write(&manifest, "{}\n").unwrap();
-        let workflow = json!({"instanceId":"w","expressionBinding":{"language":"lua","languageVersion":"5.4"},"nodes":{"n":{"guardExpression":{"source":"return true"}}}});
+        let workflow = json!({"instanceId":"w","expressionBinding":{"language":"lua","languageVersion":"5.4"},"nodes":{"n":{"guardExpression":{"source":"return (true) == true"}}}});
         let first =
             check_expressions(&workflow, manifest.to_str().unwrap(), cache.to_str()).unwrap();
         let second =

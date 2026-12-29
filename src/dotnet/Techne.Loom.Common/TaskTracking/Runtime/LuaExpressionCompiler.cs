@@ -103,7 +103,7 @@ public sealed class LuaExpressionCompiler
                     : "LOOM.LUA.ENGINE.UNAVAILABLE",
                 exception.Message,
                 code == "LOOM.LUA.EXPR.TYPE_MISMATCH"
-                    ? "Compare text to text or explicitly parse an integer before numeric comparison."
+                    ? "Use return (<boolean expression>) == true or == false. Use ctx:bool for logic, ctx:text for field equality and ctx:integer for numeric ordering."
                     : "Install the matching shared Lua Script Engine native library and retry.");
             var span = TryGetSourceLineSpan(definition.Source, exception.Message);
             result.Feedback.SourceSpan = span;
@@ -224,10 +224,15 @@ public sealed class LuaExpressionCompiler
         };
     }
 
+    internal static string PredicateHint(ExpressionBinding binding, string csharpHint, ExpressionCompileFeedback? feedback = null)
+        => binding.Language == Language
+            ? feedback?.SuggestedFix ?? "Use a Lua predicate with return (<boolean expression>) == true or == false."
+            : csharpHint;
+
     private static string ContextCapability(string method) =>
         method == "has" ? ExpressionCapabilityIds.ContextHas : ExpressionCapabilityIds.ContextGet;
 
-    private static List<StaticContextCall> ReadStaticContextCalls(string source)
+    internal static List<StaticContextCall> ReadStaticContextCalls(string source)
     {
         if (source.Length > MaxStaticAnalysisSourceCharacters)
         {
@@ -241,7 +246,7 @@ public sealed class LuaExpressionCompiler
             if (tokens[index] is not { Kind: LuaTokenKind.Identifier, Value: "ctx" }
                 || index > 0 && tokens[index - 1] is { Kind: LuaTokenKind.Symbol, Value: "." or ":" }
                 || tokens[index + 1] is not { Kind: LuaTokenKind.Symbol, Value: ":" }
-                || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" or "text" or "integer" or "bool" }
+                || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" or "text" or "integer" or "bool" or "nonblank" or "list" }
                 || tokens[index + 3] is not { Kind: LuaTokenKind.Symbol, Value: "(" })
             {
                 continue;
@@ -441,7 +446,7 @@ public sealed class LuaExpressionCompiler
         };
     }
 
-    private sealed record StaticContextCall(string Method, string? Path, int Start, int Length);
+    internal sealed record StaticContextCall(string Method, string? Path, int Start, int Length);
 
     private sealed record LuaToken(LuaTokenKind Kind, string Value, int Start, int Length, bool IsPlain);
 

@@ -44,7 +44,7 @@
       "case_name": "boolean-logic-and-field-comparison",
       "check_index": 5,
       "kind": "error",
-      "diagnostic_code": "LOOM.LUA.EXPR.NON_BOOLEAN"
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
     },
     {
       "case_id": "D01",
@@ -114,7 +114,7 @@
       "case_name": "boolean-logic-and-field-comparison",
       "check_index": 15,
       "kind": "error",
-      "diagnostic_code": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
     },
     {
       "case_id": "D01",
@@ -129,6 +129,62 @@
       "check_index": 17,
       "kind": "error",
       "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 18,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 19,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 20,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 21,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 22,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 23,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 24,
+      "kind": "error",
+      "diagnostic_code": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+    },
+    {
+      "case_id": "D01",
+      "case_name": "boolean-logic-and-field-comparison",
+      "check_index": 25,
+      "kind": "boolean",
+      "value": true
     },
     {
       "case_id": "D01",

@@ -4,7 +4,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
 };
-use techne_loom_script_engine::{ContextCatalog, compile_source};
+use techne_loom_script_engine::{ContextCatalog, compile_decision_syntax};
 #[derive(Debug, Clone)]
 pub struct PhaseResponse {
     pub json: V,
@@ -367,7 +367,7 @@ fn result(w: &V, s: &V, f: &V, id: &str) -> V {
     let mut src = Vec::new();
     walk(&f["nodes"], &mut src, "nodes");
     for (loc, x) in src {
-        if let Err(e) = compile_source(x.as_bytes()) {
+        if let Err(e) = compile_decision_syntax(x.as_bytes()) {
             d.push(diag(
                 "LOOM.PHASE.EXPRESSION_INVALID",
                 format!("{loc}: {e}"),
@@ -608,7 +608,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let workflow = json!({"instanceId":"wf","context_fields":{"fields":[]}});
         let skeleton = json!({"schemaVersion":"loom.workflow-skeleton.v1","workflowId":"wf","phases":[{"id":"p","prefix":"p.","mode":"phaseSliced","entries":["p.in"],"exits":["p.out"],"imports":[],"exports":[],"dependencies":[],"gateIds":[],"terminalRoutes":[]}],"routes":[],"backedges":[]});
-        let fragment = json!({"schemaVersion":"loom.workflow-phase-fragment.v1","skeletonSchemaVersion":"loom.workflow-skeleton.v1","workflowId":"wf","phaseId":"p","nodes":{"p.in":{"id":"p.in","source":"return true"}}});
+        let fragment = json!({"schemaVersion":"loom.workflow-phase-fragment.v1","skeletonSchemaVersion":"loom.workflow-skeleton.v1","workflowId":"wf","phaseId":"p","nodes":{"p.in":{"id":"p.in","source":"return (true) == true"}}});
         let prior = result_doc("wf", "p", "passed", vec![], Some(fragment));
         let paths = [
             ("pw.json", &workflow),

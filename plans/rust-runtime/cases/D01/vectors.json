@@ -14,14 +14,14 @@
       "context": {},
       "checks": [
         {
-          "source": "return ctx:has('flag')",
+          "source": "return (ctx:has('flag')) == true",
           "expected": {
             "kind": "boolean",
             "value": false
           }
         },
         {
-          "source": "return ctx:get('flag')",
+          "source": "return (ctx:bool('flag')) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.MISSING: flag"
@@ -43,14 +43,14 @@
       },
       "checks": [
         {
-          "source": "return ctx:has('flag')",
+          "source": "return (ctx:has('flag')) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return ctx:get('flag') == nil",
+          "source": "return (ctx:get('flag') == nil) == true",
           "expected": {
             "kind": "boolean",
             "value": true
@@ -72,14 +72,14 @@
       },
       "checks": [
         {
-          "source": "return ctx:has('flag')",
+          "source": "return (ctx:has('flag')) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return ctx:get('flag') == false",
+          "source": "return (ctx:get('flag') == false) == true",
           "expected": {
             "kind": "boolean",
             "value": true
@@ -101,7 +101,7 @@
       },
       "checks": [
         {
-          "source": "return ctx:get('flag')",
+          "source": "return (ctx:get('flag')) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.TYPE_MISMATCH: flag"
@@ -141,28 +141,28 @@
       },
       "checks": [
         {
-          "source": "return ctx:text('flag') == 'false'",
+          "source": "return (ctx:get('flag') == false) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return ctx:text('word') == 'true'",
+          "source": "return (ctx:get('word') == 'true') == true",
           "expected": {
             "kind": "boolean",
             "value": false
           }
         },
         {
-          "source": "return ctx:integer('num') == 10",
+          "source": "return (ctx:integer('num') == 10) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return ctx:text('word') == false",
+          "source": "return (ctx:text('word') == false) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
@@ -176,7 +176,7 @@
           }
         },
         {
-          "source": "return ctx:integer('bad') > 0",
+          "source": "return (ctx:integer('bad') > 0) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.INTEGER_INVALID"
@@ -266,7 +266,7 @@
           "source": "return ((function() return 'false' end)()) == false",
           "expected": {
             "kind": "error",
-            "contains": "LOOM.LUA.EXPR.NON_BOOLEAN"
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
           }
         },
         {
@@ -277,66 +277,66 @@
           }
         },
         {
-          "source": "return ctx:bool('approved')",
+          "source": "return (ctx:bool('approved')) == true",
           "expected": {
             "kind": "boolean",
             "value": false
           }
         },
         {
-          "source": "return ctx:bool('response')",
+          "source": "return (ctx:bool('response')) == true",
           "expected": {
             "kind": "boolean",
             "value": false
           }
         },
         {
-          "source": "return not ctx:bool('approved') and ctx:bool('rejected')",
+          "source": "return (not ctx:bool('approved') and ctx:bool('rejected')) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return ctx:bool('approved') or ctx:bool('response')",
+          "source": "return (ctx:bool('approved') or ctx:bool('response')) == true",
           "expected": {
             "kind": "boolean",
             "value": false
           }
         },
         {
-          "source": "return ctx:text('approved') == ctx:text('response')",
+          "source": "return (ctx:text('approved') == ctx:text('response')) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return ctx:text('qty') == ctx:text('word')",
+          "source": "return (ctx:text('qty') == ctx:text('word')) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return ctx:get('response') == 'false' and ctx:get('approved') == false",
+          "source": "return (ctx:get('response') == 'false' and ctx:get('approved') == false) == true",
           "expected": {
             "kind": "boolean",
             "value": true
           }
         },
         {
-          "source": "return not ctx:bool('other')",
+          "source": "return (not ctx:bool('other')) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
           }
         },
         {
-          "source": "return ctx:bool('qty')",
+          "source": "return (ctx:bool('qty')) == true",
           "expected": {
             "kind": "error",
-            "contains": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
           }
         },
         {
@@ -351,6 +351,62 @@
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return true",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "local key='response'; return (ctx:get(key) and true) == true",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return ((function() return ctx:get('response') end)() and true) == true",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return (ctx:get('response') == ctx:get('word')) == true",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return (ctx:has('approved') and ctx:bool('approved')) == false",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return (not (ctx:has('approved') and ctx:bool('approved'))) == true",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return (ctx:bool('response')) == 'false'",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return (ctx:nonblank('response') and not ctx:bool('response')) == true",
+          "expected": {
+            "kind": "boolean",
+            "value": true
           }
         }
       ]

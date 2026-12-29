@@ -850,7 +850,7 @@ mod tests {
 
     #[test]
     fn context_abi_uses_the_same_catalog_and_typed_values() {
-        let source = b"return ctx:get('caller.enabled') == false";
+        let source = b"return (ctx:get('caller.enabled') == false) == true";
         let catalog = br#"[{"path":"caller.enabled","kind":"boolean","nullable":false}]"#;
         let context = br#"{"caller":{"enabled":false}}"#;
         let mut result = 255u8;
@@ -916,15 +916,23 @@ mod tests {
             wait_for_hook.recv().unwrap();
             thread_flag.store(1, Ordering::Release);
         });
-        let first_hook = std::cell::Cell::new(true);
+        // The first poll checks pre-existing cancellation. Block on the VM hook.
+        let preflight = std::cell::Cell::new(true);
         let hook_flag = std::sync::Arc::clone(&flag);
         let result = crate::eval_bool_with_context_cancelled(
-            "while true do end; return true",
-            ContextCatalog::default(),
+            &format!(
+                "return ({}true) == true",
+                "ctx:has('probe') or ".repeat(480)
+            ),
+            ContextCatalog::from_json(r#"[{"path":"probe","kind":"boolean","nullable":false}]"#)
+                .unwrap(),
             "{}",
             crate::EvalLimits::default(),
             move || {
-                if first_hook.replace(false) {
+                if preflight.replace(false) {
+                    return false;
+                }
+                {
                     hook_reached.send(()).unwrap();
                     while hook_flag.load(Ordering::Acquire) == 0 {
                         std::thread::yield_now();

@@ -136,26 +136,34 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
         );
     }
     reject_untranslated_predicate_slots(graph)?;
-    let catalog = if review.is_none() {
-        if lang.get("requiredExpressionCapabilities").is_some_and(|v| {
+    // Accept declarations used by the supported template corpus. The parser
+    // still checks every operation and never runs arbitrary C# source.
+    if review.is_none()
+        && lang.get("requiredExpressionCapabilities").is_some_and(|v| {
             v.as_array().is_none_or(|a| {
                 a.iter().any(|cap| {
                     !matches!(
                         cap.as_str(),
-                        Some("loom.expression.context.get" | "loom.expression.context.has")
+                        Some(
+                            "loom.expression.context.get"
+                                | "loom.expression.context.has"
+                                | "loom.expression.context.indexer"
+                                | "loom.expression.string.ordinal"
+                                | "loom.expression.collections.bounded"
+                                | "loom.expression.regex"
+                                | "loom.expression.timespan"
+                        )
                     )
                 })
             })
-        }) {
-            return Err("custom capabilities require --bindings-file".into());
-        }
-        if graph.get("contractBinding").is_some() {
-            let path = workflow::contract_path(graph)?;
-            let doc = serde_json::from_reader(fs::File::open(&path)?)?;
-            workflow::load_context_catalog(&doc, &path)?
-        } else {
-            ContextCatalog::default()
-        }
+        })
+    {
+        return Err("custom capabilities require --bindings-file".into());
+    }
+    let catalog = if graph.get("contractBinding").is_some() {
+        let path = workflow::contract_path(graph)?;
+        let doc = serde_json::from_reader(fs::File::open(&path)?)?;
+        workflow::load_context_catalog(&doc, &path)?
     } else {
         ContextCatalog::default()
     };
@@ -172,7 +180,7 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
             || predicate
                 .get("resultType")
                 .is_some_and(|result_type| result_type != "bool")
-            || !predicate["entryPoint"].is_null()
+            || (!predicate["entryPoint"].is_null() && predicate["entryPoint"] != "Evaluate")
             || [
                 "expressionBinding",
                 "language",
@@ -185,7 +193,7 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
             .any(|k| predicate.get(k).is_some())
         {
             return Err(format!(
-                "{location}: incompatible predicate metadata; kind must be predicate, resultType bool, and entryPoint absent"
+                "{location}: incompatible predicate metadata; kind must be predicate, resultType bool, and entryPoint absent or Evaluate"
             )
             .into());
         }
@@ -205,12 +213,8 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
         if let Some(p) = predicate.as_object_mut() {
             p.remove("entryPoint");
         }
-        if replacements.is_some() {
-            compile_source(lua.as_bytes())
-        } else {
-            techne_loom_script_engine::compile_decision(lua.as_bytes(), &catalog)
-        }
-        .map_err(|e| format!("{location}: {e}"))?;
+        techne_loom_script_engine::compile_decision(lua.as_bytes(), &catalog)
+            .map_err(|e| format!("{location}: {e}"))?;
         capabilities.extend(techne_loom_script_engine::context_capabilities(&lua));
         evidence.push(
             json!({"location":location,"original":original,"translated":lua,"compile":"succeeded"}),
@@ -296,31 +300,102 @@ mod tests {
         w
     }
     #[test]
+    fn reviewed_maps_require_the_same_decision_and_catalog_checks_as_automatic_conversion() {
+        for invalid in [
+            "return true",
+            "return (true) == 'true'",
+            "return (ctx:bool('unknown')) == true",
+            "return true, false",
+            "return ((function() return true end)()) == true",
+            "return (ctx:has('un' .. 'known')) == true",
+            "return (ctx:has('unknown') and ctx:bool('unknown')) == false",
+        ] {
+            let mut graph = source_graph();
+            let review =
+                json!({"translator":"fixture","reviewer":"test","expressions":{"true":invalid}});
+            let error = migrate(&mut graph, "rust-ao", Some(&review))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("transition.check") && error.contains("guardExpression"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn checked_in_csharp_skill_predicates_translate_to_strict_lua() {
+        let skills = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../.agents/skills");
+        for name in ["loom-plan-execution", "loom-skill-enhancement"] {
+            let dir = skills.join(name).join("assets/so-workflow");
+            // The enhancement skill's Lua contract omits four legacy file paths
+            // which are not context fields. Compile against each actual target.
+            let target = dir.join(format!("{name}--so-template.lua.json"));
+            let lua_graph: V = serde_json::from_reader(fs::File::open(target).unwrap()).unwrap();
+            let contract = skills
+                .join(name)
+                .join(lua_graph["contractBinding"]["path"].as_str().unwrap());
+            let doc: V = serde_json::from_reader(fs::File::open(&contract).unwrap()).unwrap();
+            let catalog = workflow::load_context_catalog(&doc, &contract).unwrap();
+            let file = dir.join(format!("{name}--so-template.json"));
+            let graph: V = serde_json::from_reader(fs::File::open(file).unwrap()).unwrap();
+            let mut count = 0;
+            let mut check = |id: &str, definition: &V| {
+                let source = definition["source"].as_str().unwrap();
+                let lua = predicate::translate(source, &catalog)
+                    .unwrap_or_else(|e| panic!("{name} {id}: {e}"));
+                techne_loom_script_engine::compile_decision(lua.as_bytes(), &catalog)
+                    .unwrap_or_else(|e| panic!("{name} {id}: {e}"));
+                assert!(!lua.contains("function("), "{name} {id}");
+                count += 1;
+            };
+            for (id, node) in graph["nodes"].as_object().unwrap() {
+                for key in ["guardExpression", "passExpression"] {
+                    if !node[key].is_null() {
+                        check(id, &node[key]);
+                    }
+                }
+                if let Some(groups) = node["groups"].as_array() {
+                    for group in groups {
+                        if !group["passExpression"].is_null() {
+                            check(id, &group["passExpression"]);
+                        }
+                    }
+                }
+            }
+            for (id, gate) in graph["validation"]["gates"].as_object().unwrap() {
+                if !gate["passExpression"].is_null() {
+                    check(id, &gate["passExpression"]);
+                }
+            }
+            assert!(count > 0, "{name}");
+        }
+    }
+
+    #[test]
     fn requires_an_exact_review_including_gate_predicates() {
         let mut w = source_graph();
         w["validation"] = json!({"gates":{"g":{"passExpression":{"source":"false"}}}});
-        let mut r =
-            json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return true"}});
+        let mut r = json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return (true) == true"}});
         assert!(migrate(&mut w.clone(), "rust-ao", Some(&r)).is_err());
         r["expressions"]["false"] = json!("syntax !");
         assert!(migrate(&mut w.clone(), "rust-ao", Some(&r)).is_err());
-        r["expressions"]["false"] = json!("return false");
+        r["expressions"]["false"] = json!("return (false) == true");
         let receipt = migrate(&mut w, "rust-ao", Some(&r)).unwrap();
         assert_eq!(receipt["expressions"].as_array().unwrap().len(), 3);
         assert_eq!(
             w["validation"]["gates"]["g"]["passExpression"]["source"],
-            "return false"
+            "return (false) == true"
         );
         assert_eq!(w["runtimeBinding"], "rust-ao");
     }
     #[test]
     fn refuses_live_wrong_module_or_stale_reviews() {
         let mut w = source_graph();
-        let r =
-            json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return true"}});
+        let r = json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return (true) == true"}});
         assert!(migrate(&mut w.clone(), "rust-so", Some(&r)).is_err());
         let mut stale = r.clone();
-        stale["expressions"]["false"] = json!("return false");
+        stale["expressions"]["false"] = json!("return (false) == true");
         assert!(migrate(&mut w.clone(), "rust-ao", Some(&stale)).is_err());
         w["history"] = json!([{"id":1}]);
         assert!(migrate(&mut w, "rust-ao", Some(&r)).is_err());
@@ -370,7 +445,7 @@ mod tests {
         let review = json!({
             "translator":"fixture",
             "reviewer":"test",
-            "expressions":{"true":"return true"}
+            "expressions":{"true":"return (true) == true"}
         });
         for review_mode in [None, Some(&review)] {
             let mut state_failure = source_graph();
@@ -409,11 +484,24 @@ mod tests {
     }
 
     #[test]
-    fn reviewed_translation_rejects_incompatible_expression_metadata() {
+    fn accepts_and_removes_the_standard_csharp_evaluate_entry_point() {
+        let review = json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return (true) == true"}});
+        for mode in [None, Some(&review)] {
+            let mut graph = source_graph();
+            graph["nodes"]["transition.check"]["guardExpression"]["entryPoint"] = json!("Evaluate");
+            migrate(&mut graph, "rust-ao", mode).unwrap();
+            let definition = &graph["nodes"]["transition.check"]["guardExpression"];
+            assert!(definition.get("entryPoint").is_none());
+            assert_eq!(definition["source"], "return (true) == true");
+        }
+    }
+
+    #[test]
+    fn translation_rejects_incompatible_expression_metadata() {
         let review = json!({
             "translator":"fixture",
             "reviewer":"test",
-            "expressions":{"true":"return true"}
+            "expressions":{"true":"return (true) == true"}
         });
         for (key, value) in [
             ("kind", json!("method")),
@@ -422,12 +510,14 @@ mod tests {
         ] {
             let mut workflow = source_graph();
             workflow["nodes"]["transition.check"]["guardExpression"][key] = value;
-            let error = migrate(&mut workflow, "rust-ao", Some(&review)).unwrap_err();
-            assert!(
-                error
-                    .to_string()
-                    .contains("incompatible predicate metadata")
-            );
+            for mode in [None, Some(&review)] {
+                let error = migrate(&mut workflow, "rust-ao", mode).unwrap_err();
+                assert!(
+                    error
+                        .to_string()
+                        .contains("incompatible predicate metadata")
+                );
+            }
         }
     }
 
@@ -453,7 +543,7 @@ mod tests {
         fs::write(&source, &source_bytes).unwrap();
         fs::write(
             &review_path,
-            json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return true"}})
+            json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return (true) == true"}})
                 .to_string(),
         )
         .unwrap();
@@ -470,6 +560,42 @@ mod tests {
             }
             assert!(apply(&Options(values), "rust-ao").is_err());
             assert_eq!(fs::read(&source).unwrap(), source_bytes);
+            assert!(!output.exists());
+        }
+        // Exercise the real --bindings-file path with an exact source map.
+        // A reviewed replacement must still have the declared field's type.
+        let mut graph = source_graph();
+        graph["contractBinding"] =
+            json!({"assetRootPath":root,"path":"contract.json","format":"json"});
+        fs::write(
+            root.join("contract.json"),
+            json!({"context_fields":{"fields":[
+                {"path":"request","type":"string","nullable":false}
+            ]}})
+            .to_string(),
+        )
+        .unwrap();
+        let bytes = serde_json::to_vec_pretty(&graph).unwrap();
+        fs::write(&source, &bytes).unwrap();
+        let options = Options(BTreeMap::from([
+            ("--input-file", source.to_str().unwrap()),
+            ("--output-file", output.to_str().unwrap()),
+            ("--bindings-file", review_path.to_str().unwrap()),
+        ]));
+        for invalid in [
+            "return (ctx:get('request') == true) == true",
+            "return (ctx:has('request') and ctx:bool('request')) == false",
+            "return (ctx:get('request')) == true",
+            "return (ctx:has('re' .. 'quest')) == true",
+        ] {
+            let review = json!({"translator":"fixture","reviewer":"test","source_sha256":ask::sha256(&bytes),"expressions":{"true":invalid}});
+            fs::write(&review_path, review.to_string()).unwrap();
+            let error = apply(&options, "rust-ao").unwrap_err().to_string();
+            assert!(
+                error.contains("nodes[transition.check].guardExpression"),
+                "{invalid}: {error}"
+            );
+            assert_eq!(fs::read(&source).unwrap(), bytes);
             assert!(!output.exists());
         }
         let _ = fs::remove_dir_all(root);

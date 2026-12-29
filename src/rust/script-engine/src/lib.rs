@@ -23,7 +23,7 @@ mod predicate_types;
 pub mod workflow_output;
 pub mod workflow_policy;
 pub use context::{ContextCatalog, ContextError, FieldKind, FieldSpec, parse_context_json};
-pub use predicate_types::context_capabilities;
+pub use predicate_types::{context_capabilities, static_reads};
 
 const HOOK_INTERVAL: u32 = 1_000;
 const MAX_COMPILE_SOURCE_BYTES: usize = 256 * 1024;
@@ -95,53 +95,24 @@ fn new_state() -> Result<Lua, ScriptError> {
 
 /// Parse a UTF-8 Lua source chunk as text without executing it.
 pub fn compile_source(source: &[u8]) -> Result<(), ScriptError> {
-    compile_checked(source, None).map(|_| ())
+    predicate_types::check_with_catalog(parse_lua(source)?, None).map(|_| ())
 }
 
 /// Compile a workflow predicate against its owning catalog on either host.
 pub fn compile_predicate(source: &[u8], catalog: &ContextCatalog) -> Result<(), ScriptError> {
-    compile_checked(source, Some(catalog)).map(|_| ())
+    predicate_types::validate_decision(parse_lua(source)?, Some(catalog)).map(|_| ())
 }
 
-/// New generated predicates state their expectation explicitly. Existing
-/// reviewed predicates can still use the original compile_predicate API.
-pub fn compile_decision(source: &[u8], catalog: &ContextCatalog) -> Result<(), ScriptError> {
-    compile_checked(source, Some(catalog))?.ok_or_else(|| {
-        ScriptError::PredicateType(
-            "Expected return (<boolean expression>) == true or == false".into(),
-        )
-    })?;
-    Ok(())
+/// Migration and the two runtime hosts use the same decision contract.
+pub use compile_predicate as compile_decision;
+
+/// A phase fragment may precede the catalog. Resolve field types again when
+/// compiling the assembled workflow.
+pub fn compile_decision_syntax(source: &[u8]) -> Result<(), ScriptError> {
+    predicate_types::validate_decision(parse_lua(source)?, None).map(|_| ())
 }
 
-fn check_reads(text: &str, catalog: &ContextCatalog) -> Result<(), ScriptError> {
-    for (method, path) in predicate_types::static_reads(text) {
-        let spec = catalog
-            .field_spec(&path)
-            .ok_or_else(|| ScriptError::UndeclaredField(path.clone()))?;
-        let valid = match method.as_str() {
-            "text" => matches!(
-                spec.kind,
-                FieldKind::Boolean | FieldKind::Integer | FieldKind::String
-            ),
-            "integer" => matches!(spec.kind, FieldKind::Integer | FieldKind::String),
-            "bool" => matches!(spec.kind, FieldKind::Boolean | FieldKind::String),
-            _ => true,
-        };
-        if !valid {
-            return Err(ScriptError::PredicateType(format!(
-                "ctx:{method} cannot read {path} declared as {:?}",
-                spec.kind
-            )));
-        }
-    }
-    Ok(())
-}
-
-fn compile_checked(
-    source: &[u8],
-    catalog: Option<&ContextCatalog>,
-) -> Result<Option<predicate_types::Decision>, ScriptError> {
+fn parse_lua(source: &[u8]) -> Result<&str, ScriptError> {
     if source.len() > MAX_COMPILE_SOURCE_BYTES {
         return Err(ScriptError::ResourceLimit(
             "source input exceeds configured byte limit".to_owned(),
@@ -157,10 +128,7 @@ fn compile_checked(
         .set_mode(ChunkMode::Text)
         .into_function()
         .map_err(|error| ScriptError::Syntax(error.to_string()))?;
-    if let Some(fields) = catalog {
-        check_reads(text, fields)?;
-    }
-    predicate_types::check_with_catalog(text, catalog)
+    Ok(text)
 }
 
 /// Evaluate one trusted predicate in a fresh state and require a strict bool.
@@ -366,10 +334,15 @@ fn eval_value_inner<T>(
             "all execution limits must be positive".to_owned(),
         ));
     }
+    if cancellation.as_ref().is_some_and(|cancel| cancel()) {
+        return Err(ScriptError::Cancelled);
+    }
     let decision = if authoring {
         None
+    } else if let Some((fields, _)) = &context {
+        Some(predicate_types::validate_decision(source, Some(fields))?)
     } else {
-        predicate_types::check_with_catalog(source, context.as_ref().map(|(fields, _)| fields))?
+        predicate_types::check_with_catalog(source, None)?
     };
     let lua = new_state()?;
     lua.set_memory_limit(limits.memory_bytes)
@@ -462,6 +435,7 @@ fn classify_evaluation_error(error: mlua::Error) -> ScriptError {
         ScriptError::Cancelled
     } else if matches!(&error, mlua::Error::MemoryError(_))
         || message.contains("configured Lua execution budget exceeded")
+        || message.contains("LOOM.EXPR.RESOURCE.COLLECTION_")
     {
         ScriptError::ResourceLimit(message)
     } else {
@@ -542,21 +516,21 @@ mod tests {
         }])
         .unwrap();
         let result = eval_bool_with_context(
-            "return ctx:has('caller.enabled') and ctx:get('caller.enabled') == false",
+            "return (ctx:has('caller.enabled') and ctx:get('caller.enabled') == false) == true",
             catalog.clone(),
             r#"{"caller":{"enabled":false}}"#,
             EvalLimits::default(),
         );
         assert_eq!(result, Ok(true));
         let error = eval_bool_with_context(
-            "return ctx:get('caller.other') == nil",
+            "return (ctx:get('caller.other') == nil) == true",
             catalog,
             r#"{"caller":{"enabled":false}}"#,
             EvalLimits::default(),
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("LOOM.LUA.CONTEXT.UNKNOWN_PATH"));
+        assert!(error.contains("LOOM.LUA.CONTEXT.FIELD_UNDECLARED"));
     }
 
     #[test]
@@ -577,7 +551,7 @@ mod tests {
         ])
         .unwrap();
         let error = eval_bool_with_context(
-            "return true",
+            "return (true) == true",
             catalog,
             r#"{"payload":{"name":"ok","private":"hidden"}}"#,
             EvalLimits::default(),
@@ -606,13 +580,22 @@ mod tests {
 
     #[test]
     fn context_enabled_evaluation_keeps_instruction_budget() {
-        let catalog = ContextCatalog::new([]).unwrap();
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "probe".into(),
+            kind: FieldKind::Boolean,
+            nullable: false,
+            item_kind: None,
+        }])
+        .unwrap();
         let result = eval_bool_with_context(
-            "while true do end; return true",
+            &format!(
+                "return ({}true) == true",
+                "ctx:has('probe') or ".repeat(480)
+            ),
             catalog,
             "{}",
             EvalLimits {
-                instruction_limit: 10_000,
+                instruction_limit: 1_000,
                 ..EvalLimits::default()
             },
         );

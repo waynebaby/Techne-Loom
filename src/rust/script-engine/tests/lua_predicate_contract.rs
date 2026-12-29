@@ -42,7 +42,12 @@ fn positive_gate_accepts_only_exact_true() {
     }
     for bad in ["TRUE", "1", " true ", "", "unknown"] {
         let context = serde_json::json!({"approved":bad}).to_string();
-        let err = eval("return not ctx:bool('approved')", text.clone(), &context).unwrap_err();
+        let err = eval(
+            "return (not ctx:bool('approved')) == true",
+            text.clone(),
+            &context,
+        )
+        .unwrap_err();
         assert!(err.to_string().contains("LOOM.LUA.CONTEXT.BOOLEAN_INVALID"));
     }
     assert!(eval(source, text.clone(), r#"{"approved":null}"#).is_err());
@@ -91,18 +96,10 @@ fn explicit_decision_requires_a_boolean_expectation_and_one_boolean_result() {
             "{source}"
         );
     }
-    // Existing hand-written workflows may still return one strict boolean.
-    compile_predicate(b"return true", &fields).unwrap();
-    for source in [
-        "return",
-        "return true, false",
-        "return false, nil",
-        "return ((function() return 'false' end)()) == false",
-        "return ((function() return true, false end)()) == true",
-        "return ((function() return {} end)()) == false",
-    ] {
+    assert!(compile_predicate(b"return true", &fields).is_err());
+    for source in ["return true, false", "return false, nil"] {
         assert_eq!(
-            eval(source, fields.clone(), no),
+            techne_loom_script_engine::eval_bool(source),
             Err(ScriptError::NonBooleanResult),
             "{source}"
         );
@@ -117,10 +114,10 @@ fn mixed_typed_reads_reject_comparisons_in_both_operand_orders() {
     ]);
     let context = r#"{"word":"false","amount":2}"#;
     for source in [
-        "return ctx:text('word') == false",
-        "return false == ctx:text('word')",
-        "return ctx:integer('amount') == '2'",
-        "return '2' == ctx:integer('amount')",
+        "return (ctx:text('word') == false) == true",
+        "return (false == ctx:text('word')) == true",
+        "return (ctx:integer('amount') == '2') == true",
+        "return ('2' == ctx:integer('amount')) == true",
     ] {
         let compile_error = compile_source(source.as_bytes()).unwrap_err().to_string();
         assert!(
@@ -162,13 +159,13 @@ fn text_values_preserve_false_true_empty_case_and_unknown_as_strings() {
         ("capital", FieldKind::String, false),
         ("unknown", FieldKind::String, false),
     ];
-    let source = "return ctx:text('false_word') == 'false' and ctx:text('true_word') == 'true' and ctx:text('empty') == '' and ctx:text('capital') == 'True' and ctx:text('unknown') == 'unknown'";
+    let source = "return (ctx:get('false_word') == 'false' and ctx:get('true_word') == 'true' and ctx:get('empty') == '' and ctx:get('capital') == 'True' and ctx:get('unknown') == 'unknown') == true";
     compile_source(source.as_bytes()).unwrap();
     assert_eq!(eval(source, catalog(&fields), context), Ok(true));
 
     for field in ["empty", "capital", "unknown"] {
         for flag in ["true", "false"] {
-            let guard = format!("return ctx:text('{field}') == '{flag}'");
+            let guard = format!("return (ctx:get('{field}') == '{flag}') == true");
             assert_eq!(eval(&guard, catalog(&fields), context), Ok(false));
         }
     }
@@ -190,13 +187,17 @@ fn has_and_get_distinguish_missing_nullable_null_and_false() {
         ("disabled", FieldKind::Boolean, false),
     ]);
     let context = r#"{"nullable":null,"disabled":false}"#;
-    let source = "return not ctx:has('missing') and ctx:has('nullable') and ctx:get('nullable') == nil and ctx:has('disabled') and ctx:get('disabled') == false";
+    let source = "return (not ctx:has('missing') and ctx:has('nullable') and ctx:get('nullable') == nil and ctx:has('disabled') and ctx:get('disabled') == false) == true";
     compile_source(source.as_bytes()).unwrap();
     assert_eq!(eval(source, catalog.clone(), context), Ok(true));
 
-    let error = eval("return ctx:get('missing') == nil", catalog, context)
-        .unwrap_err()
-        .to_string();
+    let error = eval(
+        "return (ctx:get('missing') == nil) == true",
+        catalog,
+        context,
+    )
+    .unwrap_err()
+    .to_string();
     assert!(error.contains("LOOM.LUA.CONTEXT.MISSING: missing"));
 }
 
@@ -212,7 +213,7 @@ fn scalar_logic_rejects_containers_and_short_circuits() {
     ]);
     let data = r#"{"flag":false,"word":"false","rows":[],"info":{},"count":1}"#;
     for path in ["rows", "info", "count"] {
-        let source = format!("return not ctx:bool('{path}')");
+        let source = format!("return (not ctx:bool('{path}')) == true");
         assert!(techne_loom_script_engine::compile_predicate(source.as_bytes(), &fields).is_err());
         assert!(eval(&source, fields.clone(), data).is_err());
     }
@@ -227,12 +228,12 @@ fn scalar_logic_rejects_containers_and_short_circuits() {
         );
         assert!(eval(source, fields.clone(), data).is_err(), "{source}");
     }
-    let short = "return ctx:bool('flag') and ctx:bool('missing')";
+    let short = "return (ctx:bool('flag') and ctx:bool('missing')) == true";
     techne_loom_script_engine::compile_predicate(short.as_bytes(), &fields).unwrap();
     assert_eq!(eval(short, fields.clone(), data), Ok(false));
     assert_eq!(
         eval(
-            "return not ctx:bool('flag') and not ctx:bool('word')",
+            "return (not ctx:bool('flag') and not ctx:bool('word')) == true",
             fields.clone(),
             data
         ),
@@ -240,7 +241,7 @@ fn scalar_logic_rejects_containers_and_short_circuits() {
     );
     assert_eq!(
         eval(
-            "return ctx:text('flag') == ctx:text('word')",
+            "return (ctx:text('flag') == ctx:text('word')) == true",
             fields.clone(),
             data
         ),
@@ -248,7 +249,7 @@ fn scalar_logic_rejects_containers_and_short_circuits() {
     );
     assert_eq!(
         eval(
-            "return ctx:get('flag') == false and ctx:get('word') == 'false'",
+            "return (ctx:get('flag') == false and ctx:get('word') == 'false') == true",
             fields,
             data
         ),
@@ -262,10 +263,17 @@ fn integer_reads_order_numeric_ten_above_two_while_text_orders_lexically() {
         ("ten", FieldKind::String, false),
         ("two", FieldKind::String, false),
     ]);
-    let source =
-        "return ctx:integer('ten') > ctx:integer('two') and ctx:text('ten') < ctx:text('two')";
-    compile_source(source.as_bytes()).unwrap();
-    assert_eq!(eval(source, fields, r#"{"ten":"10","two":"2"}"#), Ok(true));
+    let source = "return (ctx:integer('ten') > ctx:integer('two')) == true";
+    let data = r#"{"ten":"10","two":"2"}"#;
+    assert_eq!(eval(source, fields.clone(), data), Ok(true));
+    assert!(
+        eval(
+            "return (ctx:text('ten') < ctx:text('two')) == true",
+            fields,
+            data
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -279,7 +287,51 @@ fn direct_aliases_require_explicit_text_for_cross_type_equality() {
     compile_source(dynamic.as_bytes()).unwrap();
     assert!(eval(dynamic, fields.clone(), context).is_err());
 
-    let explicit = "return ctx:text('text_two') == ctx:text('number_two')";
+    let explicit = "return (ctx:text('text_two') == ctx:text('number_two')) == true";
     compile_source(explicit.as_bytes()).unwrap();
     assert_eq!(eval(explicit, fields, context), Ok(true));
+}
+
+#[test]
+fn workflow_decisions_reject_indirect_reads_and_negated_guard_bypasses() {
+    use techne_loom_script_engine::compile_predicate;
+    let fields = catalog(&[
+        ("word", FieldKind::String, false),
+        ("other", FieldKind::String, false),
+        ("enabled", FieldKind::Boolean, true),
+    ]);
+    let data = r#"{"word":"false","other":"false"}"#;
+    for source in [
+        "return (ctx:get('wo' .. 'rd') and true) == true",
+        "return (ctx:get(('word')) and true) == true",
+        "return ((function() return ctx:get('word') end)() and true) == true",
+        "return (ctx.get(ctx, 'word') or false) == true",
+        "return (ctx:get('word') == (ctx:get('other'))) == true",
+        "return (ctx:bool('word') ~= ctx:bool('other')) == false",
+        "return (ctx:get('enabled') or true) == true",
+        "return (ctx:has('word') and ctx:bool('word')) == false",
+        "return (not (ctx:has('word') and ctx:bool('word'))) == true",
+        "return ((ctx:has('word') == true) and ctx:bool('word')) == false",
+        "return ((ctx:has('word') and ctx:bool('word')) or false) == false",
+        "return (#ctx:get('word') > 0) == true",
+        "return (ctx:get('word') == false) == true",
+        "return (ctx:text('word') == 'false') == true",
+        "return (false or -- comment\r ctx:get('word')) == true",
+        "return (true -- comment\r and ctx:get('word')\n) == true",
+    ] {
+        assert!(
+            compile_predicate(source.as_bytes(), &fields).is_err(),
+            "{source}"
+        );
+        assert!(eval(source, fields.clone(), data).is_err(), "{source}");
+    }
+    for source in [
+        "return (ctx:text('word') == ctx:text('other')) == true",
+        "return ((ctx:get('word') .. '') == (ctx:get('other') .. '')) == true",
+        "return (ctx:has('enabled') and ctx:bool('enabled') or not ctx:bool('word')) == true",
+        "return (ctx:has('enabled')) == false",
+    ] {
+        compile_predicate(source.as_bytes(), &fields).unwrap();
+        assert_eq!(eval(source, fields.clone(), data), Ok(true), "{source}");
+    }
 }

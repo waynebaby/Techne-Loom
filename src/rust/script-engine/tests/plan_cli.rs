@@ -89,8 +89,8 @@ fn exercise_host(runtime: &str, app: &Path, root: &Path) {
         (
             "lua",
             "5.4",
-            "return true",
-            r#"return ctx:get("plan.answer") == "approved""#,
+            "return (true) == true",
+            r#"return (ctx:get("plan.answer") == "approved") == true"#,
         )
     } else {
         (

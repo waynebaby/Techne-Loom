@@ -21,6 +21,11 @@ public sealed class WorkflowExecutionCore
         _clock = clock ?? new SystemClock();
     }
 
+    internal WorkflowExecutionCore ForWorkflow(WorkflowInstance instance, ContextFieldCatalog catalog)
+        => instance.ExpressionBinding.Language == LuaExpressionCompiler.Language && _expressionEvaluator is CSharpExpressionEvaluator
+            ? new WorkflowExecutionCore(_commandDispatcher, new CSharpExpressionEvaluator(instance.ExpressionBinding, catalog), _clock)
+            : this;
+
     public async Task<EngineTickOutcome> RunUntilBoundaryAsync(
         WorkflowInstance instance,
         int maxTicks = 64,

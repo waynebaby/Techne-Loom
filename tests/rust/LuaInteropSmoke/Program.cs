@@ -18,7 +18,7 @@ var binding = new ExpressionBinding
 var definition = new ExpressionDefinition
 {
     Kind = "predicate",
-    Source = "return ctx:get('ready') == true",
+    Source = "return (ctx:get('ready')) == true",
     ResultType = "bool",
 };
 var compiled = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(binding, definition, catalog);
@@ -35,13 +35,13 @@ if (!string.Equals(compiled.Feedback.Status, "succeeded", StringComparison.Ordin
 
 foreach (var (source, expected) in new[]
 {
-    ("return ctx:bool('ready')", "LOOM.EXPR.OK"),
-    ("return ctx:get('ready') == 'true'", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
-    ("return ctx:integer('ready') == 1", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
-    ("return ctx:bool('missing')", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
-    ("return ctx:text('ready') == false", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
-    ("return ctx:text('missing') == 'false'", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
-    ("return ctx:integer('missing') == 1", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
+    ("return (ctx:bool('ready')) == true", "LOOM.EXPR.OK"),
+    ("return (ctx:get('ready') == 'true') == true", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
+    ("return (ctx:integer('ready') == 1) == true", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
+    ("return (ctx:bool('missing')) == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
+    ("return (ctx:text('ready') == false) == true", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
+    ("return (ctx:text('missing') == 'false') == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
+    ("return (ctx:integer('missing') == 1) == true", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
 })
 {
     var result = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(

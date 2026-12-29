@@ -20,8 +20,8 @@
   ],
   "conditions": [
     {"name":"Route result","line":13,"requiredOutputs":["result"],"branches":[
-      {"key":"accept","name":"Accept","description":"Accept a complete result.","line":14,"target":"state.done","guard":"return true","pass":"return true","produces":["result"]},
-      {"key":"reject","name":"Reject","description":"Route an incomplete result.","line":17,"target":"state.done","guard":"return true","pass":"return true","produces":["result"]}
+      {"key":"accept","name":"Accept","description":"Accept a complete result.","line":14,"target":"state.done","guard":"return (true) == true","pass":"return (true) == true","produces":["result"]},
+      {"key":"reject","name":"Reject","description":"Route an incomplete result.","line":17,"target":"state.done","guard":"return (true) == true","pass":"return (true) == true","produces":["result"]}
     ]}
   ]
 }

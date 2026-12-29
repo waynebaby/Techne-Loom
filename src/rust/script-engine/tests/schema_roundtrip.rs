@@ -77,18 +77,18 @@ fn reviewed_expression_map() -> Value {
         "translator":"loom-schema-roundtrip-reviewed-map-v1",
         "reviewer":"Techne Loom Rust integration fixture",
         "expressions":{
-            "true":"return true",
-            "context.Get<object>(\"memory.snapshot\") != null":"return ctx:get(\"memory.snapshot\") ~= nil",
-            "context.Get<string>(\"draft.plan\") != null":"return ctx:get(\"draft.plan\") ~= nil",
-            "context.Get<string>(\"memory.persisted\") != null":"return ctx:get(\"memory.persisted\") ~= nil",
-            "context.Get<string>(\"tool.result\") != null":"return ctx:get(\"tool.result\") ~= nil",
-            "context.Get<string>(\"model.result\") != null":"return ctx:get(\"model.result\") ~= nil",
-            "context.Get<string>(\"review.result\") != null":"return ctx:get(\"review.result\") ~= nil",
-            "!context.Get<bool>(\"needs_rework\")":"return not ctx:get(\"needs_rework\")",
-            "context.Get<bool>(\"needs_rework\")":"return ctx:get(\"needs_rework\") == true",
-            "context.Get<bool>(\"needs_rework\") == false":"return ctx:get(\"needs_rework\") == false",
-            "context.Get<string>(\"completion_manifest\") != null":"return ctx:get(\"completion_manifest\") ~= nil",
-            "context.Get<string>(\"tool_summary\") != null":"return ctx:get(\"tool_summary\") ~= nil"
+            "true":"return (true) == true",
+            "context.Get<object>(\"memory.snapshot\") != null":"return (ctx:get(\"memory.snapshot\") ~= nil) == true",
+            "context.Get<string>(\"draft.plan\") != null":"return (ctx:get(\"draft.plan\") ~= nil) == true",
+            "context.Get<string>(\"memory.persisted\") != null":"return (ctx:get(\"memory.persisted\") ~= nil) == true",
+            "context.Get<string>(\"tool.result\") != null":"return (ctx:get(\"tool.result\") ~= nil) == true",
+            "context.Get<string>(\"model.result\") != null":"return (ctx:get(\"model.result\") ~= nil) == true",
+            "context.Get<string>(\"review.result\") != null":"return (ctx:get(\"review.result\") ~= nil) == true",
+            "!context.Get<bool>(\"needs_rework\")":"return (not ctx:get(\"needs_rework\")) == true",
+            "context.Get<bool>(\"needs_rework\")":"return (ctx:get(\"needs_rework\") == true) == true",
+            "context.Get<bool>(\"needs_rework\") == false":"return (ctx:get(\"needs_rework\") == false) == true",
+            "context.Get<string>(\"completion_manifest\") != null":"return (ctx:get(\"completion_manifest\") ~= nil) == true",
+            "context.Get<string>(\"tool_summary\") != null":"return (ctx:get(\"tool_summary\") ~= nil) == true"
         }
     })
 }

@@ -1,7 +1,8 @@
-//! Small, conservative checks for common typed-context predicate mistakes.
-//!
-//! Check direct context reads and their simple local aliases. Computed paths
-//! and arbitrary Lua expressions are left to the host and the Lua evaluator.
+//! Workflow decisions use a bounded grammar. The general Lua syntax helper
+//! also diagnoses common mistakes in standalone Lua snippets.
+
+mod decision_contract;
+pub(crate) use decision_contract::validate as validate_decision;
 
 use crate::{ContextCatalog, FieldKind, ScriptError};
 use std::collections::BTreeMap;
@@ -48,7 +49,9 @@ pub fn context_capabilities(source: &str) -> std::collections::BTreeSet<&'static
                 return None;
             }
             match t[2].text.as_str() {
-                "get" | "text" | "integer" | "bool" => Some("loom.expression.context.get"),
+                "get" | "list" | "text" | "integer" | "bool" | "nonblank" => {
+                    Some("loom.expression.context.get")
+                }
                 "has" => Some("loom.expression.context.has"),
                 _ => None,
             }
@@ -207,7 +210,7 @@ type AliasType = Option<(ReadType, &'static str)>;
 /// Return direct, statically known context reads with literal path arguments.
 /// Escaped and computed paths are omitted so callers never mistake source text
 /// for the runtime-decoded path.
-pub(crate) fn static_reads(source: &str) -> Vec<(String, String)> {
+pub fn static_reads(source: &str) -> Vec<(String, String)> {
     let tokens = tokenize(source);
     let close_parens = matching_parens(&tokens);
     let mut reads = Vec::new();
@@ -377,7 +380,7 @@ fn direct_read(
     let kind = match method {
         "text" => ReadType::Text,
         "integer" => ReadType::Integer,
-        "bool" | "has" => ReadType::Boolean,
+        "bool" | "has" | "nonblank" => ReadType::Boolean,
         "get" => match catalog?
             .field_spec(static_path_arg(tokens, close_parens, index)?)?
             .kind
@@ -460,6 +463,8 @@ fn typed_read(
         "bool" => "bool",
         "has" => "has",
         "get" => "get",
+        "list" => "list",
+        "nonblank" => "nonblank",
         _ => return None,
     };
     Some((method, close_parens.get(start + 3).copied().flatten()?))
@@ -607,7 +612,7 @@ fn tokenize(source: &str) -> Vec<Token> {
             if let Some((equals, after_open)) = long_bracket_open(bytes, i) {
                 i = skip_long_bracket(bytes, after_open, equals);
             } else {
-                while i < bytes.len() && bytes[i] != b'\n' {
+                while i < bytes.len() && !matches!(bytes[i], b'\n' | b'\r') {
                     i += 1;
                 }
             }

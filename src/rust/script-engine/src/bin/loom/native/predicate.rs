@@ -3,18 +3,22 @@ use super::*;
 use techne_loom_script_engine::FieldKind;
 
 pub(super) fn translate(source: &str, fields: &ContextCatalog) -> Result<String> {
-    if source.len() > 8192 {
+    if source.len() > 16 * 1024 {
         return Err("predicate exceeds automatic migration limit".into());
     }
     let mut p = Parser {
         rest: source,
         fields,
     };
-    let expr = p.or(0)?;
+    let expr = p.or(0, false)?;
     if !p.rest.trim().is_empty() {
         return Err("unsupported trailing syntax".into());
     }
-    Ok(format!("return ({expr}) == true"))
+    let lua = format!("return ({expr}) == true");
+    if lua.len() > EvalLimits::default().source_bytes_limit {
+        return Err("translated predicate exceeds Lua source limit".into());
+    }
+    Ok(lua)
 }
 
 struct Access {
@@ -24,21 +28,136 @@ struct Access {
     nullable: bool,
 }
 
+// The C# defaults are values, not Lua truthiness fallbacks. Keep the
+// distinction between missing, nullable null, an empty string and false.
+#[derive(PartialEq)]
+enum Literal {
+    Null,
+    Bool(bool),
+    Integer(i64),
+    String(String),
+}
+
+impl Literal {
+    fn lua(&self) -> String {
+        match self {
+            Self::Null => "nil".into(),
+            Self::Bool(value) => value.to_string(),
+            // Lua parses the positive magnitude of MIN as a float before negation.
+            Self::Integer(i64::MIN) => "(-9223372036854775807 - 1)".into(),
+            Self::Integer(value) => value.to_string(),
+            Self::String(value) => author::literal(&json!(value)),
+        }
+    }
+}
+
+enum Operand {
+    Field(Access),
+    Literal(Literal),
+}
+
+fn reverse(op: &str) -> &str {
+    match op {
+        "<" => ">",
+        ">" => "<",
+        "<=" => ">=",
+        ">=" => "<=",
+        _ => op,
+    }
+}
+
+fn negate_if(value: String, negated: bool) -> String {
+    if negated {
+        format!("not ({value})")
+    } else {
+        value
+    }
+}
+
+fn equality(op: &str) -> bool {
+    matches!(op, "==" | "~=")
+}
+
 impl Access {
-    // A read can be absent even when the declared type is non-nullable.
-    // Return its C# default without using Lua's truthiness as a coalescing operator.
-    fn comparison_value(&self, textual: bool) -> String {
-        let key = &self.key;
-        let method = if textual { "text" } else { "integer" };
-        let default = match (self.kind, self.nullable, textual) {
-            ("long", false, true) => "\"0\"",
-            ("long", false, false) => "0",
-            ("bool", false, true) => "\"false\"",
-            _ => "nil",
+    fn missing(&self) -> Literal {
+        match (self.kind, self.nullable) {
+            ("long", false) => Literal::Integer(0),
+            ("bool", false) => Literal::Bool(false),
+            _ => Literal::Null,
+        }
+    }
+
+    fn has(&self) -> String {
+        format!("ctx:has({})", self.key)
+    }
+
+    fn compare_literal(&self, op: &str, literal: &Literal) -> Result<String> {
+        let compatible = match literal {
+            Literal::Bool(_) => matches!(self.kind, "bool" | "has"),
+            Literal::String(_) => self.kind == "string",
+            Literal::Integer(_) => matches!(self.kind, "long" | "count"),
+            Literal::Null => self.nullable || matches!(self.kind, "object" | "string" | "list"),
         };
-        format!(
-            "(function() if ctx:has({key}) then return ctx:{method}({key}) end return {default} end)()"
-        )
+        if !compatible
+            || (!equality(op) && (self.nullable || !matches!(self.kind, "long" | "count")))
+        {
+            return Err(format!("unsupported {} comparison for {}", self.kind, self.path).into());
+        }
+        Ok(self.literal_test(op, literal))
+    }
+
+    // Also used for one-sided missing fields in lifted equality, where the
+    // other operand can have a different nullability (e.g. bool vs bool?).
+    fn literal_test(&self, op: &str, literal: &Literal) -> String {
+        let key = &self.key;
+        let has = self.has();
+        let value = match (self.kind, self.nullable) {
+            ("has", _) => return format!("({has} {op} {})", literal.lua()),
+            ("count", _) => return format!("(#ctx:list({key}) {op} {})", literal.lua()),
+            ("list", _) => format!("ctx:list({key})"),
+            ("bool", false) => format!("ctx:bool({key})"),
+            ("long", false) => format!("ctx:integer({key})"),
+            _ => format!("ctx:get({key})"),
+        };
+        if *literal == Literal::Null && self.missing() != Literal::Null {
+            return (op == "~=").to_string();
+        }
+        let present = format!("({has} and {value} {op} {})", literal.lua());
+        let missing = match (op, literal) {
+            ("==", lit) => self.missing() == *lit,
+            ("~=", lit) => self.missing() != *lit,
+            ("<", Literal::Integer(n)) => 0 < *n,
+            (">", Literal::Integer(n)) => 0 > *n,
+            ("<=", Literal::Integer(n)) => 0 <= *n,
+            (">=", Literal::Integer(n)) => 0 >= *n,
+            _ => unreachable!("only integer operands support ordering"),
+        };
+        if missing {
+            format!("(not {has} or {present})")
+        } else {
+            present
+        }
+    }
+
+    fn compare_field(&self, op: &str, other: &Self) -> Result<String> {
+        if self.kind != other.kind || !matches!(self.kind, "string" | "bool" | "long") {
+            return Err("incompatible C# field comparison or reference equality".into());
+        }
+        if !equality(op) && (self.kind != "long" || self.nullable || other.nullable) {
+            return Err("ordering requires non-nullable integer operands".into());
+        }
+        // Each alternative is boolean. Short-circuit before reading a missing
+        // field, without introducing Lua helpers or stringifying null values.
+        let a = self.has();
+        let b = other.has();
+        let method = if equality(op) { "text" } else { "integer" };
+        let left = &self.key;
+        let right = &other.key;
+        let only_left = self.literal_test(op, &other.missing());
+        let only_right = other.literal_test(reverse(op), &self.missing());
+        Ok(format!(
+            "(({a} and {b} and ctx:{method}({left}) {op} ctx:{method}({right})) or (not {b} and {only_left}) or (not {a} and {only_right}))"
+        ))
     }
 }
 
@@ -78,6 +197,11 @@ impl Parser<'_> {
                 }
                 '\\' => out.push(match chars.next().map(|(_, c)| c) {
                     Some(c @ ('"' | '\\' | '\'')) => c,
+                    Some('0') => '\0',
+                    Some('a') => '\x07',
+                    Some('b') => '\x08',
+                    Some('f') => '\x0c',
+                    Some('v') => '\x0b',
                     Some('n') => '\n',
                     Some('t') => '\t',
                     Some('r') => '\r',
@@ -91,41 +215,171 @@ impl Parser<'_> {
         }
         Err("unterminated string".into())
     }
-    fn or(&mut self, depth: usize) -> Result<String> {
-        let mut parts = vec![self.and(depth)?];
+    // Push negation down to the actual values. De Morgan preserves C#
+    // short-circuit order and keeps generated presence guards positive.
+    fn or(&mut self, depth: usize, negated: bool) -> Result<String> {
+        let mut parts = vec![self.and(depth, negated)?];
         while self.take("||") {
-            parts.push(self.and(depth)?);
+            parts.push(self.and(depth, negated)?);
         }
-        Ok(parts.join(" or "))
+        Ok(parts.join(if negated { " and " } else { " or " }))
     }
-    fn and(&mut self, depth: usize) -> Result<String> {
-        let mut parts = vec![self.atom(depth)?];
+    fn and(&mut self, depth: usize, negated: bool) -> Result<String> {
+        let mut parts = vec![self.atom(depth, negated)?];
         while self.take("&&") {
-            parts.push(self.atom(depth)?);
+            parts.push(self.atom(depth, negated)?);
         }
-        Ok(parts.join(" and "))
+        if negated && parts.len() > 1 {
+            Ok(format!("({})", parts.join(" or ")))
+        } else {
+            Ok(parts.join(" and "))
+        }
     }
-    fn atom(&mut self, depth: usize) -> Result<String> {
+    fn atom(&mut self, depth: usize, mut negated: bool) -> Result<String> {
         if depth > 24 {
             return Err("excessive predicate nesting".into());
         }
-        let negate = self.take("!");
-        let value = if self.take("(") {
-            let sub = self.or(depth + 1)?;
-            self.need(")")?;
-            format!("({sub})")
-        } else if self.take("true") {
-            "true".into()
-        } else if self.take("false") {
-            "false".into()
-        } else {
-            self.read(negate)?
+        // Unary negation binds more tightly than equality in C#.
+        // Require parentheses before negating a comparison.
+        let mut unary = false;
+        while self.take("!") {
+            unary = true;
+            negated = !negated;
+        }
+        let next = self.rest.trim_start();
+        if unary || next.starts_with('(') || next.starts_with("Regex") || next.starts_with("string")
+        {
+            return self.primary(depth, negated);
+        }
+        let left = self.operand()?;
+        let Some(op) = ["==", "!=", "<=", ">=", "<", ">"]
+            .into_iter()
+            .find(|op| self.take(op))
+        else {
+            return Self::boolean(left, negated);
         };
-        Ok(if negate {
-            format!("not ({value})")
+        let op = match (op, negated) {
+            ("==", true) | ("!=", false) => "~=",
+            ("!=", true) => "==",
+            ("<", true) => ">=",
+            (">", true) => "<=",
+            ("<=", true) => ">",
+            (">=", true) => "<",
+            _ => op,
+        };
+        match (left, self.operand()?) {
+            (Operand::Field(field), Operand::Literal(value)) => field.compare_literal(op, &value),
+            (Operand::Literal(value), Operand::Field(field)) => {
+                field.compare_literal(reverse(op), &value)
+            }
+            (Operand::Field(a), Operand::Field(b)) => a.compare_field(op, &b),
+            _ => Err("expected at least one context field in a comparison".into()),
+        }
+    }
+
+    fn primary(&mut self, depth: usize, negated: bool) -> Result<String> {
+        if self.take("(") {
+            let sub = self.or(depth + 1, negated)?;
+            self.need(")")?;
+            return Ok(format!("({sub})"));
+        }
+        if self.take("string") {
+            self.need(".")?;
+            let blank = self.take("IsNullOrWhiteSpace");
+            if !blank {
+                self.need("IsNullOrEmpty")?;
+            }
+            self.need("(")?;
+            let read = self.access()?;
+            self.need(")")?;
+            if read.kind != "string" {
+                return Err("string check requires a declared string".into());
+            }
+            let key = read.key;
+            let value = if blank {
+                format!("(not ctx:nonblank({key}))")
+            } else {
+                format!("(not ctx:has({key}) or ctx:get({key}) == nil or ctx:get({key}) == \"\")")
+            };
+            return Ok(negate_if(value, negated));
+        }
+        if self.take("Regex") {
+            // Only the bounded nonblank predicate used by the plan template.
+            // Do not invoke a regex engine or reinterpret arbitrary patterns.
+            self.need(".")?;
+            self.need("IsMatch")?;
+            self.need("(")?;
+            let read = self.access()?;
+            if read.kind != "string" || read.nullable {
+                return Err("nonblank pattern requires a non-nullable string".into());
+            }
+            for token in [
+                ",",
+                r#"@"\S""#,
+                ",",
+                "RegexOptions",
+                ".",
+                "CultureInvariant",
+                "|",
+                "RegexOptions",
+                ".",
+                "NonBacktracking",
+                ",",
+                "TimeSpan",
+                ".",
+                "FromMilliseconds",
+                "(",
+                "100.0",
+                ")",
+                ")",
+            ] {
+                self.need(token)?;
+            }
+            let key = read.key;
+            // Regex.IsMatch on a missing value throws in C#. Keep the read
+            // strict even when the original writer forgot the presence guard.
+            return Ok(negate_if(
+                format!("(ctx:get({key}) ~= nil and ctx:nonblank({key}))"),
+                negated,
+            ));
+        }
+        Self::boolean(self.operand()?, negated)
+    }
+
+    fn boolean(operand: Operand, negated: bool) -> Result<String> {
+        match operand {
+            Operand::Literal(Literal::Bool(value)) => Ok((value != negated).to_string()),
+            Operand::Field(read) if read.kind == "has" => Ok(negate_if(read.has(), negated)),
+            Operand::Field(read) if read.kind == "bool" && !read.nullable => {
+                Ok(read.literal_test("==", &Literal::Bool(!negated)))
+            }
+            _ => Err("non-boolean value requires an explicit comparison".into()),
+        }
+    }
+
+    fn operand(&mut self) -> Result<Operand> {
+        if self.rest.trim_start().starts_with("context") {
+            return self.access().map(Operand::Field);
+        }
+        let value = if self.take("null") {
+            Literal::Null
+        } else if self.take("true") {
+            Literal::Bool(true)
+        } else if self.take("false") {
+            Literal::Bool(false)
+        } else if self.rest.trim_start().starts_with('"') {
+            Literal::String(self.string()?)
         } else {
-            value
-        })
+            let s = self.rest.trim_start();
+            let digits = s.strip_prefix('-').unwrap_or(s);
+            let tail = digits.trim_start_matches(|c: char| c.is_ascii_digit());
+            let number = s[..s.len() - tail.len()]
+                .parse::<i64>()
+                .map_err(|_| "expected a signed 64-bit integer or a typed context read")?;
+            self.rest = tail.strip_prefix('L').unwrap_or(tail);
+            Literal::Integer(number)
+        };
+        Ok(Operand::Literal(value))
     }
     fn access(&mut self) -> Result<Access> {
         self.need("context")?;
@@ -136,16 +390,30 @@ impl Parser<'_> {
         } else {
             self.need("Get")?;
             self.need("<")?;
-            let ty = ["bool", "long", "string", "object"]
-                .into_iter()
-                .find(|ty| self.take(ty))
-                .ok_or("unsupported or dynamic context type")?;
+            let ty = if self.take("IReadOnlyList") {
+                self.need("<")?;
+                self.need("string")?;
+                self.need(">")?;
+                "list"
+            } else {
+                ["bool", "long", "string", "object"]
+                    .into_iter()
+                    .find(|ty| self.take(ty))
+                    .ok_or("unsupported or dynamic context type")?
+            };
             let nullable = self.take("?");
             self.need(">")?;
             Some((ty, nullable))
         };
         self.need("(")?;
         let path = self.string()?;
+        // The .NET expression consumer limits both Has and Get to six segments.
+        if path.split('.').count() > 6 {
+            return Err(format!(
+                "LOOM.EXPR.RESOURCE.CONTEXT_DEPTH: {path} exceeds six path segments"
+            )
+            .into());
+        }
         self.need(")")?;
         let spec = self
             .fields
@@ -165,106 +433,24 @@ impl Parser<'_> {
             FieldKind::Integer => "long",
             FieldKind::Boolean => "bool",
             FieldKind::Object => "object",
+            FieldKind::Array if spec.item_kind == Some(FieldKind::String) => "list",
             _ => return Err(format!("unsupported field type for {path}").into()),
         };
         if ty != expected || nullable != spec.nullable {
             let suffix = if spec.nullable { "?" } else { "" };
             return Err(format!("field {path} requires Get<{expected}{suffix}>").into());
         }
+        let kind = if ty == "list" && !nullable && self.take(".") {
+            self.need("Count")?;
+            "count"
+        } else {
+            ty
+        };
         Ok(Access {
             key,
             path,
-            kind: ty,
+            kind,
             nullable,
-        })
-    }
-
-    fn read(&mut self, negate: bool) -> Result<String> {
-        let left = self.access()?;
-        let Access {
-            ref key,
-            ref path,
-            kind: ty,
-            nullable,
-        } = left;
-        let has = format!("ctx:has({key})");
-        if ty == "has" {
-            return Ok(has);
-        }
-        let comparison = ["==", "!=", "<=", ">=", "<", ">"]
-            .into_iter()
-            .find(|op| self.take(op));
-        if negate && (ty != "bool" || nullable || comparison.is_some()) {
-            return Err("negate a boolean or a parenthesized comparison".into());
-        }
-        // Reflect Get<T>'s missing defaults without folding present null, empty text or zero.
-        let (method, default) = match ty {
-            "long" if !nullable => ("integer", "0"),
-            "bool" if !nullable => ("bool", "false"),
-            _ => ("get", "nil"),
-        };
-        let value = format!("ctx:{method}({key})");
-        let Some(op) = comparison else {
-            if ty == "bool" && !nullable {
-                return Ok(format!("({has} and {value})"));
-            }
-            return Err(format!("{ty} field {path} requires an explicit comparison").into());
-        };
-        if !matches!(op, "==" | "!=") && (ty != "long" || nullable) {
-            return Err(format!("ordering requires a non-nullable long, got {ty}").into());
-        }
-        let op = if op == "!=" { "~=" } else { op };
-        if self.rest.trim_start().starts_with("context") {
-            let right = self.access()?;
-            if right.kind != ty || ty == "object" {
-                return Err("incompatible C# field comparison or reference equality".into());
-            }
-            let equality = matches!(op, "==" | "~=");
-            if !equality && right.nullable {
-                return Err("ordering requires non-nullable integer operands".into());
-            }
-            let a = left.comparison_value(equality);
-            let b = right.comparison_value(equality);
-            return Ok(format!("({a} {op} {b})"));
-        }
-        let literal = if (nullable || matches!(ty, "object" | "string")) && self.take("null") {
-            "nil".to_owned()
-        } else {
-            match ty {
-                "bool" if self.take("true") => "true".into(),
-                "bool" if self.take("false") => "false".into(),
-                "string" => author::literal(&json!(self.string()?)),
-                "long" => self.integer()?,
-                _ => return Err(format!("unsupported {ty} comparison for {path}").into()),
-            }
-        };
-        let present = format!("({has} and {value} {op} {literal})");
-        if default == "nil" {
-            let missing_passes = (literal == "nil") == (op == "==");
-            return Ok(if missing_passes {
-                format!("(not {has} or {present})")
-            } else {
-                present
-            });
-        }
-        Ok(format!(
-            "({present} or (not {has} and {default} {op} {literal}))"
-        ))
-    }
-    fn integer(&mut self) -> Result<String> {
-        let s = self.rest.trim_start();
-        let digits = s.strip_prefix('-').unwrap_or(s);
-        let tail = digits.trim_start_matches(|c: char| c.is_ascii_digit());
-        let number = s[..s.len() - tail.len()]
-            .parse::<i64>()
-            .map_err(|_| "expected signed 64-bit integer")?;
-        self.rest = tail;
-        self.take("L");
-        // Lua parses the positive magnitude of MIN as a float before negation.
-        Ok(if number == i64::MIN {
-            "(-9223372036854775807 - 1)".into()
-        } else {
-            number.to_string()
         })
     }
 }
@@ -283,6 +469,8 @@ mod tests {
                {"path":"second_flag","type":"boolean","nullable":false},
                {"path":"second_input","type":"string","nullable":false},
                {"path":"second_count","type":"integer","nullable":false},
+               {"path":"items","type":"array","itemType":"string","nullable":false},
+               {"path":"optional","type":"string","nullable":true},
                {"path":"record","type":"object","nullable":true}
             ])
             .to_string(),
@@ -295,6 +483,162 @@ mod tests {
         let lua = translate(original, &catalog).unwrap();
         techne_loom_script_engine::compile_decision(lua.as_bytes(), &catalog).unwrap();
         eval_bool_with_context(&lua, catalog, &data.to_string(), EvalLimits::default()).unwrap()
+    }
+
+    #[test]
+    fn negation_keeps_defaults_grouping_and_short_circuit_order() {
+        let source = r#"!(context.Get<bool>("flag") && context.Get<long>("count") > 0 || context.Get<string>("input") == "stop")"#;
+        for (data, expected) in [
+            (json!({}), true),
+            (json!({"flag":true,"count":0}), true),
+            (json!({"flag":true,"count":1}), false),
+            (json!({"flag":false,"input":"stop"}), false),
+        ] {
+            assert_eq!(evaluate(source, data), expected);
+        }
+        let list =
+            r#"!(context.Has("items") && context.Get<IReadOnlyList<string>>("items").Count > 0)"#;
+        assert!(evaluate(list, json!({})));
+        assert!(evaluate(list, json!({"items":[]})));
+        assert!(!evaluate(list, json!({"items":["x"]})));
+        assert!(evaluate(r#"!context.Get<bool>("flag")"#, json!({})));
+        assert!(!evaluate(r#"!!context.Get<bool>("flag")"#, json!({})));
+    }
+
+    #[test]
+    fn literal_left_preserves_ordering_and_marks_unknown_fields() {
+        for (left, right) in [
+            (
+                r#""ready" == context.Get<string>("input")"#,
+                r#"context.Get<string>("input") == "ready""#,
+            ),
+            (
+                r#"null != context.Get<string>("input")"#,
+                r#"context.Get<string>("input") != null"#,
+            ),
+            (
+                r#"false == context.Get<bool>("flag")"#,
+                r#"context.Get<bool>("flag") == false"#,
+            ),
+            (r#"true == context.Has("flag")"#, r#"context.Has("flag")"#),
+            (
+                r#"9L < context.Get<long>("count")"#,
+                r#"context.Get<long>("count") > 9"#,
+            ),
+            (
+                r#"-1 >= context.Get<long>("count")"#,
+                r#"context.Get<long>("count") <= -1"#,
+            ),
+        ] {
+            for data in [
+                json!({}),
+                json!({"input":"ready","flag":true,"count":10}),
+                json!({"count":-1}),
+            ] {
+                assert_eq!(
+                    evaluate(left, data.clone()),
+                    evaluate(right, data),
+                    "{left}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn string_helpers_distinguish_absent_null_empty_and_whitespace() {
+        let empty = r#"string.IsNullOrEmpty(context.Get<string?>("optional"))"#;
+        let blank = r#"string.IsNullOrWhiteSpace(context.Get<string?>("optional"))"#;
+        for data in [json!({}), json!({"optional":null}), json!({"optional":""})] {
+            assert!(evaluate(empty, data.clone()));
+            assert!(evaluate(blank, data));
+        }
+        assert!(!evaluate(empty, json!({"optional":" \t"})));
+        assert!(evaluate(blank, json!({"optional":" \t"})));
+        assert!(!evaluate(blank, json!({"optional":"false"})));
+        let positive = r#"!string.IsNullOrEmpty(context.Get<string>("input")) && context.Get<string>("input") == "ok""#;
+        assert!(evaluate(positive, json!({"input":"ok"})));
+        assert!(!evaluate(positive, json!({})));
+    }
+
+    #[test]
+    fn recognized_plan_nonblank_and_bounded_list_count_keep_their_guards() {
+        let regex = r#"context.Has("input") && Regex.IsMatch(context.Get<string>("input"), @"\S", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(100.0))"#;
+        assert!(evaluate(regex, json!({"input":"\tvalue "})));
+        assert!(!evaluate(regex, json!({"input":"\t "})));
+        assert!(!evaluate(regex, json!({})));
+        for invalid in [
+            regex.replace(r"\S", r"\s"),
+            regex.replace("100.0", "30000.0"),
+            regex.replace("NonBacktracking", "None"),
+        ] {
+            assert!(translate(&invalid, &fields()).is_err());
+        }
+        let list = r#"context.Get<IReadOnlyList<string>>("items") != null && context.Get<IReadOnlyList<string>>("items").Count == 0"#;
+        assert!(!evaluate(list, json!({})));
+        assert!(evaluate(list, json!({"items":[]})));
+        assert!(!evaluate(list, json!({"items":["missing"]})));
+    }
+
+    #[test]
+    fn list_migration_enforces_projected_bytes_and_items_only_on_reads() {
+        let count = r#"context.Get<IReadOnlyList<string>>("items").Count > 0"#;
+        let present = r#"context.Get<IReadOnlyList<string>>("items") != null"#;
+        let exact = json!({"items":vec!["é".repeat(512);32]});
+        assert!(evaluate(count, exact));
+        for (items, code) in [
+            (json!(vec!["x"; 33]), "COLLECTION_ITEMS"),
+            (json!(["é".repeat(16384), "x"]), "COLLECTION_BYTES"),
+        ] {
+            let data = json!({"items":items});
+            for source in [count, present] {
+                let lua = translate(source, &fields()).unwrap();
+                techne_loom_script_engine::compile_decision(lua.as_bytes(), &fields()).unwrap();
+                let err = eval_bool_with_context(
+                    &lua,
+                    fields(),
+                    &data.to_string(),
+                    EvalLimits::default(),
+                )
+                .unwrap_err();
+                assert!(err.to_string().contains(code), "{source}: {err}");
+            }
+            assert!(evaluate(&format!("true || {count}"), data.clone()));
+            assert!(evaluate(r#"context.Has("items")"#, data));
+        }
+    }
+
+    #[test]
+    fn six_segment_csharp_limit_applies_to_both_presence_and_reads() {
+        let catalog = ContextCatalog::from_json(
+            r#"[
+            {"path":"a.b.c.d.e.f","type":"boolean","nullable":false},
+            {"path":"a.b.c.d.e.f.g","type":"boolean","nullable":false}
+        ]"#,
+        )
+        .unwrap();
+        for reader in ["Has", "Get<bool>"] {
+            assert!(translate(&format!(r#"context.{reader}("a.b.c.d.e.f")"#), &catalog).is_ok());
+            let err =
+                translate(&format!(r#"context.{reader}("a.b.c.d.e.f.g")"#), &catalog).unwrap_err();
+            assert!(err.to_string().contains("LOOM.EXPR.RESOURCE.CONTEXT_DEPTH"));
+        }
+    }
+
+    #[test]
+    fn field_pairs_use_only_typed_paths_and_boolean_alternatives() {
+        let unequal = r#"context.Get<bool>("flag") != context.Get<bool?>("maybe")"#;
+        let ordered = r#"context.Get<long>("count") < context.Get<long>("second_count")"#;
+        let unequal_lua = translate(unequal, &fields()).unwrap();
+        assert!(!unequal_lua.contains("function"));
+        assert!(evaluate(unequal, json!({})));
+        assert!(evaluate(unequal, json!({"flag":false,"maybe":null})));
+        assert!(!evaluate(unequal, json!({"maybe":false})));
+        assert!(!evaluate(ordered, json!({})));
+        assert!(evaluate(ordered, json!({"count":-1})));
+        assert!(!evaluate(ordered, json!({"count":1})));
+        assert!(evaluate(ordered, json!({"second_count":1})));
+        assert!(!evaluate(ordered, json!({"second_count":-1})));
+        assert!(evaluate(ordered, json!({"count":2,"second_count":10})));
     }
 
     #[test]
@@ -398,6 +742,25 @@ mod tests {
             r#"context.Get<int>("count") > 0"#,
             r#"context.Get<long>("count") > 9223372036854775808"#,
             r#"context.Get<long>("count") >= 1.0"#,
+            r#"context.Get<long>("count") == 1 L"#,
+            r#"1 L != context.Get<long>("count")"#,
+            r#"context.Get<long>("count") <= 1e2"#,
+            r#"context.Get<long>("count") == 1m"#,
+            r#"context.Get<long>("count") == 1 + 1"#,
+            r#"context.Get<long>("count") == 0x10"#,
+            r#"context.Get<bool>("flag") ? true : false"#,
+            r#"context.Get<string>("input" + "suffix") == "x""#,
+            r#"context.Get<string>("input") == (string) null"#,
+            r#"1.1 == context.Get<long>("count")"#,
+            r#"null == context.Get<bool>("flag")"#,
+            r#""true" == context.Get<bool>("flag")"#,
+            r#"false == context.Get<bool>("unknown")"#,
+            r#"context.Get<bool>("flag") == context.Get<string>("input")"#,
+            r#"context.Get<object?>("record") == context.Get<object?>("record")"#,
+            r#"string.IsNullOrEmpty(context.Get<long>("count"))"#,
+            r#"context.Get<IReadOnlyList<string>>("items").Count == 0.0"#,
+            r#"context.Get<IReadOnlyList<string>>("items") == context.Get<IReadOnlyList<string>>("items")"#,
+            r#"!context.Get<long>("count") > 0"#,
             r#"context.Get<string>("input").ToLower() == "x""#,
             r#"context.Get<string>("input") == "false"; Other()"#,
             "true &&",

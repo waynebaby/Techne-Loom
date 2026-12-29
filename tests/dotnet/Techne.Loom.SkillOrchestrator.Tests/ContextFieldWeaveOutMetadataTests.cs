@@ -7,6 +7,48 @@ namespace Techne.Loom.SkillOrchestrator.Tests;
 public sealed class ContextFieldWeaveOutMetadataTests
 {
     [Fact]
+    public void Build_PreservesTypedLuaConsumersWithoutCountingCommentsOrStringLiterals()
+    {
+        using var document = JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[
+              {"path":"approved","type":"string","nullable":false,"owner":"caller","description":"Decision"},
+              {"path":"items","type":"array","itemType":"string","nullable":false,"owner":"caller","description":"Items"}
+            ]}}
+            """);
+        var catalog = ContextFieldCatalog.Parse(document.RootElement, "test");
+        var pending = new CommandTransition
+        {
+            Id = "decision",
+            StepKind = WorkflowStepKind.WaitResume,
+            Command = new CommandInvocation { Name = "wait", Kind = CommandInvocationKind.NativeCode },
+            GuardExpression = """
+                local note = "ctx:text('approved')"
+                -- ctx:get('approved')
+                return (ctx:has('approved') and ctx:bool('approved')) == true
+                """,
+            PassExpression = "return (ctx:list('items') ~= nil) == true",
+        };
+        var instance = new WorkflowInstance
+        {
+            ExpressionBinding = new ExpressionBinding
+            {
+                Language = ExpressionContract.LuaLanguage,
+                LanguageVersion = ExpressionContract.LuaLanguageVersion,
+                ContractId = ExpressionContract.LuaContractId,
+                ContractVersion = ExpressionContract.LuaContractVersion,
+                RequiredExpressionCapabilities = [ExpressionCapabilityIds.ContextGet, ExpressionCapabilityIds.ContextHas],
+            },
+            Nodes = new Dictionary<string, ITaskNode>(StringComparer.Ordinal) { [pending.Id] = pending },
+        };
+
+        var fields = ContextFieldWeaveOutMetadataBuilder.Build(instance, catalog, pending).ToDictionary(field => field.Path);
+        Assert.Equal(new[] { "presence", "bool" }, fields["approved"].ConsumerExpressions.Select(read => read.ReadAs));
+        var list = Assert.Single(fields["items"].ConsumerExpressions);
+        Assert.Equal("IReadOnlyList<string>", list.ReadAs);
+        Assert.Equal("transition:decision/succeedExpression", list.Location);
+    }
+
+    [Fact]
     public void Build_IncludesTypedSuggestionsConsumersAndUserDecisionGuidance()
     {
         using var contractDocument = JsonDocument.Parse(

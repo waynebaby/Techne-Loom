@@ -113,7 +113,7 @@ fn command_workflow(
     contract_root: &Path,
 ) -> Value {
     let condition = if runtime == "rust" {
-        "return true"
+        "return (true) == true"
     } else {
         "true"
     };

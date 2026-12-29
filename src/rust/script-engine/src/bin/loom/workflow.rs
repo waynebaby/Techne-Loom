@@ -1493,9 +1493,9 @@ mod tests {
           "check":{"groups":[{"strategy":"firstPass","transitionIds":["test"]}]},
           "wait":{"groups":[{"id":"hold","strategy":"firstPass","transitionIds":["review"]}]},
           "update":{"id":"update","$kind":"command","stepKind":"stateUpdate","command":{"kind":"nativeCode","name":"state.update","parameters":{"updates":{"x":1}}},
-            "guardExpression":{"source":"return true"},"passExpression":{"source":"return true"},"targetNodeId":"check"},
-          "test":{"id":"test","$kind":"expr","guardExpression":{"source":"return true"},"passExpression":{"source":"return true"},"targetNodeId":"wait"},
-          "review":{"id":"review","$kind":"command","stepKind":"waitResume","guardExpression":{"source":"return true"},"targetNodeId":"end","command":{"kind":"nativeCode","name":"wait"}},
+            "guardExpression":{"source":"return (true) == true"},"passExpression":{"source":"return (true) == true"},"targetNodeId":"check"},
+          "test":{"id":"test","$kind":"expr","guardExpression":{"source":"return (true) == true"},"passExpression":{"source":"return (true) == true"},"targetNodeId":"wait"},
+          "review":{"id":"review","$kind":"command","stepKind":"waitResume","guardExpression":{"source":"return (true) == true"},"targetNodeId":"end","command":{"kind":"nativeCode","name":"wait"}},
           "end":{"groups":[]}
         }});
         advance(&mut w, ContextCatalog::default(), None, false, &mut |_| {

@@ -1215,7 +1215,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
                     NextAction = "Bind gate evidence to the current workflow instance using current_workflow_instance.",
                 };
             }
-            if (governed && gate.PassExpression is not null && !new ExpressionCompilerRouter().Compile(instance.ExpressionBinding, gate.PassExpression, $"validation.gates.{gateId}/passExpression").IsSuccess)
+            var compiler = (_expressionEvaluator as CSharpExpressionEvaluator)?.Compiler ?? new ExpressionCompilerRouter();
+            if (governed && gate.PassExpression is not null && !compiler.Compile(instance.ExpressionBinding, gate.PassExpression, $"validation.gates.{gateId}/passExpression").IsSuccess)
             {
                 return new GateEvaluationResult
                 {

@@ -57,7 +57,7 @@
       },
       "checks": [
         {
-          "source": "return ctx:get('items')",
+          "source": "return (ctx:get('items') ~= nil) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.TYPE_MISMATCH: items[2]"
@@ -84,7 +84,7 @@
       },
       "checks": [
         {
-          "source": "return ctx:get('items')",
+          "source": "return (ctx:get('items') ~= nil) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.TYPE_MISMATCH: items[2]"
@@ -107,7 +107,7 @@
       },
       "checks": [
         {
-          "source": "return ctx:get('count')",
+          "source": "return (ctx:get('count') ~= nil) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.INTEGER_OUT_OF_RANGE: count"
@@ -130,7 +130,7 @@
       },
       "checks": [
         {
-          "source": "return ctx:get('ratio')",
+          "source": "return (ctx:has('ratio')) == true",
           "expected": {
             "kind": "error",
             "contains": "LOOM.LUA.CONTEXT.DECIMAL_UNSUPPORTED: ratio"
