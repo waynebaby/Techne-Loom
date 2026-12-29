@@ -742,7 +742,8 @@ fn main() -> ExitCode {
             "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit --input-file <path> --output-file <path> --script-file <path> [--base-workflow-file <path>] | compile --workflow-file <path> | run --workflow-file <path> [--context-file <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask true|false] [--wait-timeout-seconds <seconds>] | status --workflow-file <path>
 compile, run and resume accept [--operation-id <id> [--audit-output <path>]].
 Use loom --capabilities for all module commands, including fragment-design, --patch, --schema-demo-output, inspect-workflow-fragment, inspect-contract-fragment, preflight, skeleton-check, phase-compile, merge and impact. Use --model-view for compact audit references.
-For a reviewed .NET source graph use migrate-workflow --input-file SOURCE --bindings-file REVIEW --output-file NEW.
+For an unstarted .NET source graph use migrate-workflow --input-file SOURCE --auto --output-file NEW.
+For exact reviewed translations replace --auto with --bindings-file REVIEW.
 Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --output-format rust-v1 only for legacy consumers."
         ),
         "agent" | "skill" | "--version" | "--guide" | "--capabilities" | "ask" => return dispatch(&args),

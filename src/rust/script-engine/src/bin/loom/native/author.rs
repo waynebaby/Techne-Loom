@@ -13,7 +13,7 @@ pub(super) fn example(binding: &str) -> V {
      "state.done":{"$kind":"state","id":"state.done","name":"Done","workflowPhase":"02 Delivery","groups":[]}
     }})
 }
-fn literal(v: &V) -> String {
+pub(super) fn literal(v: &V) -> String {
     match v {
         V::Null => "loom.null".to_string(),
         V::Array(a) => format!(

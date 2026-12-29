@@ -42,6 +42,14 @@ When the workflow contains gates, every gate must include `failureGuidance.summa
 
 When a workflow uses guards, success predicates, or gate predicates, preserve one root expression binding from the exact runtime. Each expression must be a complete synchronous `ExpressionDefinition` with `kind`, `source`, `entryPoint`, and `resultType`; boolean predicates must declare `resultType: bool`; context reads must use the approved read-only API such as `context.Get<T>("path")`; and per-node language overrides are forbidden. Before writing expressions, read the owning contract's `context_fields` catalog, declare every path, match each `Get<T>` type and output projection to its JSON type, and use `context.Has(path)` only for presence checks. Preserve structured `ExpressionCompileFeedback` in the static review and do not treat raw compiler text or a schema field as proof of semantic behavior.
 
+### Lua scalar comparisons
+
+Keep the catalog's JSON types for storage, output bindings and resume payloads. For every guard, pass expression, group join and gate, decide what missing, null, empty, zero and false mean before choosing a branch. Use `ctx:has("flag")` for presence. A present nullable null reads as `nil`. Never stringify a table or guess a dynamic value's type.
+
+- Compare nonnumeric scalars as text. For a positive approval gate use `return ctx:has("approved") and ctx:text("approved") == "true"`. The string `"false"` means no and fails the gate. Match `"false"` only to select an explicit negative route. Empty text, unknown tokens and other casing must never grant approval. Lua treats `"false"`, `""` and `0` as truthy. Never use a bare string as a condition or compare text to a boolean or number.
+- For numeric meaning explicitly parse first, as in `ctx:integer("count") >= 10`. Accept only decimal digits with an optional leading minus in signed 64-bit range. Preserve leading zeros when comparing identifiers as text. Invalid input must not become zero.
+- Use these accessors only when the selected apphost guide confirms them. With an older binding, compare a declared string from `ctx:get` to a string literal and keep already typed values in their declared domain. Do not silently coerce values or change the binding. Return a boolean and preserve the same business decisions across languages.
+
 ## Gate Contract (Required)
 
 When the workflow uses gates, each gate must be auditable and machine-checkable.

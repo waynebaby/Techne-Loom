@@ -8,6 +8,7 @@ mod config;
 mod inspect;
 mod migration;
 mod patch;
+mod predicate;
 mod start;
 pub(super) fn verify_mcp(module: &str) -> Result<()> {
     config::verify(module)
@@ -20,7 +21,7 @@ impl<'a> Options<'a> {
             if !allowed.split_ascii_whitespace().any(|k| k == key) {
                 return Err(format!("unexpected option {key}").into());
             }
-            let value = if key == "--force" {
+            let value = if matches!(key.as_str(), "--force" | "--auto") {
                 args = rest;
                 "true"
             } else {
@@ -98,7 +99,7 @@ pub(super) fn dispatch(module: &str, cmd: &str, args: &[String]) -> Result<ExitC
         )?)?,
         "--workflow-script" => author::export(&parse("--mode --input-file --output-file")?)?,
         "migrate-workflow" => migration::apply(
-            &parse("--input-file --bindings-file --output-file")?,
+            &parse("--input-file --bindings-file --auto --output-file")?,
             binding,
         )?,
         "inspect-workflow-fragment" => inspect::workflow(&parse(

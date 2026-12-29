@@ -47,4 +47,48 @@ Use the language explicitly requested by the user for questions, progress and su
 
 AO and SO can launch an authored `commandLine` executable directly with `args` and `workingDirectory`. The host supplies no shell or interpreter. A workflow that invokes a third-party program needs that program on the target machine. For `http`, specify `url` and `method`. POST sends JSON, with the parameter object as the default body. Other methods use GET. SO also handles memory reads, state and memory writes, and UTF-8 artifact emission. Put artifacts outside skill directories. Resume a Plan wait with its `transition_id`, `wait_id` and a distinct `result_id`.
 
-For an unstarted .NET C# 12 graph, use `loom skill migrate-workflow --input-file original.json --bindings-file review.json --output-file new.json` or the corresponding `loom agent` command. Supply a review file containing `translator`, `reviewer` and an `expressions` object mapping every exact C# predicate to its reviewed Lua 5.4 source, including gate predicates. The optional `source_sha256` pins the original bytes. The command checks the mapping and compiles the Lua predicates before creating a new file. Retain the receipt with both sources and verify behavior on representative inputs. A successful compile alone cannot establish semantic equivalence. Keep active instances on their original runtime and version.
+## Lua predicate types
+
+Keep JSON fields and resume payloads in their declared types. In this candidate, `ctx:text(path)` reads a declared scalar as text for comparison. Strings keep their original case and whitespace, booleans become `"true"` or `"false"`, and integers become decimal text. Check presence with `ctx:has` first when a field may be absent. A present nullable null reads as `nil`. A missing read fails. Use `ctx:get` for the original typed value, including structured data.
+
+```lua
+return ctx:has("approved") and ctx:text("approved") == "true"
+```
+
+**Only the exact token `"true"` passes this gate.** The string `"false"` means no and must fail the gate. Use `== "false"` only to identify an explicit negative branch. Empty, differently cased or unknown tokens cannot grant approval. Both `"false"` and `""` are truthy in Lua. A guard must return a boolean.
+
+Compare nonnumeric scalars as text. Only parse integers for numeric comparisons such as `ctx:integer("count") >= 10`. It accepts signed 64-bit integers or ASCII decimal strings matching `-?[0-9]+` in range. Keep identifiers like `"001"` as text. An invalid numeric read fails during evaluation.
+
+Direct mismatched comparisons such as `ctx:text("flag") == false` and bare conditions such as `if ctx:text("flag") then` produce `LOOM.LUA.EXPR.TYPE_MISMATCH`. The check covers recognizable direct reads. Aliases and arbitrary expressions follow Lua rules. The existing `ctx:get` API remains typed.
+
+In the root Lua binding, declare `loom.expression.context.get` for `ctx:text` and `ctx:integer`, and `loom.expression.context.has` for `ctx:has`.
+
+## Explicit predicate migration
+
+For an unstarted .NET C# 12 graph use `loom skill migrate-workflow --input-file original.json --auto --output-file new.json` or the equivalent `loom agent` command. This authoring step supports boolean literals, parentheses, negation, conjunction, disjunction, literal-path presence tests and a restricted set of catalog-matched boolean, string, object-null and signed integer predicates. It preserves C# missing-value defaults for the supported reads. It never executes C#.
+
+Use exactly one of `--auto` and `--bindings-file review.json`. An unsupported automatic conversion reports its location and leaves the output unwritten. For reviewed mappings supply `translator`, `reviewer` and `expressions` mapping each exact source to Lua, including group and gate predicates. Optional `source_sha256` pins the input. Keep the receipt with the review mode, sources and compile results. An automatic check covers only the supported forms. Keep active instances on the original runtime.
+
+### Behavior and regression coverage
+
+The tests below cover compilation, evaluation and translation. The last two use real .NET and Rust apphosts and check the order of branches in execution history. These are development tests. Using the skill does not require running them.
+
+| Behavior | Source | Test function |
+| --- | --- | --- |
+| Only exact `"true"` grants approval. `"false"`, missing, null and other text fail. | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `positive_gate_accepts_only_exact_true` |
+| String, boolean and integer projection | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_formats_only_strings_booleans_and_i64_values` |
+| Containers and missing reads | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_rejects_objects_arrays_decimals_and_missing_values` |
+| Mismatched literals in both operand orders | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `mixed_typed_reads_reject_comparisons_in_both_operand_orders` |
+| Bare string in a guard | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `bare_text_guard_is_rejected_instead_of_using_lua_string_truthiness` |
+| Case, empty and unknown tokens | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `text_values_preserve_false_true_empty_case_and_unknown_as_strings` |
+| Missing, null and false | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `has_and_get_distinguish_missing_nullable_null_and_false` |
+| Ordering 10 and 2 as text and as integers | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `integer_reads_order_numeric_ten_above_two_while_text_orders_lexically` |
+| Invalid integer formats and overflow | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_integer_rejects_noncanonical_text_types_and_overflow` |
+| Lua variables and mixed equality | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `dynamic_alias_comparison_is_lua_typed_and_explicit_integer_reads_match` |
+| Nested expressions, concatenation and null checks | [predicate_types.rs](../../../src/rust/script-engine/src/predicate_types.rs) | `allows_matching_nil_and_nested_boolean_comparisons` |
+| C# defaults and nullability | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `preserves_missing_defaults_and_nullable_presence` |
+| Unsupported or dynamic C# reads | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `rejects_mixed_dynamic_and_unsupported_predicates` |
+| Group joins and gates | [migration.rs](../../../src/rust/script-engine/src/bin/loom/native/migration.rs) | `automatic_review_is_explicit_and_covers_groups_and_gates` |
+| Managed and native boolean routes | [schema_roundtrip.rs](../../../src/rust/script-engine/tests/schema_roundtrip.rs) | `schema_demo_auto_migration_preserves_boolean_branch_behavior` |
+| Both hosts reject `"false"` and pass `"true"` at a positive gate. Mixed comparisons fail migration. | [schema_roundtrip.rs](../../../src/rust/script-engine/tests/schema_roundtrip.rs) | `schema_demo_auto_migration_preserves_string_true_false_branches` |
+| Scalar cases shared by Rust and .NET | [shared_vectors.rs](../../../src/rust/script-engine/tests/shared_vectors.rs) · [D01](../../../plans/rust-runtime/cases/D01/vectors.json) · [LuaInteropSmoke](../../../tests/rust/LuaInteropSmoke/Program.cs) | `shared_d01_d03_vectors_match_lua_engine_contract` / `strict-scalar-comparisons` |

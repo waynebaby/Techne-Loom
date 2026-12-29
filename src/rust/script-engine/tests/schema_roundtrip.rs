@@ -173,7 +173,7 @@ fn resume_with(case: ResumeCase<'_>) -> Value {
     latest_payload(&output)
 }
 
-fn exercise_workflow(app: &Path, root: &Path, label: &str, template: &Path) {
+fn exercise_workflow(app: &Path, root: &Path, label: &str, template: &Path) -> Value {
     let workflow_dir = root.join(label);
     fs::create_dir_all(&workflow_dir).unwrap();
     let workflow = workflow_dir.join("workflow.json");
@@ -287,6 +287,91 @@ fn exercise_workflow(app: &Path, root: &Path, label: &str, template: &Path) {
         Path::new(audit).join("workflow.mermaid.md").is_file(),
         "{label} audit has no Mermaid artifact"
     );
+    final_workflow
+}
+
+fn branch_template(source: &Path, destination: &Path, needs_rework: bool) {
+    let mut workflow: Value = serde_json::from_slice(&fs::read(source).unwrap()).unwrap();
+    workflow["nodes"]["transition.state_update"]["command"]["parameters"]["updates"]["needs_rework"] =
+        json!(needs_rework);
+    fs::write(destination, serde_json::to_vec_pretty(&workflow).unwrap()).unwrap();
+}
+
+fn string_branch_template(source: &Path, destination: &Path, request: &str) {
+    let mut workflow: Value = serde_json::from_slice(&fs::read(source).unwrap()).unwrap();
+    workflow["context"]["request"] = json!(request);
+    fs::write(destination, serde_json::to_vec_pretty(&workflow).unwrap()).unwrap();
+}
+
+fn decision_route(workflow: &Value) -> Vec<&str> {
+    workflow["history"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| {
+            let id = e["nodeId"].as_str()?;
+            if !matches!(
+                id,
+                "transition.approve" | "transition.rework" | "transition.reset_rework"
+            ) {
+                return None;
+            }
+            assert_eq!(e["nodeType"], "transition");
+            assert_eq!(e["status"], "succeeded");
+            assert!(e["timestamp"].is_string());
+            if workflow["runtimeBinding"] == "rust-so" {
+                assert_eq!(e["transitionId"], id);
+            }
+            Some(id)
+        })
+        .collect()
+}
+
+fn assert_branch_run(app: &Path, root: &Path, label: &str, template: &Path, expected_rework: bool) {
+    let final_workflow = exercise_workflow(app, root, label, template);
+    let expected = if expected_rework {
+        vec![
+            "transition.rework",
+            "transition.reset_rework",
+            "transition.approve",
+        ]
+    } else {
+        vec!["transition.approve"]
+    };
+    assert_eq!(
+        decision_route(&final_workflow),
+        expected,
+        "{label} selected wrong branch"
+    );
+}
+
+fn assert_string_gate_failure(app: &Path, root: &Path, label: &str, path: &Path) {
+    let audit = root.join(format!("{label}-audit"));
+    let result = run(
+        app,
+        root,
+        &[
+            "skill",
+            "run",
+            "--workflow-file",
+            path.to_str().unwrap(),
+            "--audit-output",
+            audit.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(
+        result.status.code(),
+        Some(2),
+        "{label} should reject false: {result:?}"
+    );
+    let state: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(state["status"], "failed", "{label}");
+    assert_eq!(state["currentNodeId"], "state.start");
+    let failure = state["history"].as_array().unwrap().last().unwrap();
+    assert_eq!(failure["nodeId"], "transition.memory_read");
+    assert_eq!(failure["status"], "failed");
+    assert!(decision_route(&state).is_empty());
+    assert!(state["context"].get("completion_manifest").is_none());
 }
 
 #[test]
@@ -417,4 +502,180 @@ fn bounded_asset_text_and_digest_agree_across_hosts() {
     let baseline = snapshot(&managed, &original, "net-audit");
     assert_eq!(baseline["context_hash"].as_str().unwrap().len(), 64);
     assert_eq!(snapshot(&rust, &translated, "rust-audit"), baseline);
+}
+
+#[test]
+#[ignore = "requires paired managed and Rust apphosts for auto migration differential validation"]
+fn schema_demo_auto_migration_preserves_boolean_branch_behavior() {
+    let rust = std::env::var_os("LOOM_RUST_APPHOST")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_loom")));
+    let dotnet = PathBuf::from(
+        std::env::var_os("LOOM_DOTNET_APPHOST")
+            .expect("set LOOM_DOTNET_APPHOST for paired validation"),
+    );
+    assert!(rust.is_file() && dotnet.is_file(), "expected two apphosts");
+    let root = TempRoot::new();
+    let original = source_demo(root.path(), &dotnet);
+    let auto_workflow = root.path().join("auto-translated-workflow.json");
+    let migration = run(
+        &rust,
+        root.path(),
+        &[
+            "skill",
+            "migrate-workflow",
+            "--input-file",
+            original.to_str().unwrap(),
+            "--auto",
+            "--output-file",
+            auto_workflow.to_str().unwrap(),
+        ],
+    );
+    assert_success(&migration, "automatic schema workflow migration");
+    let migrated: Value = serde_json::from_slice(&fs::read(&auto_workflow).unwrap()).unwrap();
+    assert_eq!(migrated["runtimeBinding"], "rust-so");
+    assert_eq!(migrated["expressionBinding"]["language"], "lua");
+
+    // The graph's state update determines whether the true rework guard fires.
+    // The reset step then exercises `needs_rework == false`, and both variants
+    // exercise the complementary `!needs_rework` approval guard.
+    for needs_rework in [false, true] {
+        let branch_label = if needs_rework { "true" } else { "false" };
+        let original_branch = root.path().join(format!("dotnet-{branch_label}.json"));
+        let translated_branch = root.path().join(format!("rust-{branch_label}.json"));
+        branch_template(&original, &original_branch, needs_rework);
+        branch_template(&auto_workflow, &translated_branch, needs_rework);
+        assert_branch_run(
+            &dotnet,
+            root.path(),
+            &format!("dotnet-{branch_label}"),
+            &original_branch,
+            needs_rework,
+        );
+        assert_branch_run(
+            &rust,
+            root.path(),
+            &format!("rust-{branch_label}"),
+            &translated_branch,
+            needs_rework,
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires paired managed and Rust apphosts for string-context migration differential validation"]
+fn schema_demo_auto_migration_preserves_string_true_false_branches() {
+    let rust = std::env::var_os("LOOM_RUST_APPHOST")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_loom")));
+    let dotnet = PathBuf::from(
+        std::env::var_os("LOOM_DOTNET_APPHOST")
+            .expect("set LOOM_DOTNET_APPHOST for paired validation"),
+    );
+    assert!(rust.is_file() && dotnet.is_file(), "expected two apphosts");
+    let root = TempRoot::new();
+    let original = source_demo(root.path(), &dotnet);
+
+    let string_source = root.path().join("string-branch-source.json");
+    let mut variant: Value = serde_json::from_slice(&fs::read(&original).unwrap()).unwrap();
+    // Treat the caller's request as the approval token for the first gate.
+    variant["nodes"]["transition.memory_read"]["passExpression"]["source"] =
+        json!(r#"context.Get<string>("request") == "true""#);
+    fs::write(&string_source, serde_json::to_vec_pretty(&variant).unwrap()).unwrap();
+
+    let auto_workflow = root.path().join("string-auto-workflow.json");
+    let migration = run(
+        &rust,
+        root.path(),
+        &[
+            "skill",
+            "migrate-workflow",
+            "--input-file",
+            string_source.to_str().unwrap(),
+            "--auto",
+            "--output-file",
+            auto_workflow.to_str().unwrap(),
+        ],
+    );
+    assert_success(&migration, "automatic string-context workflow migration");
+    let migrated: Value = serde_json::from_slice(&fs::read(&auto_workflow).unwrap()).unwrap();
+    assert_eq!(migrated["runtimeBinding"], "rust-so");
+    let translated = migrated["nodes"]["transition.memory_read"]["passExpression"]["source"]
+        .as_str()
+        .expect("translated string predicate");
+    assert!(translated.contains("ctx:has(\"request\")"), "{translated}");
+    assert!(
+        translated.contains("ctx:text(\"request\") == \"true\""),
+        "{translated}"
+    );
+    assert!(
+        migrated["expressionBinding"]["requiredExpressionCapabilities"]
+            == json!(["loom.expression.context.get", "loom.expression.context.has"]),
+        "auto migration must emit its declared expression capabilities"
+    );
+
+    for request in ["false", "true"] {
+        let original_branch = root.path().join(format!("managed-{request}.json"));
+        let translated_branch = root.path().join(format!("rust-{request}.json"));
+        string_branch_template(&string_source, &original_branch, request);
+        string_branch_template(&auto_workflow, &translated_branch, request);
+        if request == "true" {
+            assert_branch_run(
+                &dotnet,
+                root.path(),
+                "managed-approved",
+                &original_branch,
+                false,
+            );
+            assert_branch_run(
+                &rust,
+                root.path(),
+                "rust-approved",
+                &translated_branch,
+                false,
+            );
+        } else {
+            assert_string_gate_failure(&dotnet, root.path(), "managed-rejected", &original_branch);
+            assert_string_gate_failure(&rust, root.path(), "rust-rejected", &translated_branch);
+        }
+    }
+
+    let mixed_source = root.path().join("mixed-type-source.json");
+    let mut mixed: Value = serde_json::from_slice(&fs::read(&string_source).unwrap()).unwrap();
+    mixed["nodes"]["transition.approve"]["guardExpression"]["source"] =
+        json!(r#"context.Get<string>("request") == true"#);
+    fs::write(&mixed_source, serde_json::to_vec_pretty(&mixed).unwrap()).unwrap();
+    let rejected_output = root.path().join("must-not-be-written.json");
+    let rejection = run(
+        &rust,
+        root.path(),
+        &[
+            "skill",
+            "migrate-workflow",
+            "--input-file",
+            mixed_source.to_str().unwrap(),
+            "--auto",
+            "--output-file",
+            rejected_output.to_str().unwrap(),
+        ],
+    );
+    assert!(
+        !rejection.status.success(),
+        "mixed string/bool comparison was accepted"
+    );
+    let message = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&rejection.stdout),
+        String::from_utf8_lossy(&rejection.stderr)
+    );
+    assert!(
+        message.contains("nodes[transition.approve].guardExpression")
+            && message.contains("string")
+            && message.contains("--bindings-file"),
+        "unexpected mixed-type migration diagnostic: {message}"
+    );
+    assert!(
+        !rejected_output.exists(),
+        "rejected migration wrote an output file"
+    );
 }

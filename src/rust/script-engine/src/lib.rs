@@ -19,9 +19,11 @@ mod ffi;
 pub mod handoff_policy;
 pub mod journal;
 mod json_value;
+mod predicate_types;
 pub mod workflow_output;
 pub mod workflow_policy;
 pub use context::{ContextCatalog, ContextError, FieldKind, FieldSpec, parse_context_json};
+pub use predicate_types::context_capabilities;
 
 const HOOK_INTERVAL: u32 = 1_000;
 const MAX_COMPILE_SOURCE_BYTES: usize = 256 * 1024;
@@ -52,6 +54,7 @@ pub enum ScriptError {
     InvalidUtf8,
     BinaryChunkRejected,
     Syntax(String),
+    PredicateType(String),
     Evaluation(String),
     NonBooleanResult,
     ResourceLimit(String),
@@ -67,6 +70,7 @@ impl fmt::Display for ScriptError {
                 "LOOM.LUA.SOURCE.BINARY_REJECTED: binary Lua chunks are not accepted"
             ),
             Self::Syntax(message) => write!(f, "LOOM.LUA.COMPILE.SYNTAX: {message}"),
+            Self::PredicateType(message) => write!(f, "LOOM.LUA.EXPR.TYPE_MISMATCH: {message}"),
             Self::Evaluation(message) => write!(f, "LOOM.LUA.RUNTIME.ERROR: {message}"),
             Self::NonBooleanResult => write!(
                 f,
@@ -98,6 +102,7 @@ pub fn compile_source(source: &[u8]) -> Result<(), ScriptError> {
         return Err(ScriptError::BinaryChunkRejected);
     }
     let text = std::str::from_utf8(source).map_err(|_| ScriptError::InvalidUtf8)?;
+    predicate_types::check(text)?;
     let lua = new_state()?;
     lua.load(text)
         .set_name("loom-expression")
@@ -309,6 +314,9 @@ fn eval_value_inner<T>(
         return Err(ScriptError::ResourceLimit(
             "all execution limits must be positive".to_owned(),
         ));
+    }
+    if !authoring {
+        predicate_types::check(source)?;
     }
     let lua = new_state()?;
     lua.set_memory_limit(limits.memory_bytes)

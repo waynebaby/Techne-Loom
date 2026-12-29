@@ -2,6 +2,8 @@
 
 Before planning, replanning, workflow design, or validation, read this complete contract. Paths in backticks are relative to the skill root unless stated otherwise. Return to the [skill entrypoint](../SKILL.md) for the exact version and execution route.
 
+When planning a decision, state the field type, accepted tokens, missing/null handling and intended route. For an approval flag, `"true"` grants approval and `"false"` denies it. Apply the workflow designer’s [Lua scalar comparisons](../assets/agents/workflow-designer-06-transitions.md#lua-scalar-comparisons) to compare all nonnumeric scalars as text. Parse only explicitly numeric values.
+
 ## Scope-First Planning And Validation
 
 Before planning a broad review, repair, validation, or run, identify the requested outcome, actual changed files, affected behavior and dependency boundaries, risk, and mandatory approval/terminal gates. Produce a bounded selection matrix before execution: each minimum check names its target, rationale, evidence producer, and expected result; list excluded checks with their scope reason. Match checks to the change rather than defaulting to every node, subsystem, or evidence family. Reuse evidence only when supporting source snapshots, inputs, exact runtime/version where relevant, and dependencies remain unchanged. Invalidate only affected evidence and direct dependents; every repeated check records its concrete invalidation cause. Optional development-support hashes are not freshness gates.

@@ -2,11 +2,19 @@
 
 ### Expression Producer Contract (Required)
 
-Every workflow-designer dispatch must receive and preserve one root expression contract. The machine-readable dispatch payload must include `runtimeBinding`, `expressionBinding.language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `allowedExpressionForms`. The currently implemented combination remains `dotnet-so` with C# and `detailedCompileFeedbackV1`. The branch target adds Lua 5.4 through the shared engine; mark Lua available only after R03 passes and the exact apphost guide advertises that binding.
+Every workflow-designer dispatch must receive and preserve one root expression contract. The machine-readable dispatch payload must include `runtimeBinding`, `expressionBinding.language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `allowedExpressionForms`. Use the selected apphost's verified binding and `detailedCompileFeedbackV1`. Rust uses Lua 5.4 through the shared engine. C# remains the .NET default.
 
 For a C# binding, allowed forms are `predicate`, `lambda`, and `method`; each generated `ExpressionDefinition` must include `kind`, `source`, `entryPoint`, and `resultType`, with boolean result type for guards, success predicates, and gate pass expressions. Lua uses the shared engine’s versioned expression forms and typed read-only context API, and is permitted only when the root binding selects that verified engine. The designer must not emit implicit bare context identifiers, unsupported language values, or per-node language overrides. Before writing expressions, read the owning contract's versioned `context_fields` catalog; declare every path, match each `Get<T>` type and output projection to its JSON type, and use `context.Has(path)` only for presence checks.
 
 The dispatch must also include the contract code fragment used to author expressions. `skillHint` may explain the skill being enhanced context, but it is not a substitute for these machine-readable fields. Every expression compile response must preserve `ExpressionCompileFeedback` fields and the `detailedCompileFeedbackV1` contract; raw compiler text alone is insufficient.
+
+### Lua scalar comparisons
+
+Keep the catalog's JSON types for storage, output bindings and resume payloads. For every guard, pass expression, group join and gate, decide what missing, null, empty, zero and false mean before choosing a branch. Use `ctx:has("flag")` for presence. A present nullable null reads as `nil`. Never stringify a table or guess a dynamic value's type.
+
+- Compare nonnumeric scalars as text. For a positive approval gate use `return ctx:has("approved") and ctx:text("approved") == "true"`. The string `"false"` means no and fails the gate. Match `"false"` only to select an explicit negative route. Empty text, unknown tokens and other casing must never grant approval. Lua treats `"false"`, `""` and `0` as truthy. Never use a bare string as a condition or compare text to a boolean or number.
+- For numeric meaning explicitly parse first, as in `ctx:integer("count") >= 10`. Accept only decimal digits with an optional leading minus in signed 64-bit range. Preserve leading zeros when comparing identifiers as text. Invalid input must not become zero.
+- Use these accessors only when the selected apphost guide confirms them. With an older binding, compare a declared string from `ctx:get` to a string literal and keep already typed values in their declared domain. Do not silently coerce values or change the binding. Return a boolean and preserve the same business decisions across languages.
 
 ### Gate Failure Guidance Hard Gate (Required)
 

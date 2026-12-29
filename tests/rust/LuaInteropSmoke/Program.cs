@@ -33,6 +33,25 @@ if (!string.Equals(compiled.Feedback.Status, "succeeded", StringComparison.Ordin
     throw new InvalidOperationException("Lua compile feedback did not match the shared expression contract.");
 }
 
+foreach (var (source, expected) in new[]
+{
+    ("return ctx:text('ready') == 'false'", "LOOM.EXPR.OK"),
+    ("return ctx:text('ready') == false", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
+    ("return ctx:text('missing') == 'false'", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
+    ("return ctx:integer('missing') == 1", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
+})
+{
+    var result = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(
+        binding, new ExpressionDefinition { Kind = "predicate", Source = source, ResultType = "bool" }, catalog);
+    if (result.Feedback.DiagnosticCode != expected
+        || result.IsSuccess != (expected == "LOOM.EXPR.OK")
+        || (result.IsSuccess && (!result.Feedback.Capabilities.Contains(ExpressionCapabilityIds.ContextGet)
+            || !result.Feedback.ReferencedSymbols.Contains("ctx:text('ready')"))))
+    {
+        throw new InvalidOperationException($"Unexpected scalar read feedback for {source}: {result.Feedback.Message}");
+    }
+}
+
 var syntaxFailure = new ExpressionCompilerRouter().CompileWithContextFieldCatalog(
     binding,
     new ExpressionDefinition { Kind = "predicate", Source = "return )", ResultType = "bool" },

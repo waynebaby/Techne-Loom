@@ -212,7 +212,7 @@ fn validate_output_bindings(w: &V, catalog: &ContextCatalog, doc: Option<&V>) ->
     Ok(())
 }
 
-fn load_context_catalog(doc: &V, path: &Path) -> Result<ContextCatalog> {
+pub(super) fn load_context_catalog(doc: &V, path: &Path) -> Result<ContextCatalog> {
     let catalog = ContextCatalog::from_json(&doc["context_fields"]["fields"].to_string())?;
     let Some(version) = doc.pointer("/context_fields/schemaVersion") else {
         return Ok(catalog);
@@ -596,7 +596,18 @@ fn predicate(e: &V, c: &ContextCatalog, w: &V) -> Result<bool> {
         EvalLimits::default(),
     )?)
 }
-fn record(w: &mut V, event: V) -> Result<()> {
+fn record(w: &mut V, mut event: V) -> Result<()> {
+    if let Some(id) = event.get("transitionId").cloned() {
+        // Retain the native payload and expose the same transition identity as WorkflowHistoryEntry.
+        event["nodeId"] = id;
+        event["nodeType"] = json!("transition");
+        event["timestamp"] = json!(ask::utc_text(ask::now_seconds()));
+        event["status"] = if event["passed"] == true {
+            json!("succeeded")
+        } else {
+            json!("failed")
+        };
+    }
     let next = w
         .get("version")
         .map_or(Some(0), V::as_u64)

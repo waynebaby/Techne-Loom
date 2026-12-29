@@ -108,6 +108,81 @@
           }
         }
       ]
+    },
+    {
+      "name": "strict-scalar-comparisons",
+      "fields": [
+        {
+          "path": "flag",
+          "kind": "boolean",
+          "nullable": false
+        },
+        {
+          "path": "word",
+          "kind": "string",
+          "nullable": false
+        },
+        {
+          "path": "num",
+          "kind": "string",
+          "nullable": false
+        },
+        {
+          "path": "bad",
+          "kind": "string",
+          "nullable": false
+        }
+      ],
+      "context": {
+        "flag": false,
+        "word": "false",
+        "num": "010",
+        "bad": "1e2"
+      },
+      "checks": [
+        {
+          "source": "return ctx:text('flag') == 'false'",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return ctx:text('word') == 'true'",
+          "expected": {
+            "kind": "boolean",
+            "value": false
+          }
+        },
+        {
+          "source": "return ctx:integer('num') == 10",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return ctx:text('word') == false",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "if ctx:text('word') then return true end return false",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "return ctx:integer('bad') > 0",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.INTEGER_INVALID"
+          }
+        }
+      ]
     }
   ]
 }

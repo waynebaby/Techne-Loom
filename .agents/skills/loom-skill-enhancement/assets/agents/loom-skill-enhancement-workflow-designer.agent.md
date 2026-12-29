@@ -55,6 +55,8 @@ Treat it as the fixed scope: carry selected areas, risk rationale, evidence reus
 
 ## Required Contract Documents
 
+Before planning a branch, apply [Lua scalar comparisons](./workflow-designer-06-transitions.md#lua-scalar-comparisons). Compare nonnumeric scalars as text. Only the exact token `"true"` passes a positive gate. The token `"false"` means no and must fail that gate. Parse only explicitly numeric operands and keep stored types intact.
+
 This entrypoint and the documents below together form the complete role contract. Read every document in the listed order before designing or revising a workflow; they are required instructions, not optional background. Preserve their rule order and all existing gates.
 
 Resolve each link relative to the file containing it in the active skill copy, never relative to the working directory. For inline dispatch, also provide the resolved entrypoint path so the driver can read these documents. If a required document is missing or unreadable, follow the Missing Reference Fallback below before reporting a blocker; do not act from this index or a summary alone.

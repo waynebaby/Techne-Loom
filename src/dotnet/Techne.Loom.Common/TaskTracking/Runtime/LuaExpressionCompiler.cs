@@ -67,9 +67,7 @@ public sealed class LuaExpressionCompiler
 
         var contextCalls = ReadStaticContextCalls(definition.Source);
         var undeclaredContextCapability = contextCalls
-            .Select(static call => call.Method == "get"
-                ? ExpressionCapabilityIds.ContextGet
-                : ExpressionCapabilityIds.ContextHas)
+            .Select(static call => ContextCapability(call.Method))
             .FirstOrDefault(capability => !binding.RequiredExpressionCapabilities.Contains(capability, StringComparer.Ordinal));
         if (undeclaredContextCapability is not null)
         {
@@ -104,7 +102,9 @@ public sealed class LuaExpressionCompiler
                     ? code
                     : "LOOM.LUA.ENGINE.UNAVAILABLE",
                 exception.Message,
-                "Install the matching shared Lua Script Engine native library and retry.");
+                code == "LOOM.LUA.EXPR.TYPE_MISMATCH"
+                    ? "Compare text to text or explicitly parse an integer before numeric comparison."
+                    : "Install the matching shared Lua Script Engine native library and retry.");
             var span = TryGetSourceLineSpan(definition.Source, exception.Message);
             result.Feedback.SourceSpan = span;
             if (result.Feedback.Diagnostics.Count > 0)
@@ -122,9 +122,7 @@ public sealed class LuaExpressionCompiler
         feedback.Kind = definition.Kind;
         feedback.ResultType = definition.ResultType;
         feedback.Capabilities = [.. contextCalls
-            .Select(static call => call.Method == "get"
-                ? ExpressionCapabilityIds.ContextGet
-                : ExpressionCapabilityIds.ContextHas)
+            .Select(static call => ContextCapability(call.Method))
             .Distinct(StringComparer.Ordinal)
             .OrderBy(static capability => capability, StringComparer.Ordinal)];
         feedback.ReferencedSymbols = [.. contextCalls
@@ -226,6 +224,9 @@ public sealed class LuaExpressionCompiler
         };
     }
 
+    private static string ContextCapability(string method) =>
+        method == "has" ? ExpressionCapabilityIds.ContextHas : ExpressionCapabilityIds.ContextGet;
+
     private static List<StaticContextCall> ReadStaticContextCalls(string source)
     {
         if (source.Length > MaxStaticAnalysisSourceCharacters)
@@ -240,7 +241,7 @@ public sealed class LuaExpressionCompiler
             if (tokens[index] is not { Kind: LuaTokenKind.Identifier, Value: "ctx" }
                 || index > 0 && tokens[index - 1] is { Kind: LuaTokenKind.Symbol, Value: "." or ":" }
                 || tokens[index + 1] is not { Kind: LuaTokenKind.Symbol, Value: ":" }
-                || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" }
+                || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" or "text" or "integer" }
                 || tokens[index + 3] is not { Kind: LuaTokenKind.Symbol, Value: "(" })
             {
                 continue;

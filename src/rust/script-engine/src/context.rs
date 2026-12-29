@@ -197,6 +197,10 @@ impl ContextCatalog {
         self.fields.contains_key(path)
     }
 
+    pub fn field_spec(&self, path: &str) -> Option<&FieldSpec> {
+        self.fields.get(path)
+    }
+
     // Runtime snapshots can carry opaque evidence. A field catalog declaring
     // children remains closed, and caller-owned objects are always checked.
     fn opaque_snapshot(&self, path: &str) -> bool {
@@ -403,6 +407,29 @@ struct ContextView {
     data: Value,
 }
 
+fn checked_context_value<'a>(
+    catalog: &ContextCatalog,
+    data: &'a Value,
+    path: &str,
+) -> mlua::Result<&'a Value> {
+    catalog
+        .check(path, data)
+        .map_err(|error| mlua::Error::RuntimeError(error.to_string()))?
+        .ok_or_else(|| mlua::Error::RuntimeError(format!("LOOM.LUA.CONTEXT.MISSING: {path}")))
+}
+
+fn parse_strict_integer(path: &str, text: &str) -> mlua::Result<i64> {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(mlua::Error::RuntimeError(format!(
+            "LOOM.LUA.CONTEXT.INTEGER_INVALID: {path}"
+        )));
+    }
+    text.parse::<i64>().map_err(|_| {
+        mlua::Error::RuntimeError(ContextError::IntegerOutOfRange(path.to_owned()).to_string())
+    })
+}
+
 impl UserData for ContextView {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
         methods.add_method("nonblank", |_, this, path: String| {
@@ -429,6 +456,56 @@ impl UserData for ContextView {
                     mlua::Error::RuntimeError(format!("LOOM.LUA.CONTEXT.MISSING: {path}"))
                 })?;
             json_to_lua(lua, value, &path, 0, &this.catalog, &this.data)
+        });
+        methods.add_method("text", |lua, this, path: String| {
+            let spec = this.catalog.field_spec(&path).ok_or_else(|| {
+                mlua::Error::RuntimeError(ContextError::UnknownPath(path.clone()).to_string())
+            })?;
+            let value = checked_context_value(&this.catalog, &this.data, &path)?;
+            if value.is_null() {
+                return Ok(LuaValue::Nil);
+            }
+            let text = match (spec.kind, value) {
+                (FieldKind::String, Value::String(text)) => text.clone(),
+                (FieldKind::Boolean, Value::Bool(value)) => value.to_string(),
+                (FieldKind::Integer, Value::Number(number)) => number
+                    .as_i64()
+                    .map(|value| value.to_string())
+                    .ok_or_else(|| {
+                        mlua::Error::RuntimeError(
+                            ContextError::IntegerOutOfRange(path.clone()).to_string(),
+                        )
+                    })?,
+                _ => {
+                    return Err(mlua::Error::RuntimeError(format!(
+                        "LOOM.LUA.CONTEXT.TEXT_UNSUPPORTED: {path}"
+                    )));
+                }
+            };
+            lua.create_string(text).map(LuaValue::String)
+        });
+        methods.add_method("integer", |_, this, path: String| {
+            let value = checked_context_value(&this.catalog, &this.data, &path)?;
+            let integer = match value {
+                Value::Number(number) => number.as_i64().ok_or_else(|| {
+                    if number.as_u64().is_some() {
+                        mlua::Error::RuntimeError(
+                            ContextError::IntegerOutOfRange(path.clone()).to_string(),
+                        )
+                    } else {
+                        mlua::Error::RuntimeError(
+                            ContextError::DecimalUnsupported(path.clone()).to_string(),
+                        )
+                    }
+                })?,
+                Value::String(text) => parse_strict_integer(&path, text)?,
+                _ => {
+                    return Err(mlua::Error::RuntimeError(format!(
+                        "LOOM.LUA.CONTEXT.INTEGER_INVALID: {path}"
+                    )));
+                }
+            };
+            Ok(LuaValue::Integer(integer))
         });
     }
 }
@@ -550,6 +627,263 @@ pub fn parse_context_json(json: &str) -> Result<Value, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn field_spec_returns_the_declared_type_without_mutating_catalog() {
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "count".to_owned(),
+            kind: FieldKind::Integer,
+            nullable: false,
+            item_kind: None,
+        }])
+        .unwrap();
+        assert_eq!(
+            catalog.field_spec("count").unwrap().kind,
+            FieldKind::Integer
+        );
+        assert!(catalog.field_spec("missing").is_none());
+    }
+
+    #[test]
+    fn context_text_formats_only_strings_booleans_and_i64_values() {
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let catalog = ContextCatalog::new([
+            FieldSpec {
+                path: "text".into(),
+                kind: FieldKind::String,
+                nullable: false,
+                item_kind: None,
+            },
+            FieldSpec {
+                path: "yes".into(),
+                kind: FieldKind::Boolean,
+                nullable: false,
+                item_kind: None,
+            },
+            FieldSpec {
+                path: "no".into(),
+                kind: FieldKind::Boolean,
+                nullable: false,
+                item_kind: None,
+            },
+            FieldSpec {
+                path: "count".into(),
+                kind: FieldKind::Integer,
+                nullable: false,
+                item_kind: None,
+            },
+            FieldSpec {
+                path: "empty".into(),
+                kind: FieldKind::String,
+                nullable: true,
+                item_kind: None,
+            },
+        ])
+        .unwrap();
+        let environment = install_context(
+            &lua,
+            catalog,
+            serde_json::json!({"text":" keep as-is ","yes":true,"no":false,"count":-9223372036854775808_i64,"empty":null}),
+            false,
+        ).unwrap();
+        let result: (String, String, String, String, bool) = lua
+            .load("return ctx:text('text'), ctx:text('yes'), ctx:text('no'), ctx:text('count'), ctx:text('empty') == nil")
+            .set_environment(environment)
+            .eval()
+            .unwrap();
+        assert_eq!(
+            result,
+            (
+                " keep as-is ".into(),
+                "true".into(),
+                "false".into(),
+                "-9223372036854775808".into(),
+                true
+            )
+        );
+    }
+
+    #[test]
+    fn context_text_rejects_objects_arrays_decimals_and_missing_values() {
+        let cases = [
+            (FieldKind::Object, serde_json::json!({"member":1})),
+            (FieldKind::Array, serde_json::json!(["item"])),
+            (FieldKind::Decimal, serde_json::json!(1.25)),
+        ];
+        for (kind, value) in cases {
+            let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+            let catalog = ContextCatalog::new([FieldSpec {
+                path: "value".into(),
+                kind,
+                nullable: false,
+                item_kind: (kind == FieldKind::Array).then_some(FieldKind::String),
+            }])
+            .unwrap();
+            let environment =
+                install_context(&lua, catalog, serde_json::json!({"value":value}), false).unwrap();
+            let error = lua
+                .load("return ctx:text('value')")
+                .set_environment(environment)
+                .eval::<LuaValue>()
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("TEXT_UNSUPPORTED") || error.contains("DECIMAL_UNSUPPORTED"),
+                "{kind:?}: {error}"
+            );
+        }
+
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "value".into(),
+            kind: FieldKind::String,
+            nullable: false,
+            item_kind: None,
+        }])
+        .unwrap();
+        let environment = install_context(&lua, catalog, serde_json::json!({}), false).unwrap();
+        let error = lua
+            .load("return ctx:text('value')")
+            .set_environment(environment)
+            .eval::<LuaValue>()
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("LOOM.LUA.CONTEXT.MISSING: value"));
+    }
+
+    #[test]
+    fn context_integer_accepts_only_signed_i64_and_strict_integer_text() {
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let catalog = ContextCatalog::new([
+            FieldSpec {
+                path: "from_text".into(),
+                kind: FieldKind::String,
+                nullable: false,
+                item_kind: None,
+            },
+            FieldSpec {
+                path: "from_number".into(),
+                kind: FieldKind::Integer,
+                nullable: false,
+                item_kind: None,
+            },
+        ])
+        .unwrap();
+        let environment = install_context(
+            &lua, catalog,
+            serde_json::json!({"from_text":"-9223372036854775808","from_number":9223372036854775807_i64}),
+            false,
+        ).unwrap();
+        let result: (i64, i64) = lua
+            .load("return ctx:integer('from_text'), ctx:integer('from_number')")
+            .set_environment(environment)
+            .eval()
+            .unwrap();
+        assert_eq!(result, (i64::MIN, i64::MAX));
+    }
+
+    #[test]
+    fn context_integer_rejects_noncanonical_text_types_and_overflow() {
+        for value in [
+            "+1",
+            " 1",
+            "1 ",
+            "0x10",
+            "1.0",
+            "1e2",
+            "",
+            "-",
+            "9223372036854775808",
+            "-9223372036854775809",
+        ] {
+            let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+            let catalog = ContextCatalog::new([FieldSpec {
+                path: "value".into(),
+                kind: FieldKind::String,
+                nullable: false,
+                item_kind: None,
+            }])
+            .unwrap();
+            let environment =
+                install_context(&lua, catalog, serde_json::json!({"value":value}), false).unwrap();
+            let error = lua
+                .load("return ctx:integer('value')")
+                .set_environment(environment)
+                .eval::<i64>()
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("INTEGER_INVALID") || error.contains("INTEGER_OUT_OF_RANGE"),
+                "{value:?}: {error}"
+            );
+        }
+
+        for (kind, value, nullable) in [
+            (FieldKind::Boolean, serde_json::json!(true), false),
+            (FieldKind::String, serde_json::Value::Null, true),
+        ] {
+            let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+            let catalog = ContextCatalog::new([FieldSpec {
+                path: "value".into(),
+                kind,
+                nullable,
+                item_kind: None,
+            }])
+            .unwrap();
+            let environment =
+                install_context(&lua, catalog, serde_json::json!({"value":value}), false).unwrap();
+            let error = lua
+                .load("return ctx:integer('value')")
+                .set_environment(environment)
+                .eval::<i64>()
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("INTEGER_INVALID"), "{kind:?}: {error}");
+        }
+
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let catalog = ContextCatalog::new([FieldSpec {
+            path: "value".into(),
+            kind: FieldKind::Integer,
+            nullable: false,
+            item_kind: None,
+        }])
+        .unwrap();
+        let environment = install_context(&lua, catalog, serde_json::json!({}), false).unwrap();
+        let error = lua
+            .load("return ctx:integer('value')")
+            .set_environment(environment)
+            .eval::<i64>()
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("LOOM.LUA.CONTEXT.MISSING: value"));
+    }
+
+    #[test]
+    fn context_integer_rejects_decimal_json_numbers() {
+        for value in [serde_json::json!(1.25), serde_json::json!(1e2)] {
+            let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+            let catalog = ContextCatalog::new([FieldSpec {
+                path: "value".into(),
+                kind: FieldKind::Decimal,
+                nullable: false,
+                item_kind: None,
+            }])
+            .unwrap();
+            let environment =
+                install_context(&lua, catalog, serde_json::json!({"value":value}), false).unwrap();
+            let error = lua
+                .load("return ctx:integer('value')")
+                .set_environment(environment)
+                .eval::<i64>()
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("LOOM.LUA.CONTEXT.DECIMAL_UNSUPPORTED"),
+                "{value}: {error}"
+            );
+        }
+    }
 
     #[test]
     fn catalog_distinguishes_missing_null_and_false() {
