@@ -1,6 +1,6 @@
 # Loom 效率优化实施计划
 
-**development 复核。** [PR #54](https://github.com/waynebaby/Techne-Loom/pull/54) 合入后，[发布任务](https://github.com/waynebaby/Techne-Loom/actions/runs/52560938804)已发布 `0.5.16-beta` 的 17 个包。[后续复核](loom-efficiency/execution.md#development-复核)记录新增回归、并发验证和保留项。下方“未发布”仅说明归档当时的状态。
+**development 复核。** [PR #54](https://github.com/waynebaby/Techne-Loom/pull/54) 合入后，[发布任务](https://github.com/waynebaby/Techne-Loom/actions/runs/52560938804)已发布 `0.5.16-beta` 的 17 个包。[复核后的发布任务](https://github.com/waynebaby/Techne-Loom/actions/runs/52579841520)已完成 `0.5.17-beta` 的发布和 17 个公共包的校验。[后续复核](loom-efficiency/execution.md#development-复核)记录新增回归、并发验证和保留项。下方“未发布”仅说明归档当时的状态。
 
 **Completed · 2026-12-29 · 分支实施与实验已归档。** [本批 39 项台账](loom-efficiency/execution.md)记录交付决策、提交与证据。[最终 CI](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559) 验证代码提交 [9f5d7bc5](https://github.com/waynebaby/Techne-Loom/commit/9f5d7bc5c1b1103e9dc86d473dfd5fbe76d21805) 和 `0.5.16-beta` 分支候选。11 个任务全部通过，覆盖 8 个 RID、17 包及 17 个一致性场景。未向 NuGet 发布，也未合并至 development 或 main。
 

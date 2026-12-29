@@ -67,7 +67,30 @@ def run_sample(host: Path, template_path: Path, label: str, parent: Path) -> dic
     template["context"] = {"target_skill_path": str(target), "goal": "Probe isolated handoff behavior.",
                            "requested_target_skill_changes": "Sanitized fixture values."}
     template["contractBinding"]["assetRootPath"] = str(target)
-    workflow = root / "workflow.json"
+    if template.get("ownerSkillSlug") != "loom-skill-enhancement":
+        raise ValueError("migration probe expects a loom-skill-enhancement template")
+    # Exercise the failing historical spelling and three adjacent ownership rules
+    # through the same public host before comparing valid copies.
+    rejected_names = {
+        "workflow.json": "ownerSkillSlug",
+        "loom-plan-execution--migration-probe.json": "ownerSkillSlug",
+        "loom-skill-enhancement--.json": "non-empty purpose",
+        "loom-skill-enhancement--migration-probe.txt": ".json' extension",
+    }
+    for index, (name, diagnostic) in enumerate(rejected_names.items()):
+        invalid_path = root / name
+        template["context"]["workflow_file"] = str(invalid_path)
+        original = json.dumps(template).encode("utf-8")
+        invalid_path.write_bytes(original)
+        result = call(host, "skill", "run", "--workflow-file", str(invalid_path),
+                      "--operation-id", f"wrong-name-{index}", success=False)
+        frame = json.loads(result.stdout.strip().removeprefix("<so_property>").removesuffix("</so_property>"))
+        if (result.returncode != 2 or frame["type"] != "error"
+                or diagnostic not in frame["payload"]["message"]):
+            raise AssertionError(f"{label}: unexpected filename diagnostic for {name}: {result.stdout[:600]}")
+        if invalid_path.read_bytes() != original:
+            raise AssertionError(f"{label}: invalid filename modified {name}")
+    workflow = root / "loom-skill-enhancement--migration-probe.json"
     template["context"]["workflow_file"] = str(workflow)
     workflow.write_text(json.dumps(template), encoding="utf-8")
 
@@ -122,6 +145,7 @@ def run_sample(host: Path, template_path: Path, label: str, parent: Path) -> dic
     if workflow.read_bytes() != before_replay:
         raise AssertionError("replay changed the workflow")
     return {"initialStatus": initial_status, "firstBoundary": first,
+            "rejectedFilenamesUnchanged": list(rejected_names),
             "handoffTransitions": [row[0] for row in HANDOFFS[:1]], "rejectedPayload": True,
             "rejectedWorkflowUnchanged": unchanged, "recoveryProjected": True, "replayUnchanged": True,
             "nextBoundary": pending(final)[0], "initialExit": initial.returncode,

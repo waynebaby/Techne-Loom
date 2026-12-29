@@ -17,6 +17,8 @@
 
 本机通过 1,022 项 .NET 测试、233 项常规 Rust 测试、6 项需双端宿主的 Rust 测试及 174 项离线 Python 测试。不同测试层包含重复场景。版本升级以对应提交的发布工作流和公开包校验为准。
 
+**2026-12-29 · development 已发布 `0.5.17-beta`。** [并发和下载修正](https://github.com/waynebaby/Techne-Loom/commit/aebe7b8c954e3d28cd565d3056ccc91261e54183)与[等待和回执修正](https://github.com/waynebaby/Techne-Loom/commit/06ad298665987c7bd061da8a70fb7d42e35812ef)进入同一次[发布](https://github.com/waynebaby/Techne-Loom/actions/runs/52579841520)。23 个任务通过。按精确版本从 NuGet 独立下载 17 个包并核对身份、版本和 SHA-512。使用公开 Rust 包[复验迁移](migration.md#development-recheck)，覆盖原错误文件名、另外三种不合规文件名及恢复和重放。此次发布只涉及 beta。
+
 **2026-12-29 · 已归档。** [最终代码提交](https://github.com/waynebaby/Techne-Loom/commit/9f5d7bc5c1b1103e9dc86d473dfd5fbe76d21805) 的 [Rust Runtime CI](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559) 全部 11 个任务通过。SO 131 项、AO 41 项、双端 Rust 断言 2 项、注册场景 17 项通过。[回归制品](https://github.com/waynebaby/Techne-Loom/actions/runs/52446480559/artifacts/18113488828)含字幕、增强技能、MCP 和矩阵结果。[候选清单](publication-recovery.md)记录 8 个 RID 的压缩包尺寸和清单摘要，制品有保留期限。本批 39 项均完成分支范围内的实施或实验判定。
 
 ## 归档后的 Linux x64 候选复验
