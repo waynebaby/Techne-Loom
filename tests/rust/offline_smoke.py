@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 
-from runtime_smoke import response_json
+from runtime_smoke import ask_property_json, response_json
 
 def invoke(
     apphost: Path,
@@ -255,9 +255,8 @@ def main() -> int:
             ],
         }
         standalone_contract_path.write_text(json.dumps(standalone_contract), encoding="utf-8")
-        standalone_payload = json.loads(
-            invoke(apphost, store, "ask", "start", "--contract-file", str(standalone_contract_path)).stdout
-        )["payload"]
+        standalone_result = invoke(apphost, store, "ask", "start", "--contract-file", str(standalone_contract_path))
+        standalone_payload = ask_property_json(standalone_result, action="start")["payload"]
         standalone_id = standalone_payload["askId"]
         parsed = urllib.parse.urlsplit(standalone_payload["url"])
         origin = f"{parsed.scheme}://{parsed.netloc}"

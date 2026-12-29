@@ -12,40 +12,75 @@ locked package set, including packages not compiled for Linux x64.
 | Package and version | Declared license |
 |---|---|
 | `autocfg` 1.5.2 | Apache-2.0 OR MIT |
+| `base64` 0.23.1 | MIT OR Apache-2.0 |
 | `bitflags` 2.13.2 | MIT OR Apache-2.0 |
 | `bstr` 1.14.0 | MIT OR Apache-2.0 |
+| `bytes` 1.12.2 | MIT |
 | `cc` 1.16.0 | MIT OR Apache-2.0 |
 | `cfg-if` 1.0.5 | MIT OR Apache-2.0 |
+| `core_detect` 1.0.0 | MIT/Apache-2.0 |
 | `either` 1.19.0 | MIT OR Apache-2.0 |
+| `encoding_rs` 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | `find-msvc-tools` 0.1.18 | MIT OR Apache-2.0 |
+| `getrandom` 0.2.17 | MIT OR Apache-2.0 |
+| `http` 1.6.0 | MIT OR Apache-2.0 |
+| `httparse` 1.10.1 | MIT OR Apache-2.0 |
 | `itoa` 1.0.19 | MIT OR Apache-2.0 |
 | `libc` 0.2.192 | MIT OR Apache-2.0 |
 | `lock_api` 0.4.14 | MIT OR Apache-2.0 |
+| `log` 0.4.35 | MIT OR Apache-2.0 |
 | `lua-src` 551.1.1 | MIT |
 | `luajit-src` 210.7.5+63c8f1a | MIT |
 | `maybe-dangling` 0.1.2 | Zlib OR MIT OR Apache-2.0 |
 | `memchr` 2.8.4 | Unlicense OR MIT |
-| `mlua` 0.12.3 | MIT |
 | `mlua-sys` 0.14.0 | MIT |
+| `mlua` 0.12.3 | MIT |
+| `multiversion_no_op` 1.0.0 | Apache-2.0 OR MIT |
 | `num-traits` 0.2.19 | MIT OR Apache-2.0 |
-| `parking_lot` 0.12.5 | MIT OR Apache-2.0 |
+| `once_cell` 1.21.4 | MIT OR Apache-2.0 |
 | `parking_lot_core` 0.9.12 | MIT OR Apache-2.0 |
+| `parking_lot` 0.12.5 | MIT OR Apache-2.0 |
+| `percent-encoding` 2.3.2 | MIT OR Apache-2.0 |
 | `pkg-config` 0.3.34 | MIT OR Apache-2.0 |
 | `proc-macro2` 1.0.113 | MIT OR Apache-2.0 |
 | `quote` 1.0.47 | MIT OR Apache-2.0 |
 | `redox_syscall` 0.5.18 | MIT |
+| `ring` 0.17.14 | Apache-2.0 AND ISC |
 | `rustc-hash` 2.1.5 | Apache-2.0 OR MIT |
+| `rustls-pki-types` 1.16.0 | MIT OR Apache-2.0 |
+| `rustls-webpki` 0.103.17 | ISC |
+| `rustls` 0.23.49 | Apache-2.0 OR ISC OR MIT |
+| `rustversion` 1.0.23 | MIT OR Apache-2.0 |
 | `scopeguard` 1.2.0 | MIT OR Apache-2.0 |
-| `serde` 1.0.230 | MIT OR Apache-2.0 |
 | `serde_core` 1.0.230 | MIT OR Apache-2.0 |
 | `serde_derive` 1.0.230 | MIT OR Apache-2.0 |
 | `serde_json` 1.0.157 | MIT OR Apache-2.0 |
+| `serde` 1.0.230 | MIT OR Apache-2.0 |
 | `shlex` 2.0.1 | MIT OR Apache-2.0 |
+| `simdutf8` 0.1.5 | MIT OR Apache-2.0 |
 | `smallvec` 1.16.7 | MIT OR Apache-2.0 |
+| `subtle` 2.6.1 | BSD-3-Clause |
 | `syn` 3.0.12 | MIT OR Apache-2.0 |
 | `unicode-ident` 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| `untrusted` 0.9.0 | ISC |
+| `ureq-proto` 0.7.3 | MIT OR Apache-2.0 |
+| `ureq` 3.6.1 | MIT OR Apache-2.0 |
+| `utf8-zero` 0.8.1 | MIT OR Apache-2.0 |
+| `wasi` 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| `webpki-roots` 1.0.12 | CDLA-Permissive-2.0 |
 | `which` 8.0.7 | MIT |
+| `windows_aarch64_gnullvm` 0.52.6 | MIT OR Apache-2.0 |
+| `windows_aarch64_msvc` 0.52.6 | MIT OR Apache-2.0 |
+| `windows_i686_gnu` 0.52.6 | MIT OR Apache-2.0 |
+| `windows_i686_gnullvm` 0.52.6 | MIT OR Apache-2.0 |
+| `windows_i686_msvc` 0.52.6 | MIT OR Apache-2.0 |
+| `windows_x86_64_gnu` 0.52.6 | MIT OR Apache-2.0 |
+| `windows_x86_64_gnullvm` 0.52.6 | MIT OR Apache-2.0 |
+| `windows_x86_64_msvc` 0.52.6 | MIT OR Apache-2.0 |
 | `windows-link` 0.2.1 | MIT OR Apache-2.0 |
+| `windows-sys` 0.52.0 | MIT OR Apache-2.0 |
+| `windows-targets` 0.52.6 | MIT OR Apache-2.0 |
+| `zeroize` 1.9.2 | Apache-2.0 OR MIT |
 | `zmij` 1.0.23 | MIT |
 
 ## Vendored Lua attribution

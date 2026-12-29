@@ -141,15 +141,10 @@ fn transition_inputs(transition: Option<&V>, module: &str) -> Vec<String> {
     let Some(transition) = transition else {
         return vec![];
     };
-    if module == "agent"
-        && let Some(inputs) = transition.pointer("/plan/inputPaths").and_then(V::as_array)
-    {
-        return inputs
-            .iter()
-            .filter_map(V::as_str)
-            .map(str::to_owned)
-            .collect();
+    if plan::is_plan(transition) {
+        return plan::boundary_inputs(transition);
     }
+    let _ = module;
     handoff_policy::required_inputs(transition)
 }
 
@@ -598,6 +593,7 @@ pub(super) fn metadata(w: &V, module: &str) -> Result<V> {
         "context_field_warnings": [],
         "projection_contract": projection,
         "required_inputs": required_inputs,
+        "result_file": transition.and_then(plan::boundary_result_file),
         "memory_for_next_step": handoff_policy::memory_for_next_step(&w["context"]),
         "skill_hint": skill_hint,
     }))

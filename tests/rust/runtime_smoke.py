@@ -79,6 +79,38 @@ def response_json(result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
     raise AssertionError(f"CLI emitted no JSON response: {result.stdout!r}")
 
 
+def ask_property_json(
+    result: subprocess.CompletedProcess[str],
+    *,
+    expected_type: str = "result",
+    action: str | None = None,
+) -> dict[str, Any]:
+    """Require the canonical three-line standalone Ask AO property frame."""
+    lines = result.stdout.splitlines()
+    if len(lines) != 3 or lines[0] != "<ao_property>" or lines[2] != "</ao_property>":
+        raise AssertionError(f"standalone Ask did not emit one three-line AO property: {result.stdout!r}")
+    try:
+        frame = json.loads(lines[1])
+    except json.JSONDecodeError as error:
+        raise AssertionError(f"standalone Ask emitted invalid frame JSON: {lines[1]!r}") from error
+    if not isinstance(frame, dict) or frame.get("type") != expected_type:
+        raise AssertionError(f"unexpected standalone Ask frame type: {frame!r}")
+    payload = frame.get("payload")
+    if not isinstance(payload, dict):
+        raise AssertionError(f"standalone Ask frame payload is not an object: {frame!r}")
+    if expected_type == "result":
+        if action not in ("start", "result", "wait") or payload.get("action") != action:
+            raise AssertionError(f"unexpected standalone Ask action payload: {payload!r}")
+        if action == "start" and not all(
+            isinstance(payload.get(key), str) and payload[key]
+            for key in ("askId", "url", "expiresAtUtc")
+        ):
+            raise AssertionError(f"standalone Ask start payload is incomplete: {payload!r}")
+        if action in ("result", "wait") and not isinstance(payload.get("result"), dict):
+            raise AssertionError(f"standalone Ask {action} payload is missing result: {payload!r}")
+    elif expected_type == "error" and not payload:
+        raise AssertionError(f"standalone Ask error payload is empty: {frame!r}")
+    return frame
 def version_from_json(payload: Any) -> str:
     if isinstance(payload, dict):
         for key in ("version", "Version", "runtimeVersion", "runtime_version"):
@@ -370,12 +402,13 @@ def main() -> int:
                 or failed["activeWaitGroups"][0]["entries"][0] != selected or failed["context"]):
             raise AssertionError("false pass expression fell through instead of failing")
 
-        # S02: AO returns after its decision transition; SO continues to the external wait.
+        # S02: both hosts advance through local decisions to the next external wait.
         agent_handoff = build_handoff(apphost, root, version, "agent")
         run(apphost, "agent", "run", "--workflow-file", str(agent_handoff))
         agent_state = workflow_status(agent_handoff)
-        if agent_state.get("currentNodeId") != "handoff" or agent_state.get("status") != "running":
-            raise AssertionError("AO did not hand off at its decision boundary")
+        if (agent_state.get("currentNodeId") != "handoff" or agent_state.get("status") != "waitingExternal"
+                or agent_state["activeWaitGroups"][0]["entries"][0]["transitionId"] != "external"):
+            raise AssertionError("AO did not continue to its external wait")
         skill_handoff = build_handoff(apphost, root, version, "skill")
         run(apphost, "skill", "run", "--workflow-file", str(skill_handoff))
         skill_state = workflow_status(skill_handoff)

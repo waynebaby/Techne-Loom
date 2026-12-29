@@ -256,6 +256,74 @@ fn update_runtime(
     Ok(())
 }
 
+fn merge_external_runtime(current: &V, mut external: V, session_id: &str) -> Result<V> {
+    if external["ownerSkillSlug"]
+        .as_str()
+        .is_some_and(|value| !value.trim().is_empty())
+        || external["templateKind"] == "so-governed-target-skill"
+        || matches!(
+            external["workflowKind"].as_str(),
+            Some("so_self_bootstrap" | "target_skill_enhancement" | "target_skill_business")
+        )
+    {
+        return Err("external runtime workflow is not owned by AO".into());
+    }
+    if external["runtimeBinding"] != "rust-ao" || external["runtimeVersion"] != VERSION {
+        return Err("external runtime workflow binding or version mismatch".into());
+    }
+    if !external["nodes"].is_object() || !external["context"].is_object() {
+        return Err("external runtime workflow is missing nodes or context".into());
+    }
+
+    external["instanceId"] = json!(session_id);
+    external["version"] = json!(
+        current["version"]
+            .as_u64()
+            .unwrap_or(0)
+            .max(external["version"].as_u64().unwrap_or(0))
+    );
+    external["status"] = current["status"].clone();
+    external["lastActivityUtc"] = current["lastActivityUtc"].clone();
+    Ok(external)
+}
+
+fn current_runtime_for_resume(
+    session_id: &str,
+    runtime_path: &Path,
+    pointer_path: &Path,
+) -> Result<V> {
+    let current = read_json(runtime_path.to_str().ok_or("invalid runtime path")?)?;
+    if current["instanceId"] != session_id
+        || current["runtimeBinding"] != "rust-ao"
+        || current["runtimeVersion"] != VERSION
+    {
+        return Err("runtime workflow identity mismatch".into());
+    }
+    if !pointer_path.is_file() {
+        return Ok(current);
+    }
+
+    let pointer = read_json(pointer_path.to_str().ok_or("invalid pointer path")?)?;
+    let target = pointer
+        .get("workflow_instance_file")
+        .or_else(|| pointer.get("workflowFile"))
+        .and_then(V::as_str)
+        .ok_or("runtime workflow pointer is missing workflow_instance_file")?;
+    let external_path = Path::new(target).canonicalize()?;
+    ensure_outside_skill(&external_path)?;
+    if external_path == runtime_path {
+        return Ok(current);
+    }
+
+    let external = read_json(
+        external_path
+            .to_str()
+            .ok_or("invalid external workflow path")?,
+    )?;
+    workflow::validate(&external, "rust-ao")?;
+    merge_external_runtime(&current, external, session_id)
+}
+
 fn payload(
     session_id: &str,
     snapshot_path: &Path,
@@ -736,6 +804,9 @@ fn resume(args: &[String]) -> Result<V> {
     let snapshot_path = directory.join(format!("session_{session_id}_workflow.json"));
     let event_path = directory.join(format!("session_{session_id}_events.jsonl"));
     let runtime_path = directory.join(format!("session_{session_id}_runtime.workflow.json"));
+    let pointer_path = directory.join(format!(
+        "session_{session_id}_runtime.workflow.pointer.json"
+    ));
     if !snapshot_path.is_file() || !event_path.is_file() || !runtime_path.is_file() {
         return Err("AO session files are missing".into());
     }
@@ -816,13 +887,7 @@ fn resume(args: &[String]) -> Result<V> {
             .unwrap_or(0)
             .saturating_add(1)
     );
-    let mut runtime = read_json(runtime_path.to_str().ok_or("invalid runtime path")?)?;
-    if runtime["instanceId"] != session_id
-        || runtime["runtimeBinding"] != "rust-ao"
-        || runtime["runtimeVersion"] != VERSION
-    {
-        return Err("runtime workflow identity mismatch".into());
-    }
+    let mut runtime = current_runtime_for_resume(session_id, &runtime_path, &pointer_path)?;
     update_runtime(
         &mut runtime,
         &snapshot["context"],
@@ -832,6 +897,13 @@ fn resume(args: &[String]) -> Result<V> {
     workflow::validate(&runtime, "rust-ao")?;
     write_json(&snapshot_path, &snapshot)?;
     write_json(&runtime_path, &runtime)?;
+    write_json(
+        &pointer_path,
+        &json!({
+            "workflow_instance_file": runtime_path,
+            "updated_at": ask::utc_text(ask::now_seconds()),
+        }),
+    )?;
     let audit = audit_artifacts(
         &runtime,
         &runtime_path,
@@ -860,8 +932,35 @@ pub(super) fn dispatch(cmd: &str, args: &[String]) -> Result<ExitCode> {
         "resume" => resume(args)?,
         _ => return Err("unsupported legacy AO session command".into()),
     };
-    println!("{}", serde_json::to_string(&result)?);
-    Ok(ExitCode::SUCCESS)
+    Ok(cli::print("agent", &legacy_session_frames(result)))
+}
+
+fn legacy_session_frames(payload: V) -> V {
+    let status = payload["status"].as_str().unwrap_or("failed");
+    let progress = json!({
+        "status": payload["status"],
+        "session_id": payload["session_id"],
+        "workflow_file": payload["workflow_file"],
+        "workflow_instance_file": payload["workflow_instance_file"],
+        "event_log_file": payload["event_log_file"],
+        "current_node_id": payload["current_node_id"],
+        "boundary_reason": payload["boundary_reason"],
+        "human_or_agent_hint": payload["human_or_agent_hint"],
+        "must_show_to_user_files": payload["must_show_to_user_files"],
+        "workflow_location_summary": payload["workflow_location_summary"],
+        "audit_artifacts": payload["audit_artifacts"],
+    });
+    let mut frames = vec![json!({
+        "type": "progress",
+        "timestampUtc": ask::utc_text(ask::now_seconds()),
+        "payload": progress,
+    })];
+    frames.push(json!({
+        "type": if status == "completed" { "result" } else { "boundary" },
+        "timestampUtc": ask::utc_text(ask::now_seconds()),
+        "payload": payload,
+    }));
+    json!({ "frames": frames, "exit": if status == "completed" { 0 } else { 3 } })
 }
 
 #[cfg(test)]
@@ -883,6 +982,79 @@ mod tests {
             ),
             json!([{"sequence":1},{"sequence":2}])
         );
+    }
+
+    #[test]
+    fn legacy_session_output_uses_ao_progress_and_terminal_frames() {
+        let blocked = legacy_session_frames(json!({"status":"blocked","session_id":"s"}));
+        assert_eq!(blocked["exit"], 3);
+        assert_eq!(blocked["frames"][0]["type"], "progress");
+        assert_eq!(blocked["frames"][1]["type"], "boundary");
+
+        let completed = legacy_session_frames(json!({"status":"completed","session_id":"s"}));
+        assert_eq!(completed["exit"], 0);
+        assert_eq!(completed["frames"][1]["type"], "result");
+    }
+
+    #[test]
+    fn external_runtime_merge_preserves_session_identity_and_context() {
+        let current = json!({
+            "instanceId":"session-1",
+            "runtimeBinding":"rust-ao",
+            "runtimeVersion":VERSION,
+            "version":4,
+            "status":"blocked",
+            "lastActivityUtc":"session-time",
+        });
+        let external = json!({
+            "instanceId":"candidate-1",
+            "runtimeBinding":"rust-ao",
+            "runtimeVersion":VERSION,
+            "version":7,
+            "status":"running",
+            "lastActivityUtc":"candidate-time",
+            "nodes":{},
+            "context":{"candidate_fact":"kept"},
+        });
+
+        let mut merged = merge_external_runtime(&current, external, "session-1").unwrap();
+        assert_eq!(merged["instanceId"], "session-1");
+        assert_eq!(merged["version"], 7);
+        assert_eq!(merged["status"], "blocked");
+        assert_eq!(merged["lastActivityUtc"], "session-time");
+        assert_eq!(merged["context"]["candidate_fact"], "kept");
+        let boundary = BoundaryPlan {
+            reason: "replan_required",
+            current: "state.replan_current",
+            transition: "transition.design_from_current",
+            pending: vec!["replan_evidence_references"],
+            frontier: vec![],
+            hint: "resume",
+            weave: V::Null,
+        };
+        update_runtime(
+            &mut merged,
+            &json!({"durable_fact":"from-session"}),
+            &boundary,
+            "blocked",
+        )
+        .unwrap();
+        assert_eq!(merged["context"]["durable_fact"], "from-session");
+    }
+
+    #[test]
+    fn external_runtime_merge_rejects_owner_and_version_mismatches() {
+        let current = json!({"version":1,"status":"blocked","lastActivityUtc":"now"});
+        let base = json!({
+            "runtimeBinding":"rust-ao","runtimeVersion":VERSION,"nodes":{},"context":{}
+        });
+        let mut skill_owned = base.clone();
+        skill_owned["ownerSkillSlug"] = json!("target-skill");
+        assert!(merge_external_runtime(&current, skill_owned, "session-1").is_err());
+
+        let mut wrong_version = base;
+        wrong_version["runtimeVersion"] = json!("0.0.0");
+        assert!(merge_external_runtime(&current, wrong_version, "session-1").is_err());
     }
 
     #[test]

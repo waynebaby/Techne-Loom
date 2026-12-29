@@ -123,8 +123,13 @@ def main() -> int:
         root = Path(directory)
 
         def w01() -> None:
+            mixed = build(apphost, root, version, command_kinds=("nativeCode", "tool"))
+            run(apphost, "skill", "run", "--workflow-file", str(mixed))
+            if {entry["transitionId"] for entry in entries(mixed)} != {"a", "b"}:
+                raise AssertionError("both external branches must suspend regardless of command encoding")
             for kwargs in (
-                {"command_kinds": ("nativeCode", "tool")},
+                {"command_kinds": ("commandLine", "tool")},
+                {"command_kinds": ("http", "tool")},
                 {"refs": (True, False)},
                 {"outputs": ("shared", "shared.child")},
             ):

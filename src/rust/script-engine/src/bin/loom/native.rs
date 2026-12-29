@@ -6,6 +6,7 @@ pub(crate) use audit::mirror;
 mod author;
 mod config;
 mod inspect;
+mod migration;
 mod patch;
 mod start;
 pub(super) fn verify_mcp(module: &str) -> Result<()> {
@@ -96,6 +97,10 @@ pub(super) fn dispatch(module: &str, cmd: &str, args: &[String]) -> Result<ExitC
             "--patch-target --patch-content-file --from-line --to-line",
         )?)?,
         "--workflow-script" => author::export(&parse("--mode --input-file --output-file")?)?,
+        "migrate-workflow" => migration::apply(
+            &parse("--input-file --bindings-file --output-file")?,
+            binding,
+        )?,
         "inspect-workflow-fragment" => inspect::workflow(&parse(
             "--workflow-file --json-pointer --max-depth --max-bytes --max-array-items --max-object-properties --operation-id",
         )?)?,

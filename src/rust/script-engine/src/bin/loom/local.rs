@@ -1,5 +1,4 @@
-//! Local, serial workflow operations. This module deliberately has no process
-//! execution path; command-line and network invocations remain unsupported.
+//! Local workflow operations. State updates never dispatch a process or HTTP request.
 use super::*;
 use std::{
     fs,
@@ -17,7 +16,10 @@ pub(super) fn directory_listing(path: &Path) -> Result<Vec<String>> {
 }
 
 pub(super) fn supports(t: &V) -> bool {
-    matches!(t["stepKind"].as_str(), Some("stateUpdate" | "memoryWrite"))
+    matches!(
+        t["stepKind"].as_str(),
+        Some("stateUpdate" | "memoryWrite" | "artifactEmit" | "memoryRead")
+    ) || matches!(t["command"]["kind"].as_str(), Some("commandLine" | "http"))
         || matches!(
             t["command"]["name"].as_str(),
             Some(
@@ -31,7 +33,68 @@ pub(super) fn supports(t: &V) -> bool {
         )
 }
 
-pub(super) fn execute(t: &V, context: &mut V) -> Result<V> {
+pub(super) fn dispatch(t: &V, context: &mut V, skill: bool, stream: bool) -> Result<V> {
+    match t["stepKind"].as_str() {
+        Some("stateUpdate" | "memoryWrite") if !skill => {
+            let updates = t["command"]["parameters"]["updates"]
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            for (path, value) in &updates {
+                set_path(context, path, value.clone())?;
+            }
+            return Ok(V::Object(updates));
+        }
+        Some("stateUpdate" | "memoryWrite") => return execute(t, context),
+        Some("artifactEmit") if skill => return emit(&t["command"]["parameters"]),
+        Some("memoryRead") if skill => return memory::read(t, context),
+        _ => (),
+    }
+    match t["command"]["kind"].as_str() {
+        Some("commandLine") => process::execute(&t["command"], stream),
+        Some("http") => http::execute(&t["command"]),
+        _ => execute(t, context),
+    }
+}
+
+fn content(params: &V) -> String {
+    match &params["content"] {
+        V::Null => String::new(),
+        V::String(s) => s.clone(),
+        V::Bool(true) => "True".into(),
+        V::Bool(false) => "False".into(),
+        value => value.to_string(),
+    }
+}
+fn emit(params: &V) -> Result<V> {
+    let path = params["path"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or("ArtifactEmit requires a 'path' parameter.")?;
+    let target = Path::new(path);
+    native::outside(target)?;
+    if let Some(dir) = target.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    replace(target, false, |file| {
+        file.write_all(content(params).as_bytes())?;
+        Ok(())
+    })?;
+    Ok(json!(path))
+}
+
+pub(super) fn evidence(t: &V, result: &V) -> V {
+    match t["stepKind"].as_str() {
+        Some("artifactEmit") => json!({
+            (t["outputPath"].as_str().unwrap_or("artifact.path")):result,
+            "artifact.content":content(&t["command"]["parameters"])
+        }),
+        Some("stateUpdate" | "memoryWrite") => t["command"]["parameters"]["updates"].clone(),
+        _ => V::Null,
+    }
+}
+
+fn execute(t: &V, context: &mut V) -> Result<V> {
     let kind = t["stepKind"].as_str().unwrap_or_default();
     if matches!(kind, "stateUpdate" | "memoryWrite") {
         apply_updates(t, context)?;
@@ -260,6 +323,20 @@ fn nonce() -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn artifact_emit_preserves_authored_content_and_path() {
+        let root = std::env::temp_dir().join(format!("loom-artifact-{}", nonce()));
+        let path = root.join("nested/文件.json");
+        let raw = "{ \"β\": 42 }";
+        let t = json!({"stepKind":"artifactEmit","command":{"kind":"nativeCode","name":"artifact.emit","parameters":{"path":path,"content":raw}}});
+        assert!(supports(&t));
+        let result = dispatch(&t, &mut json!({}), true, false).unwrap();
+        assert_eq!(result, json!(path));
+        assert_eq!(fs::read_to_string(&path).unwrap(), raw);
+        assert_eq!(evidence(&t, &result)["artifact.content"], raw);
+        fs::remove_dir_all(root).unwrap();
+        assert!(emit(&json!({"path":"  "})).is_err());
+    }
     #[test]
     fn recognizes_only_local_commands_and_update_steps() {
         assert!(supports(&json!({"command":{"name":"echo"}})));

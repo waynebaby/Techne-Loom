@@ -67,7 +67,7 @@
         "expected": {
           "exit_code": 2,
           "stdout": "",
-          "stderr": "Unknown command 'unknown-command'.\nUsage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]\n       loom agent <Agent Orchestrator command> [options]\n       loom skill <Skill Orchestrator command> [options]\n\nAsk is the single workflow-independent question entry point. Agent and skill\nworkflow commands are available under their respective subcommands.\n"
+          "stderr": "Unknown command 'unknown-command'.\nUsage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]\n       loom --capabilities\n       loom agent <Agent Orchestrator command> [options]\n       loom skill <Skill Orchestrator command> [options]\n\nAsk is the single workflow-independent question entry point. Agent and skill\nworkflow commands are available under their respective subcommands.\n"
         }
       }
     ]

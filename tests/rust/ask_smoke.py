@@ -14,7 +14,9 @@ import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
+from typing import Any
 
+from runtime_smoke import ask_property_json
 
 def invoke(binary: Path, store: Path, *args: str, expect_success: bool = True) -> subprocess.CompletedProcess[str]:
     environment = dict(os.environ)
@@ -120,7 +122,8 @@ def main() -> int:
             str(invalid_contract_file),
             expect_success=False,
         )
-        if "minLength" not in rejected.stderr + rejected.stdout:
+        error_frame = ask_property_json(rejected, expected_type="error")
+        if rejected.returncode != 2 or "minLength" not in json.dumps(error_frame["payload"]):
             raise AssertionError("Wrong-typed contract constraints were not diagnosed")
         unsupported_contract = json.loads(contract_file.read_text(encoding="utf-8"))
         unsupported_contract["questionGroups"][0]["questions"][0]["type"] = "image"
@@ -135,13 +138,15 @@ def main() -> int:
             str(unsupported_file),
             expect_success=False,
         )
-        if "unsupported answer type" not in rejected.stderr + rejected.stdout:
+        error_frame = ask_property_json(rejected, expected_type="error")
+        if rejected.returncode != 2 or "unsupported answer type" not in json.dumps(error_frame["payload"]):
             raise AssertionError("Unsupported attachment question type was not rejected")
         started = invoke(binary, store, "ask", "start", "--contract-file", str(contract_file))
-        start_payload = json.loads(started.stdout)
+        start_frame = ask_property_json(started, action="start")
+        start_payload = start_frame["payload"]
         if start_payload.get("action") != "start":
             raise AssertionError(f"Unexpected ask start envelope: {start_payload}")
-        endpoint = start_payload["payload"]
+        endpoint = start_payload
         ask_id = endpoint["askId"]
         url = endpoint["url"]
         parsed = urllib.parse.urlsplit(url)
@@ -243,12 +248,13 @@ def main() -> int:
         waiter_stdout, waiter_stderr = waiter.communicate(timeout=10)
         if waiter.returncode != 0:
             raise AssertionError(f"Ask wait failed after submission: {waiter_stderr}")
-        wait_payload = json.loads(waiter_stdout)
-        if wait_payload.get("action") != "wait" or wait_payload["payload"]["result"]["submitted"] is not True:
+        wait_result = subprocess.CompletedProcess(waiter.args, waiter.returncode, waiter_stdout, waiter_stderr)
+        wait_payload = ask_property_json(wait_result, action="wait")["payload"]
+        if wait_payload["result"]["submitted"] is not True:
             raise AssertionError(f"Ask wait did not return the submitted result: {wait_payload}")
 
         result = invoke(binary, store, "ask", "result", "--ask-id", ask_id)
-        result_payload = json.loads(result.stdout)["payload"]["result"]
+        result_payload = ask_property_json(result, action="result")["payload"]["result"]
         answer = next(item for item in result_payload["answers"] if item["questionId"] == "question.intent")
         if answer["value"] != untrusted:
             raise AssertionError("Submitted answer was changed or interpreted as an instruction")

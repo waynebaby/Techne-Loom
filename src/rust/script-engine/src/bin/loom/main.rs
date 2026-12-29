@@ -11,17 +11,22 @@ mod events;
 mod feedback;
 mod fragment;
 mod handoff;
+mod http;
 mod local;
 mod mcp;
+mod memory;
 mod native;
 mod offline;
 #[cfg(test)]
 mod output_tests;
 mod phase;
+mod plan;
+mod process;
 mod progress;
 mod render;
 mod reuse;
 mod session;
+mod snapshot;
 mod workflow;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = match option_env!("LOOM_PACKAGE_VERSION") {
@@ -143,7 +148,7 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
             capabilities[module]
                 .as_array_mut()
                 .unwrap()
-                .push(json!("preflight"));
+                .extend([json!("preflight"), json!("migrate-workflow")]);
         }
         return Ok(json!({"implementation":"rust","version":VERSION,"capabilities":capabilities}));
     }
@@ -596,12 +601,18 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 return Err("askUser requires a verified owner receipt".into());
             }
             let mut progress = Vec::new();
-            workflow::advance(&mut w, catalog, result.clone(), &mut |tick| {
-                if surface == Surface::Cli {
-                    progress.push(cli::active(tick, path, audit_root)?);
-                }
-                Ok(())
-            })?;
+            workflow::advance(
+                &mut w,
+                catalog,
+                result.clone(),
+                surface == Surface::Cli && module == "skill",
+                &mut |tick| {
+                    if surface == Surface::Cli {
+                        progress.push(cli::active(tick, path, audit_root)?);
+                    }
+                    Ok(())
+                },
+            )?;
 
             if ask::pending(&w).is_some()
                 && w["activeWaitGroups"][0]["entries"][0]["askId"].is_null()
@@ -665,7 +676,8 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
     response(&w)
 }
 const USAGE: &str =
-    "Usage: loom --guide | --help | --capabilities | ask <start|result|wait> [options] | progress append [options]
+    "Usage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]
+       loom --capabilities
        loom agent <Agent Orchestrator command> [options]
        loom skill <Skill Orchestrator command> [options]
 
@@ -730,6 +742,7 @@ fn main() -> ExitCode {
             "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit --input-file <path> --output-file <path> --script-file <path> [--base-workflow-file <path>] | compile --workflow-file <path> | run --workflow-file <path> [--context-file <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask true|false] [--wait-timeout-seconds <seconds>] | status --workflow-file <path>
 compile, run and resume accept [--operation-id <id> [--audit-output <path>]].
 Use loom --capabilities for all module commands, including fragment-design, --patch, --schema-demo-output, inspect-workflow-fragment, inspect-contract-fragment, preflight, skeleton-check, phase-compile, merge and impact. Use --model-view for compact audit references.
+For a reviewed .NET source graph use migrate-workflow --input-file SOURCE --bindings-file REVIEW --output-file NEW.
 Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --output-format rust-v1 only for legacy consumers."
         ),
         "agent" | "skill" | "--version" | "--guide" | "--capabilities" | "ask" => return dispatch(&args),
@@ -814,6 +827,12 @@ fn dispatch(args: &[String]) -> ExitCode {
     {
         command.drain((2 + i * 2)..(4 + i * 2));
         surface = Surface::Legacy;
+    }
+    if args.first().is_some_and(|v| v == "ask") {
+        return cli::print(
+            "agent",
+            &cli::standalone_ask(execute_command(&command, surface)),
+        );
     }
     match execute_command(&command, surface) {
         Ok(v) if args == ["--guide"] => cli::print("guide", &v),

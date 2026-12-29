@@ -303,7 +303,7 @@ pub(super) fn execution_result(
         "result_file": Value::Null,
         "required_inputs": metadata["required_inputs"],
         "next_node_id": workflow.get("currentNodeId").cloned().unwrap_or(Value::Null),
-        "error_message": Value::Null,
+        "error_message": if state == "failed" { workflow["lastError"].clone() } else { Value::Null },
         "ask_user_endpoints": json!([]),
     }))
 }

@@ -80,6 +80,7 @@ fn validate_output_bindings(w: &V, catalog: &ContextCatalog, doc: Option<&V>) ->
         .flatten()
         .filter_map(|field| Some((field.get("path")?.as_str()?, field)))
         .collect();
+
     let nodes = w["nodes"].as_object().ok_or("missing nodes")?;
     for (id, tr) in nodes {
         if tr["$kind"] != "command" {
@@ -367,15 +368,28 @@ pub(super) fn contract_path(w: &V) -> Result<std::path::PathBuf> {
 
 fn local_step(tr: &V) -> bool {
     tr["$kind"] == "command"
-        && matches!(tr["command"]["kind"].as_str(), Some("nativeCode" | "tool"))
+        && matches!(
+            tr["command"]["kind"].as_str(),
+            Some("nativeCode" | "tool" | "commandLine" | "http")
+        )
         && matches!(
             tr["stepKind"].as_str(),
-            Some("stateUpdate" | "memoryWrite" | "memoryRead" | "toolCall" | "artifactEmit")
+            Some(
+                "stateUpdate"
+                    | "memoryWrite"
+                    | "memoryRead"
+                    | "toolCall"
+                    | "artifactEmit"
+                    | "conditionBranch"
+            )
         )
         && local::supports(tr)
 }
 
 pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
+    if binding == "rust-ao" {
+        plan::validate(w)?;
+    }
     field(w, "instanceId")?;
     if w["runtimeBinding"] != binding || w["runtimeVersion"] != VERSION {
         return Err("incompatible workflow runtime".into());
@@ -492,7 +506,11 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                         if s != "firstPass" {
                             if tr["stepKind"] == "askUser"
                                 || tr["$kind"] != "command"
-                                || tr["command"]["kind"] != "tool"
+                                || !matches!(
+                                    tr["command"]["kind"].as_str(),
+                                    Some("tool" | "nativeCode")
+                                )
+                                || local_step(tr)
                                 || !list(tr, "contractRefs")?.is_empty()
                             {
                                 return Err(
@@ -511,7 +529,7 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                 }
                 if n["$kind"] == "command"
                     && !local_step(n)
-                    && (n["command"]["kind"] != "tool"
+                    && (!matches!(n["command"]["kind"].as_str(), Some("tool" | "nativeCode"))
                         || !matches!(
                             field(n, "stepKind")?,
                             "askUser"
@@ -538,6 +556,17 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     {
         return Err("orphan transition".into());
     }
+    if let Some(gates) = w.pointer("/validation/gates") {
+        for gate in gates
+            .as_object()
+            .ok_or("invalid validation gates")?
+            .values()
+        {
+            if !gate["passExpression"].is_null() {
+                compile_source(source(&gate["passExpression"])?.as_bytes())?;
+            }
+        }
+    }
     let contract_doc = if w.get("contractBinding").is_some() {
         let path = contract_path(w)?;
         Some((
@@ -553,10 +582,10 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
         ContextCatalog::default()
     };
     catalog.validate_data(&w["context"])?;
-    validate_output_bindings(w, &catalog, contract_doc.as_ref().map(|(doc, _)| doc))?;
     if overlapping_outputs(w).is_some() {
         return Err("overlapping outputs".into());
     }
+    validate_output_bindings(w, &catalog, contract_doc.as_ref().map(|(doc, _)| doc))?;
     Ok(catalog)
 }
 fn predicate(e: &V, c: &ContextCatalog, w: &V) -> Result<bool> {
@@ -857,6 +886,19 @@ fn published_gates(w: &V, c: &ContextCatalog, t: &V, mut report: V) -> Result<V>
 }
 
 fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
+    if r.get("wait_id")
+        .and_then(V::as_str)
+        .is_some_and(str::is_empty)
+    {
+        return Err(cli::problem(
+            "MISSING_REQUIRED_INPUT",
+            "wait_id",
+            "wait_id must be a non-empty string.",
+        ));
+    }
+    if plan::is_consumed_replay(w, &r) {
+        return Ok(());
+    }
     let tid = field(&r, "transition_id")?;
     let wait = field(&r, "wait_id")?;
     if list(w, "fanoutCancellationSignals")?
@@ -871,6 +913,7 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         .position(|e| e["transitionId"] == tid && e["waitId"] == wait && e["completed"] == false)
         .ok_or("unknown or stale wait_id")?;
     let tr = w["nodes"][tid].clone();
+    let plan_result_id = plan::validate_result_id(&tr, &r)?;
     let g = list(&w["nodes"][field(w, "currentNodeId")?], "groups")?
         .iter()
         .find(|g| g["id"] == pending["concurrencyGroupId"])
@@ -1008,6 +1051,9 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
     }
     if outcome == Outcome::Wait {
         w["context"] = original;
+        if let Some(result_id) = plan_result_id.as_deref() {
+            plan::record_consumed(w, &tr, result_id)?;
+        }
         w["activeWaitGroups"][0] = pending;
         return Ok(());
     }
@@ -1025,12 +1071,26 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         w["context"] = original;
         project(c, w, &tr, &r["payload"])?;
     }
-    let target = match outcome {
-        Outcome::Winner => &tr["targetNodeId"],
-        Outcome::Join => &g["joinTargetStateId"],
-        Outcome::Error => &g["errorHandlingTargetStateId"],
-        Outcome::NoPass => &g["noPassTargetStateId"],
-        _ => return Err("unresolved fan-out decision".into()),
+    if s != "firstPass"
+        && let Some(result_id) = plan_result_id.as_deref()
+    {
+        plan::record_consumed(w, &tr, result_id)?;
+    }
+    let target = if s == "firstPass" && outcome == Outcome::Winner {
+        if let Some(result_id) = plan_result_id.as_deref() {
+            plan::record_consumed(w, &tr, result_id)?;
+        }
+        plan::weave_back_target(&tr)
+            .map(|node| json!(node))
+            .unwrap_or_else(|| tr["targetNodeId"].clone())
+    } else {
+        match outcome {
+            Outcome::Winner => tr["targetNodeId"].clone(),
+            Outcome::Join => g["joinTargetStateId"].clone(),
+            Outcome::Error => g["errorHandlingTargetStateId"].clone(),
+            Outcome::NoPass => g["noPassTargetStateId"].clone(),
+            _ => return Err("unresolved fan-out decision".into()),
+        }
     };
     if target.is_string() {
         w["currentNodeId"] = target.clone();
@@ -1055,15 +1115,16 @@ pub fn advance(
     w: &mut V,
     c: ContextCatalog,
     result: Option<V>,
+    stream: bool,
     progress: &mut dyn FnMut(&V) -> Result<()>,
 ) -> Result<()> {
-    advance_inner(w, c, result, progress, false)
+    advance_inner(w, c, result, progress, false, stream)
 }
 
 // A preflight uses the same admission logic as resume. Never execute the next
 // transition or publish artifacts when validating an uncommitted submission.
 pub(super) fn preflight(w: &mut V, c: ContextCatalog, result: V) -> Result<()> {
-    advance_inner(w, c, Some(result), &mut |_| Ok(()), true)
+    advance_inner(w, c, Some(result), &mut |_| Ok(()), true, false)
 }
 
 fn advance_inner(
@@ -1072,7 +1133,14 @@ fn advance_inner(
     mut result: Option<V>,
     progress: &mut dyn FnMut(&V) -> Result<()>,
     preflight: bool,
+    stream: bool,
 ) -> Result<()> {
+    if let Some(r) = result.as_ref()
+        && plan::is_consumed_replay(w, r)
+    {
+        field(r, "wait_id")?;
+        return Ok(());
+    }
     let entry = decisions::tick(field(w, "status")?, false, true);
     if entry == "start" && w["runtimeBinding"] == "rust-ao" {
         let name = w["nodes"][field(w, "currentNodeId")?]["name"]
@@ -1172,7 +1240,7 @@ fn advance_inner(
                 if preflight {
                     return Err("pending wait has expired".into());
                 }
-                return advance(w, c, None, progress);
+                return advance(w, c, None, stream, progress);
             }
         }
         if result.is_none() {
@@ -1231,24 +1299,40 @@ fn advance_inner(
         let t = ts[0];
         if local_step(t) {
             let tr = t.clone();
-            let result = local::execute(&tr, &mut w["context"])?;
+            let skill = w["runtimeBinding"] == "rust-so";
+            let result = match local::dispatch(&tr, &mut w["context"], skill, stream) {
+                Ok(value) => value,
+                Err(error) => {
+                    w["status"] = json!("failed");
+                    w["lastError"] = json!(error.to_string());
+                    return record(
+                        w,
+                        json!({"transitionId":tr["id"], "passed":false,"message":error.to_string()}),
+                    );
+                }
+            };
             project(&c, w, &tr, &result)?;
             c.validate_data(&w["context"])?;
-            let passed = predicate(&tr["passExpression"], &c, w)?;
-            record(
-                w,
-                json!({"transitionId":tr["id"], "passed":passed, "result":result}),
-            )?;
+            let mut passed = predicate(&tr["passExpression"], &c, w)?;
+            if passed && w["runtimeBinding"] == "rust-so" && w["validation"].is_object() {
+                let report =
+                    published_gates(w, &c, &tr, handoff::expression_gate(w, field(&tr, "id")?))?;
+                passed = report["passed"] == true;
+                w["lastGateEvaluation"] = report;
+            }
+            let mut event = json!({"transitionId":tr["id"], "passed":passed, "result":result});
+            let changes = local::evidence(&tr, &result);
+            if !changes.is_null() {
+                event["contextChanges"] = changes;
+            }
+            record(w, event)?;
             if !passed {
                 w["status"] = json!("failed");
                 return Ok(());
             }
             w["currentNodeId"] = tr["targetNodeId"].clone();
             w["status"] = json!("running");
-            if w["currentNodeId"] != w["endNodeId"] {
-                if w["runtimeBinding"] == "rust-ao" {
-                    return Ok(());
-                }
+            if skill && w["currentNodeId"] != w["endNodeId"] {
                 progress(w)?;
             }
             continue;
@@ -1277,9 +1361,6 @@ fn advance_inner(
             w["status"] = json!("running");
             if w["runtimeBinding"] == "rust-so" && w["currentNodeId"] != w["endNodeId"] {
                 progress(w)?;
-            }
-            if w["runtimeBinding"] == "rust-ao" && w["currentNodeId"] != w["endNodeId"] {
-                return Ok(());
             }
         } else {
             let instance = field(w, "instanceId")?;
@@ -1371,6 +1452,31 @@ mod tests {
         validate_output_bindings(&workflow, &catalog, Some(&doc)).unwrap();
     }
 
+    #[test]
+    fn ao_continues_across_local_commands_and_expressions_until_boundary() {
+        let mut w = json!({"runtimeBinding":"rust-ao","instanceId":"multi","version":0,"status":"readyToStart","history":[],"context":{},
+        "startNodeId":"start","currentNodeId":"start","endNodeId":"end","nodes":{
+          "start":{"groups":[{"strategy":"firstPass","transitionIds":["update"]}]},
+          "check":{"groups":[{"strategy":"firstPass","transitionIds":["test"]}]},
+          "wait":{"groups":[{"id":"hold","strategy":"firstPass","transitionIds":["review"]}]},
+          "update":{"id":"update","$kind":"command","stepKind":"stateUpdate","command":{"kind":"nativeCode","name":"state.update","parameters":{"updates":{"x":1}}},
+            "guardExpression":{"source":"return true"},"passExpression":{"source":"return true"},"targetNodeId":"check"},
+          "test":{"id":"test","$kind":"expr","guardExpression":{"source":"return true"},"passExpression":{"source":"return true"},"targetNodeId":"wait"},
+          "review":{"id":"review","$kind":"command","stepKind":"waitResume","guardExpression":{"source":"return true"},"targetNodeId":"end","command":{"kind":"nativeCode","name":"wait"}},
+          "end":{"groups":[]}
+        }});
+        advance(&mut w, ContextCatalog::default(), None, false, &mut |_| {
+            panic!("unexpected AO progress frame")
+        })
+        .unwrap();
+        assert_eq!(w["status"], "waitingExternal");
+        assert_eq!(w["currentNodeId"], "wait");
+        assert_eq!(w["context"]["x"], 1);
+        assert_eq!(
+            w["activeWaitGroups"][0]["entries"][0]["transitionId"],
+            "review"
+        );
+    }
     #[test]
     fn projection_reads_new_result_and_one_context_snapshot() {
         let mut w = json!({"context":{"review":{"strategy":"old"},"label":"original"}});

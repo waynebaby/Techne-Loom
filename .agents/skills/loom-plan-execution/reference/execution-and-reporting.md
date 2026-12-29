@@ -4,7 +4,7 @@ Before execution, progress reporting, recovery, or completion, read this complet
 
 ## Plain-Language Feedback For Every Language
 
-All user-facing progress, blocked, error, and completion updates from this skill must be understandable to a high-school reader with no workflow background, in the language requested by the user. English is not automatically plain language, and the rule applies equally to every supported language.
+All user-facing progress, blocked, error, and completion updates from this skill must be understandable to a high-school reader with no workflow background. Use the language the user explicitly requested; if they did not specify one, use the language they are using in the current conversation. English is not automatically plain language, and the rule applies equally to every supported language.
 
 Use short sentences, familiar words, and direct verbs. Say four things in order: what happened, whether the user's work or data is still safe or what result remains valid, why it happened, and exactly what will happen next.
 

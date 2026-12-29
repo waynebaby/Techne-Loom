@@ -13,7 +13,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-from runtime_smoke import response_json
+from runtime_smoke import ask_property_json, response_json
 
 def call(binary: Path, root: Path, *args: str, expect_success: bool = True) -> dict:
     env = dict(os.environ, TECHNE_LOOM_ASK_STORE_ROOT=str(root))
@@ -23,6 +23,9 @@ def call(binary: Path, root: Path, *args: str, expect_success: bool = True) -> d
         raise AssertionError(f"exit 3 lacked blocked response: {result.stdout}")
     if ((result.returncode == 0 or blocked) != expect_success):
         raise AssertionError(f"{args}: {result.stderr}")
+    if args and args[0] == "ask":
+        frame_type = "result" if result.returncode == 0 else "error"
+        return ask_property_json(result, expected_type=frame_type, action=args[1] if frame_type == "result" else None)
     return response_json(result) if result.stdout.strip() else {}
 
 
@@ -90,6 +93,8 @@ def main() -> int:
             {"id": "audio.q", "context": "c", "intent": "i", "prompt": "Audio or text", "type": "audio", "required": True, "constraints": {"maxAttachmentBytes": 64, "allowedMediaTypes": ["audio/*"]}},
         ]}] }), encoding="utf-8")
         started = call(binary, root, "ask", "start", "--contract-file", str(contract_path))["payload"]
+        if started.get("action") != "start" or not all(started.get(key) for key in ("askId", "url", "expiresAtUtc")):
+            raise AssertionError(f"invalid AO Ask start payload: {started!r}")
         parsed = urllib.parse.urlsplit(started["url"]); origin = f"{parsed.scheme}://{parsed.netloc}"
         pair = urllib.parse.parse_qs(parsed.fragment)["pair"][0]
         status, payload = post(origin + "/api/session", {"Origin": origin, "Content-Type": "application/json"}, json.dumps({"pairingCode": pair}).encode())
@@ -122,7 +127,8 @@ def main() -> int:
         stored.write_bytes(b"tampered")
         env = dict(os.environ, TECHNE_LOOM_ASK_STORE_ROOT=str(root))
         tampered = subprocess.run([str(binary), "ask", "result", "--ask-id", started["askId"]], env=env, capture_output=True, text=True)
-        assert tampered.returncode != 0 and "attachment integrity" in tampered.stderr.lower(), tampered.stderr
+        tampered_frame = ask_property_json(tampered, expected_type="error")
+        assert tampered.returncode == 2 and "attachment integrity" in json.dumps(tampered_frame["payload"]).lower(), tampered.stdout
 
         version_payload = call(binary, root, "--version")
         version = version_payload.get("version") or version_payload.get("runtimeVersion")

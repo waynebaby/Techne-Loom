@@ -28,7 +28,9 @@ Read only the reference needed for the current stage:
 
 - [Execution contract](./reference/execution-contract.md): runtime acquisition, file and payload rules, workflow identity, compile/run/resume, version-semantic probes, and runtime modes.
 - [Review and evidence contract](./reference/review-and-evidence-contract.md): guide assets, workflow design, batch review/repair, required outputs, audit delivery, and completion evidence.
-- [Plain-language feedback](./reference/plain-language-feedback.md): required user-facing wording, term mapping, and examples.
+- [Plain-language feedback](./reference/plain-language-feedback.md): required user-facing wording, the requested-language/current-conversation-language rule, term mapping, and examples.
+
+Use the language the user explicitly requested for user-facing replies; if they did not specify one, use the language they are using in the current conversation. Keep workflow files and machine-facing artifacts in English as required by their contracts.
 - [SO skill reference](./reference/so-skill-reference.md): exact-runtime guide/schema/demo reference pack and package behavior.
 - [Producer output evidence discovery](./reference/producer-output-evidence-contract.md): how the target-skill driver locates and assesses evidence before asking the user for a schema or sample.
 - [Mermaid artifact delivery](./reference/mermaid-artifact-delivery.md): verified four-artifact output handling and append-only per-execution progress logs.

@@ -48,8 +48,28 @@ fn ordered(value: &V, names: &str) -> String {
     format!("{{{fields}}}")
 }
 
+pub(super) fn standalone_ask(outcome: Result<V>) -> V {
+    let (payload, kind, exit) = match outcome {
+        Ok(value) => {
+            let mut p = value["payload"].clone();
+            p["action"] = value["action"].clone();
+            (p, "result", 0)
+        }
+        Err(error) => (
+            json!({"session_id":null,"workflow_file":"","workflow_instance_file":null,"event_log_file":"","status":"failed","message":error.to_string(),
+            "result_file":"","must_show_to_user_files":[],"workflow_location_summary":"AO CLI failed before a workflow render context was available.",
+            "audit_artifacts":null,"compile_feedback":null,"diagnostic":detail("COMMAND_FAILED",None,None,None)}),
+            "error",
+            2,
+        ),
+    };
+    response(vec![frame("agent", kind, payload)], exit)
+}
 fn wire(module: &str, f: &V) -> String {
     let order = match (module, f["type"].as_str()) {
+        ("agent", Some("result")) if f["payload"]["action"].is_string() => {
+            "action askId url expiresAtUtc result"
+        }
         ("agent", Some("error")) if f["payload"].get("session_id").is_some() => {
             "session_id workflow_file workflow_instance_file event_log_file status message result_file must_show_to_user_files workflow_location_summary audit_artifacts pending_waits compile_feedback diagnostic"
         }
@@ -60,7 +80,7 @@ fn wire(module: &str, f: &V) -> String {
             "workflow_file instance_id status message event_log_file must_show_to_user_files workflow_location_summary audit_artifacts can_resume fresh_instance_required gate_evaluation projection_contract current_node_id case_id run_id context_field_warnings compile_feedback fanout_cancellation_signals diagnostic"
         }
         _ => {
-            "workflow_file instance_id status current_node_id next_node_id current_step_kind skill_hint memory_for_next_step required_inputs context event_log_file must_show_to_user_files workflow_location_summary audit_artifacts can_resume fresh_instance_required gate_evaluation projection_contract case_id run_id fanout_cancellation_signals context_fields context_field_warnings transition_id wait_id pending_waits"
+            "workflow_file instance_id status current_node_id next_node_id current_step_kind skill_hint memory_for_next_step required_inputs context event_log_file must_show_to_user_files workflow_location_summary audit_artifacts can_resume fresh_instance_required gate_evaluation projection_contract case_id run_id fanout_cancellation_signals context_fields context_field_warnings transition_id wait_id pending_waits result_file"
         }
     };
     let payload = ordered(&f["payload"], order);
@@ -260,12 +280,13 @@ pub(super) fn output(
         merge(
             &mut base,
             json!({"current_step_kind":handoff::pascal(&meta["current_step_kind"]),"transition_id":meta["pending_transition_id"],
-            "result_file":null,"required_inputs":meta["required_inputs"],"summary":agent_summary(w)?,"error":null,"ask_user_endpoints":[]}),
+            "result_file":meta["result_file"],"required_inputs":meta["required_inputs"],"summary":agent_summary(w)?,"error":null,"ask_user_endpoints":[]}),
         );
         if !meta["pending_transition_id"].is_null() {
             base["context_fields"] = meta["context_fields"].clone();
         }
         if status == "failed" {
+            base["error"] = w["lastError"].clone();
             base["diagnostic"] = detail("COMMAND_FAILED", None, None, None);
         }
         return Ok(response(vec![frame(module, row.agent_frame, base)], exit));
@@ -297,6 +318,9 @@ pub(super) fn output(
         };
     let mut frames = vec![];
     if waiting {
+        if !meta["result_file"].is_null() {
+            base["result_file"] = meta["result_file"].clone();
+        }
         for key in [
             "skill_hint",
             "memory_for_next_step",
@@ -327,7 +351,7 @@ pub(super) fn output(
         merge(
             &mut base,
             json!({"diagnostic":detail("COMMAND_FAILED", None, None, None),
-                   "message":"Workflow execution failed.","gate_evaluation":w["lastGateEvaluation"],
+                   "message":w["lastError"].as_str().unwrap_or("Workflow execution failed."),"gate_evaluation":w["lastGateEvaluation"],
                    "projection_contract":null,"context_field_warnings":meta["context_field_warnings"],"compile_feedback":null}),
         );
         frames.push(with_render(base, "error", "failed", summary)?);

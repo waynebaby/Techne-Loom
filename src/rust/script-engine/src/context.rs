@@ -197,6 +197,15 @@ impl ContextCatalog {
         self.fields.contains_key(path)
     }
 
+    // Runtime snapshots can carry opaque evidence. A field catalog declaring
+    // children remains closed, and caller-owned objects are always checked.
+    fn opaque_snapshot(&self, path: &str) -> bool {
+        self.owner(path) == Some("runtime")
+            && !self.fields.keys().any(|key| {
+                key.strip_prefix(path)
+                    .is_some_and(|suffix| suffix.starts_with('.'))
+            })
+    }
     /// Return a runtime-owned field overwritten by an external projection.
     pub fn runtime_output(&self, path: &str) -> Option<&str> {
         if let Some(exact) = self.runtime_outputs.get(path) {
@@ -286,6 +295,9 @@ impl ContextCatalog {
                 }
                 Value::Number(number) if !number.is_i64() && !number.is_u64() => {
                     return Err(ContextError::DecimalUnsupported(path.clone()));
+                }
+                Value::Object(_) if self.opaque_snapshot(path) => {
+                    validate_opaque_json(path, value, 0)?
                 }
                 Value::Object(children) => {
                     for key in children.keys() {
@@ -479,6 +491,9 @@ fn json_to_lua(
                 table.raw_set(index + 1, lua_item)?;
             }
             Ok(LuaValue::Table(table))
+        }
+        Value::Object(_) if catalog.opaque_snapshot(path) => {
+            Ok(LuaValue::UserData(lua.create_userdata(OpaqueArrayObject)?))
         }
         Value::Object(values) => {
             let table = lua.create_table_with_capacity(0, values.len())?;
@@ -777,6 +792,34 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn runtime_snapshot_preserves_presence_without_granting_member_access() {
+        let catalog = ContextCatalog::from_json(
+            r#"[{"path":"memory.snapshot","type":"object","owner":"runtime","nullable":false}]"#,
+        )
+        .unwrap();
+        let data = serde_json::json!({"memory":{"snapshot":{"private":"not exposed"}}});
+        catalog.validate_data(&data).unwrap();
+        let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();
+        let env = install_context(&lua, catalog.clone(), data, false).unwrap();
+        assert!(
+            lua.load("return ctx:get('memory.snapshot') ~= nil")
+                .set_environment(env.clone())
+                .eval::<bool>()
+                .unwrap()
+        );
+        assert!(
+            lua.load("return ctx:get('memory.snapshot').private")
+                .set_environment(env)
+                .eval::<bool>()
+                .is_err()
+        );
+        assert!(
+            catalog
+                .validate_data(&serde_json::json!({"memory":{"snapshot":{"n":1.25}}}))
+                .is_err()
+        );
+    }
     #[test]
     fn object_mapping_rejects_uncatalogued_children() {
         let lua = Lua::new_with(mlua::StdLib::NONE, mlua::LuaOptions::default()).unwrap();

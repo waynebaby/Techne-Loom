@@ -26,6 +26,8 @@ description: "Primary workflow-independent agent-facing consumer of shared XO As
 
 Use `/loom-ask-user` by default for agent-facing clarification and structured user input. Its contract is standalone: for an interactive or HTTP-submitted ask session, it returns validated answers and a runtime receipt; its unattended direct-answer fallback returns warned agent-generated answers without a receipt. It does not require or create a `WorkflowInstance`, an `AskUser` node, an active workflow wait, or a workflow context. When multiple questions are already knowable, put them in one ordered form and collect one submission; ask later only for genuinely dependent follow-up.
 
+Use the language the user explicitly requested for user-facing replies and question text; if none was requested, use the language they use in the current conversation. Keep question IDs, answer types, and machine contracts unchanged.
+
 ## XO Ask and Its Consumers
 
 `XO Ask` denotes the shared ask capability exposed by the unified `loom` apphost. AO and SO are its implementation modules, not separate binaries, package families, or entry points.

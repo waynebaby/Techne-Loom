@@ -430,8 +430,8 @@ jobs:
           LOOM_RUST_APPHOST: ${{ github.workspace }}/src/rust/target/release/loom
           LOOM_SUBTITLE_ARTIFACTS: ${{ github.workspace }}/artifacts/regression/subtitle
         run: |
-          cargo +1.90.0 test --workspace --locked --test native_commands
-          cargo +1.90.0 test --workspace --locked --test paired_output -- --ignored
+          cargo +1.90.0 test --workspace --locked --test native_commands --test dispatch_parity --test plan_cli
+          cargo +1.90.0 test --workspace --locked --test schema_roundtrip --test paired_output -- --ignored
       - name: Compare historical skill enhancement handoffs on both executables
         run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
       - name: Check common MCP contracts and record parameter differences

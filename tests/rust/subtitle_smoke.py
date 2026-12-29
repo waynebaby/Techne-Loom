@@ -60,6 +60,23 @@ FIELD_TYPES = {
 }
 
 
+def context_contract() -> dict[str, Any]:
+    fields = [
+        {
+            "path": path,
+            "type": field_type,
+            "nullable": False,
+            "owner": "runtime" if path == "run_id" else "agent",
+        }
+        for path, field_type in FIELD_TYPES.items()
+    ]
+    fields.extend(
+        {"path": f"{path}.evidence", "type": "string", "nullable": False, "owner": "agent"}
+        for path, field_type in FIELD_TYPES.items()
+        if field_type == "object"
+    )
+    return {"context_fields": {"fields": fields}}
+
 def frames(output: str) -> list[dict[str, Any]]:
     parsed: list[dict[str, Any]] = []
     for body in re.findall(r"<so_property>\s*(.*?)\s*</so_property>", output, re.DOTALL):
@@ -134,8 +151,7 @@ class SubtitleCliOutputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="loom-srt-builder-") as temporary:
             root = Path(temporary)
             graph = workflow(root, guide["version"])
-            (root / "contract.json").write_text(json.dumps({"context_fields": {"fields": [
-                {"path": "run_id", "type": "string", "owner": "runtime", "nullable": False}]}}), encoding="utf-8")
+            (root / "contract.json").write_text(json.dumps(context_contract()), encoding="utf-8")
             data = root / "input.json"
             data.write_text(json.dumps({"graph": graph, "instance": "published",
                                        "scriptBinding": {"language": "lua", "languageVersion": "5.4"}}), encoding="utf-8")
@@ -171,15 +187,7 @@ class SubtitleCliOutputTests(unittest.TestCase):
         version = json.loads(version_result.stdout)["version"]
         with tempfile.TemporaryDirectory(prefix="loom-subtitle-output-") as temporary:
             root = Path(temporary)
-            contract_fields = [
-                {"path": path, "type": field_type, "nullable": False, "owner": "agent"}
-                for path, field_type in FIELD_TYPES.items()
-            ]
-            contract_fields.extend(
-                {"path": f"{path}.evidence", "type": "string", "nullable": False, "owner": "agent"}
-                for path, field_type in FIELD_TYPES.items() if field_type == "object"
-            )
-            contract = {"context_fields": {"fields": contract_fields}}
+            contract = context_contract()
             contract_path = root / "contract.json"
             contract_path.write_text(json.dumps(contract), encoding="utf-8")
             workflow_path = root / "run.json"

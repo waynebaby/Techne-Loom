@@ -40,3 +40,11 @@ For a candidate invocation, use `loom agent <command> ...` or `loom skill <comma
 Every workflow copy persists its implementation and exact runtime version. Keep paused workflows on that implementation and version. Do not resume a .NET workflow with Rust or a Rust workflow with .NET. To begin on a different implementation, create a new workflow lineage from the corresponding template and retain the original workflow and evidence.
 
 Both implementations expose `loom agent` and `loom skill`; standalone questions use `loom ask`. The Rust CLI is a beta implementation and its evidence should be described at the tested feature and platform scope. The existence of matching commands does not itself establish complete behavioral parity.
+
+## Native commands and reviewed migration
+
+Use the language explicitly requested by the user for questions, progress and summaries. Otherwise follow the language of their current conversation. Keep CLI flags, JSON keys, identifiers and diagnostics intact.
+
+AO and SO can launch an authored `commandLine` executable directly with `args` and `workingDirectory`. The host supplies no shell or interpreter. A workflow that invokes a third-party program needs that program on the target machine. For `http`, specify `url` and `method`. POST sends JSON, with the parameter object as the default body. Other methods use GET. SO also handles memory reads, state and memory writes, and UTF-8 artifact emission. Put artifacts outside skill directories. Resume a Plan wait with its `transition_id`, `wait_id` and a distinct `result_id`.
+
+For an unstarted .NET C# 12 graph, use `loom skill migrate-workflow --input-file original.json --bindings-file review.json --output-file new.json` or the corresponding `loom agent` command. Supply a review file containing `translator`, `reviewer` and an `expressions` object mapping every exact C# predicate to its reviewed Lua 5.4 source, including gate predicates. The optional `source_sha256` pins the original bytes. The command checks the mapping and compiles the Lua predicates before creating a new file. Retain the receipt with both sources and verify behavior on representative inputs. A successful compile alone cannot establish semantic equivalence. Keep active instances on their original runtime and version.

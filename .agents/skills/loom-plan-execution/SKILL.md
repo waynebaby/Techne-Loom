@@ -56,6 +56,8 @@ Use `/loom-ask-user` by default for structured clarification or choices that an 
 
 ## Workflow File Language
 
+For user-facing replies, use the language the user explicitly requested; when they did not specify one, use the language they are using in the current conversation. Keep workflow definition files in English as required below.
+
 Workflow definition files are the canonical English information carrier across AO, SO, and skills being enhanced under Loom Skill Orchestrator governance. Keep workflow-owned schema keys, node and transition names/descriptions, workflow phases, expressions, hints, failure guidance, evidence references, and control metadata in English. Keep user/business payload values and localized user-facing output in their source or requested language; localization belongs in the presentation layer and must not change workflow keys or control semantics.
 
 ## Caller File Preparation Contract
