@@ -48,19 +48,28 @@ AO 和 SO 都可通过 `commandLine` 直接启动指定程序，支持 `args` �
 
 ## Lua 条件表达式的类型
 
-上下文和恢复请求里的 JSON 数据保留契约声明的类型。这个候选版本提供 `ctx:text(path)` 读取标量的文本形式。字符串保留大小写和空白，布尔值返回 `"true"` 或 `"false"`，整数返回十进制文本。字段可能缺失时先用 `ctx:has` 检查。已存在且允许为空的 null 读为 `nil`，直接读取缺失字段会失败。需要原类型或结构化数据时使用 `ctx:get`。
+`and`、`or` 和 `not` 的操作数使用布尔标量。条件最终必须返回布尔值。存储的 JSON 和恢复请求保留契约声明的类型。
 
 ```lua
-return ctx:has("approved") and ctx:text("approved") == "true"
+return (ctx:has("approved") and ctx:bool("approved")) == true
 ```
 
-**只有精确的 `"true"` 才能通过。** `"false"` 表示否定，必须拒绝放行。只有需要识别否定分支时才比较 `== "false"`。空字符串、大小写不同或未知的文本都不能放行。Lua 中 `"false"` 和 `""` 都被当作真，因此不能直接用字符串作判断。条件最终必须返回布尔值。
+上例中缺少批准字段会短路返回假。`ctx:bool` 接受契约声明的布尔值，或精确的字符串 `"true"` 和 `"false"`，返回 Lua 布尔值。null、其他拼写、数字、数组和对象均无效。无效输入即使取反也不能放行。Lua 本身会将 `"false"`、空字符串和零视为真。
 
-非数值标量统一按字符串比较。仅当业务需要比较数值时，才显式解析整数，例如 `ctx:integer("count") >= 10`。它只接受有符号 64 位整数，或范围内符合 `-?[0-9]+` 的 ASCII 十进制字符串。`"001"` 这类标识符应按文本比较。数值解析失败会报求值错误。
+新写的 guard、pass、分组和门禁条件统一使用一条语句 `return (<布尔表达式>) == true` 或 `return (<布尔表达式>) == false`。右侧是无引号的布尔字面量。左侧只求值一次，必须恰好产生一个布尔值。即便期望值为假，非法输入也会报错。自动迁移会检查此格式。已审核的旧表达式仍可直接返回单个布尔值。
 
-直接混比 `ctx:text("flag") == false` 或直接写 `if ctx:text("flag") then` 会得到 `LOOM.LUA.EXPR.TYPE_MISMATCH`。这项检查覆盖能直接识别的读取形式。经变量转存或复杂表达式计算的值仍遵循 Lua 语义，原有 `ctx:get` 保持强类型读取。
+只有明确拒绝才算通过时，写 `return (ctx:has("approved") and not ctx:bool("approved")) == true`。如果把“已填写且已同意”整体与 `false` 比较，缺失字段也会通过。只有必填字段才能直接写 `return (ctx:bool("approved")) == false`。
 
-在 Lua 根绑定中，`ctx:text` 和 `ctx:integer` 使用已有的 `loom.expression.context.get` 能力，`ctx:has` 使用 `loom.expression.context.has`。
+| 操作 | 表达式 |
+| --- | --- |
+| 布尔逻辑 | `ctx:bool("approved") and not ctx:bool("cancelled")` |
+| 两个上下文标量字段判等 | `ctx:text("received") == ctx:text("expected")` |
+| 与契约同类型的常量比较 | `ctx:get("status") == "ready"` 或 `ctx:get("count") == 2` |
+| 比较数值大小 | `ctx:integer("count") >= 10` |
+
+仅在两个上下文标量字段判等或判不等时，双方统一取文本。字符串保留空白、大小写和前导零，布尔值转为小写文本，整数转为十进制文本。业务不接受缺失或空值时，先检查这两种情况。需要比较数值大小时，显式解析有符号 64 位整数，或范围内符合 `-?[0-9]+` 的 ASCII 十进制文本。结构化数据保留原类型。用 `ctx:has` 检查存在性，用 `ctx:get` 读取原值或允许为空的 `nil`。
+
+带契约的检查覆盖直接读取和简单局部变量。直接把字符串当条件或混合类型比较可触发 `LOOM.LUA.EXPR.TYPE_MISMATCH`。动态计算的路径或任意 Lua 函数仍可能需要运行时判断。根绑定中 `ctx:get`、`ctx:bool`、`ctx:text` 和 `ctx:integer` 使用 `loom.expression.context.get`，`ctx:has` 使用 `loom.expression.context.has`。
 
 ## 显式迁移条件表达式
 
@@ -74,7 +83,8 @@ return ctx:has("approved") and ctx:text("approved") == "true"
 
 | 行为 | 源文件 | 测试函数 |
 | --- | --- | --- |
-| 正向门禁只接受精确的 `"true"`，拒绝 `"false"`、缺失、空值和其他文本 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `positive_gate_accepts_only_exact_true` |
+| 布尔值 `true` 和精确的 `"true"` 放行。布尔值 `false`、`"false"` 和缺失字段返回假。空值和非法文本报错。 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `positive_gate_accepts_only_exact_true` |
+| 显式布尔期望值、返回数量和缺失字段 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `explicit_decision_requires_a_boolean_expectation_and_one_boolean_result` |
 | 字符串、布尔值和整数的文本形式 | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_formats_only_strings_booleans_and_i64_values` |
 | 容器及缺失字段的读取错误 | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_text_rejects_objects_arrays_decimals_and_missing_values` |
 | 左右操作数交换后仍能发现混比 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `mixed_typed_reads_reject_comparisons_in_both_operand_orders` |
@@ -83,7 +93,9 @@ return ctx:has("approved") and ctx:text("approved") == "true"
 | 缺失、空值和假值 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `has_and_get_distinguish_missing_nullable_null_and_false` |
 | 10 和 2 的文本顺序与数值顺序 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `integer_reads_order_numeric_ten_above_two_while_text_orders_lexically` |
 | 非法整数格式与溢出 | [context.rs](../../../src/rust/script-engine/src/context.rs) | `context_integer_rejects_noncanonical_text_types_and_overflow` |
-| 动态变量的跨类型相等判断 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `dynamic_alias_comparison_is_lua_typed_and_explicit_integer_reads_match` |
+| 局部变量的混比与显式文本判等 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `direct_aliases_require_explicit_text_for_cross_type_equality` |
+| 布尔短路和拒绝容器 | [lua_predicate_contract.rs](../../../src/rust/script-engine/tests/lua_predicate_contract.rs) | `scalar_logic_rejects_containers_and_short_circuits` |
+| 自动迁移区分逻辑、常量比较和字段判等 | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `logical_flags_stay_boolean_and_only_field_equality_projects_text` |
 | 嵌套条件、拼接与判空 | [predicate_types.rs](../../../src/rust/script-engine/src/predicate_types.rs) | `allows_matching_nil_and_nested_boolean_comparisons` |
 | C# 默认值和可空语义 | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `preserves_missing_defaults_and_nullable_presence` |
 | 不支持的条件和动态读取 | [predicate.rs](../../../src/rust/script-engine/src/bin/loom/native/predicate.rs) | `rejects_mixed_dynamic_and_unsupported_predicates` |

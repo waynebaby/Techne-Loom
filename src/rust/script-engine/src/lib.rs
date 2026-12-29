@@ -53,6 +53,7 @@ impl Default for EvalLimits {
 pub enum ScriptError {
     InvalidUtf8,
     BinaryChunkRejected,
+    UndeclaredField(String),
     Syntax(String),
     PredicateType(String),
     Evaluation(String),
@@ -69,12 +70,13 @@ impl fmt::Display for ScriptError {
                 f,
                 "LOOM.LUA.SOURCE.BINARY_REJECTED: binary Lua chunks are not accepted"
             ),
+            Self::UndeclaredField(path) => write!(f, "LOOM.LUA.CONTEXT.FIELD_UNDECLARED: {path}"),
             Self::Syntax(message) => write!(f, "LOOM.LUA.COMPILE.SYNTAX: {message}"),
             Self::PredicateType(message) => write!(f, "LOOM.LUA.EXPR.TYPE_MISMATCH: {message}"),
             Self::Evaluation(message) => write!(f, "LOOM.LUA.RUNTIME.ERROR: {message}"),
             Self::NonBooleanResult => write!(
                 f,
-                "LOOM.LUA.EXPR.NON_BOOLEAN: expression result must be a boolean"
+                "LOOM.LUA.EXPR.NON_BOOLEAN: expression must return exactly one boolean"
             ),
             Self::ResourceLimit(message) => {
                 write!(f, "LOOM.LUA.RUNTIME.RESOURCE_LIMIT: {message}")
@@ -93,6 +95,53 @@ fn new_state() -> Result<Lua, ScriptError> {
 
 /// Parse a UTF-8 Lua source chunk as text without executing it.
 pub fn compile_source(source: &[u8]) -> Result<(), ScriptError> {
+    compile_checked(source, None).map(|_| ())
+}
+
+/// Compile a workflow predicate against its owning catalog on either host.
+pub fn compile_predicate(source: &[u8], catalog: &ContextCatalog) -> Result<(), ScriptError> {
+    compile_checked(source, Some(catalog)).map(|_| ())
+}
+
+/// New generated predicates state their expectation explicitly. Existing
+/// reviewed predicates can still use the original compile_predicate API.
+pub fn compile_decision(source: &[u8], catalog: &ContextCatalog) -> Result<(), ScriptError> {
+    compile_checked(source, Some(catalog))?.ok_or_else(|| {
+        ScriptError::PredicateType(
+            "Expected return (<boolean expression>) == true or == false".into(),
+        )
+    })?;
+    Ok(())
+}
+
+fn check_reads(text: &str, catalog: &ContextCatalog) -> Result<(), ScriptError> {
+    for (method, path) in predicate_types::static_reads(text) {
+        let spec = catalog
+            .field_spec(&path)
+            .ok_or_else(|| ScriptError::UndeclaredField(path.clone()))?;
+        let valid = match method.as_str() {
+            "text" => matches!(
+                spec.kind,
+                FieldKind::Boolean | FieldKind::Integer | FieldKind::String
+            ),
+            "integer" => matches!(spec.kind, FieldKind::Integer | FieldKind::String),
+            "bool" => matches!(spec.kind, FieldKind::Boolean | FieldKind::String),
+            _ => true,
+        };
+        if !valid {
+            return Err(ScriptError::PredicateType(format!(
+                "ctx:{method} cannot read {path} declared as {:?}",
+                spec.kind
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn compile_checked(
+    source: &[u8],
+    catalog: Option<&ContextCatalog>,
+) -> Result<Option<predicate_types::Decision>, ScriptError> {
     if source.len() > MAX_COMPILE_SOURCE_BYTES {
         return Err(ScriptError::ResourceLimit(
             "source input exceeds configured byte limit".to_owned(),
@@ -102,14 +151,16 @@ pub fn compile_source(source: &[u8]) -> Result<(), ScriptError> {
         return Err(ScriptError::BinaryChunkRejected);
     }
     let text = std::str::from_utf8(source).map_err(|_| ScriptError::InvalidUtf8)?;
-    predicate_types::check(text)?;
     let lua = new_state()?;
     lua.load(text)
         .set_name("loom-expression")
         .set_mode(ChunkMode::Text)
         .into_function()
-        .map(|_| ())
-        .map_err(|error| ScriptError::Syntax(error.to_string()))
+        .map_err(|error| ScriptError::Syntax(error.to_string()))?;
+    if let Some(fields) = catalog {
+        check_reads(text, fields)?;
+    }
+    predicate_types::check_with_catalog(text, catalog)
 }
 
 /// Evaluate one trusted predicate in a fresh state and require a strict bool.
@@ -315,9 +366,11 @@ fn eval_value_inner<T>(
             "all execution limits must be positive".to_owned(),
         ));
     }
-    if !authoring {
-        predicate_types::check(source)?;
-    }
+    let decision = if authoring {
+        None
+    } else {
+        predicate_types::check_with_catalog(source, context.as_ref().map(|(fields, _)| fields))?
+    };
     let lua = new_state()?;
     lua.set_memory_limit(limits.memory_bytes)
         .map_err(|error| ScriptError::ResourceLimit(error.to_string()))?;
@@ -365,17 +418,42 @@ fn eval_value_inner<T>(
         },
     )
     .map_err(|error| ScriptError::Evaluation(error.to_string()))?;
-    let chunk = lua.load(source).set_name("loom-expression");
+    // Lua equality silently turns a wrong type into false. For an explicit
+    // decision, validate the original syntax and evaluate its operand once.
+    // Keep all return values until the boolean / arity checks have passed.
+    let body;
+    let executable = if let Some(ref decision) = decision {
+        lua.load(source)
+            .set_name("loom-expression")
+            .set_mode(ChunkMode::Text)
+            .into_function()
+            .map_err(classify_evaluation_error)?;
+        body = format!("return {}", &source[decision.body.clone()]);
+        body.as_str()
+    } else {
+        source
+    };
+    let chunk = lua.load(executable).set_name("loom-expression");
     let chunk = if let Some(environment) = environment {
         chunk.set_environment(environment)
     } else {
         chunk
     };
-    let value = chunk
-        .set_mode(ChunkMode::Text)
-        .eval::<Value>()
+    let chunk = chunk.set_mode(ChunkMode::Text);
+    if authoring {
+        return convert(chunk.eval::<Value>().map_err(classify_evaluation_error)?);
+    }
+    let mut results = chunk
+        .eval::<mlua::MultiValue>()
         .map_err(classify_evaluation_error)?;
-    convert(value)
+    if results.len() != 1 {
+        return Err(ScriptError::NonBooleanResult);
+    }
+    let result = results.pop_front().ok_or(ScriptError::NonBooleanResult)?;
+    if let Some(decision) = decision {
+        return convert(Value::Boolean(expect_boolean(result)? == decision.expected));
+    }
+    convert(result)
 }
 
 fn classify_evaluation_error(error: mlua::Error) -> ScriptError {

@@ -2,7 +2,7 @@
 
 Before planning, replanning, workflow design, or validation, read this complete contract. Paths in backticks are relative to the skill root unless stated otherwise. Return to the [skill entrypoint](../SKILL.md) for the exact version and execution route.
 
-When planning a decision, state the field type, accepted tokens, missing/null handling and intended route. For an approval flag, `"true"` grants approval and `"false"` denies it. Apply the workflow designer’s [Lua scalar comparisons](../assets/agents/workflow-designer-06-transitions.md#lua-scalar-comparisons) to compare all nonnumeric scalars as text. Parse only explicitly numeric values.
+When planning a decision, state the field type, accepted tokens, missing/null handling and intended route. Apply the workflow designer’s [Lua scalar and presence rules](../assets/agents/workflow-designer-06-transitions.md#lua-scalar-and-presence-rules), including the final `== true` or `== false` Boolean literal on every new Lua predicate.
 
 ## Scope-First Planning And Validation
 

@@ -22,6 +22,30 @@ public static class LuaScriptEngineNative
         return true;
     }
 
+    public static bool Compile(string source, ContextFieldCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(catalog);
+        EnsureAbiVersion();
+        var sourceBytes = Encoding.UTF8.GetBytes(source);
+        var catalogBytes = CatalogBytes(catalog);
+        var error = new byte[ErrorCapacity];
+        var status = NativeMethods.CompileContext(sourceBytes, (nuint)sourceBytes.Length,
+            catalogBytes, (nuint)catalogBytes.Length, error, (nuint)error.Length, out var length);
+        EnsureStatus(status, error, length);
+        return true;
+    }
+
+    private static byte[] CatalogBytes(ContextFieldCatalog catalog) =>
+        JsonSerializer.SerializeToUtf8Bytes(catalog.Fields.Values.Select(static field => new
+        {
+            path = field.Path,
+            type = field.Type,
+            nullable = field.Nullable,
+            itemType = field.ItemType,
+            valueType = field.ValueType,
+        }));
+
     public static bool EvaluatePredicate(
         string source,
         ContextFieldCatalog catalog,
@@ -34,15 +58,7 @@ public static class LuaScriptEngineNative
         EnsureAbiVersion();
 
         var sourceBytes = Encoding.UTF8.GetBytes(source);
-        var catalogJson = JsonSerializer.Serialize(catalog.Fields.Values.Select(static field => new
-        {
-            path = field.Path,
-            type = field.Type,
-            nullable = field.Nullable,
-            itemType = field.ItemType,
-            valueType = field.ValueType,
-        }));
-        var catalogBytes = Encoding.UTF8.GetBytes(catalogJson);
+        var catalogBytes = CatalogBytes(catalog);
         var contextBytes = Encoding.UTF8.GetBytes(context.SerializeForLua());
         var error = new byte[ErrorCapacity];
         var cancellationFlag = Marshal.AllocHGlobal(1);
@@ -101,15 +117,7 @@ public static class LuaScriptEngineNative
         EnsureAbiVersion();
 
         var sourceBytes = Encoding.UTF8.GetBytes(source);
-        var catalogJson = JsonSerializer.Serialize(catalog.Fields.Values.Select(static field => new
-        {
-            path = field.Path,
-            type = field.Type,
-            nullable = field.Nullable,
-            itemType = field.ItemType,
-            valueType = field.ValueType,
-        }));
-        var catalogBytes = Encoding.UTF8.GetBytes(catalogJson);
+        var catalogBytes = CatalogBytes(catalog);
         var contextBytes = Encoding.UTF8.GetBytes(context.SerializeForLua());
         var output = new byte[JsonOutputCapacity];
         var error = new byte[ErrorCapacity];
@@ -275,6 +283,12 @@ public static class LuaScriptEngineNative
 
         [DllImport(LibraryName, EntryPoint = "loom_workflow_policy_catalog_v1", CallingConvention = CallingConvention.Cdecl)]
         internal static extern int WorkflowPolicyCatalog([Out] byte[] output, nuint capacity, out nuint length);
+
+        [DllImport(LibraryName, EntryPoint = "loom_lua_compile_context_v1", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int CompileContext(
+            [In] byte[] source, nuint sourceLength,
+            [In] byte[] catalog, nuint catalogLength,
+            [Out] byte[] error, nuint errorCapacity, out nuint errorLength);
 
         [DllImport(LibraryName, EntryPoint = "loom_lua_compile_v1", CallingConvention = CallingConvention.Cdecl)]
         internal static extern int Compile(

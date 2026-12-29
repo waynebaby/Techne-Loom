@@ -201,6 +201,38 @@ pub(super) fn compile(path: &Path, module: &str, message: &str) -> V {
                             "The owning context_fields catalog is required and could not be loaded. {message}"
                         ),
                     )
+                } else if message.starts_with("LOOM.LUA.") {
+                    let (code, detail) = message
+                        .split_once(": ")
+                        .unwrap_or(("LOOM.LUA.COMPILE.SYNTAX", message));
+                    let location = detail
+                        .split_once(": ")
+                        .map(|(key, _)| key)
+                        .unwrap_or("workflow");
+                    let fix = match code {
+                        "LOOM.LUA.EXPR.TYPE_MISMATCH" => {
+                            "Use boolean operands for logic, compare scalar fields via ctx:text on both sides, and parse numeric operands with ctx:integer."
+                        }
+                        "LOOM.LUA.CONTEXT.FIELD_UNDECLARED" => {
+                            "Declare the field in the owning context catalog or correct the path."
+                        }
+                        _ => {
+                            "Correct the indicated Lua predicate using the root expression binding."
+                        }
+                    };
+                    (
+                        code,
+                        code,
+                        if code.ends_with(".SYNTAX") {
+                            "syntax"
+                        } else {
+                            "contract"
+                        },
+                        "expressions",
+                        location.to_owned(),
+                        fix,
+                        message.to_owned(),
+                    )
                 } else if message.starts_with("LOOM.CONTEXT.PROJECTION.") {
                     let code = message
                         .split_once(": ")

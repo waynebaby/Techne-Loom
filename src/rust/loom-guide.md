@@ -34,19 +34,30 @@ AO and SO can launch an authored `commandLine` executable directly with `args` a
 
 ## Lua predicate types
 
-Keep JSON fields and resume payloads in their declared types. In this candidate, `ctx:text(path)` reads a declared scalar as text for comparison. Strings keep their original case and whitespace, booleans become `"true"` or `"false"`, and integers become decimal text. Check presence with `ctx:has` first when a field may be absent. A present nullable null reads as `nil`. A missing read fails. Use `ctx:get` for the original typed value, including structured data.
+Use a boolean scalar for each operand of `and`, `or` and `not`. A predicate must return a boolean. Keep stored JSON and resume payloads in their catalog types.
 
 ```lua
-return ctx:has("approved") and ctx:text("approved") == "true"
+return (ctx:has("approved") and ctx:bool("approved")) == true
 ```
 
-**Only the exact token `"true"` passes this gate.** The string `"false"` means no and must fail the gate. Use `== "false"` only to identify an explicit negative branch. Empty, differently cased or unknown tokens cannot grant approval. Both `"false"` and `""` are truthy in Lua. A guard must return a boolean.
+Here an absent approval short-circuits to false. `ctx:bool` accepts a declared boolean or the exact strings `"true"` and `"false"`. It returns a Lua boolean. Null, unknown spellings, numeric values, arrays and objects are invalid. Invalid input must not grant approval under negation. In Lua even `"false"`, `""` and zero are truthy.
 
-Compare nonnumeric scalars as text. Only parse integers for numeric comparisons such as `ctx:integer("count") >= 10`. It accepts signed 64-bit integers or ASCII decimal strings matching `-?[0-9]+` in range. Keep identifiers like `"001"` as text. An invalid numeric read fails during evaluation.
+New guard, pass, group and gate predicates use one statement, `return (<boolean expression>) == true` or `return (<boolean expression>) == false`. Use an unquoted boolean on the right. The left side is evaluated once and must yield exactly one boolean. An invalid value raises an error even when the expected value is false. Automatic migration checks this form. Existing reviewed sources may still return a single boolean directly.
 
-Direct mismatched comparisons such as `ctx:text("flag") == false` and bare conditions such as `if ctx:text("flag") then` produce `LOOM.LUA.EXPR.TYPE_MISMATCH`. The check covers recognizable direct reads. Aliases and arbitrary expressions follow Lua rules. The existing `ctx:get` API remains typed.
+To require explicit denial, write `return (ctx:has("approved") and not ctx:bool("approved")) == true`. Comparing the whole presence-and-approval condition to false would also match a missing field. Use `return (ctx:bool("approved")) == false` only when the field is required.
 
-In the root Lua binding, declare `loom.expression.context.get` for `ctx:text` and `ctx:integer`, and `loom.expression.context.has` for `ctx:has`. The gate above is covered by `positive_gate_accepts_only_exact_true` in `src/rust/script-engine/tests/lua_predicate_contract.rs`. The two-host workflow test is `schema_demo_auto_migration_preserves_string_true_false_branches` in `src/rust/script-engine/tests/schema_roundtrip.rs`.
+| Operation | Expression |
+| --- | --- |
+| Boolean logic | `ctx:bool("approved") and not ctx:bool("cancelled")` |
+| Equality between two scalar context fields | `ctx:text("received") == ctx:text("expected")` |
+| Field compared with a literal of its declared type | `ctx:get("status") == "ready"` or `ctx:get("count") == 2` |
+| Numeric ordering | `ctx:integer("count") >= 10` |
+
+Only normalize both operands as text for field-to-field scalar equality or inequality. Strings retain whitespace, case and leading zeros. Booleans become lowercase text and integers become decimal text. Check presence and nullable null separately before comparing if either is disallowed. For numeric ordering, explicitly parse signed 64-bit integers or in-range ASCII decimal strings matching `-?[0-9]+`. Keep structured data typed. Use `ctx:has` for presence and `ctx:get` for a typed value or nullable `nil`.
+
+Catalog-aware checks cover direct reads and simple local aliases. A bare string used as a condition or incompatible comparison can produce `LOOM.LUA.EXPR.TYPE_MISMATCH`. Computed paths and arbitrary Lua functions can still require evaluation. In the root Lua binding, declare `loom.expression.context.get` for `ctx:get`, `ctx:bool`, `ctx:text` and `ctx:integer`, and `loom.expression.context.has` for `ctx:has`.
+
+The regression tests `positive_gate_accepts_only_exact_true` and `scalar_logic_rejects_containers_and_short_circuits` are in `src/rust/script-engine/tests/lua_predicate_contract.rs`. See `schema_demo_auto_migration_preserves_string_true_false_branches` in `src/rust/script-engine/tests/schema_roundtrip.rs` for the two-host workflow test. The same predicate contract test file covers final comparisons and result counts in `explicit_decision_requires_a_boolean_expectation_and_one_boolean_result`.
 
 ## Explicit predicate migration
 

@@ -183,7 +183,7 @@ fn make_runtime_workflow(
     let state = json!({"id":current,"$kind":"state","groups":[{"id":"group.legacy","strategy":"firstPass","transitionIds":[boundary.transition]}]});
     let complete = json!({"id":"state.completed","$kind":"state","groups":[]});
     let transition = json!({"id":boundary.transition,"$kind":"command","stepKind":"waitResume","targetNodeId":current,
-        "command":{"kind":"tool","parameters":{"requiredInputs":[]}},"guardExpression":{"source":"return true"},"passExpression":{"source":"return true"},"contractRefs":[]});
+        "command":{"kind":"tool","parameters":{"requiredInputs":[]}},"guardExpression":{"source":"return (true) == true"},"passExpression":{"source":"return (true) == true"},"contractRefs":[]});
     json!({"instanceId":session_id,"runtimeBinding":"rust-ao","runtimeVersion":VERSION,"status":status,"version":version,
         "startNodeId":current,"currentNodeId":current,"endNodeId":"state.completed","lastActivityUtc":ask::utc_text(ask::now_seconds()),
         "nodes":{current:state,"state.completed":complete,(boundary.transition):transition},"context":context,"activeWaitGroups":[],"history":[],
@@ -234,7 +234,7 @@ fn update_runtime(
         ids.push(json!(boundary.transition));
     }
     if nodes.get(boundary.transition).is_none() {
-        nodes.insert(boundary.transition.to_owned(),json!({"id":boundary.transition,"$kind":"command","stepKind":"waitResume","targetNodeId":boundary.current,"command":{"kind":"tool","parameters":{"requiredInputs":[]}},"guardExpression":{"source":"return true"},"passExpression":{"source":"return true"},"contractRefs":[]}));
+        nodes.insert(boundary.transition.to_owned(),json!({"id":boundary.transition,"$kind":"command","stepKind":"waitResume","targetNodeId":boundary.current,"command":{"kind":"tool","parameters":{"requiredInputs":[]}},"guardExpression":{"source":"return (true) == true"},"passExpression":{"source":"return (true) == true"},"contractRefs":[]}));
     }
     let runtime_context = runtime["context"]
         .as_object_mut()

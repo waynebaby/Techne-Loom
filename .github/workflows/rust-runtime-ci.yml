@@ -128,6 +128,7 @@ jobs:
     needs: version
     env:
       LOOM_PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
+
     name: Build Rust ${{ matrix.rid }} self-contained runtime package
     strategy:
       fail-fast: false
@@ -363,7 +364,14 @@ jobs:
           retention-days: 7
 
   linux-x64-shared-lua:
+    needs: version
     runs-on: ubuntu-24.04
+    env:
+      LOOM_PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
+      Version: ${{ needs.version.outputs.package_version }}
+      PackageVersion: ${{ needs.version.outputs.package_version }}
+      InformationalVersion: ${{ needs.version.outputs.package_version }}
+      TechneLoomDirectDocsVersion: ${{ needs.version.outputs.package_version }}
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
@@ -411,34 +419,49 @@ jobs:
       - name: Build unified apphost for conformance baselines
         env:
           LoomLuaEngine: ${{ github.workspace }}/src/rust/target/release/libtechne_loom_script_engine.so
-        run: dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
+        run: |
+          dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
+          guide="$(find src/dotnet/Techne.Loom/bin/Release/net9.0/linux-x64 -path '*/docs/en/guides/loom-guide.md' -print -quit)"
+          test -n "$guide"
+          grep -Fx "Version: $LOOM_PACKAGE_VERSION" "$guide"
+          staged_en="${guide%/guides/loom-guide.md}"
+          mkdir -p artifacts/r02-apphost/docs/en
+          cp -a "$staged_en/." artifacts/r02-apphost/docs/en/
+          staged_docs="${staged_en%/en}"
+          if [[ -d "$staged_docs/contracts" ]]; then
+            mkdir -p artifacts/r02-apphost/docs/contracts
+            cp -a "$staged_docs/contracts/." artifacts/r02-apphost/docs/contracts/
+          fi
+          mv artifacts/r02-apphost/Techne.Loom artifacts/r02-apphost/loom
+          chmod +x artifacts/r02-apphost/loom
+          test -f artifacts/r02-apphost/docs/en/guides/loom-guide.md
       - name: Recheck pinned unified CLI and MCP baselines
         run: |
           mkdir -p artifacts/regression/baseline
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X01/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
-          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X01/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
       - name: Compare workflow transitions, history outcomes, wait identities and audit projections
-        run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
+        run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
       - name: Compare subtitle handoffs and rejected payloads on both executables
-        run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle --short-model-view --staged-optional-reading
+        run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle --short-model-view --staged-optional-reading
       - name: Check native commands and persisted SO status on both hosts from Rust
         working-directory: src/rust
         env:
-          LOOM_DOTNET_APPHOST: ${{ github.workspace }}/artifacts/r02-apphost/Techne.Loom
+          LOOM_DOTNET_APPHOST: ${{ github.workspace }}/artifacts/r02-apphost/loom
           LOOM_RUST_APPHOST: ${{ github.workspace }}/src/rust/target/release/loom
           LOOM_SUBTITLE_ARTIFACTS: ${{ github.workspace }}/artifacts/regression/subtitle
         run: |
-          cargo +1.90.0 test --workspace --locked --test native_commands --test dispatch_parity --test plan_cli
+          cargo +1.90.0 test --workspace --locked --test native_commands --test dispatch_parity --test plan_cli -- --test-threads=1
           cargo +1.90.0 test --workspace --locked --test schema_roundtrip --test paired_output -- --ignored
       - name: Compare historical skill enhancement handoffs on both executables
-        run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
+        run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
       - name: Check common MCP contracts and record parameter differences
-        run: python3 plans/rust-runtime/compare_mcp.py --dotnet artifacts/r02-apphost/Techne.Loom --rust src/rust/target/release/loom --report artifacts/regression/mcp.json
+        run: python3 plans/rust-runtime/compare_mcp.py --dotnet artifacts/r02-apphost/loom --rust src/rust/target/release/loom --report artifacts/regression/mcp.json
       - name: Reconnect to real AO and SO MCP workflows on both hosts
         run: |
-          python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost artifacts/r02-apphost/Techne.Loom --artifacts artifacts/regression/mcp-reconnect-dotnet
+          python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost artifacts/r02-apphost/loom --artifacts artifacts/regression/mcp-reconnect-dotnet
           python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-reconnect-rust
           python3 plans/loom-efficiency/mcp_parallel_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-parallel-rust
           python3 plans/loom-efficiency/mcp_scale_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-scale-rust --counts 2 10

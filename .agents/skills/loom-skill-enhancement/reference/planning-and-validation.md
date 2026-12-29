@@ -1,6 +1,7 @@
 # Planning And Validation Contract
 
 Before planning, reviewing, authoring, or validating a workflow, read this complete contract. Paths in backticks are relative to the skill root unless stated otherwise. Return to the [skill entrypoint](../SKILL.md) for the exact version and execution route.
+When planning a decision, state the field type, accepted tokens, missing/null handling and intended route. Apply the workflow designer’s [Lua scalar and presence rules](../assets/agents/workflow-designer-06-transitions.md#lua-scalar-and-presence-rules), including the final `== true` or `== false` Boolean literal on every new Lua predicate.
 
 ## Scope-First Checks And Evidence Reuse
 

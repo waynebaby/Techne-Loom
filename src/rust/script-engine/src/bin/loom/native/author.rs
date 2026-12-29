@@ -9,7 +9,7 @@ pub(super) fn example(binding: &str) -> V {
     "nodes":{
      "state.start":{"$kind":"state","id":"state.start","name":"Start","workflowPhase":"01 Intake","groups":[{"id":"group.check","strategy":"firstPass","transitionIds":["transition.check"]}]},
      "transition.check":{"$kind":"expr","id":"transition.check","name":"Validate","targetNodeId":"state.done","stepKind":"conditionBranch",
-       "guardExpression":{"source":"return true"},"passExpression":{"source":"return true"}},
+       "guardExpression":{"source":"return (true) == true"},"passExpression":{"source":"return (true) == true"}},
      "state.done":{"$kind":"state","id":"state.done","name":"Done","workflowPhase":"02 Delivery","groups":[]}
     }})
 }

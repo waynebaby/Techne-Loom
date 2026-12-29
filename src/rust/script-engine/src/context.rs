@@ -457,6 +457,18 @@ impl UserData for ContextView {
                 })?;
             json_to_lua(lua, value, &path, 0, &this.catalog, &this.data)
         });
+        methods.add_method("bool", |_, this, path: String| {
+            // Lua treats every string (even "false") and zero as truthy.
+            // Reject invalid tokens instead of making their negation succeed.
+            match checked_context_value(&this.catalog, &this.data, &path)? {
+                Value::Bool(value) => Ok(*value),
+                Value::String(value) if value == "true" => Ok(true),
+                Value::String(value) if value == "false" => Ok(false),
+                _ => Err(mlua::Error::RuntimeError(format!(
+                    "LOOM.LUA.CONTEXT.BOOLEAN_INVALID: {path} requires a boolean or exact \"true\" or \"false\" text"
+                ))),
+            }
+        });
         methods.add_method("text", |lua, this, path: String| {
             let spec = this.catalog.field_spec(&path).ok_or_else(|| {
                 mlua::Error::RuntimeError(ContextError::UnknownPath(path.clone()).to_string())

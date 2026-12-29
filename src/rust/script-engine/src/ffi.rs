@@ -112,6 +112,49 @@ pub unsafe extern "C" fn loom_lua_compile_v1(
     error_capacity: usize,
     error_len_ptr: *mut usize,
 ) -> i32 {
+    unsafe {
+        compile_ffi(
+            source_ptr,
+            source_len,
+            None,
+            error_ptr,
+            error_capacity,
+            error_len_ptr,
+        )
+    }
+}
+
+/// Catalog-aware companion. The original ABI remains available for syntax-only callers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loom_lua_compile_context_v1(
+    source_ptr: *const u8,
+    source_len: usize,
+    catalog_ptr: *const u8,
+    catalog_len: usize,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+) -> i32 {
+    unsafe {
+        compile_ffi(
+            source_ptr,
+            source_len,
+            Some((catalog_ptr, catalog_len)),
+            error_ptr,
+            error_capacity,
+            error_len_ptr,
+        )
+    }
+}
+
+unsafe fn compile_ffi(
+    source_ptr: *const u8,
+    source_len: usize,
+    fields: Option<(*const u8, usize)>,
+    error_ptr: *mut u8,
+    error_capacity: usize,
+    error_len_ptr: *mut usize,
+) -> i32 {
     let result = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: pointer validity for the supplied lengths is the caller's ABI
         // obligation. Null and length pairs are checked before slice creation.
@@ -120,7 +163,19 @@ pub unsafe extern "C" fn loom_lua_compile_v1(
         if error_len_ptr.is_null() {
             return Err(STATUS_INVALID_ARGUMENT);
         }
-        match compile_source(source) {
+        let compiled = if let Some((ptr, len)) = fields {
+            let data = unsafe { input_slice(ptr, len)? };
+            std::str::from_utf8(data)
+                .map_err(|_| ScriptError::InvalidUtf8)
+                .and_then(|text| {
+                    ContextCatalog::from_json(text)
+                        .map_err(|e| ScriptError::Evaluation(e.to_string()))
+                })
+                .and_then(|catalog| crate::compile_predicate(source, &catalog))
+        } else {
+            compile_source(source)
+        };
+        match compiled {
             Ok(()) => {
                 unsafe { write_error(error, error_len_ptr, None) };
                 Ok(())

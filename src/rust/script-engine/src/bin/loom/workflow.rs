@@ -430,11 +430,55 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     if waits.len() > 1 || (w["status"] == "waitingExternal") == waits.is_empty() {
         return Err("inconsistent pending waits".into());
     }
-    if let Some(gates) = w.pointer("/validation/gates").and_then(V::as_object) {
-        for (id, gate) in gates {
-            if let Some(predicate) = gate.get("passExpression").filter(|p| !p.is_null()) {
-                compile_source(source(predicate)?.as_bytes())
-                    .map_err(|e| format!("Gate '{id}' has an invalid Lua passExpression. {e}"))?;
+    let contract_doc = if w.get("contractBinding").is_some() {
+        let path = contract_path(w)?;
+        Some((
+            serde_json::from_reader::<_, V>(fs::File::open(&path)?)?,
+            path,
+        ))
+    } else {
+        None
+    };
+    let catalog = if let Some((doc, path)) = contract_doc.as_ref() {
+        load_context_catalog(doc, path)?
+    } else {
+        ContextCatalog::default()
+    };
+    let check = |definition: &V, location: String| -> Result<()> {
+        let expression =
+            source(definition).map_err(|e| format!("LOOM.LUA.EXPR.DEFINITION: {location}: {e}"))?;
+        if definition.get("kind").is_some_and(|v| v != "predicate")
+            || definition.get("resultType").is_some_and(|v| v != "bool")
+            || !definition["entryPoint"].is_null()
+            || [
+                "language",
+                "languageVersion",
+                "expressionBinding",
+                "runtimeBinding",
+            ]
+            .iter()
+            .any(|k| definition.get(k).is_some())
+        {
+            return Err(format!("LOOM.LUA.EXPR.DEFINITION: {location}: expected a boolean predicate using the root binding").into());
+        }
+        techne_loom_script_engine::compile_predicate(expression.as_bytes(), &catalog).map_err(
+            |err| {
+                let detail = err.to_string();
+                let (code, reason) = detail
+                    .split_once(": ")
+                    .unwrap_or(("LOOM.LUA.COMPILE.SYNTAX", &detail));
+                format!("{code}: {location}: {reason}")
+            },
+        )?;
+        Ok(())
+    };
+    if let Some(gates) = w.pointer("/validation/gates") {
+        for (id, gate) in gates.as_object().ok_or("invalid validation gates")? {
+            if !gate["passExpression"].is_null() {
+                check(
+                    &gate["passExpression"],
+                    format!("validation.gates[{id}].passExpression"),
+                )?;
             }
         }
     }
@@ -468,7 +512,10 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                         return Err("non-aggregation strategy rejects joinTargetStateId".into());
                     }
                     if s == "whenExpression" {
-                        compile_source(source(&g["passExpression"])?.as_bytes())?;
+                        check(
+                            &g["passExpression"],
+                            format!("nodes[{id}].groups[{}].passExpression", field(g, "id")?),
+                        )?;
                     } else if g.get("passExpression").is_some() {
                         return Err("only whenExpression accepts group passExpression".into());
                     }
@@ -544,7 +591,7 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                 }
                 state(field(n, "targetNodeId")?)?;
                 for key in ["guardExpression", "passExpression"] {
-                    compile_source(source(&n[key])?.as_bytes())?;
+                    check(&n[key], format!("nodes[{id}].{key}"))?;
                 }
             }
             _ => return Err("unsupported node kind".into()),
@@ -556,31 +603,6 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     {
         return Err("orphan transition".into());
     }
-    if let Some(gates) = w.pointer("/validation/gates") {
-        for gate in gates
-            .as_object()
-            .ok_or("invalid validation gates")?
-            .values()
-        {
-            if !gate["passExpression"].is_null() {
-                compile_source(source(&gate["passExpression"])?.as_bytes())?;
-            }
-        }
-    }
-    let contract_doc = if w.get("contractBinding").is_some() {
-        let path = contract_path(w)?;
-        Some((
-            serde_json::from_reader::<_, V>(fs::File::open(&path)?)?,
-            path,
-        ))
-    } else {
-        None
-    };
-    let catalog = if let Some((doc, path)) = contract_doc.as_ref() {
-        load_context_catalog(doc, path)?
-    } else {
-        ContextCatalog::default()
-    };
     catalog.validate_data(&w["context"])?;
     if overlapping_outputs(w).is_some() {
         return Err("overlapping outputs".into());

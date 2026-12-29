@@ -90,7 +90,7 @@ public sealed class LuaExpressionCompiler
 
         try
         {
-            LuaScriptEngineNative.Compile(definition.Source);
+            LuaScriptEngineNative.Compile(definition.Source, catalog);
         }
         catch (Exception exception) when (exception is InvalidOperationException
                                            or DllNotFoundException
@@ -241,7 +241,7 @@ public sealed class LuaExpressionCompiler
             if (tokens[index] is not { Kind: LuaTokenKind.Identifier, Value: "ctx" }
                 || index > 0 && tokens[index - 1] is { Kind: LuaTokenKind.Symbol, Value: "." or ":" }
                 || tokens[index + 1] is not { Kind: LuaTokenKind.Symbol, Value: ":" }
-                || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" or "text" or "integer" }
+                || tokens[index + 2] is not { Kind: LuaTokenKind.Identifier, Value: "get" or "has" or "text" or "integer" or "bool" }
                 || tokens[index + 3] is not { Kind: LuaTokenKind.Symbol, Value: "(" })
             {
                 continue;

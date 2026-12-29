@@ -35,7 +35,10 @@ if (!string.Equals(compiled.Feedback.Status, "succeeded", StringComparison.Ordin
 
 foreach (var (source, expected) in new[]
 {
-    ("return ctx:text('ready') == 'false'", "LOOM.EXPR.OK"),
+    ("return ctx:bool('ready')", "LOOM.EXPR.OK"),
+    ("return ctx:get('ready') == 'true'", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
+    ("return ctx:integer('ready') == 1", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
+    ("return ctx:bool('missing')", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
     ("return ctx:text('ready') == false", "LOOM.LUA.EXPR.TYPE_MISMATCH"),
     ("return ctx:text('missing') == 'false'", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
     ("return ctx:integer('missing') == 1", "LOOM.LUA.CONTEXT.FIELD_UNDECLARED"),
@@ -46,7 +49,7 @@ foreach (var (source, expected) in new[]
     if (result.Feedback.DiagnosticCode != expected
         || result.IsSuccess != (expected == "LOOM.EXPR.OK")
         || (result.IsSuccess && (!result.Feedback.Capabilities.Contains(ExpressionCapabilityIds.ContextGet)
-            || !result.Feedback.ReferencedSymbols.Contains("ctx:text('ready')"))))
+            || !result.Feedback.ReferencedSymbols.Contains("ctx:bool('ready')"))))
     {
         throw new InvalidOperationException($"Unexpected scalar read feedback for {source}: {result.Feedback.Message}");
     }

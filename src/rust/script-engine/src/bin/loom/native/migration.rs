@@ -3,6 +3,82 @@
 use super::*;
 use std::collections::BTreeSet;
 
+fn supported_predicate_path(path: &[String], graph: &V) -> bool {
+    match path {
+        [root, node_id, expression] if root == "nodes" => {
+            graph["nodes"][node_id]["$kind"] != "state"
+                && matches!(expression.as_str(), "guardExpression" | "passExpression")
+        }
+        [root, node_id, groups, _, expression]
+            if root == "nodes" && groups == "groups" && expression == "passExpression" =>
+        {
+            graph["nodes"][node_id]["$kind"] == "state"
+        }
+        [validation, gates, _, expression]
+            if validation == "validation" && gates == "gates" && expression == "passExpression" =>
+        {
+            true
+        }
+        _ => false,
+    }
+}
+
+fn expression_definition_like(value: &V) -> bool {
+    value.as_object().is_some_and(|object| {
+        object.get("source").is_some_and(V::is_string)
+            && ["kind", "resultType", "entryPoint"]
+                .iter()
+                .any(|key| object.contains_key(*key))
+    })
+}
+
+fn predicate_slot_name(key: &str) -> bool {
+    let lower = key.to_ascii_lowercase();
+    lower == "predicate" || lower.ends_with("expression")
+}
+
+fn reject_untranslated_predicate_slots(graph: &V) -> Result<()> {
+    fn visit(graph: &V, value: &V, path: &mut Vec<String>) -> Result<()> {
+        if let Some(array) = value.as_array() {
+            for (i, child) in array.iter().enumerate() {
+                path.push(i.to_string());
+                visit(graph, child, path)?;
+                path.pop();
+            }
+            return Ok(());
+        }
+        let Some(object) = value.as_object() else {
+            return Ok(());
+        };
+        for (key, child) in object {
+            // These subtrees are opaque user data and may contain arbitrary keys
+            // such as `guardExpression` without being executable workflow code.
+            if (path.is_empty() && key == "context")
+                || (key == "parameters" && path.last().is_some_and(|k| k == "command"))
+            {
+                continue;
+            }
+            path.push(key.clone());
+            let is_id = matches!(path.as_slice(), [root,_] if root=="nodes")
+                || matches!(path.as_slice(),[v,g,_] if v=="validation" && g=="gates");
+            let predicate_slot =
+                !is_id && (predicate_slot_name(key) || expression_definition_like(child));
+            if predicate_slot && !child.is_null() && !supported_predicate_path(path, graph) {
+                let location = path.join("/");
+                path.pop();
+                return Err(format!(
+                    "{location}: executable predicate slot is outside the migrated set; migration stopped"
+                )
+                .into());
+            }
+            visit(graph, child, path)?;
+            path.pop();
+        }
+        Ok(())
+    }
+    visit(graph, graph, &mut Vec::new())
+}
+
 fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
     let (translator, reviewer, replacements) = if let Some(r) = review {
         (
@@ -59,6 +135,7 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
             "migration requires an unstarted source workflow without execution state".into(),
         );
     }
+    reject_untranslated_predicate_slots(graph)?;
     let catalog = if review.is_none() {
         if lang.get("requiredExpressionCapabilities").is_some_and(|v| {
             v.as_array().is_none_or(|a| {
@@ -89,6 +166,29 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
         let original = field(predicate, "source")
             .map_err(|e| format!("{location}: {e}"))?
             .to_string();
+        if predicate
+            .get("kind")
+            .is_some_and(|kind| kind != "predicate")
+            || predicate
+                .get("resultType")
+                .is_some_and(|result_type| result_type != "bool")
+            || !predicate["entryPoint"].is_null()
+            || [
+                "expressionBinding",
+                "language",
+                "languageVersion",
+                "runtimeBinding",
+                "contractId",
+                "contractVersion",
+            ]
+            .iter()
+            .any(|k| predicate.get(k).is_some())
+        {
+            return Err(format!(
+                "{location}: incompatible predicate metadata; kind must be predicate, resultType bool, and entryPoint absent"
+            )
+            .into());
+        }
         let lua = if let Some(map) = replacements {
             map.get(&original)
                 .and_then(V::as_str)
@@ -96,15 +196,6 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
                 .ok_or_else(|| format!("missing reviewed Lua translation for {location}"))?
                 .to_owned()
         } else {
-            if predicate.get("kind").is_some_and(|k| k != "predicate")
-                || predicate.get("resultType").is_some_and(|k| k != "bool")
-                || !predicate["entryPoint"].is_null()
-            {
-                return Err(format!(
-                    "{location}: unsupported predicate definition, use --bindings-file"
-                )
-                .into());
-            }
             predicate::translate(&original, &catalog).map_err(|e| {
                 format!("{location}: {e}. Use --bindings-file for an exact reviewed translation.")
             })?
@@ -114,7 +205,12 @@ fn migrate(graph: &mut V, binding: &str, review: Option<&V>) -> Result<V> {
         if let Some(p) = predicate.as_object_mut() {
             p.remove("entryPoint");
         }
-        compile_source(lua.as_bytes()).map_err(|e| format!("{location}: {e}"))?;
+        if replacements.is_some() {
+            compile_source(lua.as_bytes())
+        } else {
+            techne_loom_script_engine::compile_decision(lua.as_bytes(), &catalog)
+        }
+        .map_err(|e| format!("{location}: {e}"))?;
         capabilities.extend(techne_loom_script_engine::context_capabilities(&lua));
         evidence.push(
             json!({"location":location,"original":original,"translated":lua,"compile":"succeeded"}),
@@ -247,11 +343,11 @@ mod tests {
         assert_eq!(receipt["expressions"].as_array().unwrap().len(), 4);
         assert_eq!(
             w["nodes"]["state.start"]["groups"][0]["passExpression"]["source"],
-            "return false"
+            "return (false) == true"
         );
         assert_eq!(
             w["validation"]["gates"]["final"]["passExpression"]["source"],
-            "return true"
+            "return (true) == true"
         );
     }
 
@@ -267,5 +363,115 @@ mod tests {
         let mut w = source_graph();
         w["nodes"]["transition.check"]["guardExpression"]["kind"] = json!("method");
         assert!(migrate(&mut w, "rust-ao", None).is_err());
+    }
+
+    #[test]
+    fn rejects_additional_predicates_but_preserves_opaque_user_data() {
+        let review = json!({
+            "translator":"fixture",
+            "reviewer":"test",
+            "expressions":{"true":"return true"}
+        });
+        for review_mode in [None, Some(&review)] {
+            let mut state_failure = source_graph();
+            state_failure["nodes"]["state.start"]["stateFailedExpression"] = json!({"kind":"predicate","source":"context.Get<bool>(\"enabled\")","resultType":"bool"});
+            let original = state_failure.clone();
+            let error = migrate(&mut state_failure, "rust-ao", review_mode).unwrap_err();
+            assert!(error.to_string().contains("stateFailedExpression"));
+            assert_eq!(state_failure, original, "preflight rejection mutated graph");
+
+            let mut timeout = source_graph();
+            timeout["nodes"]["state.start"]["groups"][0]["timeoutTransition"] = json!({
+                "$kind":"command", "id":"timeout", "targetNodeId":"state.done",
+                "guardExpression":{"source":"true"}, "passExpression":{"source":"true"}
+            });
+            let error = migrate(&mut timeout, "rust-ao", review_mode).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("timeoutTransition/guardExpression")
+            );
+        }
+
+        let mut opaque = source_graph();
+        let arbitrary =
+            json!({"kind":"method","source":"context.Get<bool>(\"raw\")","resultType":"bool"});
+        opaque["context"]["guardExpression"] = arbitrary.clone();
+        opaque["nodes"]["transition.check"]["command"]["parameters"]["futureExpression"] =
+            arbitrary.clone();
+        let receipt = migrate(&mut opaque, "rust-ao", Some(&review)).unwrap();
+        assert_eq!(receipt["review_mode"], "bindings");
+        assert_eq!(opaque["context"]["guardExpression"], arbitrary);
+        assert_eq!(
+            opaque["nodes"]["transition.check"]["command"]["parameters"]["futureExpression"],
+            arbitrary
+        );
+    }
+
+    #[test]
+    fn reviewed_translation_rejects_incompatible_expression_metadata() {
+        let review = json!({
+            "translator":"fixture",
+            "reviewer":"test",
+            "expressions":{"true":"return true"}
+        });
+        for (key, value) in [
+            ("kind", json!("method")),
+            ("resultType", json!("string")),
+            ("entryPoint", json!("Invoke")),
+        ] {
+            let mut workflow = source_graph();
+            workflow["nodes"]["transition.check"]["guardExpression"][key] = value;
+            let error = migrate(&mut workflow, "rust-ao", Some(&review)).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("incompatible predicate metadata")
+            );
+        }
+    }
+
+    #[test]
+    fn cli_error_does_not_rewrite_source_or_create_migration_output() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let root = std::env::temp_dir().join(format!(
+            "loom-migration-reject-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("source.json");
+        let review_path = root.join("review.json");
+        let output = root.join("translated.json");
+        let mut workflow = source_graph();
+        workflow["nodes"]["state.start"]["stateFailedExpression"] = json!({"source":"true"});
+        let source_bytes = serde_json::to_vec_pretty(&workflow).unwrap();
+        fs::write(&source, &source_bytes).unwrap();
+        fs::write(
+            &review_path,
+            json!({"translator":"fixture","reviewer":"test","expressions":{"true":"return true"}})
+                .to_string(),
+        )
+        .unwrap();
+
+        for binding_file in [None, Some(review_path.to_str().unwrap())] {
+            let mut values = BTreeMap::from([
+                ("--input-file", source.to_str().unwrap()),
+                ("--output-file", output.to_str().unwrap()),
+            ]);
+            if let Some(path) = binding_file {
+                values.insert("--bindings-file", path);
+            } else {
+                values.insert("--auto", "true");
+            }
+            assert!(apply(&Options(values), "rust-ao").is_err());
+            assert_eq!(fs::read(&source).unwrap(), source_bytes);
+            assert!(!output.exists());
+        }
+        let _ = fs::remove_dir_all(root);
     }
 }

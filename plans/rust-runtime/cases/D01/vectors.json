@@ -183,6 +183,177 @@
           }
         }
       ]
+    },
+    {
+      "name": "boolean-logic-and-field-comparison",
+      "fields": [
+        {
+          "path": "approved",
+          "kind": "boolean",
+          "nullable": false
+        },
+        {
+          "path": "response",
+          "kind": "string",
+          "nullable": false
+        },
+        {
+          "path": "rejected",
+          "kind": "string",
+          "nullable": false
+        },
+        {
+          "path": "qty",
+          "kind": "integer",
+          "nullable": false
+        },
+        {
+          "path": "word",
+          "kind": "string",
+          "nullable": false
+        },
+        {
+          "path": "other",
+          "kind": "string",
+          "nullable": false
+        }
+      ],
+      "context": {
+        "approved": false,
+        "response": "false",
+        "rejected": "true",
+        "qty": 2,
+        "word": "2",
+        "other": "FALSE"
+      },
+      "checks": [
+        {
+          "source": "return (ctx:has('response') and ctx:bool('response')) == true",
+          "expected": {
+            "kind": "boolean",
+            "value": false
+          }
+        },
+        {
+          "source": "return (ctx:bool('response')) == false",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return (ctx:has('response') and not ctx:bool('response')) == true",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return (ctx:text('qty') == ctx:text('word')) == true",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return true, false",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.NON_BOOLEAN"
+          }
+        },
+        {
+          "source": "return ((function() return 'false' end)()) == false",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.NON_BOOLEAN"
+          }
+        },
+        {
+          "source": "return (ctx:bool('other')) == false",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+          }
+        },
+        {
+          "source": "return ctx:bool('approved')",
+          "expected": {
+            "kind": "boolean",
+            "value": false
+          }
+        },
+        {
+          "source": "return ctx:bool('response')",
+          "expected": {
+            "kind": "boolean",
+            "value": false
+          }
+        },
+        {
+          "source": "return not ctx:bool('approved') and ctx:bool('rejected')",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return ctx:bool('approved') or ctx:bool('response')",
+          "expected": {
+            "kind": "boolean",
+            "value": false
+          }
+        },
+        {
+          "source": "return ctx:text('approved') == ctx:text('response')",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return ctx:text('qty') == ctx:text('word')",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return ctx:get('response') == 'false' and ctx:get('approved') == false",
+          "expected": {
+            "kind": "boolean",
+            "value": true
+          }
+        },
+        {
+          "source": "return not ctx:bool('other')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+          }
+        },
+        {
+          "source": "return ctx:bool('qty')",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.CONTEXT.BOOLEAN_INVALID"
+          }
+        },
+        {
+          "source": "if ctx:get('response') then return true end return false",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        },
+        {
+          "source": "local flag = ctx:text('response'); return not flag",
+          "expected": {
+            "kind": "error",
+            "contains": "LOOM.LUA.EXPR.TYPE_MISMATCH"
+          }
+        }
+      ]
     }
   ]
 }

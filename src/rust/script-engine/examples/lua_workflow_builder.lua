@@ -86,8 +86,8 @@ local function build(input)
         workflow.nodes[id] = object({
             ["$kind"] = "command", id = id, name = spec.name, description = spec.description,
             targetNodeId = spec.target, stepKind = step_kind,
-            guardExpression = object({ kind = "predicate", source = spec.guard or "return true", resultType = "bool" }),
-            passExpression = object({ kind = "predicate", source = spec.pass or "return true", resultType = "bool" }),
+            guardExpression = object({ kind = "predicate", source = spec.guard or "return (true) == true", resultType = "bool" }),
+            passExpression = object({ kind = "predicate", source = spec.pass or "return (true) == true", resultType = "bool" }),
             command = object({ kind = "tool", name = spec.commandName, parameters = parameters }),
         })
     end
@@ -120,8 +120,8 @@ local function build(input)
             workflow.nodes[id] = object({
                 ["$kind"] = "expr", id = id, name = branch.name, description = branch.description,
                 targetNodeId = branch.target, stepKind = "conditionBranch",
-                guardExpression = object({ kind = "predicate", source = branch.guard or "return true", resultType = "bool" }),
-                passExpression = object({ kind = "predicate", source = branch.pass or "return true", resultType = "bool" }),
+                guardExpression = object({ kind = "predicate", source = branch.guard or "return (true) == true", resultType = "bool" }),
+                passExpression = object({ kind = "predicate", source = branch.pass or "return (true) == true", resultType = "bool" }),
             })
         end
     end

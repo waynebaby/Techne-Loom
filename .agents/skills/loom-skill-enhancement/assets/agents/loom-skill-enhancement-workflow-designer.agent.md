@@ -55,7 +55,7 @@ Treat it as the fixed scope: carry selected areas, risk rationale, evidence reus
 
 ## Required Contract Documents
 
-Before planning a branch, apply [Lua scalar comparisons](./workflow-designer-06-transitions.md#lua-scalar-comparisons). Compare nonnumeric scalars as text. Only the exact token `"true"` passes a positive gate. The token `"false"` means no and must fail that gate. Parse only explicitly numeric operands and keep stored types intact.
+Before planning a branch, apply [Lua scalar and presence rules](./workflow-designer-06-transitions.md#lua-scalar-and-presence-rules): every new Lua guard, pass, group and gate must end in `== true` or `== false` with an unquoted Boolean literal; apply the linked rules for presence, nullable values and scalar comparisons.
 
 This entrypoint and the documents below together form the complete role contract. Read every document in the listed order before designing or revising a workflow; they are required instructions, not optional background. Preserve their rule order and all existing gates.
 

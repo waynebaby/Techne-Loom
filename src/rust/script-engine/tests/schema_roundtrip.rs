@@ -605,7 +605,7 @@ fn schema_demo_auto_migration_preserves_string_true_false_branches() {
         .expect("translated string predicate");
     assert!(translated.contains("ctx:has(\"request\")"), "{translated}");
     assert!(
-        translated.contains("ctx:text(\"request\") == \"true\""),
+        translated.contains("ctx:get(\"request\") == \"true\""),
         "{translated}"
     );
     assert!(
