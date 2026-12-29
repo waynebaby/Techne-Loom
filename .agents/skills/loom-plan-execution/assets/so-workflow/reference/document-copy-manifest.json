@@ -3,7 +3,7 @@
   "target_skill_root": ".agents/skills/loom-plan-execution",
   "target_bound_product": "ao",
   "target_bound_channel": "beta",
-  "target_bound_version": "0.5.16-beta",
+  "target_bound_version": "0.5.17-beta",
   "authority_scope": "Target-local copies are exact published package guide bodies with a provenance header. The fresh published-runtime guide_path remains authoritative for the selected runtime.",
   "refresh_policy": "Refresh documents, manifest, node map, package lock, and skill version block together when the bound AO version changes.",
   "documents": [
@@ -15,13 +15,13 @@
       "source_package_path": "tools/linux-x64/docs/en/guides/ao-guide-reference-contracts.md",
       "source_product": "ao",
       "source_channel": "beta",
-      "source_version": "0.5.16-beta",
-      "source_sha256": "b89a97e1031b4252d550aa528958e7b2a1b77ba00bb7ac5a1833d1153c8c06cc",
+      "source_version": "0.5.17-beta",
+      "source_sha256": "7108be6c9bf71f6f545b85f76b2eb6c9265ea42a231e9279091262585a9c96bc",
       "content_mode": "full-document",
       "artifact_origin": "verified-copy",
       "authority_scope": "target-local exact published package copy; fresh published-runtime guide_path remains authoritative",
       "refreshed_by": "publish-development.yml",
-      "source_package_sha512": "pPZ99ePZc4r3cUw9DXAKgF1osr4DoRkeB8GqlKXQeC4GoBep8d+5oKVVav5KQVFtam7TPKWZIXNV5WChycQpeg==",
+      "source_package_sha512": "jRUNoc2MyfKFANLnC0MiwUy9vejpLj8iagzC+N4M/poj72TiGDk64ezIjyto/h32AQgDhITWa1xKQdJ0Ds9lFA==",
       "content_authority": "published-package"
     },
     {
@@ -32,13 +32,13 @@
       "source_package_path": "tools/linux-x64/docs/en/guides/ao-guide-reference-behavior.md",
       "source_product": "ao",
       "source_channel": "beta",
-      "source_version": "0.5.16-beta",
-      "source_sha256": "fc365d7dccdfbd4fa02cc0cc4f300dcf49a0b05e01f64744f6a5ff41e479f588",
+      "source_version": "0.5.17-beta",
+      "source_sha256": "a4fdff019f897d695bbd51695c651dbf33ee4e108d65c155e566b0108391ccab",
       "content_mode": "full-document",
       "artifact_origin": "verified-copy",
       "authority_scope": "target-local exact published package copy; fresh published-runtime guide_path remains authoritative",
       "refreshed_by": "publish-development.yml",
-      "source_package_sha512": "pPZ99ePZc4r3cUw9DXAKgF1osr4DoRkeB8GqlKXQeC4GoBep8d+5oKVVav5KQVFtam7TPKWZIXNV5WChycQpeg==",
+      "source_package_sha512": "jRUNoc2MyfKFANLnC0MiwUy9vejpLj8iagzC+N4M/poj72TiGDk64ezIjyto/h32AQgDhITWa1xKQdJ0Ds9lFA==",
       "content_authority": "published-package"
     }
   ]
