@@ -25,10 +25,23 @@ def _local_path(value: Any, label: str) -> Path:
     return Path(value)
 
 
+def _resolved(path: Path) -> Path:
+    """Compare Windows verbatim drive paths and file URLs by verified local identity."""
+    full = path.resolve(strict=True)
+    # Rust canonicalize() uses the extended path namespace. A file: URL
+    # for that same file resolves without the prefix on Windows.
+    if full.drive.startswith("\\\\?\\") and len(full.drive) == 6 and full.drive[5] == ":":
+        plain = Path(str(full)[4:]).resolve(strict=True)
+        if full.samefile(plain):
+            return plain
+        raise AssertionError(f"verbatim audit path resolves to a different file: {full}")
+    return full
+
+
 def _file_under(value: Any, root: Path, label: str) -> tuple[Path, bytes]:
     path = _local_path(value, label)
     try:
-        resolved = path.resolve(strict=True)
+        resolved = _resolved(path)
         resolved.relative_to(root)
     except (OSError, ValueError) as error:
         raise AssertionError(f"audit {label} escapes or is missing from step directory: {path}") from error
@@ -51,18 +64,18 @@ def normalize_audit(payload: dict[str, Any], workflow: Path) -> None:
     manifest = payload.get("audit_artifacts")
     if not isinstance(manifest, dict):
         raise AssertionError("CLI response has no audit_artifacts object")
-    workflow = workflow.resolve(strict=True)
+    workflow = _resolved(workflow)
     source = json.loads(workflow.read_text(encoding="utf-8"))
     workflow_id = source.get("instanceId")
     if manifest.get("workflow_id") != workflow_id:
         raise AssertionError(f"audit workflow identity mismatch: {manifest.get('workflow_id')!r} != {workflow_id!r}")
     step_value = manifest.get("step_directory")
-    step_path = Path(step_value).resolve(strict=True) if isinstance(step_value, str) else None
+    step_path = _resolved(Path(step_value)) if isinstance(step_value, str) else None
     if step_path is None or not step_path.is_dir():
         raise AssertionError("audit step_directory is missing or not a directory")
     root = step_path
     output_root = manifest.get("output_root")
-    expected_root = Path(output_root).resolve(strict=True) if isinstance(output_root, str) else None
+    expected_root = _resolved(Path(output_root)) if isinstance(output_root, str) else None
     if expected_root is None or step_path.parent.parent != expected_root:
         raise AssertionError("audit step directory does not match output_root/wf-*/step-*")
     step_name = step_path.name
@@ -136,7 +149,7 @@ def normalize_audit(payload: dict[str, Any], workflow: Path) -> None:
             raise AssertionError("mermaid_delivery is not an object")
         for key, artifact_key in (("mermaid_file", "mermaid_file"), ("html_file", "html_file")):
             if artifact_key in resolved:
-                linked = _local_path(delivery.get(key), f"mermaid_delivery.{key}").resolve(strict=True)
+                linked = _resolved(_local_path(delivery.get(key), f"mermaid_delivery.{key}"))
                 if linked != resolved[artifact_key]:
                     raise AssertionError(f"mermaid_delivery {key} points to another file")
                 prefix = key.removesuffix("_file")
@@ -155,7 +168,7 @@ def normalize_audit(payload: dict[str, Any], workflow: Path) -> None:
     shown: list[str] = []
     shown_paths: list[Path] = []
     for item in must_show:
-        path = _local_path(item, "must_show_to_user_files entry").resolve(strict=True)
+        path = _resolved(_local_path(item, "must_show_to_user_files entry"))
         if not path.is_file():
             raise AssertionError(f"must_show_to_user_files points to a non-file: {path}")
         shown_paths.append(path)

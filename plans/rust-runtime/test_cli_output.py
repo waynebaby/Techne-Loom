@@ -1,13 +1,29 @@
 """Negative controls for the observable CLI comparison."""
 import json
+import os
+import tempfile
 import unittest
 from pathlib import Path
 
-from audit_output import _local_path
+from audit_output import _file_under, _local_path, _resolved
 from cli_output import cancellations, check_replay, decode, same, verify_pending_waits
 
 
 class CliOutputTests(unittest.TestCase):
+    def test_verbatim_drive_and_file_url_must_resolve_inside_same_audit_step(self):
+        with tempfile.TemporaryDirectory(prefix="loom pair ") as folder:
+            parent = Path(folder).resolve(strict=True)
+            step = parent / "step"
+            step.mkdir()
+            inside = step / "workflow.mermaid.md"
+            outside = parent / inside.name
+            for path in (inside, outside):
+                path.write_bytes(b"same content")
+            root = _resolved(Path("\\\\?\\" + str(step)) if os.name == "nt" else step)
+            self.assertEqual(_file_under(inside.as_uri(), root, "mermaid")[0], inside)
+            with self.assertRaises(AssertionError):
+                _file_under(outside.as_uri(), root, "mermaid")
+
     def test_local_audit_paths_preserve_native_paths_and_decode_file_urls_once(self):
         native = Path.cwd() / "workflow %20 + 反馈" / "audit.json"
         for value in (str(native), native.as_uri()):
