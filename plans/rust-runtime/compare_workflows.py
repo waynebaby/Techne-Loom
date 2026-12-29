@@ -20,7 +20,8 @@ CONTRACT_PATH = "workflow_context_contract.json"
 
 
 def expression(runtime: str, value: bool) -> dict[str, Any]:
-    source = ("return " if runtime == "rust" else "") + ("true" if value else "false")
+    literal = "true" if value else "false"
+    source = f"return ({literal}) == true" if runtime == "rust" else literal
     return {"kind": "predicate", "source": source, "resultType": "bool"}
 
 

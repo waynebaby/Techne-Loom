@@ -81,7 +81,7 @@ def recover(apphost: Path, workflow_file: Path) -> None:
 def single_apphost_checks(apphost: Path, root: Path, version: str) -> None:
     root.mkdir(parents=True, exist_ok=True)
     workflow_file = runtime_smoke.build_workflow(
-        apphost, "skill", root, version, "return true", "return true"
+        apphost, "skill", root, version, "return (true) == true", "return (true) == true"
     )
     original = json.loads(workflow_file.read_text(encoding="utf-8"))
 
@@ -107,13 +107,13 @@ def two_apphost_checks(first: Path, second: Path, root: Path, first_version: str
     first_root.mkdir(parents=True, exist_ok=True)
     second_root.mkdir(parents=True, exist_ok=True)
     first_workflow = runtime_smoke.build_workflow(
-        first, "skill", first_root, first_version, "return true", "return true"
+        first, "skill", first_root, first_version, "return (true) == true", "return (true) == true"
     )
     expect_rejected_unchanged(second, first_workflow, "upgrade/rollback cross-version")
     recover(first, first_workflow)
 
     second_workflow = runtime_smoke.build_workflow(
-        second, "skill", second_root, second_version, "return true", "return true"
+        second, "skill", second_root, second_version, "return (true) == true", "return (true) == true"
     )
     expect_rejected_unchanged(first, second_workflow, "rollback/upgrade cross-version")
     recover(second, second_workflow)

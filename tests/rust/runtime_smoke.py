@@ -232,7 +232,7 @@ def build_s01_fallback(apphost: Path, root: Path, version: str, *, first_guard: 
   nodes=loom.object({{
    start=loom.object({{['$kind']='state', id='start', name='Start', groups=loom.array({{loom.object({{id='g', strategy='firstPass', transitionIds=loom.array({{'first','fallback'}})}})}})}}),
    first=loom.object({{['$kind']='command', id='first', name='First', stepKind='waitResume', command=loom.object({{kind='tool',name='first'}}), targetNodeId='end', outputPath='first', guardExpression=loom.object({{source="{first_guard}"}}), passExpression=loom.object({{source="{first_pass}"}})}}),
-   fallback=loom.object({{['$kind']='command', id='fallback', name='Fallback', stepKind='waitResume', command=loom.object({{kind='tool',name='fallback'}}), targetNodeId='end', outputPath='fallback', guardExpression=loom.object({{source='return true'}}), passExpression=loom.object({{source='return true'}})}}),
+   fallback=loom.object({{['$kind']='command', id='fallback', name='Fallback', stepKind='waitResume', command=loom.object({{kind='tool',name='fallback'}}), targetNodeId='end', outputPath='fallback', guardExpression=loom.object({{source='return (true) == true'}}), passExpression=loom.object({{source='return (true) == true'}})}}),
    ['end']=loom.object({{['$kind']='state',id='end',name='End',groups=loom.array({{}})}})
   }})
  }})
@@ -259,9 +259,9 @@ def build_handoff(apphost: Path, root: Path, version: str, module: str) -> Path:
   startNodeId='start',currentNodeId='start',endNodeId='end',status='readyToStart',context=loom.object({}),history=loom.array({}),activeWaitGroups=loom.array({}),
   nodes=loom.object({
    start=loom.object({['$kind']='state',id='start',name='Start',groups=loom.array({loom.object({id='g1',strategy='firstPass',transitionIds=loom.array({'decision'})})})}),
-   decision=loom.object({['$kind']='expr',id='decision',name='Decision',guardExpression=loom.object({source='return true'}),passExpression=loom.object({source='return true'}),targetNodeId='handoff'}),
+   decision=loom.object({['$kind']='expr',id='decision',name='Decision',guardExpression=loom.object({source='return (true) == true'}),passExpression=loom.object({source='return (true) == true'}),targetNodeId='handoff'}),
    handoff=loom.object({['$kind']='state',id='handoff',name='Handoff',groups=loom.array({loom.object({id='g2',strategy='firstPass',transitionIds=loom.array({'external'})})})}),
-   external=loom.object({['$kind']='command',id='external',name='External',stepKind='waitResume',command=loom.object({kind='tool',name='external'}),guardExpression=loom.object({source='return true'}),passExpression=loom.object({source='return true'}),targetNodeId='end',outputPath='answer'}),
+   external=loom.object({['$kind']='command',id='external',name='External',stepKind='waitResume',command=loom.object({kind='tool',name='external'}),guardExpression=loom.object({source='return (true) == true'}),passExpression=loom.object({source='return (true) == true'}),targetNodeId='end',outputPath='answer'}),
    ['end']=loom.object({['$kind']='state',id='end',name='End',groups=loom.array({})})
   })
  })
@@ -294,8 +294,8 @@ def main() -> int:
         root = Path(temporary)
 
         # Both independent module routes must execute a Lua builder script.
-        agent_workflow = build_workflow(apphost, "agent", root, version, "return true", "return true")
-        skill_workflow = build_workflow(apphost, "skill", root, version, "return true", "return true")
+        agent_workflow = build_workflow(apphost, "agent", root, version, "return (true) == true", "return (true) == true")
+        skill_workflow = build_workflow(apphost, "skill", root, version, "return (true) == true", "return (true) == true")
         for module, workflow in (("agent", agent_workflow), ("skill", skill_workflow)):
             compiled = response_json(run(apphost, module, "compile", "--workflow-file", str(workflow)))
             if compiled.get("status") != "succeeded" or not compiled.get("workflow_json_file"):
@@ -303,7 +303,7 @@ def main() -> int:
 
         # A false guard makes the transition ineligible; rebuilding with a true guard
         # then exercises the wait/resume lifecycle on the same native Lua route.
-        false_guard = build_workflow(apphost, "skill", root, version, "return false", "return true")
+        false_guard = build_workflow(apphost, "skill", root, version, "return (false) == true", "return (true) == true")
         run(apphost, "skill", "compile", "--workflow-file", str(false_guard))
         run(apphost, "skill", "run", "--workflow-file", str(false_guard))
         if workflow_status(false_guard).get("status") != "blocked":
@@ -385,11 +385,11 @@ def main() -> int:
 
         # S01: firstPass evaluates the next candidate when the first guard is false;
         # a selected command whose pass expression is false fails without fallback.
-        false_first = build_s01_fallback(apphost, root, version, first_guard="return false", first_pass="return true")
+        false_first = build_s01_fallback(apphost, root, version, first_guard="return (false) == true", first_pass="return (true) == true")
         run(apphost, "skill", "run", "--workflow-file", str(false_first))
         if workflow_status(false_first)["activeWaitGroups"][0]["entries"][0]["transitionId"] != "fallback":
             raise AssertionError("firstPass did not continue after a false first guard")
-        false_pass_first = build_s01_fallback(apphost, root, version, first_guard="return true", first_pass="return false")
+        false_pass_first = build_s01_fallback(apphost, root, version, first_guard="return (true) == true", first_pass="return (false) == true")
         run(apphost, "skill", "run", "--workflow-file", str(false_pass_first))
         selected = workflow_status(false_pass_first)["activeWaitGroups"][0]["entries"][0]
         if selected["transitionId"] != "first":
@@ -416,7 +416,7 @@ def main() -> int:
             raise AssertionError("SO did not continue to its external wait")
 
         # SO keeps the failed firstPass wait for repair and forbids a no-pass target.
-        false_pass = build_workflow(apphost, "skill", root, version, "return true", "return false")
+        false_pass = build_workflow(apphost, "skill", root, version, "return (true) == true", "return (false) == true")
         run(apphost, "skill", "compile", "--workflow-file", str(false_pass))
         run(apphost, "skill", "run", "--workflow-file", str(false_pass))
         false_pass_state = workflow_status(false_pass)
@@ -430,7 +430,7 @@ def main() -> int:
         if workflow_status(false_pass)["history"][-1]["passed"] is not False:
             raise AssertionError("false pass expression did not fail the workflow")
         build_workflow(
-            apphost, "skill", root, version, "return true", "return false",
+            apphost, "skill", root, version, "return (true) == true", "return (false) == true",
             include_no_pass=True, expect_success=False,
         )
 

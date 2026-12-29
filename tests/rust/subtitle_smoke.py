@@ -110,8 +110,8 @@ def workflow(root: Path, version: str) -> dict[str, Any]:
                 "outputBindings": bindings,
             }},
             "targetNodeId": target, "outputPath": output_path,
-            "guardExpression": {"kind": "predicate", "source": "return true", "resultType": "bool"},
-            "passExpression": {"kind": "predicate", "source": "return true", "resultType": "bool"},
+            "guardExpression": {"kind": "predicate", "source": "return (true) == true", "resultType": "bool"},
+            "passExpression": {"kind": "predicate", "source": "return (true) == true", "resultType": "bool"},
         }
     return {
         "instanceId": "published", "caseId": "subtitle-extractslator", "runId": "published",

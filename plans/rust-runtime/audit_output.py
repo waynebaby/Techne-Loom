@@ -5,18 +5,23 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 from typing import Any
 
 
 def _local_path(value: Any, label: str) -> Path:
     if not isinstance(value, str) or not value:
         raise AssertionError(f"audit {label} is missing")
+    # A native Windows drive is not a URI scheme. Decode escaping on file URLs only.
+    path = Path(value)
+    if path.is_absolute() and len(path.drive) == 2 and path.drive.endswith(':'):
+        return path
     parsed = urlsplit(value)
     if parsed.scheme:
         if parsed.scheme != "file" or parsed.netloc not in ("", "localhost"):
             raise AssertionError(f"audit {label} is not a local file URL: {value!r}")
-        value = unquote(parsed.path)
+        value = url2pathname(parsed.path)
     return Path(value)
 
 

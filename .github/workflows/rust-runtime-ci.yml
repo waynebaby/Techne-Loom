@@ -357,6 +357,25 @@ jobs:
             python tests/rust/fanout_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/mcp_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/rollback_smoke.py extracted/tools/${{ matrix.rid }}/loom prior-candidate/src/rust/target/${{ matrix.target }}/release/loom'
+      - name: Verify .NET and Rust Lua decisions and CLI output on ${{ matrix.rid }}
+        timeout-minutes: 8
+        shell: bash
+        env:
+          LOOM_RID: ${{ matrix.rid }}
+        run: |
+          if [[ "$LOOM_RID" == linux-musl-* ]]; then
+            docker run --rm -e LOOM_RID -e LOOM_PACKAGE_VERSION -v "$PWD:/work:ro" -w /work python:3.12-alpine sh -ec '
+              apk add --no-cache libstdc++ libgcc icu-libs libssl3
+              python plans/rust-runtime/test_cli_output.py
+              python tests/rust/paired_workflow_smoke.py "dotnet-package/tools/$LOOM_RID/loom" "extracted/tools/$LOOM_RID/loom" "$LOOM_PACKAGE_VERSION"
+            '
+          else
+            app="tools/$LOOM_RID/loom${{ runner.os == 'Windows' && '.exe' || '' }}"
+            python plans/rust-runtime/test_cli_output.py
+            python tests/rust/paired_workflow_smoke.py "dotnet-package/$app" "extracted/$app" "$LOOM_PACKAGE_VERSION"
+          fi
+          echo "### AO and SO Lua parity — $LOOM_RID" >> "$GITHUB_STEP_SUMMARY"
+          echo ".NET and Rust $LOOM_PACKAGE_VERSION passed predicate rejection, build, compile, run, status, resume and SO replay." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-pair-${{ matrix.rid }}
@@ -408,7 +427,7 @@ jobs:
       - name: Verify router binding rejection behavior
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ContextFieldRuntimeAdmissionTests|FullyQualifiedName~CliLifecycleFlagsBehaviorTests|FullyQualifiedName~ResumeAsync_ProjectsTransportValueAndGateEvidenceWithoutSyntheticContext|FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~LoomRuntimePackageTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~RuntimeDataflowBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
+        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ContextFieldRuntimeAdmissionTests|FullyQualifiedName~ContextFieldWeaveOutMetadataTests|FullyQualifiedName~CliLifecycleFlagsBehaviorTests|FullyQualifiedName~ResumeAsync_ProjectsTransportValueAndGateEvidenceWithoutSyntheticContext|FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~LoomRuntimePackageTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~RuntimeDataflowBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
       - name: Verify AO Lua authoring route
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release

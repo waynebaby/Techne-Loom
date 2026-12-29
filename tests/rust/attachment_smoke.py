@@ -47,7 +47,7 @@ def make_workflow(root: Path, contract: dict, version: str, label: str) -> Path:
         "startNodeId":"start", "currentNodeId":"start", "endNodeId":"end", "status":"readyToStart", "context":{}, "history":[], "activeWaitGroups":[],
         "nodes": {
             "start":{"$kind":"state","id":"start","name":"Start","groups":[{"id":"ask-group","strategy":"firstPass","transitionIds":["ask"]}]},
-            "ask":{"$kind":"command","id":"ask","name":"Collect attachment","stepKind":"askUser","command":{"kind":"tool","name":"attachment-smoke","parameters":{"requiredInputs":["answer"]}},"userInput":contract,"guardExpression":{"kind":"predicate","source":"return true","resultType":"bool"},"passExpression":{"kind":"predicate","source":"return true","resultType":"bool"},"targetNodeId":"end","outputPath":"answer"},
+            "ask":{"$kind":"command","id":"ask","name":"Collect attachment","stepKind":"askUser","command":{"kind":"tool","name":"attachment-smoke","parameters":{"requiredInputs":["answer"]}},"userInput":contract,"guardExpression":{"kind":"predicate","source":"return (true) == true","resultType":"bool"},"passExpression":{"kind":"predicate","source":"return (true) == true","resultType":"bool"},"targetNodeId":"end","outputPath":"answer"},
             "end":{"$kind":"state","id":"end","name":"End","groups":[]},
         },
     }

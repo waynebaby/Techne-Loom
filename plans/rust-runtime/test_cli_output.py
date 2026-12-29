@@ -1,11 +1,21 @@
 """Negative controls for the observable CLI comparison."""
 import json
 import unittest
+from pathlib import Path
 
+from audit_output import _local_path
 from cli_output import cancellations, check_replay, decode, same, verify_pending_waits
 
 
 class CliOutputTests(unittest.TestCase):
+    def test_local_audit_paths_preserve_native_paths_and_decode_file_urls_once(self):
+        native = Path.cwd() / "workflow %20 + 反馈" / "audit.json"
+        for value in (str(native), native.as_uri()):
+            self.assertEqual(_local_path(value, "test"), native)
+        for value in ("file://remote/audit.json", "https://example.org/audit.json"):
+            with self.assertRaises(AssertionError):
+                _local_path(value, "test")
+
     def setUp(self):
         self.payload = dict(status="blocked", can_resume=True, fresh_instance_required=False,
                             current_step_kind="WaitResume", skill_hint="Review",

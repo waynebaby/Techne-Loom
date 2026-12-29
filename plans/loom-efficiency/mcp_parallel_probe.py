@@ -98,7 +98,7 @@ def inspect_and_check(session: McpSession, path: Path, group_id: str, expected: 
 def run_resume_group(apphost: Path, root: Path, version: str, strategy: str) -> dict[str, Any]:
     folder = root / strategy
     folder.mkdir()
-    branch_passes = ("return true", "return true") if strategy == "whenAllPass" else ("return false", "return true")
+    branch_passes = ("return (true) == true", "return (true) == true") if strategy == "whenAllPass" else ("return (false) == true", "return (true) == true")
     workflow = fanout_smoke.build(apphost, folder, version, strategy=strategy,
                                   passes=branch_passes, cancel=True)
     transition_calls = []

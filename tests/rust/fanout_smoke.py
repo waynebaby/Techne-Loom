@@ -13,8 +13,8 @@ from runtime_smoke import run
 
 
 def build(apphost: Path, root: Path, version: str, *, strategy: str = "whenAnyPass",
-          passes: tuple[str, str] = ("return true", "return true"),
-          group_pass: str = "return true", outputs: tuple[str, str] = ("out.a", "out.b"),
+          passes: tuple[str, str] = ("return (true) == true", "return (true) == true"),
+          group_pass: str = "return (true) == true", outputs: tuple[str, str] = ("out.a", "out.b"),
           refs: tuple[bool, bool] = (False, False), steps: tuple[str, str] = ("waitResume", "waitResume"),
           command_kinds: tuple[str, str] = ("tool", "tool"), cancel: bool = True,
           max_retries: int = 1, timeout: bool = False) -> Path:
@@ -29,7 +29,7 @@ def build(apphost: Path, root: Path, version: str, *, strategy: str = "whenAnyPa
             ['$kind']='command', id='{transition_id}', name='Branch {transition_id}',
             stepKind='{step}', command=loom.object({{kind='{command_kind}', name='branch-{transition_id}'}}),
             targetNodeId='joined', outputPath='{output}', maxRetries={max_retries}, {ref_field}
-            guardExpression=loom.object({{source='return true'}}),
+            guardExpression=loom.object({{source='return (true) == true'}}),
             passExpression=loom.object({{source="{passed}"}})
         }})""")
         transitions.append(f"'{transition_id}'")
@@ -58,10 +58,10 @@ def build(apphost: Path, root: Path, version: str, *, strategy: str = "whenAnyPa
    ['no-pass']=loom.object({{['$kind']='state', id='no-pass', name='No pass', groups=loom.array({{loom.object({{id='no-pass', strategy='firstPass', transitionIds=loom.array({{'mark.no-pass'}})}})}})}}),
    ['error']=loom.object({{['$kind']='state', id='error', name='Error', groups=loom.array({{loom.object({{id='error', strategy='firstPass', transitionIds=loom.array({{'mark.error'}})}})}})}}),
    ['timeout']=loom.object({{['$kind']='state', id='timeout', name='Timeout', groups=loom.array({{loom.object({{id='timeout', strategy='firstPass', transitionIds=loom.array({{'mark.timeout'}})}})}})}}),
-   ['mark.joined']=loom.object({{['$kind']='expr', id='mark.joined', name='Mark joined', guardExpression=loom.object({{source='return true'}}), passExpression=loom.object({{source='return true'}}), targetNodeId='end'}}),
-   ['mark.no-pass']=loom.object({{['$kind']='expr', id='mark.no-pass', name='Mark no pass', guardExpression=loom.object({{source='return true'}}), passExpression=loom.object({{source='return true'}}), targetNodeId='end'}}),
-   ['mark.error']=loom.object({{['$kind']='expr', id='mark.error', name='Mark error', guardExpression=loom.object({{source='return true'}}), passExpression=loom.object({{source='return true'}}), targetNodeId='end'}}),
-   ['mark.timeout']=loom.object({{['$kind']='expr', id='mark.timeout', name='Mark timeout', guardExpression=loom.object({{source='return true'}}), passExpression=loom.object({{source='return true'}}), targetNodeId='end'}})
+   ['mark.joined']=loom.object({{['$kind']='expr', id='mark.joined', name='Mark joined', guardExpression=loom.object({{source='return (true) == true'}}), passExpression=loom.object({{source='return (true) == true'}}), targetNodeId='end'}}),
+   ['mark.no-pass']=loom.object({{['$kind']='expr', id='mark.no-pass', name='Mark no pass', guardExpression=loom.object({{source='return (true) == true'}}), passExpression=loom.object({{source='return (true) == true'}}), targetNodeId='end'}}),
+   ['mark.error']=loom.object({{['$kind']='expr', id='mark.error', name='Mark error', guardExpression=loom.object({{source='return (true) == true'}}), passExpression=loom.object({{source='return (true) == true'}}), targetNodeId='end'}}),
+   ['mark.timeout']=loom.object({{['$kind']='expr', id='mark.timeout', name='Mark timeout', guardExpression=loom.object({{source='return (true) == true'}}), passExpression=loom.object({{source='return (true) == true'}}), targetNodeId='end'}})
   }})
  }})
 end
@@ -141,7 +141,7 @@ def main() -> int:
 
         def w02() -> None:
             for cancel in (True, False):
-                path = build(apphost, root, version, strategy="whenAnyResponse", passes=("return false", "return true"), cancel=cancel)
+                path = build(apphost, root, version, strategy="whenAnyResponse", passes=("return (false) == true", "return (true) == true"), cancel=cancel)
                 run(apphost, "skill", "run", "--workflow-file", str(path))
                 first, second = entries(path)
                 resume(apphost, root, path, first, payload={"ok": False})
@@ -170,7 +170,7 @@ def main() -> int:
             if state(path)["status"] != "succeeded" or not any(item.get("transitionId") == "mark.joined" for item in state(path)["history"]):
                 raise AssertionError("successful sibling did not win after retry exhaustion")
 
-            all_failed = build(apphost, root, version, strategy="whenAnyPass", passes=("return false", "return false"))
+            all_failed = build(apphost, root, version, strategy="whenAnyPass", passes=("return (false) == true", "return (false) == true"))
             run(apphost, "skill", "run", "--workflow-file", str(all_failed))
             left, right = entries(all_failed)
             resume(apphost, root, all_failed, left, payload={"ok": False})
@@ -191,7 +191,7 @@ def main() -> int:
                 raise AssertionError("all-pass error exhaustion did not route to error target")
 
         def w05() -> None:
-            path = build(apphost, root, version, strategy="whenExpression", group_pass="return ctx:has('out.a')")
+            path = build(apphost, root, version, strategy="whenExpression", group_pass="return (ctx:has('out.a')) == true")
             run(apphost, "skill", "run", "--workflow-file", str(path))
             first, second = entries(path)
             resume(apphost, root, path, first, payload={"ok": True})
@@ -207,7 +207,7 @@ def main() -> int:
             assert path.read_bytes() == before
             # Once a branch exhausts its retries, even a true expression on a later
             # successful sibling must take the error edge and publish no outputs.
-            for predicate in ("return false", "return ctx:has('out.b')"):
+            for predicate in ("return (false) == true", "return (ctx:has('out.b')) == true"):
                 failed = build(apphost, root, version, strategy="whenExpression",
                                group_pass=predicate, max_retries=0)
                 run(apphost, "skill", "run", "--workflow-file", str(failed))

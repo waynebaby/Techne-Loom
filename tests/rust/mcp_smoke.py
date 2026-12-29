@@ -20,7 +20,7 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
         context_file.write_text(json.dumps({"mcp_input": "context-loaded"}), encoding="utf-8")
         audit_output = root / "compile-artifacts"
         workflow_file = runtime_smoke.build_workflow(
-            binary, module, root, version, "return true", "return true"
+            binary, module, root, version, "return (true) == true", "return (true) == true"
         )
         contract_file = root / "contract.json"
         contract_file.write_text(json.dumps({
