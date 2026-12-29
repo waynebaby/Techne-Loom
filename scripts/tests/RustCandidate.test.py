@@ -57,6 +57,8 @@ class RustCandidateTests(unittest.TestCase):
         MODULE.REPOSITORY_ROOT = self.root
         (self.root / "src/rust").mkdir(parents=True)
         (self.root / "src/rust/loom-guide.md").write_text("# Rust Loom guide\n", encoding="utf-8")
+        (self.root / "src/rust/workflow-contracts.md").write_text("# Contracts\n", encoding="utf-8")
+        (self.root / "src/rust/workflow-builder.lua").write_text("local function Build(input) return input.graph end\n", encoding="utf-8")
         (self.root / "src/rust/Cargo.lock").write_text(
             'version = 4\n\n[[package]]\nname = "demo-dep"\nversion = "1.2.3"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "' + "a" * 64 + '"\n',
             encoding="utf-8",
@@ -130,6 +132,9 @@ class RustCandidateTests(unittest.TestCase):
         _, version, files = MODULE.read_package_identity(package)
         self.assertEqual(self.version, version)
         self.assertIn("tools/linux-x64/docs/en/loom-guide.md", files)
+        self.assertIn("tools/linux-x64/docs/en/contracts/index.md", files)
+        self.assertIn("tools/linux-x64/docs/en/contracts/workflow-builder.lua", files)
+        self.assertEqual(json.loads(files["tools/linux-x64/runtime.json"])["cli_contract_version"], "candidate-v2")
         self.assertEqual(files["tools/linux-x64/LICENSE"], files["LICENSE"])
         self.assertEqual((self.root / "LICENSE").read_bytes(), files["LICENSE"])
         spec = MODULE.ElementTree.fromstring(files["Techne.Loom.Runtime.Rust.linux-x64.nuspec"])

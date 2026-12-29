@@ -31,4 +31,8 @@ public sealed record AoWorkflowFilePayload(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("context_field_warnings")]
     public IReadOnlyList<string>? ContextFieldWarnings { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("diagnostic")]
+    public WorkflowCliDiagnostic? Diagnostic { get; init; }
 }

@@ -47,7 +47,8 @@ public static class CliFileInputGuard
 
         if (!File.Exists(fullPath))
         {
-            throw new InvalidOperationException($"File option '{optionName}' requires an existing file, but '{fullPath}' was not found.");
+            throw new InvalidOperationException($"File option '{optionName}' requires an existing file, but '{fullPath}' was not found.")
+                .WithDiagnostic("FILE_NOT_FOUND", optionName, "existing file", "missing");
         }
 
         if (Directory.Exists(fullPath))

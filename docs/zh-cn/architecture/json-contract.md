@@ -27,10 +27,10 @@ canonical JSON 契约是跨生态、跨调用方的可移植层。
 - 多态 task node 通过 `$kind` 进行区分。
 - 嵌套 `context`、command parameters 以及 side-loaded object 值在 round-trip 后，应该仍然表现为 dictionary/list，而不是裸 `JsonElement`。
 
-### SO 控制载荷
+### AO 与 SO 控制载荷
 
-- `<so_property>` 中的外层 JSON envelope 当前使用 camelCase 字段：`type`、`timestampUtc`、`payload`。
-- 该 envelope 内部的公开 payload 使用 snake_case 作为稳定的 caller-facing 字段风格，例如 `workflow_file`、`event_log_file`、`current_node_id`、`required_inputs`、`memory_for_next_step`。
+- `<ao_property>` 与 `<so_property>` JSON envelope 都使用 camelCase 外层字段：`type`、`timestampUtc`、`payload`。公开 workflow payload 使用稳定的 snake_case 字段；`current_step_kind` 使用 PascalCase 值，例如 `WaitResume`。错误 payload 带有包含 `code`、`field`、`expected` 和 `actual` 的 `diagnostic` 对象。
+- SO payload 使用 snake_case 字段，例如 `workflow_file`、`event_log_file`、`current_node_id`、`required_inputs` 和 `memory_for_next_step`。
 
 ### SO resume envelope
 

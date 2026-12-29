@@ -91,6 +91,7 @@ impl std::fmt::Display for ContextError {
 pub struct ContextCatalog {
     fields: BTreeMap<String, FieldSpec>,
     caller_inputs: BTreeSet<String>,
+    runtime_outputs: BTreeSet<String>,
 }
 
 impl ContextCatalog {
@@ -115,6 +116,7 @@ impl ContextCatalog {
         let raw: Value = serde_json::from_str(json)
             .map_err(|error| ContextError::InvalidCatalog(error.to_string()))?;
         let mut caller_inputs = BTreeSet::new();
+        let mut runtime_outputs = BTreeSet::new();
         let fields = raw
             .as_array()
             .ok_or_else(|| ContextError::InvalidCatalog("root must be an array".to_owned()))?
@@ -151,6 +153,9 @@ impl ContextCatalog {
                     .get("itemType")
                     .and_then(Value::as_str)
                     .and_then(parse_kind);
+                if item["owner"] == "runtime" {
+                    runtime_outputs.insert(path.clone());
+                }
                 if item["owner"] == "caller" {
                     caller_inputs.insert(path.clone());
                 }
@@ -164,11 +169,32 @@ impl ContextCatalog {
             .collect::<Result<Vec<_>, ContextError>>()?;
         let mut catalog = Self::new(fields)?;
         catalog.caller_inputs = caller_inputs;
+        catalog.runtime_outputs = runtime_outputs;
         Ok(catalog)
     }
 
     pub fn declares(&self, path: &str) -> bool {
         self.fields.contains_key(path)
+    }
+
+    /// Return a runtime-owned field overwritten by an external projection.
+    pub fn runtime_output(&self, path: &str) -> Option<&str> {
+        if let Some(exact) = self.runtime_outputs.get(path) {
+            return Some(exact);
+        }
+        let ancestor_allowed = self.declares(path);
+        self.runtime_outputs
+            .iter()
+            .find(|field| {
+                field
+                    .strip_prefix(path)
+                    .is_some_and(|rest| rest.starts_with('.'))
+                    || (!ancestor_allowed
+                        && path
+                            .strip_prefix(field.as_str())
+                            .is_some_and(|rest| rest.starts_with('.')))
+            })
+            .map(String::as_str)
     }
 
     pub fn is_caller_input(&self, path: &str) -> bool {

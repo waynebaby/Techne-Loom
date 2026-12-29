@@ -19,14 +19,64 @@ def run(apphost: Path, *arguments: str, expect_success: bool = True) -> subproce
         capture_output=True,
         text=True,
     )
-    if expect_success and result.returncode != 0:
+    blocked = result.returncode == 3
+    if blocked:
+        payload = response_json(result)
+        if payload.get("status") != "blocked":
+            raise AssertionError(f"exit 3 lacked a blocked workflow payload: {result.stdout}")
+    if expect_success and result.returncode not in (0, 3):
         raise AssertionError(
             f"command failed ({result.returncode}): {apphost} {' '.join(arguments)}\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
-    if not expect_success and result.returncode == 0:
+    if not expect_success and result.returncode in (0, 3):
         raise AssertionError(f"command unexpectedly succeeded: {apphost} {' '.join(arguments)}")
     return result
+
+
+def response_json(result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
+    """Decode a plain JSON response or a tagged Loom property frame."""
+    decoded: list[dict[str, Any]] = []
+    for line in result.stdout.splitlines():
+        candidate = line.strip()
+        if candidate in ("<so_property>", "</so_property>", "<ao_property>", "</ao_property>"):
+            continue
+        if candidate.startswith("<so_property>"):
+            candidate = candidate[len("<so_property>"):].strip()
+        if candidate.endswith("</so_property>"):
+            candidate = candidate[:-len("</so_property>")].strip()
+        if candidate.startswith("<ao_property>"):
+            candidate = candidate[len("<ao_property>"):].strip()
+        if candidate.endswith("</ao_property>"):
+            candidate = candidate[:-len("</ao_property>")].strip()
+        try:
+            item = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict):
+            decoded.append(item)
+    supported = {"boundary", "status", "progress", "result", "error"}
+    property_payload = next((item.get("payload") for item in reversed(decoded)
+                             if item.get("type") in supported and isinstance(item.get("payload"), dict)), None)
+    if isinstance(property_payload, dict):
+        for item in decoded:
+            if item.get("type") == "ask_user":
+                endpoints = item.get("payload", {}).get("endpoints", [])
+                if isinstance(endpoints, dict):
+                    endpoints = [endpoints]
+                if endpoints:
+                    property_payload["ask"] = endpoints[0]
+            if item.get("type") == "ask_user_endpoints":
+                endpoints = item.get("payload", {}).get("endpoints", [])
+                if isinstance(endpoints, dict):
+                    endpoints = [endpoints]
+                if endpoints:
+                    property_payload["ask"] = endpoints[0]
+        return property_payload
+    for item in reversed(decoded):
+        if isinstance(item, dict):
+            return item
+    raise AssertionError(f"CLI emitted no JSON response: {result.stdout!r}")
 
 
 def version_from_json(payload: Any) -> str:
@@ -214,8 +264,10 @@ def main() -> int:
         # Both independent module routes must execute a Lua builder script.
         agent_workflow = build_workflow(apphost, "agent", root, version, "return true", "return true")
         skill_workflow = build_workflow(apphost, "skill", root, version, "return true", "return true")
-        run(apphost, "agent", "compile", "--workflow-file", str(agent_workflow))
-        run(apphost, "skill", "compile", "--workflow-file", str(skill_workflow))
+        for module, workflow in (("agent", agent_workflow), ("skill", skill_workflow)):
+            compiled = response_json(run(apphost, module, "compile", "--workflow-file", str(workflow)))
+            if compiled.get("status") != "succeeded" or not compiled.get("workflow_json_file"):
+                raise AssertionError(f"{module} compile response is missing success/workflow_json_file: {compiled!r}")
 
         # A false guard makes the transition ineligible; rebuilding with a true guard
         # then exercises the wait/resume lifecycle on the same native Lua route.
@@ -224,7 +276,9 @@ def main() -> int:
         run(apphost, "skill", "run", "--workflow-file", str(false_guard))
         if workflow_status(false_guard).get("status") != "blocked":
             raise AssertionError("no eligible transition should block the workflow")
-        run(apphost, "skill", "run", "--workflow-file", str(skill_workflow), "--operation-id", "s03-run")
+        started = response_json(run(apphost, "skill", "run", "--workflow-file", str(skill_workflow), "--operation-id", "s03-run"))
+        if started.get("status") != "blocked" or "required_inputs" not in started or not started.get("current_step_kind"):
+            raise AssertionError(f"run envelope omitted blocked/input/step fields: {started!r}")
         after_run = skill_workflow.read_bytes()
         run(apphost, "skill", "run", "--workflow-file", str(skill_workflow), "--operation-id", "s03-run")
         if skill_workflow.read_bytes() != after_run:
@@ -272,7 +326,9 @@ def main() -> int:
         run(apphost, "skill", "resume", "--workflow-file", str(skill_workflow), "--result-file", str(result_file), expect_success=False)
         if skill_workflow.read_bytes() != succeeded:
             raise AssertionError("duplicate resume changed the workflow file")
-        run(apphost, "skill", "status", "--workflow-file", str(skill_workflow))
+        status_payload = response_json(run(apphost, "skill", "status", "--workflow-file", str(skill_workflow)))
+        if status_payload.get("status") != "completed":
+            raise AssertionError(f"status envelope did not report completed: {status_payload!r}")
         if workflow_status(skill_workflow).get("status") != "succeeded":
             raise AssertionError("workflow did not finish in Succeeded status")
         final_workflow = workflow_status(skill_workflow)

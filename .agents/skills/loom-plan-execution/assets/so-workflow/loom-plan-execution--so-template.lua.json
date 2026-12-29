@@ -1669,7 +1669,10 @@
     "languageVersion": "5.4",
     "contractId": "loom.expression.lua",
     "contractVersion": "1",
-    "requiredExpressionCapabilities": [],
+    "requiredExpressionCapabilities": [
+      "loom.expression.context.get",
+      "loom.expression.context.has"
+    ],
     "compileFeedbackContract": "detailedCompileFeedbackV1"
   },
   "contractBinding": {

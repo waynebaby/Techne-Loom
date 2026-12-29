@@ -1,4 +1,4 @@
-"""Run the documented resolver against the exact packages built on this runner."""
+"""Check runtime resolution, StartLoomSkill, and real native SO CLI handoffs."""
 import json
 from pathlib import Path
 import shutil
@@ -6,8 +6,19 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+TEMPLATES = (
+    (
+        "loom-skill-enhancement",
+        Path(".agents/skills/loom-skill-enhancement/assets/so-workflow/loom-skill-enhancement--so-template.lua.json"),
+    ),
+    (
+        "loom-plan-execution",
+        Path(".agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.lua.json"),
+    ),
+)
 
 
 class ConsumerDirectory(tempfile.TemporaryDirectory):
@@ -40,11 +51,13 @@ def main(feed, version):
             config = json.loads(select(feed, "--mcp", module))
             server = config["mcpServers"][f"loom-{product}-{version}"]
             assert server == {"command": str(app), "args": [module, "mcp", "stdio"]}
+        handoff_results = []
         for skill in ("loom-plan-execution", "loom-skill-enhancement"):
-            workflow = root / f"{skill}.json"
+            workflow = root / f"{skill}--test.json"
             start = [sys.executable, ROOT / "scripts/StartLoomSkill.py", skill, workflow, "--version", version,
                      "--cache", root / "cache", "--feed", feed, "--offline"]
-            assert json.loads(subprocess.check_output(start, timeout=90))["status"] == "waitingExternal"
+            initial = boundary(start)
+            handoff_results.append(check_template(skill, workflow, initial))
             assert Path(select(feed, "--workflow-file", workflow)) == app
             assert json.loads(workflow.read_text(encoding="utf-8"))["runtimeBinding"] == "rust-so"
             if skill == "loom-plan-execution":
@@ -52,11 +65,12 @@ def main(feed, version):
                 # predicate rejects whitespace. Use separate runs for pass and failure.
                 for index, scope in enumerate(("   ", "Review the plan")):
                     if index:
-                        workflow = root / "valid-scope.json"
+                        workflow = root / f"{skill}--valid-scope.json"
                         start[3] = workflow
-                        subprocess.check_output(start, timeout=90)
+                        boundary(start)
                     for transition, payload in [
                         ("reacquire_runtime", {"resolved_so_runtime": {}, "runtime_preflight_result": "ready",
+                            "published_package_workflow_evidence": "fixture://verified-package",
                             "runtime_package_identity_ref": ["package"], "runtime_extraction_directory_ref": "app",
                             "resolved_runtime_version_ref": version, "unmapped": "ignore"}),
                         ("capture_guide", {"resolved_guide_surface": {}, "resolved_guide_surface_ref": "guide"}),
@@ -69,16 +83,18 @@ def main(feed, version):
                         result = root / "result.json"
                         result.write_text(json.dumps({"transition_id": pending["transitionId"],
                             "wait_id": pending["waitId"], "payload": payload}), encoding="utf-8")
-                        subprocess.run([app, "skill", "resume", "--workflow-file", workflow,
-                                        "--result-file", result], check=True, timeout=30)
+                        boundary([app, "skill", "resume", "--workflow-file", workflow, "--result-file", result])
                     state = json.loads(workflow.read_text(encoding="utf-8"))
                     if index:
                         assert state["status"] == "waitingExternal" and state["currentNodeId"] == "state.review"
                     else:
                         assert "governanceScope" not in state["context"]
                         assert state["currentNodeId"] != "state.review"
+
         for test in ("skill_template_smoke.py", "mcp_smoke.py"):
             subprocess.run([sys.executable, Path(__file__).with_name(test), app], check=True, timeout=120)
+
+        print(json.dumps({"handoff_templates": handoff_results}, indent=2))
 
         legacy = root / "legacy"
         legacy.mkdir()
@@ -89,6 +105,149 @@ def main(feed, version):
         assert "dotnet" in managed.parts
         legacy.rename(root / "disconnected")
         assert Path(select(legacy, "--implementation", "dotnet")) == managed
+
+
+def boundary(command):
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=90)
+    assert result.returncode == 3, (result.returncode, result.stdout, result.stderr)
+    lines = result.stdout.splitlines()
+    assert lines[0] == "<so_property>" and lines[2] == "</so_property>", lines
+    frame = json.loads(lines[1])
+    assert frame["type"] == "boundary" and frame["payload"]["status"] == "blocked"
+    return frame["payload"]
+
+
+
+def expected_fields(
+    template: dict[str, Any],
+    pending_transitions: list[dict[str, Any]],
+    required_inputs: list[str],
+) -> list[dict[str, Any]]:
+    binding = template.get("contractBinding") or {}
+    contract_path = ROOT / template["context"][binding["assetRootInput"]] / binding["path"]
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    paths = set(required_inputs)
+    for transition in pending_transitions:
+        output_path = transition.get("outputPath")
+        if isinstance(output_path, str):
+            paths.add(output_path)
+        bindings = (transition.get("command") or {}).get("parameters", {}).get("outputBindings") or {}
+        paths.update(bindings)
+    # Direct successors can consume fields through projection bindings.
+    for transition in pending_transitions:
+        target = template["nodes"][transition["targetNodeId"]]
+        for group in target.get("groups", []):
+            for tid in group["transitionIds"]:
+                params = template["nodes"][tid].get("command", {}).get("parameters", {})
+                for source in params.get("outputBindings", {}).values():
+                    if isinstance(source, str) and source.startswith(("$context:", "$payload:")):
+                        paths.add(source.split(":", 1)[1])
+    fields = []
+    for declaration in contract.get("context_fields", {}).get("fields", []):
+        if declaration.get("path") not in paths:
+            continue
+        fields.append(
+            {
+                "path": declaration.get("path"),
+                "type": declaration.get("type"),
+                "nullable": declaration.get("nullable"),
+                "owner": declaration.get("owner"),
+                "description": declaration.get("description"),
+                "item_type": declaration.get("item_type", declaration.get("itemType")),
+                "value_type": declaration.get("value_type", declaration.get("valueType")),
+                "minimum": declaration.get("minimum"),
+                "maximum": declaration.get("maximum"),
+                "allowed_values": declaration.get("allowed_values", declaration.get("allowedValues", [])),
+                "suggested_values": declaration.get("suggested_values", declaration.get("suggestedValues", [])),
+                "suggestion_reason": declaration.get("suggestion_reason", declaration.get("suggestionReason")),
+                "consumer_expressions": None,
+                "host_decision_guidance": (
+                    "Collect this decision from the user; do not infer or override it."
+                    if declaration.get("owner") == "user"
+                    else None
+                ),
+            }
+        )
+    return sorted(fields, key=lambda field: field["path"])
+
+
+def check_template(template_name, workflow_path, payload):
+    relative_path = dict(TEMPLATES)[template_name]
+    state = json.loads(workflow_path.read_text(encoding="utf-8"))
+    groups = state.get("activeWaitGroups") or []
+    if not groups:
+        raise AssertionError(f"{template_name} did not persist a boundary wait")
+    entries = groups[0].get("entries") or []
+    pending_entries = [entry for entry in entries if not entry.get("completed")]
+    pending_transitions = [state["nodes"][entry["transitionId"]] for entry in pending_entries]
+    if not pending_transitions:
+        raise AssertionError(f"{template_name} boundary has no pending transition")
+    transition = pending_transitions[0]
+    transition_id = transition["id"]
+    step_kind = transition.get("stepKind")
+    if isinstance(step_kind, str) and step_kind:
+        step_kind = step_kind[0].upper() + step_kind[1:]
+
+    required_inputs = (
+        (transition.get("command") or {}).get("parameters", {}).get("requiredInputs") or []
+    )
+    if payload.get("status") != "blocked":
+        raise AssertionError(f"Expected a blocked SO property at external boundary, got {payload.get('status')!r}")
+    expected = {
+        "current_node_id": state.get("currentNodeId"),
+        "current_step_kind": step_kind,
+        "can_resume": True,
+        "required_inputs": required_inputs,
+        "projection_contract": {
+            "required_inputs": required_inputs,
+            "resume_output_key": (transition.get("command") or {}).get("parameters", {}).get("resumeOutputKey"),
+            "output_path": transition.get("outputPath"),
+            "projection_mode": (transition.get("command") or {}).get("parameters", {}).get("projectionMode"),
+        },
+    }
+    for key, value in expected.items():
+        if payload.get(key) != value:
+            raise AssertionError(f"{template_name} handoff mismatch for {key}: expected {value!r}, got {payload.get(key)!r}")
+
+    context = state.get("context") or {}
+    expected_memory = {
+        key: value
+        for key, value in context.items()
+        if any(part in key.lower() for part in ("memory", "summary", "note"))
+    }
+    if payload.get("memory_for_next_step") != expected_memory:
+        raise AssertionError(f"{template_name} memory_for_next_step does not match the workflow context")
+    if payload.get("context_field_warnings") not in ([], None):
+        raise AssertionError(f"{template_name} context_field_warnings should be empty for the checked-in valid template")
+
+    hint = transition.get("description") or transition.get("name")
+    if hint and payload.get("skill_hint") != hint:
+        raise AssertionError(f"{template_name} skill_hint does not match the active transition")
+    fields = payload.get("context_fields")
+    if not isinstance(fields, list):
+        raise AssertionError(f"{template_name} handoff omitted context_fields")
+    actual_paths = [field.get("path") for field in fields if isinstance(field, dict)]
+    contract_fields = expected_fields(state, pending_transitions, required_inputs)
+    expected_paths = [field["path"] for field in contract_fields]
+    if actual_paths != expected_paths:
+        raise AssertionError(f"{template_name} context fields do not match the active template contract: {actual_paths!r}")
+    for actual, declared in zip(fields, contract_fields):
+        for key in ("type", "nullable", "owner", "description", "item_type", "value_type", "minimum", "maximum", "allowed_values", "suggested_values", "suggestion_reason", "host_decision_guidance"):
+            if actual.get(key) != declared[key]:
+                raise AssertionError(f"{template_name} context field {actual.get('path')} mismatch for {key}")
+        if not isinstance(actual.get("consumer_expressions"), list):
+            raise AssertionError(f"{template_name} context field omitted consumer_expressions")
+
+    return {
+        "template": str(relative_path),
+        "status": payload["status"],
+        "pending_transition_id": transition_id,
+        "pending_step_kind": step_kind,
+        "context_field_paths": actual_paths,
+        "skill_hint_present": bool(payload.get("skill_hint")),
+    }
+
+
 
 
 if __name__ == "__main__":

@@ -39,6 +39,8 @@ REQUIRED_RUST_FILES = (
     "sbom.spdx.json",
     "runtime.json",
     "docs/en/loom-guide.md",
+    "docs/en/contracts/index.md",
+    "docs/en/contracts/workflow-builder.lua",
 )
 
 
@@ -72,7 +74,7 @@ def runtime_manifest(package_id: str, rid: str, version: str, entrypoint: str) -
         "guide_path": "loom-guide.md",
         "implementation": "rust",
         "workflow_contract_version": "candidate-v1",
-        "cli_contract_version": "candidate-v1",
+        "cli_contract_version": "candidate-v2",
         "script_engine": {
             "name": "lua",
             "version": "5.4.9",
@@ -241,6 +243,8 @@ def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
         f"tools/{rid}/{entrypoint}": binary_data,
         f"tools/{rid}/runtime.json": (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"),
         f"tools/{rid}/docs/en/loom-guide.md": guide_path.read_bytes(),
+        f"tools/{rid}/docs/en/contracts/index.md": guide_path.with_name("workflow-contracts.md").read_bytes(),
+        f"tools/{rid}/docs/en/contracts/workflow-builder.lua": guide_path.with_name("workflow-builder.lua").read_bytes(),
         f"tools/{rid}/LICENSE": license_path.read_bytes(),
         f"tools/{rid}/THIRD-PARTY-NOTICES.md": notices,
         f"tools/{rid}/THIRD-PARTY-LICENSES.txt": notices_path.with_name("THIRD-PARTY-LICENSES.txt").read_bytes(),

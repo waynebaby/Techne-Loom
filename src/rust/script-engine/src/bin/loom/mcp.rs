@@ -12,70 +12,51 @@ fn tool_definitions(module: &str) -> Vec<Value> {
                 "operation_id":{"type":"string","description":"Unique id for this MCP operation."},
                 "workflow_file":{"type":"string","description":"Existing workflow instance file path."}
             },
-            "required":["operation_id","workflow_file"],
-            "additionalProperties":false
+            "required":["operation_id","workflow_file"],"additionalProperties":false
         })
     };
     let resume_schema = json!({
         "type":"object",
         "properties":{
-            "operation_id":{"type":"string","description":"Unique id for this MCP operation."},
+            "operation_id":{"type":"string","description":"Unique id for this MCP invocation; result-file resumes also use it for workflow replay."},
             "workflow_file":{"type":"string","description":"Existing workflow instance file path."},
             "result_file":{"type":"string","description":"Existing structured result envelope file path."},
-            "offline_submission_file":{"type":"string","description":"Existing offline workflow answer submission file."},
-            "ask_id":{"type":"string","description":"ID of a submitted workflow-owned AskUser receipt."},
-            "wait_for_ask":{"type":"boolean","description":"Wait for ask_id to be submitted before resuming."},
-            "wait_timeout_seconds":{"type":"integer","minimum":0,"description":"Initial wait duration; requires wait_for_ask."}
+            "ask_id":{"type":"string","description":"ID of a submitted AskUser receipt in the local ask store."},
+            "wait_for_ask":{"type":"boolean","description":"Wait for this ask_id to be submitted before resuming; does not hold the workflow file lock while waiting."},
+            "wait_timeout_seconds":{"type":"integer","minimum":0,"description":"Initial wait duration before periodic receipt checks; requires wait_for_ask."},
+            "offline_submission_file":{"type":"string","description":"Existing versioned offline AskUser submission JSON file path."}
         },
         "required":["operation_id","workflow_file"],
         "oneOf":[{"required":["result_file"]},{"required":["ask_id"]},{"required":["offline_submission_file"]}],
         "additionalProperties":false
     });
-    let mut compile_schema = workflow_schema();
-    compile_schema["properties"]["audit_output"] =
-        json!({"type":"string","description":"Optional directory for compile feedback artifacts."});
-    let mut run_schema = workflow_schema();
-    run_schema["properties"]["context_file"] =
-        json!({"type":"string","description":"Optional existing JSON context delta file path."});
     let mut fragment = workflow_schema();
-    let mut events = workflow_schema();
-    for key in [
-        "max_array_items",
-        "max_object_properties",
-        "max_depth",
-        "max_bytes",
+    fragment["properties"]["json_pointer"] =
+        json!({"type":"string","description":"Optional RFC 6901 JSON Pointer."});
+    for (key, minimum) in [
+        ("max_bytes", 128),
+        ("max_array_items", 1),
+        ("max_object_properties", 1),
+        ("max_depth", 1),
     ] {
-        fragment["properties"][key] =
-            json!({"type":"integer","minimum":if key=="max_bytes" {128} else {1}});
+        fragment["properties"][key] = json!({"type":"integer","minimum":minimum});
     }
-    fragment["properties"]["json_pointer"] = json!({"type":"string"});
-    events["properties"]["max_events"] = json!({"type":"integer","minimum":1});
+    let mut events = workflow_schema();
     events["properties"]["max_bytes"] = json!({"type":"integer","minimum":128});
+    events["properties"]["max_events"] = json!({"type":"integer","minimum":1});
+    let mut run = workflow_schema();
+    run["properties"]["context_file"] =
+        json!({"type":"string","description":"Optional existing JSON context file path."});
+    let compile = json!({"type":"object","properties":{"operation_id":{"type":"string"},"workflow_file":{"type":"string"},"audit_output":{"type":"string"}},"required":["operation_id","workflow_file"],"additionalProperties":false});
     vec![
-        json!({"name":format!("{prefix}_capture_guide"),"description":"Locate the installed guide for this executable.","inputSchema":{"type":"object","properties":{"operation_id":{"type":"string"}},"required":["operation_id"],"additionalProperties":false}}),
-        json!({"name":format!("{prefix}_inspect_workflow_fragment"),"description":"Inspect a bounded workflow fragment or a status summary.","inputSchema":fragment}),
-        json!({"name":format!("{prefix}_inspect_workflow_events"),"description":"Inspect a bounded tail of embedded workflow history.","inputSchema":events}),
-        json!({"name":format!("{prefix}_list_workflow_artifacts"),"description":"List the workflow file and embedded history location.","inputSchema":workflow_schema()}),
-        json!({
-            "name":format!("{prefix}_compile_workflow"),
-            "description":format!("Validate one disk-backed {} workflow using the native runtime.", module.to_uppercase()),
-            "inputSchema":compile_schema
-        }),
-        json!({
-            "name":format!("{prefix}_run_workflow"),
-            "description":"Run a disk-backed workflow until it completes or reaches an external result boundary.",
-            "inputSchema":run_schema
-        }),
-        json!({
-            "name":format!("{prefix}_resume_workflow"),
-            "description":"Resume a disk-backed workflow from one external result envelope.",
-            "inputSchema":resume_schema
-        }),
-        json!({
-            "name":format!("{prefix}_get_workflow_status"),
-            "description":"Return the status projection for a disk-backed workflow.",
-            "inputSchema":workflow_schema()
-        }),
+        json!({"name":format!("{prefix}_capture_guide"),"description":"Capture the current self-contained apphost's fresh, version-matched guide surface.","inputSchema":{"type":"object","properties":{"operation_id":{"type":"string"}},"required":["operation_id"],"additionalProperties":false}}),
+        json!({"name":format!("{prefix}_inspect_workflow_fragment"),"description":"Return a bounded workflow summary or JSON Pointer fragment. Full workflow values are never returned by default.","inputSchema":fragment}),
+        json!({"name":format!("{prefix}_inspect_workflow_events"),"description":"Return a bounded tail of the workflow event sidecar without returning the full event log.","inputSchema":events}),
+        json!({"name":format!("{prefix}_list_workflow_artifacts"),"description":"Return the canonical workflow and known event-sidecar artifact manifest without reading full workflow values.","inputSchema":workflow_schema()}),
+        json!({"name":format!("{prefix}_run_workflow"),"description":"Run a disk-backed workflow until it completes or reaches a required external result boundary.","inputSchema":run}),
+        json!({"name":format!("{prefix}_resume_workflow"),"description":"Resume a workflow from exactly one external result, stored AskUser receipt, or offline AskUser submission. The MCP operation_id identifies this call; receipt-based resumes use their persisted workflow operation id.","inputSchema":resume_schema}),
+        json!({"name":format!("{prefix}_get_workflow_status"),"description":"Return the current status projection for a disk-backed workflow without reading or returning its full contents.","inputSchema":workflow_schema()}),
+        json!({"name":format!("{prefix}_compile_workflow"),"description":format!("Validate one disk-backed {} workflow and return structured compile feedback.",if module=="agent" {"AO"} else {"SO"}),"inputSchema":compile}),
     ]
 }
 
@@ -229,7 +210,7 @@ fn call_tool(module: &str, name: &str, arguments: &Value, tool: &Value) -> Value
         "status"
     };
     command.push(action.to_owned());
-    if action == "compile" || action == "run" || action == "resume" {
+    if action == "compile" || action == "run" || action == "resume" || action == "status" {
         command.push("--operation-id".to_owned());
         command.push(object["operation_id"].as_str().unwrap().to_owned());
     }
@@ -280,6 +261,49 @@ fn call_tool(module: &str, name: &str, arguments: &Value, tool: &Value) -> Value
         Ok(result) => json!({"content":[{"type":"text","text":result.to_string()}]}),
         Err(error) => json!({"content":[{"type":"text","text":error.to_string()}],"isError":true}),
     }
+}
+
+pub(super) fn execution_result(
+    module: &str,
+    workflow: &Value,
+    workflow_file: &str,
+    operation_id: &str,
+) -> super::Result<Value> {
+    let status = match workflow
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+    {
+        "succeeded" | "completed" => "completed",
+        "failed" => "failed",
+        "waitingExternal" | "blocked" => "blocked",
+        _ => "running",
+    };
+    let metadata = super::handoff::metadata(workflow, module)?;
+    let pending_kind = metadata["pending_step_kind"].as_str().map(|kind| {
+        let mut chars = kind.chars();
+        chars
+            .next()
+            .map(|first| first.to_ascii_uppercase().to_string() + chars.as_str())
+            .unwrap_or_default()
+    });
+    let canonical = std::fs::canonicalize(workflow_file)?;
+    let event_log_file = format!("{}.events.jsonl", canonical.display());
+    Ok(json!({
+        "operation_id": operation_id,
+        "status": status,
+        "workflow_file": canonical,
+        "event_log_file": event_log_file,
+        "instance_id": workflow.get("instanceId").cloned().unwrap_or(Value::Null),
+        "current_node_id": workflow.get("currentNodeId").cloned().unwrap_or(Value::Null),
+        "pending_step_kind": pending_kind,
+        "pending_transition_id": metadata["pending_transition_id"],
+        "result_file": Value::Null,
+        "required_inputs": metadata["required_inputs"],
+        "next_node_id": workflow.get("currentNodeId").cloned().unwrap_or(Value::Null),
+        "error_message": Value::Null,
+        "ask_user_endpoints": json!([]),
+    }))
 }
 
 fn handle_request(

@@ -160,7 +160,10 @@ internal static class AoCli
                 resultFile),
             BuildTopLevelWorkflowLocationSummary(command, sessionId, workflowFile, workflowInstanceFile),
             auditArtifacts,
-            CompileFeedback: compileFeedback);
+            CompileFeedback: compileFeedback)
+        {
+            Diagnostic = WorkflowCliDiagnostics.FromException(ex, command),
+        };
     }
 
     private static IReadOnlyList<string> BuildTopLevelMustShowToUserFiles(params string?[] candidates)

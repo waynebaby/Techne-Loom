@@ -13,34 +13,12 @@ on:
     paths:
       - '.agents/skills/loom-*/**'
       - 'src/rust/**'
-      - 'src/dotnet/Techne.Loom/Techne.Loom.csproj'
-      - 'src/dotnet/Techne.Loom.RuntimePackage.targets'
+      - 'src/dotnet/**'
+      - 'tests/dotnet/**'
+      - 'tests/rust/**'
       - 'scripts/**'
       - 'release-set.json'
-      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
-      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/WorkflowScriptContracts.cs'
-      - 'src/dotnet/Techne.Loom.Common/Mcp/WorkflowMcpToolSet.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
-      - 'src/dotnet/Techne.Loom.Common/Runtime/LoomRuntimePackageValidator.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptVerificationResultMerger.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptBindingPolicy.cs'
-      - 'src/dotnet/Techne.Loom.AgentOrchestrator/Cli/AoCommandHandlers.cs'
-      - 'src/dotnet/Techne.Loom.SkillOrchestrator/Program.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
-      - 'tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
-      - 'tests/rust/**'
-      - 'plans/rust-runtime/validate-rust-notices.py'
       - 'plans/rust-runtime/**'
-      - 'src/rust/THIRD-PARTY-NOTICES.md'
-      - 'src/rust/Cargo.lock'
       - '.github/workflows/rust-runtime-ci.yml'
   pull_request:
     branches:
@@ -48,34 +26,12 @@ on:
     paths:
       - '.agents/skills/loom-*/**'
       - 'src/rust/**'
-      - 'src/dotnet/Techne.Loom/Techne.Loom.csproj'
-      - 'src/dotnet/Techne.Loom.RuntimePackage.targets'
+      - 'src/dotnet/**'
+      - 'tests/dotnet/**'
+      - 'tests/rust/**'
       - 'scripts/**'
       - 'release-set.json'
-      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/ExpressionContract.cs'
-      - 'src/dotnet/Techne.Loom.Abstractions/TaskTracking/Model/WorkflowScriptContracts.cs'
-      - 'src/dotnet/Techne.Loom.Common/Mcp/WorkflowMcpToolSet.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowFileExecutionService.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionCompilerRouter.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/ExpressionRuntimeContext.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaExpressionCompiler.cs'
-      - 'src/dotnet/Techne.Loom.Common/Runtime/LoomRuntimePackageValidator.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LoomRuntimePackageTests.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaScriptEngineNative.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/LuaWorkflowScriptHost.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptVerificationResultMerger.cs'
-      - 'src/dotnet/Techne.Loom.Common/TaskTracking/Runtime/WorkflowScriptBindingPolicy.cs'
-      - 'src/dotnet/Techne.Loom.AgentOrchestrator/Cli/AoCommandHandlers.cs'
-      - 'src/dotnet/Techne.Loom.SkillOrchestrator/Program.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/ExpressionCompilerRouterTests.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/LuaWorkflowScriptHostTests.cs'
-      - 'tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
-      - 'tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/WorkflowBuilderExportCliTests.cs'
-      - 'tests/rust/**'
-      - 'plans/rust-runtime/validate-rust-notices.py'
       - 'plans/rust-runtime/**'
-      - 'src/rust/THIRD-PARTY-NOTICES.md'
-      - 'src/rust/Cargo.lock'
       - '.github/workflows/rust-runtime-ci.yml'
 
 permissions:
@@ -92,6 +48,8 @@ jobs:
       - run: python3 scripts/tests/InstallRuntimeCandidate.test.py
       - run: python3 plans/rust-runtime/validate-registry.py
       - run: python3 plans/rust-runtime/test_run_matrix.py
+      - name: Prove CLI output drift fails the paired gate
+        run: python3 plans/rust-runtime/test_cli_output.py
       - run: python3 scripts/tests/ResolveSharedPackageVersion.test.py
       - run: python3 scripts/tests/ResolveLoomRuntime.test.py
       - run: python3 scripts/tests/VerifyNuGetPackagePublication.test.py
@@ -317,6 +275,7 @@ jobs:
           "$app" --guide
           chmod +x dotnet-package/tools/${{ matrix.rid }}/loom*
           python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom*
+          python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom* "$app"
       - name: Verify CLI and progress append
         if: matrix.install_musl != true
         timeout-minutes: 3
@@ -324,6 +283,8 @@ jobs:
         run: |
           app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/cli_smoke.py "$app"
+          python tests/rust/subtitle_smoke.py "$app"
+          python tests/rust/enhancement_handoff_smoke.py "$app"
       - name: Verify standalone loopback Ask
         if: matrix.install_musl != true
         timeout-minutes: 3
@@ -365,8 +326,11 @@ jobs:
             apk add --no-cache libstdc++ libgcc icu-libs libssl3
             python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION"
             python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom
+            python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom extracted/tools/${{ matrix.rid }}/loom
             extracted/tools/${{ matrix.rid }}/loom --guide
             python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/subtitle_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/enhancement_handoff_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/attachment_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/workflow_ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
@@ -419,11 +383,11 @@ jobs:
       - name: Verify router binding rejection behavior
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~LoomRuntimePackageTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
+        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ContextFieldRuntimeAdmissionTests|FullyQualifiedName~ResumeAsync_ProjectsTransportValueAndGateEvidenceWithoutSyntheticContext|FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~LoomRuntimePackageTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
       - name: Verify AO Lua authoring route
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
+        run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~AoSessionlessWorkflowTests|FullyQualifiedName~WorkflowContextFieldExecutionTests|FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
       - name: Collect paired workflow regression evidence
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
@@ -439,6 +403,10 @@ jobs:
           python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/Techne.Loom
       - name: Compare workflow transitions, history outcomes, wait identities and audit projections
         run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
+      - name: Compare subtitle handoffs and rejected payloads on both executables
+        run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle
+      - name: Compare historical skill enhancement handoffs on both executables
+        run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/Techne.Loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
       - name: Check common MCP contracts and record parameter differences
         run: python3 plans/rust-runtime/compare_mcp.py --dotnet artifacts/r02-apphost/Techne.Loom --rust src/rust/target/release/loom --report artifacts/regression/mcp.json
       - name: Require reports for every registered conformance case

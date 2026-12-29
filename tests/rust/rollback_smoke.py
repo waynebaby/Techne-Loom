@@ -12,6 +12,8 @@ from pathlib import Path
 import runtime_smoke
 
 
+from runtime_smoke import response_json
+
 def command(apphost: Path, *arguments: str, expected_success: bool) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         [str(apphost), *arguments],
@@ -20,7 +22,10 @@ def command(apphost: Path, *arguments: str, expected_success: bool) -> subproces
         check=False,
         timeout=15,
     )
-    if (result.returncode == 0) != expected_success:
+    blocked = result.returncode == 3
+    if blocked and response_json(result).get("status") != "blocked":
+        raise AssertionError(f"exit 3 lacked blocked response: {result.stdout}")
+    if ((result.returncode == 0 or blocked) != expected_success):
         raise AssertionError(
             f"unexpected exit {result.returncode}: {apphost} {' '.join(arguments)}\n"
             f"stdout: {result.stdout}\nstderr: {result.stderr}"
@@ -65,8 +70,8 @@ def recover(apphost: Path, workflow_file: Path) -> None:
         str(workflow_file),
         expected_success=True,
     )
-    payload = json.loads(result.stdout)
-    if payload.get("status") != "waitingExternal":
+    payload = response_json(result)
+    if payload.get("status") not in ("blocked", "waitingExternal"):
         raise AssertionError(f"Valid runtime did not recover workflow execution: {payload}")
     persisted = json.loads(workflow_file.read_text(encoding="utf-8"))
     if persisted.get("status") != "waitingExternal":

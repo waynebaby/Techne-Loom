@@ -221,7 +221,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             var waitGroup = matchingWaitGroups.SingleOrDefault();
             if (waitGroup is null)
             {
-                throw new InvalidOperationException($"Active wait group '{transitionId}' was not found.");
+                throw new InvalidOperationException($"Active wait group '{transitionId}' was not found.")
+                    .WithDiagnostic("TRANSITION_NOT_PENDING", "transition_id");
             }
 
             if (executionError is not null && string.IsNullOrWhiteSpace(executionError))
@@ -237,7 +238,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
 
             if (hasExecutionError && string.IsNullOrWhiteSpace(waitId))
             {
-                throw new InvalidOperationException("An execution_error resume requires a wait_id for the pending attempt.");
+                throw new InvalidOperationException("An execution_error resume requires a wait_id for the pending attempt.")
+                    .MissingInput("wait_id");
             }
 
             var entry = waitId is null
@@ -249,7 +251,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
                 if (waitId is not null)
                 {
                     throw new InvalidOperationException(
-                        $"wait_id '{waitId}' does not match a pending wait entry for transition '{transitionId}'.");
+                        $"wait_id '{waitId}' does not match a pending wait entry for transition '{transitionId}'.")
+                            .WithDiagnostic("WAIT_ID_MISMATCH", "wait_id");
                 }
 
                 throw new InvalidOperationException($"Wait group '{transitionId}' has no entries to complete.");
@@ -258,7 +261,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             var isParallelBatch = IsParallelBatch(waitGroup);
             if (isParallelBatch && string.IsNullOrWhiteSpace(waitId))
             {
-                throw new InvalidOperationException("A fan-out resume requires the wait_id for the pending attempt.");
+                throw new InvalidOperationException("A fan-out resume requires the wait_id for the pending attempt.")
+                    .MissingInput("wait_id");
             }
             if (isParallelBatch)
             {
@@ -309,7 +313,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             if (!waitGroup.TryCompleteEntry(entry.WaitId, payload))
             {
                 throw new InvalidOperationException(
-                    $"Resume result for transition '{transitionId}' was already applied or does not match a pending wait entry.");
+                    $"Resume result for transition '{transitionId}' was already applied or does not match a pending wait entry.")
+                        .WithDiagnostic("TRANSITION_NOT_PENDING", "transition_id");
             }
             if (isParallelBatch && waitGroup.Completed)
             {
@@ -327,14 +332,6 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             var contextBeforeResume = instanceBeforeResume.Context;
             foreach (var completedGroup in resolvedGroups)
             {
-                foreach (var pair in completedGroup.AggregatedContext)
-                {
-                    instance.Context[pair.Key] = pair.Value;
-                }
-            }
-
-            foreach (var completedGroup in resolvedGroups)
-            {
                 if (!instance.Nodes.TryGetValue(completedGroup.TransitionId, out var transitionNode)
                     || transitionNode is not TransitionBase completedTransition)
                 {
@@ -342,6 +339,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
                         $"External transition '{completedGroup.TransitionId}' is missing from workflow '{instance.InstanceId}'.");
                 }
 
+                WorkflowExecutionCore.MergeResumeInputs(instance.Context, completedTransition, completedGroup.AggregatedContext);
                 object? outputValue = null;
                 if (completedTransition is CommandTransition commandTransition)
                 {
@@ -1109,7 +1107,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
 
         if (!string.IsNullOrWhiteSpace(commandTransition.OutputPath) && (payload is null || payload.Count == 0))
         {
-            throw new InvalidOperationException($"Resume payload for transition '{waitGroup.TransitionId}' must provide a non-empty result for outputPath '{commandTransition.OutputPath}'.");
+            throw new InvalidOperationException($"Resume payload for transition '{waitGroup.TransitionId}' must provide a non-empty result for outputPath '{commandTransition.OutputPath}'.")
+                .MissingInput("payload");
         }
 
         if (!string.IsNullOrWhiteSpace(commandTransition.OutputPath)
@@ -1118,7 +1117,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
             var resumeOutputKey = Convert.ToString(resumeOutputKeyValue);
             if (string.IsNullOrWhiteSpace(resumeOutputKey) || payload is null || PathValueAccessor.GetValue(payload, resumeOutputKey) is null)
             {
-                throw new InvalidOperationException($"Resume payload for transition '{waitGroup.TransitionId}' must include resume output '{resumeOutputKey}' for outputPath '{commandTransition.OutputPath}'.");
+                throw new InvalidOperationException($"Resume payload for transition '{waitGroup.TransitionId}' must include resume output '{resumeOutputKey}' for outputPath '{commandTransition.OutputPath}'.")
+                    .MissingInput(resumeOutputKey ?? "payload");
             }
         }
 
@@ -1146,7 +1146,8 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
 
         if (missing.Length > 0)
         {
-            throw new InvalidOperationException($"Resume payload for transition '{waitGroup.TransitionId}' is missing required inputs: {string.Join(", ", missing)}.");
+            throw new InvalidOperationException($"Resume payload for transition '{waitGroup.TransitionId}' is missing required inputs: {string.Join(", ", missing)}.")
+                .MissingInput(missing[0]);
         }
 
         if (commandTransition.Command.Parameters?.TryGetValue("mustMatchContextInputs", out var matchInputsValue) == true
@@ -1360,7 +1361,6 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
 
             if (missingFamilies.Count > 0 || emptyFamilies.Count > 0)
             {
-                evaluationContext["gate_outputs_present"] = false;
                 return new GateEvaluationResult
                 {
                     InstanceId = instance.InstanceId,
@@ -1377,8 +1377,18 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
                 };
             }
 
-            evaluationContext["gate_outputs_present"] = true;
-            if (!string.IsNullOrWhiteSpace(gate.PassExpression?.Source) && !_expressionEvaluator.EvaluateBoolean(gate.PassExpression.Source, evaluationContext, instance.ExpressionBinding))
+            // Keep the legacy predicate input scoped to this evaluation. Runtime
+            // evidence belongs to GateEvaluationResult, never to user context.
+            var source = gate.PassExpression?.Source;
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                continue;
+            }
+
+            var predicateContext = source.Contains("gate_outputs_present", StringComparison.Ordinal)
+                ? new Dictionary<string, object?>(evaluationContext, StringComparer.Ordinal) { ["gate_outputs_present"] = true }
+                : evaluationContext;
+            if (!_expressionEvaluator.EvaluateBoolean(source, predicateContext, instance.ExpressionBinding))
             {
                 return new GateEvaluationResult
                 {
@@ -1389,7 +1399,7 @@ public sealed class DefaultTaskTrackingEngine : ITaskTrackingEngine
                     InstanceBinding = gate.InstanceBinding,
                     FailedCheck = "pass_expression",
                     ResolvedOutputPaths = new Dictionary<string, string?>(resolvedOutputPaths, StringComparer.Ordinal),
-                    PassExpressionSource = gate.PassExpression.Source,
+                    PassExpressionSource = source,
                     NextAction = gate.FailureGuidance?.NextAction ?? "Repair the gate passExpression using the resolved evidence and retry the transition.",
                 };
             }

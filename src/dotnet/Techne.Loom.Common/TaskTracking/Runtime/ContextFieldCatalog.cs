@@ -393,7 +393,8 @@ public sealed class ContextFieldCatalog
         {
             if (!nullable)
             {
-                throw Invalid(sourcePath, $"Field '{path}' {collectionName} cannot contain null because nullable is false.");
+                throw Invalid(sourcePath, $"Field '{path}' {collectionName} cannot contain null because nullable is false.")
+                    .TypeMismatch(path, type, value);
             }
 
             return;
@@ -411,7 +412,8 @@ public sealed class ContextFieldCatalog
         };
         if (!matches)
         {
-            throw Invalid(sourcePath, $"Field '{path}' {collectionName} value does not match JSON type '{type}'.");
+            throw Invalid(sourcePath, $"Field '{path}' {collectionName} value does not match JSON type '{type}'.")
+                .TypeMismatch(path, type, value);
         }
 
         if (type == "array" && itemType is not null)
@@ -449,7 +451,8 @@ public sealed class ContextFieldCatalog
         };
         if (!matches)
         {
-            throw Invalid(sourcePath, $"Field '{path}' {valueDescription} does not match JSON type '{type}'.");
+            throw Invalid(sourcePath, $"Field '{path}' {valueDescription} does not match JSON type '{type}'.")
+                .TypeMismatch(path, type, value);
         }
     }
 

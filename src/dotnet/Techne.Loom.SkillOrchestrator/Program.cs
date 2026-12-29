@@ -249,8 +249,12 @@ internal static class SkillCli
             null,
             CurrentNodeId: currentNodeId,
             CaseId: caseId,
+            RunId: runId,
             CompileFeedback: compileFeedback,
-            FanoutCancellationSignals: fanoutCancellationSignals);
+            FanoutCancellationSignals: fanoutCancellationSignals)
+        {
+            Diagnostic = WorkflowCliDiagnostics.FromException(ex, command),
+        };
     }
 
 

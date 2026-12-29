@@ -191,7 +191,7 @@ On Unix, use `./loom --guide` for the shared guide and prefix Skill Orchestrator
 
 ## Output Shape And Execution State
 
-`so` keeps wrapped execution output and SO-owned control data separate.
+`so` keeps wrapped execution output and SO-owned control data separate. Both AO and SO property envelopes use outer fields `type`, `timestampUtc`, and `payload`; `current_step_kind` uses PascalCase values such as `WaitResume`. `status` returns exit code 0 even when waiting; `run` and `resume` return 3 at an external wait boundary; failed operations return 2. Error frames include `diagnostic` details `code`, `field`, `expected`, and `actual`.
 
 - Wrapped external command output is emitted as line-by-line XML-like fragments on stdout:
   `<wrapped_exec>`

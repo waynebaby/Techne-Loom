@@ -14,12 +14,14 @@
 
 ### 0.1 输出一致性修复优先级 P0
 
+**共同基线修订**　按最新授权同时修正两个 runtime。以 [CLI 双端对照](rust-runtime/cli-parity.md) 的可观察行为为准。已发布的 .NET 和 Rust beta 仅用于发现迁移差异。两端均须通过独立断言和进程级对照。调用方只需按 AO 或 SO 模块选择封装，不能按实现猜退出码、回传格式或字段归属。
+
 **问题复现。** 旧版 Rust 将工作流内部状态直接作为 CLI 返回值，正常等待退出 0，.NET 对应路径输出带模块封装的 boundary 并退出 3。旧比较脚本分别允许两套退出码，留存 stdout 却主要比较磁盘状态。MCP 仅对齐工具声明和部分错误帧。字幕测试通过额外读取磁盘节点补足了交接字段，不能用来证明协议一致。
 
 | 卡 | 工作范围 | 必须交付的验证 |
 |---|---|---|
 | P0.1 | 盘点 AO、SO、Ask、CLI、MCP、诊断和审计 | 对照版本、输入、字段类型、退出码和副作用逐项列明。区分已测、待测和差异 |
-| P0.2 | 以 .NET 输出建立基准矩阵 | 模块封装、阻塞与成功状态、待办、类型、投影、恢复策略、失败原因、审计引用均按路径核对 |
+| P0.2 | 按修订后的共同契约建立基准矩阵 | 模块封装、阻塞与成功状态、待办、类型、投影、恢复策略、失败原因、审计引用均按路径核对 |
 | P0.3 | 加固配对执行器 | 在同一语义输入上运行两个 apphost。变异字段删除、类型变化、退出码错误、重放与取消均须被检测 |
 | P0.4 | 补齐 Rust 的实际待办交接 | 从本次执行对应的等待组、节点与字段目录推导。不能填假值、弱化 .NET 或要求消费者重新读整图 |
 | P0.5 | 对齐退出、错误与审计 | 检查成功、等待、非法提交、重复操作、取消和重启。核验实际文件、关联身份与可读性 |
@@ -33,7 +35,7 @@
 ## 1. 目标与边界
 
 - 以原生 Rust runtime 作为未来主力实现，降低部署门槛、拓展 Loom 的开发者受众，不分裂产品品牌；.NET 主要用于兼容既有 C# workflow、既有客户端和 .NET SDK 集成。
-- 迁移期间两个 runtime 实现同一套可观察的 workflow、CLI、执行、审计与外部参与契约，以 .NET 的成熟行为和共同 conformance 测试为基线；Rust 完成验证后，评估逐步共享核心和 .NET compatibility host，而非永久双份开发。保留受支持的历史行为，未批准不得删改 Roslyn 路线、既有包或 SDK。
+- 迁移期间两个 runtime 实现同一套可观察的 workflow、CLI、执行、审计与外部参与契约，以修订后的 CLI 契约和共同 conformance 测试为基线；Rust 完成验证后，评估逐步共享核心和 .NET compatibility host，而非永久双份开发。保留受支持的历史行为，未批准不得删改 Roslyn 路线、既有包或 SDK。
 - Node.js、Python 与其他环境原则上直接通过平台匹配的原生 `loom` CLI 或 MCP 使用 Loom；不新建独立 Runtime，不默认新增 Binding/SDK。Rust 支持编译目标不代表 Loom 及所有 native dependency 可运行于任意系统，实际支持以平台验证为准。
 - 以 NuGet 为主发布渠道、GitHub Releases 为既有镜像/审批后的 fallback；面向 Rust 开发者的 crates.io SDK 或 CLI 后续按需要评估，不要求用户安装 Rust 或 .NET 工具链。稳定 Rust 发布的目标为现有八种 RID 全覆盖。
 - 保留统一 `loom` 产品入口；AO（Loom Agent Plan-Execution Orchestrator）与 SO（Loom Skill Orchestrator）独立，XO Ask 为共享能力；Loom 不调用模型 API。

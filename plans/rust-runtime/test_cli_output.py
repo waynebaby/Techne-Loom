@@ -1,0 +1,80 @@
+"""Negative controls for the observable CLI comparison."""
+import json
+import unittest
+
+from cli_output import cancellations, check_replay, decode, same
+
+
+class CliOutputTests(unittest.TestCase):
+    def setUp(self):
+        self.payload = dict(status="blocked", can_resume=True, fresh_instance_required=False,
+                            current_step_kind="WaitResume", skill_hint="Review",
+                            required_inputs=["answer"], context_fields=[], projection_contract={})
+
+    def wire(self):
+        event = json.dumps(dict(type="boundary", timestampUtc="2026-01-01T00:00:00Z", payload=self.payload))
+        return f"<so_property>\n{event}\n</so_property>\n".encode()
+
+    def test_module_envelope_and_exit(self):
+        wire = self.wire()
+        self.assertEqual(decode(wire, "skill", 3, "blocked", "run")[0]["payload"], self.payload)
+        for mutated, code in [(wire, 0), (wire, 2), (wire.replace(b"so_property", b"ao_property"), 3),
+                              (wire + wire, 3), (wire.splitlines()[1], 3)]:
+            with self.assertRaises(ValueError):
+                decode(mutated, "skill", code, "blocked", "run")
+
+    def test_status_is_successful_even_when_agent_is_waiting(self):
+        wire = self.wire().replace(b"so_property", b"ao_property")
+        decode(wire, "agent", 0, "blocked", "status")
+        for changed, code in [(wire, 3), (wire.replace(b"timestampUtc", b"ts"), 0),
+                              (wire.replace(b"WaitResume", b"waitResume"), 0)]:
+            with self.assertRaises(ValueError):
+                decode(changed, "agent", code, "blocked", "status")
+
+    def test_error_must_have_ordered_diagnostic_with_explicit_nulls(self):
+        self.payload = dict(status="failed", diagnostic=dict(code="COMMAND_FAILED", field=None,
+                                                             expected=None, actual=None))
+        def error():
+            return self.wire().replace(b'"boundary"', b'"error"')
+        decode(error(), "skill", 2, "failed", "resume")
+        del self.payload["diagnostic"]["actual"]
+        with self.assertRaises(ValueError):
+            decode(error(), "skill", 2, "failed", "resume")
+
+    def test_active_events_must_precede_the_boundary(self):
+        active = self.wire().replace(b'"boundary"', b'"progress"').replace(b'"blocked"', b'"active"')
+        value = decode(active * 4 + self.wire(), "skill", 3, "blocked", "resume")
+        self.assertEqual(len(value), 5)
+        with self.assertRaises(ValueError):
+            decode(self.wire() + active, "skill", 3, "blocked", "resume")
+
+    def test_missing_keys_and_types(self):
+        for key in list(self.payload):
+            original = self.payload.pop(key)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                decode(self.wire(), "skill", 3, "blocked", "run")
+            self.payload[key] = original
+        self.payload["can_resume"] = 1
+        with self.assertRaises(ValueError):
+            decode(self.wire(), "skill", 3, "blocked", "run")
+        self.assertFalse(same({"field": True}, {"field": 1}))
+        self.assertFalse(same({"reason": None}, {}))
+
+    def test_replay_must_not_regenerate(self):
+        with self.assertRaises(ValueError):
+            check_replay(self.wire(), self.wire().replace(b"00:00:00", b"00:00:01"))
+
+    def test_cancellation_is_bound_to_wait_and_instance(self):
+        signal = dict(instanceId="wf", transitionId="second", signalId="wf:w", waitId="w",
+                      requestedAtUtc="2026-01-01T00:00:00Z", cancellationRequested=True,
+                      lateResultsIgnored=True, reason="fanout_completed")
+        state = dict(instanceId="wf", fanoutCancellationSignals=[signal])
+        cancellations([signal.copy()], {"second": "w"}, state)
+        for changed in ({"signalId": "other:w"}, {"waitId": "other"}, {"lateResultsIgnored": False},
+                        {"reason": "other"}, {"cancellationRequested": False}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                cancellations([{**signal, **changed}], {"second": "w"}, state)
+
+
+if __name__ == "__main__":
+    unittest.main()

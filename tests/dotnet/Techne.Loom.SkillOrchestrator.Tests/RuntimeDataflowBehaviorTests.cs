@@ -2143,6 +2143,79 @@ public sealed class RuntimeDataflowBehaviorTests
         var findings = Assert.IsAssignableFrom<System.Collections.IEnumerable>(PathValueAccessor.GetValue(saved.Context, "review_findings"));
         Assert.Equal("finding-1", Convert.ToString(findings.Cast<object?>().Single()));
         Assert.Null(PathValueAccessor.GetValue(saved.Context, "review_round.review_round"));
+        Assert.False(saved.Context.ContainsKey("result"));
+    }
+
+    [Theory]
+    [InlineData("result")]
+    [InlineData("wire.answer")]
+    [InlineData("artifact")]
+    public async Task ResumeAsync_ProjectsTransportValueAndGateEvidenceWithoutSyntheticContext(string outputKey)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[
+                {"path":"artifact","type":"string","nullable":false,"owner":"agent","description":"Required output."},
+                {"path":"copy","type":"string","nullable":false,"owner":"agent","description":"Bound output."},
+                {"path":"run_id","type":"string","nullable":false,"owner":"caller","description":"Caller input."}
+            ]}}
+            """);
+        var catalog = ContextFieldCatalog.Parse(document.RootElement, "contract.json");
+        var transition = new CommandTransition
+        {
+            Id = "transition.emit",
+            Name = "Emit artifact",
+            StepKind = WorkflowStepKind.SubagentCall,
+            TargetNodeId = "state.done",
+            OutputPath = "artifact",
+            SucceedExpression = "true",
+            SatisfiesGateIds = ["gate.artifact"],
+            Command = new CommandInvocation
+            {
+                Name = "noop",
+                Kind = CommandInvocationKind.Tool,
+                Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["resumeOutputKey"] = outputKey,
+                    ["requiredInputs"] = new List<object?> { outputKey, "run_id" },
+                    ["outputBindings"] = new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        ["copy"] = "$payload:" + outputKey,
+                    },
+                },
+            },
+        };
+        var instance = CreateExternalWorkflow("projection-scope", transition);
+        instance.Validation = new WorkflowValidationContract
+        {
+            Gates = new Dictionary<string, WorkflowValidationGate>(StringComparer.Ordinal)
+            {
+                ["gate.artifact"] = new WorkflowValidationGate
+                {
+                    RequiredOutputFamilies = ["artifact"],
+                    PassExpression = "context.Has(\"artifact\")",
+                },
+            },
+        };
+        var engine = new DefaultTaskTrackingEngine(new InMemoryInstanceStore());
+        await engine.TickAsync(instance);
+        Assert.Equal(WorkflowStatus.WaitingExternal, instance.Status);
+
+        var payload = new Dictionary<string, object?>(StringComparer.Ordinal) { ["run_id"] = "run-1" };
+        PathValueAccessor.SetValue(payload, outputKey, "ready");
+        var admission = ContextFieldRuntimeValidator.ValidateResumeProjection(instance, catalog, transition.Id, payload, "workflow.json");
+        Assert.Empty(admission.Warnings);
+        await engine.ResumeAsync(instance, transition.Id, correlationKey: null, payload: admission.Payload);
+
+        Assert.Equal("state.done", instance.CurrentNodeId);
+        Assert.True(instance.LastGateEvaluation?.Passed);
+        Assert.Equal("gate.artifact", instance.LastGateEvaluation!.GateId);
+        Assert.Equal("ready", instance.Context["artifact"]);
+        Assert.Equal("ready", instance.Context["copy"]);
+        Assert.Equal("run-1", instance.Context["run_id"]);
+        Assert.False(instance.Context.ContainsKey("result"));
+        Assert.False(instance.Context.ContainsKey("wire"));
+        Assert.False(instance.Context.ContainsKey("gate_outputs_present"));
+        catalog.ValidateContextValues(instance.Context, "workflow.json");
     }
 
     [Fact]

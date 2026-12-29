@@ -27,6 +27,8 @@ TEMPLATES = (
 )
 
 
+from runtime_smoke import response_json
+
 def invoke(apphost: Path, *arguments: str, expect_success: bool = True) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         [str(apphost), *arguments],
@@ -35,7 +37,10 @@ def invoke(apphost: Path, *arguments: str, expect_success: bool = True) -> subpr
         check=False,
         timeout=120,
     )
-    if (result.returncode == 0) != expect_success:
+    blocked = result.returncode == 3
+    if blocked and response_json(result).get("status") != "blocked":
+        raise AssertionError(f"exit 3 lacked blocked response: {result.stdout}")
+    if ((result.returncode == 0 or blocked) != expect_success):
         raise AssertionError(
             f"unexpected exit {result.returncode}: {apphost} {' '.join(arguments)}\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
@@ -60,7 +65,7 @@ def verify_lua_contract_projection() -> dict[str, Any]:
     projected_fields = lua_contract.get("context_fields", {}).get("fields")
     if not isinstance(source_fields, list) or not isinstance(projected_fields, list):
         raise AssertionError("Canonical and Lua contracts must both contain context_fields.fields arrays")
-    allowed = {"path", "type", "itemType", "nullable", "owner"}
+    allowed = {"path", "type", "itemType", "nullable", "owner", "description"}
     expected = [
         {key: value for key, value in field.items() if key in allowed}
         for field in source_fields
@@ -158,8 +163,8 @@ def exercise_template(apphost: Path, version: str, template_name: str, template_
     copy_file.write_text(json.dumps(candidate, indent=2) + "\n", encoding="utf-8")
     invoke(apphost, "skill", "compile", "--workflow-file", str(copy_file))
     before_run = copy_file.read_bytes()
-    run_payload = json.loads(invoke(apphost, "skill", "run", "--workflow-file", str(copy_file),
-                                    "--operation-id", f"{template_name}-run-1").stdout)
+    run_payload = response_json(invoke(apphost, "skill", "run", "--workflow-file", str(copy_file),
+                                    "--operation-id", f"{template_name}-run-1"))
     state_bytes = copy_file.read_bytes()
     state = json.loads(state_bytes)
     transition_id, wait_id = initial_wait(state)
