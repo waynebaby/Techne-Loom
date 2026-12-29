@@ -19,9 +19,9 @@ English version: [candidate.md](candidate.md).
 | `osx-x64` | `x86_64-apple-darwin` |
 | `osx-arm64` | `aarch64-apple-darwin` |
 
-候选 CI 使用 `scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta --include-rust-candidate` 解析一个 beta 版本。该选项会把八个 Rust ID 纳入版本高水位检查，但不会修改 `release-set.json`。候选 manifest 标明 rust 实现、Lua 5.4.9、ABI 1，以及 `candidate-v1` CLI/workflow 契约标签。
+候选 CI 用 `scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta --include-rust-candidate` 解析共享 beta 版本。八个 Rust 包的 ID 均参与版本高水位检查。Rust 清单声明 Lua 5.4.9、ABI 1、工作流契约 `candidate-v1` 和命令行契约 `candidate-v2`。双端行为见[共同输出基线](cli-parity.md)。
 
-独立的 `publish-development.yml` 和 `publish-main.yml` 仍使用当前九包集合：八个 .NET RID 包和 `Techne.Loom.Abstractions`。Rust CI 构建八个 Rust 包，再将它们与八个现有 .NET 包及 Abstractions 组成 17 包候选集合进行检查。它上传短期保存的 CI artifact，不包含 NuGet 或 GitHub Release 发布步骤。
+恢复后的 `development` 发布线包含八个 .NET RID 包和 `Techne.Loom.Abstractions`。本隔离分支保留双平台 beta 发布流程。分支上的 Rust Runtime CI 还校验同版本的八个 Rust 包，共 17 个包。该 CI 仅上传临时验收产物，不向 NuGet 或 GitHub Release 发布。
 
 workflow 定义了 17 包闭包检查，以及每种 RID 的 native package 解包和 smoke 步骤。本文不报告当前 tree 的 CI 通过状态；引用证据前必须核对对应 run 的精确 commit 和 matrix。
 
@@ -93,21 +93,24 @@ Rust SPDX 文件使用 notice inventory 中锁定 crate 的 declared license exp
 在仓库根目录执行以下命令。两个变量分别指向 .NET 和 Rust 可执行文件，输出目录应为空。
 
 ```sh
+python3 plans/rust-runtime/compare_installed_cli.py "$DOTNET_LOOM" "$RUST_LOOM" "$LOOM_PACKAGE_VERSION"
 python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT"
+python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT/subtitle"
+python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT/enhancement"
 ```
 
 两个宿主分别运行等价的 C# 和 Lua 条件，每次操作均启动新进程。脚本逐步核对状态、节点、上下文、分支等待标识、取消原因和转换结果，并根据各自的工作流核验 Rust 执行记录、SO 历史和审计快照、AO 事件。结果保存在 `comparison.json`。CI 要求 `runtime-regression/index.json` 覆盖全部 17 个登记案例。独立的 `package-evidence` 产物包含 17 份 SPDX 清单及对应包的摘要。
 
 ## 回退
 
-当前 Rust 候选仅作为隔离 CI artifact 存在，尚未发布，也不会被当前 package resolver 选中。候选失败不会替换已安装的 .NET 包，也不会更新用户 lock。审查时应将精确候选版本与 CI artifact 一起保留；重跑时使用新的输出目录，不覆盖已有包。
+审查时保留本次候选的精确版本和本地包源，使用隔离缓存。新建 beta 会话可在同版本包可用时优先选用 Rust。已有实例保持绑定原实现和原版本。候选失败时保留已安装的 .NET 包和现有锁文件。
 
 workflow 的回退演练会 checkout Rust source commit `1517f1e26d3b898caea7d94f3a2c93b2dbfc70c6`，单独构建，并以合成版本 `0.0.0-beta` 打包。Linux x64 会检查精确 package 选择，并在先前版与候选 apphost 之间切换；各 RID job 的 native rollback smoke 也会接收两个 apphost。这是固定 source 的回退演练，不是回退到已发布 Rust package 或历史正式版本。Linux x64 workflow 还会调用 `historical_smoke.py`：从仓库 skill lock 读取精确 SO runtime 版本、验证 NuGet registration SHA-512，并测试候选切换前后的 workflow ownership/recovery。生产 package 回退仍未演练。
 
 ## 尚缺的发布证据
 
 - RID matrix 定义了 native package 解包、fan-out、MCP 和双 apphost 隔离 smoke。Linux x64 package 回退组合使用上文固定的先前 source commit 和合成版本 `0.0.0-beta`；两个 source 版本不同。没有测试已发布 Rust package 的升级或降级。
-- 当前 `release-set.json`、acquisition/cache selectors、package indexes、skill locks 和发布 workflow 仍定义九个 .NET 包集合。
+- 双平台候选的合并和发布需另行批准。当前已发布的 .NET 单平台 development 版本不含本次 CLI 变更。
 - 案例覆盖选定的工作流路径和公共 CLI 参数。原始事件格式、并发调度、浏览器交互和 .NET 专用创作工具仍有各自的验证边界。
 - 当前 Rust CLI/workflow 实现仍是原型。候选 smoke 不证明 AO/SO 或 .NET workflow 行为已完整对齐。
 - 正式发布审批仍需可核实的目标平台运行证据、拟发布版本的精确 17 包闭包证据、已发布版本的升级/回退演练、package provenance，以及最终逐产物依赖、许可证、notice、SBOM 和安全对账。

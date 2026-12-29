@@ -1,13 +1,18 @@
+#![recursion_limit = "256"]
 use serde_json::{Value as V, json};
 use std::{env, fs, io::Write, path::Path, process::ExitCode};
 use techne_loom_script_engine::{
     ContextCatalog, EvalLimits, compile_source, eval_authoring_json, eval_bool_with_context,
 };
 mod ask;
+mod cli;
 mod events;
+mod feedback;
+mod handoff;
 mod mcp;
 mod offline;
 mod progress;
+mod render;
 mod workflow;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = match option_env!("LOOM_PACKAGE_VERSION") {
@@ -105,7 +110,18 @@ fn compile_feedback_response(
         "artifact_manifest": {"compile_feedback_file": feedback_file}
     }))
 }
+#[derive(Clone, Copy, PartialEq)]
+enum Surface {
+    Cli,
+    Mcp,
+    Legacy,
+}
+
 fn run(args: &[String]) -> Result<V> {
+    execute_command(args, Surface::Mcp)
+}
+
+fn execute_command(args: &[String], surface: Surface) -> Result<V> {
     if args.first().is_some_and(|v| v == "ask") {
         return ask::run(&args[1..]);
     }
@@ -114,10 +130,19 @@ fn run(args: &[String]) -> Result<V> {
         return Ok(json!({"implementation":"rust","version":VERSION,"lua":"5.4","abi":1}));
     }
     if args == ["--guide"] {
-        let guide = root.join("docs/en/loom-guide.md");
-        fs::read_to_string(&guide)?;
+        let docs = root.join("docs").join("en");
+        let guide = docs.join("loom-guide.md");
+        let contracts = docs.join("contracts");
+        let index = contracts.join("index.md");
+        let builder = contracts.join("workflow-builder.lua");
+        for file in [&guide, &index, &builder] {
+            if fs::read_to_string(file)?.trim().is_empty() {
+                return Err("missing guide content".into());
+            }
+        }
         return Ok(
-            json!({"version":VERSION,"implementation":"rust","docs_root":guide.parent(),"guide_path":guide}),
+            json!({"version":VERSION,"implementation":"rust","docs_root":guide.parent(),"guide_path":guide,
+                "contract_docs_root":contracts,"contract_index_path":index,"builder_template_path":builder}),
         );
     }
     let [module, cmd, rest @ ..] = args else {
@@ -139,6 +164,7 @@ fn run(args: &[String]) -> Result<V> {
                 "--mode"
                     | "--input-file"
                     | "--output-file"
+                    | "--audit-output"
                     | "--script-file"
                     | "--base-workflow-file"
                     | "--verify-script"
@@ -164,7 +190,7 @@ fn run(args: &[String]) -> Result<V> {
                 key.as_str(),
                 "--workflow-file" | "--operation-id" | "--audit-output"
             ),
-            _ => key == "--workflow-file",
+            _ => key == "--workflow-file" || (surface == Surface::Mcp && key == "--operation-id"),
         };
         if !supported || options.insert(key.as_str(), value.as_str()).is_some() {
             return Err(format!("unexpected option {key}").into());
@@ -233,6 +259,8 @@ fn run(args: &[String]) -> Result<V> {
             return Err("authoring cannot supply execution state".into());
         }
         let output = get("--output-file")?;
+        workflow::validate_file(&w, Path::new(output))?;
+        let mut verification_report = V::Null;
         if options.contains_key("--verify-script")
             || options.contains_key("--reference-workflow-file")
             || options.contains_key("--verification-output-file")
@@ -258,25 +286,60 @@ fn run(args: &[String]) -> Result<V> {
                     })
                 });
             let verification = get("--verification-output-file")?;
+            verification_report = json!({"passed":passed,"modelMatched":w==reference,"testCases":report["testCases"],"runtimeEvidenceObserved":false});
             if output == verification {
                 return Err("verification and workflow paths overlap".into());
             }
-            save(
-                Path::new(verification),
-                &json!({"passed":passed,"modelMatched":w==reference,"testCases":report["testCases"],"runtimeEvidenceObserved":false}),
-                true,
-            )?;
+            save(Path::new(verification), &verification_report, true)?;
             if !passed {
                 return Err("verification failed".into());
             }
         }
+        if surface == Surface::Cli {
+            let mode = get("--mode")?;
+            let output = std::path::absolute(output)?;
+            let action = match (module.as_str(), mode) {
+                ("agent", _) => "compiled",
+                (_, "edit") => "script-edited",
+                _ => "script-built",
+            };
+            let audit = render::write(
+                &w,
+                module,
+                action,
+                &output,
+                options.get("--audit-output").map(Path::new),
+            )?;
+            let response = json!({"status":"succeeded","mode":mode,"base_workflow_file":options.get("--base-workflow-file").map(std::path::absolute).transpose()?,
+                "entry_point":if mode=="edit" {"Edit"}else{"Build"},"runtime_binding":binding,
+                "script_file":std::path::absolute(get("--script-file")?)?,"input_file":std::path::absolute(get("--input-file")?)?,
+                "output_file":output,"model_validation":"passed","compile_validation":"passed",
+                "compile_audit_path":audit["audit_artifacts"]["step_directory"],"audit_artifacts":audit["audit_artifacts"],"verification":verification_report});
+            save(&output, &w, true)?;
+            return Ok(response);
+        }
         save(Path::new(output), &w, true)?;
         return Ok(json!({"workflow_file":output,"status":w["status"]}));
     }
-    if options.contains_key("--audit-output") && !options.contains_key("--operation-id") {
+    if surface != Surface::Cli
+        && options.contains_key("--audit-output")
+        && !options.contains_key("--operation-id")
+    {
         return Err("audit output requires --operation-id".into());
     }
     let path = Path::new(get("--workflow-file")?);
+    if surface == Surface::Cli {
+        for key in [
+            "--workflow-file",
+            "--context-file",
+            "--result-file",
+            "--offline-submission-file",
+        ] {
+            if let Some(value) = options.get(key) {
+                cli::require_file(key, value)?;
+            }
+        }
+    }
     if cmd == "resume"
         && ["--result-file", "--ask-id", "--offline-submission-file"]
             .iter()
@@ -340,9 +403,16 @@ fn run(args: &[String]) -> Result<V> {
             context.insert(key.clone(), value.clone());
         }
     }
-    let catalog = match workflow::validate(&w, binding) {
+    let catalog = match workflow::validate(&w, binding).and_then(|catalog| {
+        workflow::validate_file(&w, path)?;
+        Ok(catalog)
+    }) {
         Ok(catalog) => catalog,
-        Err(error) if cmd == "compile" && options.contains_key("--operation-id") => {
+        Err(error)
+            if surface != Surface::Cli
+                && cmd == "compile"
+                && options.contains_key("--operation-id") =>
+        {
             let operation_id = options.get("--operation-id").copied().unwrap();
             if operation_id.trim().is_empty() || operation_id.len() > 128 {
                 return Err("invalid operation id".into());
@@ -370,8 +440,25 @@ fn run(args: &[String]) -> Result<V> {
     };
     let mut endpoint = None;
     let summary = |w: &V| json!({"status":w["status"],"currentNodeId":w["currentNodeId"],"activeWaitGroups":w["activeWaitGroups"],"workflow_file":path});
+    let operation = options.get("--operation-id").copied();
+    let audit_root = options.get("--audit-output").map(Path::new);
+    let response = |w: &V| -> Result<V> {
+        match surface {
+            Surface::Mcp => mcp::execution_result(
+                module,
+                w,
+                get("--workflow-file")?,
+                operation.unwrap_or_default(),
+            ),
+            Surface::Cli => cli::output(w, module, cmd, path, audit_root),
+            Surface::Legacy => Ok(summary(w)),
+        }
+    };
     match cmd.as_str() {
         "compile" => {
+            if surface == Surface::Cli {
+                return cli::compile(&w, module, path, audit_root);
+            }
             if let Some(operation_id) = options.get("--operation-id").copied() {
                 if operation_id.trim().is_empty() || operation_id.len() > 128 {
                     return Err("invalid operation id".into());
@@ -398,12 +485,19 @@ fn run(args: &[String]) -> Result<V> {
             } else {
                 None
             };
-            let operation = options.get("--operation-id").copied();
             let audit = options
                 .get("--audit-output")
-                .map(|directory| events::audit_path(directory, operation.unwrap_or_default()))
+                .zip(operation)
+                .map(|(directory, id)| events::audit_path(directory, id))
                 .transpose()?;
-            let request = json!({"command":cmd,"result":result,"context":context_delta,"askId":ask_id,"offline":offline_input});
+            let mut request = json!({"command":cmd,"result":result,"context":context_delta,"askId":ask_id,"offline":offline_input});
+            if surface != Surface::Legacy {
+                request["protocol"] = json!(if surface == Surface::Cli {
+                    "cli"
+                } else {
+                    "mcp"
+                });
+            }
             if let Some(id) = operation {
                 if id.trim().is_empty() || id.len() > 128 {
                     return Err("invalid operation id".into());
@@ -435,7 +529,14 @@ fn run(args: &[String]) -> Result<V> {
             } else if cmd == "resume" && ask::pending(&w).is_some() {
                 return Err("askUser requires a verified owner receipt".into());
             }
-            workflow::advance(&mut w, catalog, result)?;
+            let mut progress = Vec::new();
+            workflow::advance(&mut w, catalog, result.clone(), &mut |tick| {
+                if surface == Surface::Cli {
+                    progress.push(cli::active(tick, path, audit_root)?);
+                }
+                Ok(())
+            })?;
+
             if ask::pending(&w).is_some()
                 && w["activeWaitGroups"][0]["entries"][0]["askId"].is_null()
             {
@@ -443,9 +544,24 @@ fn run(args: &[String]) -> Result<V> {
                 w["activeWaitGroups"][0]["entries"][0]["askId"] = session["askId"].clone();
                 endpoint = Some(session);
             }
-            if before != w {
+            let changed = before != w;
+            if changed {
+                workflow::validate(&w, binding)?;
+                #[cfg(not(windows))]
+                if read(get("--workflow-file")?)? != before {
+                    return Err("workflow changed".into());
+                }
+                w["lastActivityUtc"] = json!(ask::utc_text(ask::now_seconds()));
+                events::append(&mut w, &before, path, operation)?;
+            }
+            let mut output = response(&w)?;
+            if !progress.is_empty() {
+                progress.append(output["frames"].as_array_mut().ok_or("missing boundary")?);
+                output["frames"] = V::Array(progress);
+            }
+            if changed {
                 if let Some(id) = operation {
-                    let entry = json!({"request":request,"response":summary(&w)});
+                    let entry = json!({"request":request,"response":output});
                     if w.get("operationLedger").is_none() {
                         w["operationLedger"] = json!({})
                     }
@@ -454,12 +570,7 @@ fn run(args: &[String]) -> Result<V> {
                         .ok_or("invalid operation ledger")?
                         .insert(id.to_string(), entry);
                 }
-                workflow::validate(&w, binding)?;
-                #[cfg(not(windows))]
-                if read(get("--workflow-file")?)? != before {
-                    return Err("workflow changed".into());
-                }
-                events::append(&mut w, &before, path, operation)?;
+
                 save(path, &w, false)?;
                 events::project(path, &w)?;
                 if let Some(output) = &audit {
@@ -470,14 +581,19 @@ fn run(args: &[String]) -> Result<V> {
                     events::audit(output, event)?;
                 }
             }
+            // A one-use pairing secret belongs only to the initiating response.
+            if let Some(session) = endpoint {
+                match surface {
+                    Surface::Cli => cli::attach_ask(&mut output, module, session),
+                    Surface::Mcp => output["ask_user_endpoints"] = json!([session]),
+                    Surface::Legacy => output["ask"] = session,
+                }
+            }
+            return Ok(output);
         }
         _ => return Err("unsupported command".into()),
     }
-    let mut response = summary(&w);
-    if let Some(session) = endpoint {
-        response["ask"] = session;
-    }
-    Ok(response)
+    response(&w)
 }
 const USAGE: &str =
     "Usage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]
@@ -509,7 +625,11 @@ fn main() -> ExitCode {
                 }
             };
         }
-        "help" | "--help" | "-h" => println!("{USAGE}"),
+        "help" | "--help" | "-h" => println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI."),
+        "--version" | "--guide" if !rest.is_empty() => {
+            eprintln!("The {route} command accepts no additional arguments.");
+            return ExitCode::from(2);
+        }
         "ask" if help || sub == "help" => println!("{ASK_USAGE}"),
         "ask" if !matches!(sub, "start" | "result" | "wait") => {
             eprintln!("Unknown ask command '{sub}'.\n{ASK_USAGE}");
@@ -539,7 +659,8 @@ fn main() -> ExitCode {
         },
         "agent" | "skill" if help => println!(
             "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit --input-file <path> --output-file <path> --script-file <path> [--base-workflow-file <path>] | compile --workflow-file <path> | run --workflow-file <path> [--context-file <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask true|false] [--wait-timeout-seconds <seconds>] | status --workflow-file <path>
-compile, run and resume accept [--operation-id <id> [--audit-output <path>]]."
+compile, run and resume accept [--operation-id <id> [--audit-output <path>]].
+Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --output-format rust-v1 only for legacy consumers."
         ),
         "agent" | "skill" | "--version" | "--guide" | "ask" => return dispatch(&args),
         _ => {
@@ -563,7 +684,25 @@ fn dispatch(args: &[String]) -> ExitCode {
             }
         };
     }
-    match run(args) {
+    let workflow = matches!(args, [module,cmd,..] if matches!(module.as_str(),"agent"|"skill") && matches!(cmd.as_str(),"--workflow-script"|"compile"|"run"|"resume"|"status"));
+    let mut command = args.to_owned();
+    let mut surface = if workflow {
+        Surface::Cli
+    } else {
+        Surface::Legacy
+    };
+    if workflow
+        && let Some(i) = args[2..]
+            .chunks(2)
+            .position(|a| a == ["--output-format", "rust-v1"])
+    {
+        command.drain((2 + i * 2)..(4 + i * 2));
+        surface = Surface::Legacy;
+    }
+    match execute_command(&command, surface) {
+        Ok(v) if args == ["--guide"] => cli::print("guide", &v),
+        Ok(v) if surface == Surface::Cli => cli::print(&args[0], &v),
+        Err(e) if surface == Surface::Cli => cli::failure(args, e.as_ref()),
         Ok(v) => {
             println!("{v}");
             ExitCode::SUCCESS

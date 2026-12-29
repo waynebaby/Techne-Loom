@@ -60,10 +60,11 @@ def capture(app, case):
     if not server["version"] or server["name"] != f"loom-{identity}-{server['version']}":
         raise ValueError(f"invalid server identity {server}")
     tools = listing["result"]["tools"]
-    schemas = {tool["name"]: tool["inputSchema"] for tool in tools}
-    if len(tools) != len(schemas) or len(tools) != 8:
+    definitions = {tool["name"]: {key: tool[key] for key in ("description", "inputSchema")}
+                   for tool in tools}
+    if len(tools) != len(definitions) or len(tools) != 8:
         raise ValueError("expected eight distinct tools")
-    return hello, schemas, server
+    return hello, definitions, server
 
 
 def compare(case, dotnet, rust):
@@ -71,24 +72,117 @@ def compare(case, dotnet, rust):
     b, actual, target = capture(rust, case)
     if a != b or expected.keys() != actual.keys():
         raise ValueError(f"{case} initialize or tool names differ")
-    differences = {}
-    for name, schema in expected.items():
-        candidate = actual[name]
-        if any(schema[k] != candidate[k] for k in ("additionalProperties", "type")):
-            raise ValueError(f"{name} invalid schema")
-        common = schema["properties"]
-        for key, spec in candidate["properties"].items():
-            if any(spec.get(k) != common[key].get(k) for k in ("type", "minimum")):
-                raise ValueError(f"{name}.{key} parameter constraints differ")
-        missing = sorted(common.keys() - candidate["properties"].keys())
-        required = sorted(set(candidate["required"]) - set(schema["required"]))
-        if set(schema["required"]) - set(candidate["required"]):
-            raise ValueError(f"{name} dropped a required argument")
-        if missing or required:
-            differences[name] = {"missing_options": missing, "additional_required": required}
+    mismatches = {name: {"dotnet": expected[name], "rust": actual[name]}
+                  for name in expected if expected[name] != actual[name]}
+    if mismatches:
+        raise ValueError(f"{case} common tool definitions differ: {mismatches}")
     return {"dotnet": source, "rust": target, "tool_names": sorted(expected),
-            "parameter_differences": differences}
+            "common_tool_definitions": "exact"}
 
+
+
+def successful_workflow_pair(dotnet, rust, module):
+    """Compare MCP run and result-file resume on one paired workflow shape."""
+    # Local import keeps the workflow comparator and MCP comparator decoupled at import time.
+    from compare_workflows import make_transition, make_workflow
+
+    version_by_app = {}
+    for app in (dotnet, rust):
+        initialize = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "mcp-pair-compare", "version": "1"}}}
+        process = subprocess.run([str(app.resolve()), module, "mcp", "stdio"],
+                                 input=json.dumps(initialize) + "\n", capture_output=True,
+                                 text=True, check=True, timeout=15)
+        if process.stderr:
+            raise ValueError(f"{module} MCP version probe wrote stderr: {process.stderr}")
+        version_by_app[app] = json.loads(process.stdout.splitlines()[0])["result"]["serverInfo"]["version"]
+
+    def tool_call(app, folder, workflow_file, operation_id, tool_name, extra=None):
+        arguments = {"operation_id": operation_id, "workflow_file": str(workflow_file)}
+        if extra:
+            arguments.update(extra)
+        frames = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {},
+                "clientInfo": {"name": "mcp-pair-compare", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": tool_name, "arguments": arguments}},
+        ]
+        process = subprocess.run([str(app.resolve()), module, "mcp", "stdio"], cwd=folder,
+                                 input="".join(json.dumps(frame) + "\n" for frame in frames),
+                                 capture_output=True, text=True, check=True, timeout=45)
+        if process.stderr:
+            raise ValueError(f"{module} MCP wrote stderr: {process.stderr}")
+        response = json.loads(process.stdout.splitlines()[-1])
+        if response.get("id") != 2 or "error" in response:
+            raise ValueError(f"{module} MCP request failed: {response}")
+        result = response["result"]
+        if result.get("isError"):
+            raise ValueError(f"{module} MCP tool failed on {app}: {result}")
+        text_content = [item["text"] for item in result.get("content", [])
+                        if item.get("type") == "text"]
+        if len(text_content) != 1:
+            raise ValueError(f"{module} MCP result did not return one JSON text block: {result}")
+        semantic = json.loads(text_content[0])
+        return {"semantic": semantic,
+                "structured_content_present": "structuredContent" in result,
+                "structured_content": result.get("structuredContent")}
+
+    outputs = {}
+    with tempfile.TemporaryDirectory(prefix=f"mcp-pair-{module}-") as temporary:
+        root = Path(temporary)
+        contract_source = Path(__file__).parent / "fixtures" / "workflow_context_contract.json"
+        prefix = "ao" if module == "agent" else "so"
+        for runtime, app in (("dotnet", dotnet), ("rust", rust)):
+            folder = root / runtime
+            folder.mkdir()
+            (folder / contract_source.name).write_bytes(contract_source.read_bytes())
+            transitions = [make_transition(runtime, "go", "result.output.value", step_kind="waitResume")]
+            workflow = make_workflow(runtime, module, "MCP", "firstPass", transitions,
+                                     version=version_by_app[app], contract_root=folder)
+            workflow_file = folder / "workflow.json"
+            workflow_file.write_text(json.dumps(workflow), encoding="utf-8")
+            results = [tool_call(app, folder, workflow_file, "mcp-run", f"{prefix}_run_workflow")]
+            for ordinal in (1,):
+                persisted = json.loads(workflow_file.read_text(encoding="utf-8"))
+                pending_pair = next(((group, entry) for group in persisted.get("activeWaitGroups", [])
+                                     for entry in group.get("entries", [])
+                                     if not group.get("completed") and not entry.get("completed")), None)
+                if pending_pair is None:
+                    raise ValueError(f"{module}/{runtime} MCP run/resume lost a pending result")
+                pending_group, pending = pending_pair
+                transition_id = pending.get("transitionId") or pending_group.get("transitionId")
+                if not transition_id:
+                    raise ValueError(f"{module}/{runtime} pending entry has no transition id: {pending_pair}")
+                envelope = folder / f"result-{ordinal}.json"
+                envelope.write_text(json.dumps({
+                    "transition_id": transition_id,
+                    "wait_id": pending["waitId"],
+                    "correlation_key": None,
+                    "result_id": f"mcp-result-{ordinal}",
+                    "payload": {"value": f"paired-{ordinal}"},
+                }), encoding="utf-8")
+                results.append(tool_call(app, folder, workflow_file, f"mcp-resume-{ordinal}",
+                                         f"{prefix}_resume_workflow", {"result_file": str(envelope)}))
+            if json.loads(workflow_file.read_text(encoding="utf-8"))["status"] != "succeeded":
+                raise ValueError(f"{module}/{runtime} paired MCP workflow did not complete")
+            outputs[runtime] = results
+        def normalize(value):
+            if isinstance(value, dict):
+                return {key: normalize(item) for key, item in value.items()}
+            if isinstance(value, list):
+                return [normalize(item) for item in value]
+            if isinstance(value, str):
+                return value.replace(str(root / "dotnet"), "$WORKFLOW").replace(str(root / "rust"), "$WORKFLOW")
+            return value
+        left, right = normalize(outputs["dotnet"]), normalize(outputs["rust"])
+        if left != right:
+            raise ValueError(f"{module} MCP successful run/resume DTO drift: .NET={left} Rust={right}")
+        return {"matched_calls": ["run", "resume"],
+                "structured_content_presence": [item["structured_content_present"] for item in left],
+                "final_status": left[-1]["semantic"].get("status")}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -96,8 +190,8 @@ if __name__ == "__main__":
         parser.add_argument("--" + arg, required=True, type=Path)
     args = parser.parse_args()
     report = {case: compare(case, args.dotnet, args.rust) for case in ("X04", "X05")}
-    if any(item["parameter_differences"] for item in report.values()):
-        raise SystemExit("MCP parameter inventory differs across hosts")
+    if any(item["common_tool_definitions"] != "exact" for item in report.values()):
+        raise SystemExit("MCP common tool definitions differ across hosts")
     report["X02"] = {}
     for module, prefix in (("agent", "ao"), ("skill", "so")):
         baseline = protocol(args.dotnet, module, prefix)
@@ -105,6 +199,10 @@ if __name__ == "__main__":
         if baseline != candidate:
             raise ValueError(f"{module} MCP frames differ: {baseline} / {candidate}")
         report["X02"][module] = {"matched_frames": baseline, "processes_per_host": 2}
+    report["successful_execution"] = {
+        module: successful_workflow_pair(args.dotnet, args.rust, module)
+        for module in ("agent", "skill")
+    }
     args.report.parent.mkdir(exist_ok=True, parents=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report))

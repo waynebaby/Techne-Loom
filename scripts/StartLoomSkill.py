@@ -22,6 +22,9 @@ def main():
     if args.version and not args.feed:
         parser.error("only a local candidate feed may override the skill lock")
     output = args.output.absolute()
+    prefix = args.skill + "--"
+    if not output.name.startswith(prefix) or not output.name.endswith(".json") or len(output.name) <= len(prefix) + 5:
+        parser.error(f"the workflow filename must be {prefix}<purpose>.json")
     if output.resolve().is_relative_to(SKILLS.resolve()) or output.exists() or output.is_symlink():
         parser.error("choose a fresh workflow file outside the skills directory")
     root = SKILLS / args.skill

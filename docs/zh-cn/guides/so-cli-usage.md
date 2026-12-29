@@ -191,7 +191,7 @@ Unix 使用 `./loom --guide` 查看共享指南，并通过 `./loom skill` 前�
 
 ## 输出形状与执行状态
 
-`so` 会把套壳执行输出与 SO 自己的控制数据分开。
+`so` 会把套壳执行输出与 SO 自己的控制数据分开。AO 与 SO property envelope 都使用 `type`、`timestampUtc` 和 `payload` 外层字段；`current_step_kind` 使用 PascalCase 值，例如 `WaitResume`。即使 workflow 正在等待，`status` 也返回退出码 0；`run` 和 `resume` 到达外部等待边界时返回 3；操作失败时返回 2。错误 frame 包含 `code`、`field`、`expected` 和 `actual` 诊断信息。
 
 - 外部命令的流式输出按逐行 XML-like 片段发到 stdout：
   `<wrapped_exec>`

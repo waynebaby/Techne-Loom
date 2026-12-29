@@ -46,6 +46,96 @@ fn strategy(g: &V) -> Result<&str> {
         field(g, "strategy")
     }
 }
+
+const CONTEXT_FIELDS_SCHEMA_VERSION: &str = "loom.context-fields.v1";
+
+fn load_context_catalog(doc: &V, path: &Path) -> Result<ContextCatalog> {
+    let catalog = ContextCatalog::from_json(&doc["context_fields"]["fields"].to_string())?;
+    let Some(version) = doc.pointer("/context_fields/schemaVersion") else {
+        return Ok(catalog);
+    };
+    let version = version
+        .as_str()
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| "context_fields.schemaVersion must be a non-empty string".to_owned())?;
+    if version != CONTEXT_FIELDS_SCHEMA_VERSION {
+        return Err(format!(
+            "context_fields.schemaVersion '{version}' is unsupported; expected '{CONTEXT_FIELDS_SCHEMA_VERSION}'."
+        )
+        .into());
+    }
+    let fields = doc
+        .pointer("/context_fields/fields")
+        .and_then(V::as_array)
+        .ok_or("context_fields.fields must be an array")?;
+    for field in fields {
+        let field_path = field
+            .get("path")
+            .and_then(V::as_str)
+            .ok_or("context_fields.fields[].path must be a non-empty string")?;
+        if field
+            .get("description")
+            .and_then(V::as_str)
+            .is_none_or(|description| description.trim().is_empty())
+        {
+            return Err(format!(
+                "Context field catalog '{}' is invalid: context_fields.fields[{field_path}].description must be a non-empty string.",
+                path.display()
+            )
+            .into());
+        }
+    }
+    Ok(catalog)
+}
+
+pub(super) fn validate_file(w: &V, path: &Path) -> Result<()> {
+    let owner = w["ownerSkillSlug"].as_str().unwrap_or_default();
+    if owner.trim().is_empty() {
+        if w["templateKind"] == "so-governed-target-skill"
+            || matches!(
+                w["workflowKind"].as_str(),
+                Some("so_self_bootstrap" | "target_skill_enhancement" | "target_skill_business")
+            )
+        {
+            return Err(
+                "Skill-owned workflow templates and instances must declare ownerSkillSlug.".into(),
+            );
+        }
+        return Ok(());
+    }
+    if owner.split('-').any(|part| {
+        part.is_empty()
+            || !part
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    }) {
+        return Err(format!(
+            "ownerSkillSlug '{owner}' must be a lowercase kebab-case skill directory slug."
+        )
+        .into());
+    }
+    let name = path
+        .file_name()
+        .and_then(|v| v.to_str())
+        .unwrap_or_default();
+    let prefix = format!("{owner}--");
+    if !name.starts_with(&prefix) {
+        return Err(format!(
+            "Workflow file '{name}' must begin with '{prefix}' to match ownerSkillSlug."
+        )
+        .into());
+    }
+    if !name.ends_with(".json") {
+        return Err(format!("Workflow file '{name}' must use the '.json' extension.").into());
+    }
+    if name.len() <= prefix.len() + 5 {
+        return Err(format!(
+            "Workflow file '{name}' must include a non-empty purpose before the '.json' extension."
+        )
+        .into());
+    }
+    Ok(())
+}
 pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     field(w, "instanceId")?;
     if w["runtimeBinding"] != binding || w["runtimeVersion"] != VERSION {
@@ -87,7 +177,16 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
     if waits.len() > 1 || (w["status"] == "waitingExternal") == waits.is_empty() {
         return Err("inconsistent pending waits".into());
     }
+    if let Some(gates) = w.pointer("/validation/gates").and_then(V::as_object) {
+        for (id, gate) in gates {
+            if let Some(predicate) = gate.get("passExpression").filter(|p| !p.is_null()) {
+                compile_source(source(predicate)?.as_bytes())
+                    .map_err(|e| format!("Gate '{id}' has an invalid Lua passExpression. {e}"))?;
+            }
+        }
+    }
     let mut owned = HashSet::new();
+    let mut overlapping_outputs = false;
     for (id, n) in nodes {
         if field(n, "id")? != id {
             return Err("node id mismatch".into());
@@ -170,7 +269,7 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
                                     || p.starts_with(&format!("{path}."))
                                     || path.starts_with(&format!("{p}."))
                             }) {
-                                return Err("overlapping outputs".into());
+                                overlapping_outputs = true;
                             }
                             outputs.push(path);
                         }
@@ -210,12 +309,15 @@ pub fn validate(w: &V, binding: &str) -> Result<ContextCatalog> {
         if !path.starts_with(root) {
             return Err("contract outside root".into());
         }
-        let doc: V = serde_json::from_reader(fs::File::open(path)?)?;
-        ContextCatalog::from_json(&doc["context_fields"]["fields"].to_string())?
+        let doc: V = serde_json::from_reader(fs::File::open(&path)?)?;
+        load_context_catalog(&doc, &path)?
     } else {
         ContextCatalog::default()
     };
     catalog.validate_data(&w["context"])?;
+    if overlapping_outputs {
+        return Err("overlapping outputs".into());
+    }
     Ok(catalog)
 }
 fn predicate(e: &V, c: &ContextCatalog, w: &V) -> Result<bool> {
@@ -258,17 +360,205 @@ fn project(w: &mut V, tr: &V, payload: &V) -> Result<()> {
         let parameters = &tr["command"]["parameters"];
         let mut value = payload;
         if parameters.get("resumeOutputKey").is_some() {
-            for key in field(parameters, "resumeOutputKey")?.split('.') {
-                value = value
-                    .get(key)
-                    .filter(|v| !key.is_empty() && !v.is_null())
-                    .ok_or("missing resumeOutputKey in result")?;
+            let output_key = field(parameters, "resumeOutputKey")?;
+            for key in output_key.split('.') {
+                value = value.get(key).filter(|_| !key.is_empty()).ok_or_else(|| {
+                    cli::problem(
+                        "MISSING_REQUIRED_INPUT",
+                        output_key,
+                        format!(
+                            "Resume payload is missing declared resumeOutputKey '{output_key}'."
+                        ),
+                    )
+                })?;
             }
         }
         *obj = value.clone();
     }
     Ok(())
 }
+fn lookup<'a>(data: &'a V, path: &str) -> Option<&'a V> {
+    data.get(path)
+        .or_else(|| path.split('.').try_fold(data, |v, segment| v.get(segment)))
+        .filter(|v| !v.is_null())
+}
+fn validate_inputs(tr: &V, context: &V, payload: &V) -> Result<()> {
+    let params = &tr["command"]["parameters"];
+    let mut missing = Vec::new();
+    for input in list(params, "requiredInputs")? {
+        let key = input.as_str().ok_or("invalid required input path")?;
+        if lookup(payload, key).is_none() && lookup(context, key).is_none() {
+            missing.push(key);
+        }
+    }
+    if !missing.is_empty() {
+        return Err(cli::problem(
+            "MISSING_REQUIRED_INPUT",
+            missing[0],
+            format!(
+                "Resume payload for transition '{}' is missing required inputs: {}.",
+                field(tr, "id")?,
+                missing.join(", ")
+            ),
+        ));
+    }
+    Ok(())
+}
+fn validate_external_outputs(
+    c: &ContextCatalog,
+    tr: &V,
+    payload: &serde_json::Map<String, V>,
+) -> Result<()> {
+    let wait = tr["stepKind"] == "waitResume";
+    let output = tr["outputPath"].as_str();
+    let params = &tr["command"]["parameters"];
+    let mut declared = HashSet::new();
+    let check = |path: &str| -> Result<()> {
+        if !wait && let Some(owner) = c.runtime_output(path) {
+            return Err(cli::problem(
+                "RUNTIME_OWNED_FIELD",
+                owner,
+                format!(
+                    "External transition '{}' cannot project runtime-owned context field '{owner}' outside a WaitResume boundary.",
+                    field(tr, "id")?
+                ),
+            ));
+        }
+        Ok(())
+    };
+    if let Some(path) = output {
+        check(path)?;
+        declared.insert(path);
+    }
+    if let Some(key) = params["resumeOutputKey"].as_str() {
+        declared.insert(key);
+    }
+    if let Some(bindings) = params["outputBindings"].as_object() {
+        for (path, source) in bindings {
+            declared.insert(path.as_str());
+            let passthrough = source
+                .as_str()
+                .and_then(|s| s.strip_prefix("$context:"))
+                .is_some_and(|src| {
+                    !output.is_some_and(|out| {
+                        src == out
+                            || src
+                                .strip_prefix(out)
+                                .is_some_and(|tail| tail.starts_with('.'))
+                    })
+                });
+            if !passthrough {
+                check(path)?;
+            }
+        }
+    }
+    for key in payload.keys() {
+        if wait
+            && declared.iter().any(|out| {
+                key == out
+                    || key
+                        .strip_prefix(*out)
+                        .is_some_and(|tail| tail.starts_with('.'))
+            })
+        {
+            continue;
+        }
+        if let Some(path) = c.runtime_output(key) {
+            return Err(cli::problem(
+                "RUNTIME_OWNED_FIELD",
+                path,
+                format!("Resume payload cannot write runtime-owned context field '{path}'."),
+            ));
+        }
+    }
+    Ok(())
+}
+fn meaningful(v: &V, semantics: Option<&str>) -> bool {
+    match semantics {
+        Some("present") => !v.is_null(),
+        Some("booleanTrue") => v == true,
+        Some("nonEmptyString") => v.as_str().is_some_and(|s| !s.trim().is_empty()),
+        Some("nonEmptyArray") => v.as_array().is_some_and(|a| !a.is_empty()),
+        Some("nonEmptyObject") => v.as_object().is_some_and(|a| !a.is_empty()),
+        _ => match v {
+            V::Null => false,
+            V::String(s) => !s.trim().is_empty(),
+            V::Array(a) => !a.is_empty(),
+            V::Object(a) => !a.is_empty(),
+            _ => true,
+        },
+    }
+}
+
+// Evaluate against the projected context. Gate facts belong to the handoff
+// and must not require a synthetic catalog entry in the user's context.
+fn published_gates(w: &V, c: &ContextCatalog, t: &V, mut report: V) -> Result<V> {
+    if !w["validation"].is_object() {
+        return Ok(report);
+    }
+    let mut ids = list(t, "satisfiesGateIds")?;
+    if ids.is_empty() {
+        ids = list(&t["command"]["parameters"], "satisfiesGateIds")?;
+    }
+    for id in ids {
+        let id = id.as_str().ok_or("invalid gate id")?;
+        let gate = w["validation"]["gates"]
+            .get(id)
+            .ok_or_else(|| format!("unknown gate '{id}'"))?;
+        if let Some(binding) = gate["instanceBinding"].as_str()
+            && !matches!(binding, "" | "current" | "current_workflow_instance")
+        {
+            return Err(format!("invalid binding for gate '{id}'").into());
+        }
+        report["gateId"] = json!(id);
+        let mut seen = HashSet::new();
+        let mut missing = vec![];
+        let mut empty = vec![];
+        for group in [
+            "requiredOutputFamilies",
+            "requiredMachineReadableOutputFamilies",
+            "requiredHumanReviewableOutputFamilies",
+        ] {
+            for key in list(gate, group)? {
+                let key = key.as_str().ok_or("invalid output family")?;
+                if !seen.insert(key) {
+                    continue;
+                }
+                let Some(value) = lookup(&w["context"], key) else {
+                    missing.push(key);
+                    continue;
+                };
+                report["resolvedOutputPaths"][key] = json!(key);
+                if !meaningful(value, gate["valueSemantics"][key].as_str()) {
+                    empty.push(key)
+                }
+            }
+        }
+        let failed = if !missing.is_empty() {
+            "missing_output_family"
+        } else if !empty.is_empty() {
+            "empty_output_family"
+        } else if gate["passExpression"].is_object() && !predicate(&gate["passExpression"], c, w)? {
+            "pass_expression"
+        } else {
+            continue;
+        };
+        report["passed"] = json!(false);
+        report["failedCheck"] = json!(failed);
+        report["instanceBinding"] = gate["instanceBinding"].clone();
+        report["missingOutputFamilies"] = json!(missing);
+        report["emptyOutputFamilies"] = json!(empty);
+        report["passExpressionSource"] = gate["passExpression"]["source"].clone();
+        report["nextAction"]=gate["failureGuidance"]["nextAction"].as_str().map(|s|json!(s)).unwrap_or_else(||json!(if failed=="pass_expression"{
+            "Repair the gate passExpression using the resolved evidence and retry the transition."
+        } else {
+            "Publish each required output family through outputPath or explicit outputBindings, then retry from a fresh valid boundary."
+        }));
+        break;
+    }
+    Ok(report)
+}
+
 fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
     let tid = field(&r, "transition_id")?;
     let wait = field(&r, "wait_id")?;
@@ -310,8 +600,16 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         e["passed"] = json!(false);
     } else {
         let payload = r["payload"].as_object().ok_or("missing payload")?;
+        validate_external_outputs(c, &tr, payload)?;
         if payload.is_empty() && tr["outputPath"].is_string() {
-            return Err("resume payload must provide a non-empty result for outputPath".into());
+            return Err(cli::problem(
+                "MISSING_REQUIRED_INPUT",
+                "payload",
+                format!(
+                    "Resume payload for transition '{tid}' must provide a non-empty result for outputPath '{}'.",
+                    field(&tr, "outputPath")?
+                ),
+            ));
         }
         if s == "firstPass" {
             let bindings = &tr["command"]["parameters"]["outputBindings"];
@@ -325,7 +623,13 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
                         .and_then(V::as_str)
                         .and_then(|s| s.strip_prefix("$payload:"))
                         == Some(key.as_str());
-                if c.is_caller_input(key) || mapped {
+                // Transport fields (including a dotted key's root) do not
+                // become context just because they are declared as caller input.
+                let transport = tr
+                    .pointer("/command/parameters/resumeOutputKey")
+                    .and_then(V::as_str)
+                    .is_some_and(|path| path == key || path.split('.').next() == Some(key));
+                if (c.is_caller_input(key) && !transport) || mapped {
                     w["context"][key] = value.clone();
                 }
             }
@@ -335,7 +639,16 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         }
         project(w, &tr, &r["payload"])?;
         c.validate_data(&w["context"])?;
-        e["passed"] = json!(predicate(&tr["passExpression"], c, w)?);
+        if w["runtimeBinding"] == "rust-so" && tr["stepKind"] != "askUser" {
+            validate_inputs(&tr, &original, &r["payload"])?;
+        }
+        let mut passed = predicate(&tr["passExpression"], c, w)?;
+        if w["runtimeBinding"] == "rust-so" {
+            let evaluation = published_gates(w, c, &tr, handoff::gate(w, &r))?;
+            passed &= evaluation["passed"] == true;
+            w["lastGateEvaluation"] = evaluation;
+        }
+        e["passed"] = json!(passed);
     }
     e["completed"] = json!(true);
     record(
@@ -344,6 +657,16 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
     )?;
     let entries = list(&pending, "entries")?;
     if s == "firstPass" && entries[index]["passed"] == false && w["runtimeBinding"] == "rust-so" {
+        if let Some(target) = tr
+            .pointer("/command/parameters/gateFailureTargetStateId")
+            .and_then(V::as_str)
+            .filter(|v| !v.is_empty())
+        {
+            w["currentNodeId"] = json!(target);
+            w["status"] = json!("running");
+            w["activeWaitGroups"] = json!([]);
+            return Ok(());
+        }
         w["context"] = original;
         return Ok(());
     }
@@ -366,11 +689,12 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
         w["activeWaitGroups"][0] = pending;
         return Ok(());
     }
+    let instance = field(w, "instanceId")?.to_owned();
     for loser in entries.iter().filter(|v| v["completed"] == false) {
         if w.get("fanoutCancellationSignals").is_none() {
             w["fanoutCancellationSignals"] = json!([])
         }
-        w["fanoutCancellationSignals"].as_array_mut().ok_or("invalid cancellation list")?.push(json!({"waitId":loser["waitId"],"transitionId":loser["transitionId"],"cancelRequested":g["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_completed"}));
+        w["fanoutCancellationSignals"].as_array_mut().ok_or("invalid cancellation list")?.push(json!({"signalId":format!("{instance}:{}",field(loser,"waitId")?),"instanceId":instance,"concurrencyGroupId":g["id"],"requestedAtUtc":ask::utc_text(ask::now_seconds()),"waitId":loser["waitId"],"transitionId":loser["transitionId"],"cancelRequested":g["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_completed"}));
     }
     w["activeWaitGroups"] = json!([]);
     if s != "firstPass" && error && !passed {
@@ -398,7 +722,30 @@ fn resume(w: &mut V, c: &ContextCatalog, r: V) -> Result<()> {
     }
     Ok(())
 }
-pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
+fn state_event(w: &mut V, status: &str, message: &str) -> Result<()> {
+    let event = json!({"timestamp":ask::utc_text(ask::now_seconds()),"nodeId":w["currentNodeId"],"nodeType":"state","status":status,"message":message});
+    if w.get("history").is_none() {
+        w["history"] = json!([]);
+    }
+    w["history"]
+        .as_array_mut()
+        .ok_or("invalid history")?
+        .push(event);
+    Ok(())
+}
+pub fn advance(
+    w: &mut V,
+    c: ContextCatalog,
+    mut result: Option<V>,
+    progress: &mut dyn FnMut(&V) -> Result<()>,
+) -> Result<()> {
+    if w["runtimeBinding"] == "rust-ao" && w["status"] == "readyToStart" {
+        let name = w["nodes"][field(w, "currentNodeId")?]["name"]
+            .as_str()
+            .unwrap_or("Start")
+            .to_owned();
+        state_event(w, "started", &name)?;
+    }
     if w["status"] == "waitingExternal" {
         let pending = &w["activeWaitGroups"][0];
         let group = list(&w["nodes"][field(w, "currentNodeId")?], "groups")?
@@ -417,9 +764,30 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
         {
             return Err("invalid wait entries".into());
         }
-        if let Some(r) = &result {
+        if let Some(r) = &mut result {
+            if r.get("wait_id").is_none() {
+                // Only a single serial result is unambiguous without an attempt ID.
+                let reason = if r.get("execution_error").is_some() {
+                    Some("An execution_error resume requires a wait_id for the pending attempt.")
+                } else if strategy(group)? != "firstPass" || entries.len() != 1 {
+                    Some("A fan-out resume requires the wait_id for the pending attempt.")
+                } else {
+                    None
+                };
+                if let Some(message) = reason {
+                    return Err(cli::problem("MISSING_REQUIRED_INPUT", "wait_id", message));
+                }
+                field(r, "transition_id")?;
+                r["wait_id"] = entries[0]["waitId"].clone();
+            }
             let tid = field(r, "transition_id")?;
-            let wait = field(r, "wait_id")?;
+            let wait = field(r, "wait_id").map_err(|_| {
+                cli::problem(
+                    "MISSING_REQUIRED_INPUT",
+                    "wait_id",
+                    "wait_id must be a non-empty string.",
+                )
+            })?;
             if list(w, "fanoutCancellationSignals")?
                 .iter()
                 .any(|e| e["transitionId"] == tid && e["waitId"] == wait)
@@ -430,7 +798,22 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
                 .iter()
                 .any(|e| e["transitionId"] == tid && e["waitId"] == wait && e["completed"] == false)
             {
-                return Err("unknown or stale wait_id".into());
+                if w["runtimeBinding"] == "rust-ao"
+                    && !entries.iter().any(|e| e["transitionId"] == tid)
+                {
+                    return Err(cli::problem(
+                        "TRANSITION_NOT_PENDING",
+                        "transition_id",
+                        format!("Active wait group '{tid}' was not found."),
+                    ));
+                }
+                return Err(cli::problem(
+                    "WAIT_ID_MISMATCH",
+                    "wait_id",
+                    format!(
+                        "wait_id '{wait}' does not match a pending wait entry for transition '{tid}'."
+                    ),
+                ));
             }
         }
         if let Some(duration) = timeout_ms(group)? {
@@ -439,7 +822,7 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
                 .ok_or("invalid wait start")?;
             if clock_ms()?.saturating_sub(started) >= duration {
                 let target = group["timeoutTargetStateId"].clone();
-                let signals=entries.iter().filter(|e|e["completed"]==false).map(|e|json!({"waitId":e["waitId"],"transitionId":e["transitionId"],"cancelRequested":group["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_timeout"})).collect::<Vec<_>>();
+                let signals=entries.iter().filter(|e|e["completed"]==false).map(|e|json!({"signalId":format!("{}:{}",w["instanceId"].as_str().unwrap_or_default(),e["waitId"].as_str().unwrap_or_default()),"instanceId":w["instanceId"],"concurrencyGroupId":group["id"],"requestedAtUtc":ask::utc_text(ask::now_seconds()),"waitId":e["waitId"],"transitionId":e["transitionId"],"cancelRequested":group["cancelLosers"]!=false,"lateResultsIgnored":true,"reason":"fanout_timeout"})).collect::<Vec<_>>();
                 if w.get("fanoutCancellationSignals").is_none() {
                     w["fanoutCancellationSignals"] = json!([])
                 }
@@ -451,7 +834,7 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
                 w["activeWaitGroups"] = json!([]);
                 w["status"] = json!("running");
                 record(w, json!({"timedOut":true}))?;
-                return advance(w, c, None);
+                return advance(w, c, None, progress);
             }
         }
         if result.is_none() {
@@ -469,6 +852,9 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
     for _ in 0..64 {
         if w["currentNodeId"] == w["endNodeId"] {
             w["status"] = json!("succeeded");
+            if w["runtimeBinding"] == "rust-ao" {
+                state_event(w, "succeeded", "Reached terminal state")?;
+            }
             return Ok(());
         }
         let state = &w["nodes"][field(w, "currentNodeId")?];
@@ -498,9 +884,20 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
         };
         let t = ts[0];
         if t["$kind"] == "expr" {
-            let passed = predicate(&t["passExpression"], &c, w)?;
+            let mut passed = predicate(&t["passExpression"], &c, w)?;
+            let evaluation = if passed && w["runtimeBinding"] == "rust-so" {
+                let report =
+                    published_gates(w, &c, t, handoff::expression_gate(w, field(t, "id")?))?;
+                passed = report["passed"] == true;
+                Some(report)
+            } else {
+                None
+            };
             let id = t["id"].clone();
             let target = t["targetNodeId"].clone();
+            if let Some(report) = evaluation {
+                w["lastGateEvaluation"] = report;
+            }
             record(w, json!({"transitionId":id,"passed":passed}))?;
             if !passed {
                 w["status"] = json!("failed");
@@ -508,6 +905,9 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
             }
             w["currentNodeId"] = target;
             w["status"] = json!("running");
+            if w["runtimeBinding"] == "rust-so" && w["currentNodeId"] != w["endNodeId"] {
+                progress(w)?;
+            }
             if w["runtimeBinding"] == "rust-ao" && w["currentNodeId"] != w["endNodeId"] {
                 return Ok(());
             }
@@ -525,4 +925,73 @@ pub fn advance(w: &mut V, c: ContextCatalog, result: Option<V>) -> Result<()> {
         }
     }
     Err("workflow tick budget exceeded".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn catalog(description: Option<&str>, versioned: bool) -> V {
+        let mut field = json!({
+            "path": "batch_state_update.evidence",
+            "type": "object",
+            "nullable": true,
+            "owner": "agent",
+        });
+        if let Some(description) = description {
+            field["description"] = json!(description);
+        }
+        let mut context_fields = json!({"fields":[field]});
+        if versioned {
+            context_fields["schemaVersion"] = json!(CONTEXT_FIELDS_SCHEMA_VERSION);
+        }
+        json!({"context_fields":context_fields})
+    }
+
+    #[test]
+    fn output_gate_reports_missing_empty_and_pass_without_context_mutation() {
+        let mut w = json!({"instanceId":"w","nodes":{"t":{"stepKind":"modelThink","satisfiesGateIds":["g"]}},
+        "context":{},"validation":{"gates":{"g":{"requiredOutputFamilies":["file"],"valueSemantics":{"file":"nonEmptyString"}}}}});
+        for (input, expected) in [
+            (json!({}), json!("missing_output_family")),
+            (json!({"file":" "}), json!("empty_output_family")),
+            (json!({"file":"a.srt"}), V::Null),
+        ] {
+            w["context"] = input.clone();
+            let result = published_gates(
+                &w,
+                &ContextCatalog::default(),
+                &w["nodes"]["t"],
+                handoff::expression_gate(&w, "t"),
+            )
+            .unwrap();
+            assert_eq!(result["failedCheck"], expected);
+            assert_eq!(result["passed"], expected.is_null());
+            assert_eq!(w["context"], input);
+        }
+    }
+    #[test]
+    fn versioned_context_catalog_requires_nonempty_descriptions() {
+        let error =
+            load_context_catalog(&catalog(None, true), Path::new("/contracts/contract.json"))
+                .unwrap_err()
+                .to_string();
+        assert!(error.contains("context_fields.fields[batch_state_update.evidence].description must be a non-empty string"));
+    }
+
+    #[test]
+    fn unversioned_context_catalog_keeps_legacy_description_behavior() {
+        let catalog =
+            load_context_catalog(&catalog(None, false), Path::new("/contracts/contract.json"));
+        assert!(catalog.is_ok());
+    }
+
+    #[test]
+    fn versioned_context_catalog_accepts_nonempty_description() {
+        let catalog = load_context_catalog(
+            &catalog(Some("Recorded field description."), true),
+            Path::new("/contracts/contract.json"),
+        );
+        assert!(catalog.is_ok());
+    }
 }

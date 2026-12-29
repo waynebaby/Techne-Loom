@@ -169,7 +169,8 @@ public sealed class WorkflowExecutionCore
 
         if (waitId is not null && string.IsNullOrWhiteSpace(waitId))
         {
-            throw new InvalidOperationException("wait_id must be a non-empty string.");
+            throw new InvalidOperationException("wait_id must be a non-empty string.")
+                .MissingInput("wait_id");
         }
 
         var hasExecutionError = executionError is not null;
@@ -180,7 +181,8 @@ public sealed class WorkflowExecutionCore
 
         if (hasExecutionError && string.IsNullOrWhiteSpace(waitId))
         {
-            throw new InvalidOperationException("An execution_error resume requires a wait_id for the pending attempt.");
+            throw new InvalidOperationException("An execution_error resume requires a wait_id for the pending attempt.")
+                .MissingInput("wait_id");
         }
 
         if (IsLateFanoutResultIgnored(instance, transitionId, waitId))
@@ -207,7 +209,8 @@ public sealed class WorkflowExecutionCore
             && string.Equals(group.CorrelationKey, correlationKey, StringComparison.Ordinal));
         if (waitGroup is null)
         {
-            throw new InvalidOperationException($"Active wait group '{transitionId}' was not found.");
+            throw new InvalidOperationException($"Active wait group '{transitionId}' was not found.")
+                .WithDiagnostic("TRANSITION_NOT_PENDING", "transition_id");
         }
 
         if (hasExecutionError && !IsParallelBatch(waitGroup))
@@ -217,7 +220,8 @@ public sealed class WorkflowExecutionCore
 
         if (IsParallelBatch(waitGroup) && string.IsNullOrWhiteSpace(waitId))
         {
-            throw new InvalidOperationException("A fan-out resume requires the wait_id for the pending attempt.");
+            throw new InvalidOperationException("A fan-out resume requires the wait_id for the pending attempt.")
+                .MissingInput("wait_id");
         }
 
         if (IsParallelBatch(waitGroup) && ProcessExpiredFanoutBatch(instance, waitGroup))
@@ -233,7 +237,8 @@ public sealed class WorkflowExecutionCore
         {
             if (waitId is not null)
             {
-                throw new InvalidOperationException($"wait_id '{waitId}' does not match a pending wait entry for transition '{transitionId}'.");
+                throw new InvalidOperationException($"wait_id '{waitId}' does not match a pending wait entry for transition '{transitionId}'.")
+                    .WithDiagnostic("WAIT_ID_MISMATCH", "wait_id");
             }
 
             throw new InvalidOperationException($"Wait group '{transitionId}' has no pending entries.");
@@ -268,27 +273,15 @@ public sealed class WorkflowExecutionCore
             return Task.CompletedTask;
         }
 
-        foreach (var pair in waitGroup.AggregatedContext)
-        {
-            instance.Context[pair.Key] = pair.Value;
-        }
-
         if (!instance.Nodes.TryGetValue(transitionId, out var node) || node is not TransitionBase transition)
         {
             throw new InvalidOperationException($"External transition '{transitionId}' is missing from workflow '{instance.InstanceId}'.");
         }
 
-        object? output = payload;
+        MergeResumeInputs(instance.Context, transition, waitGroup.AggregatedContext);
         if (transition is CommandTransition commandTransition)
         {
-            if (commandTransition.Command.Parameters?.TryGetValue("resumeOutputKey", out var outputKeyValue) == true)
-            {
-                var outputKey = Convert.ToString(outputKeyValue);
-                if (!string.IsNullOrWhiteSpace(outputKey))
-                {
-                    output = PathValueAccessor.GetValue(payload, outputKey);
-                }
-            }
+            var output = ResolveResumeOutputValue(commandTransition, payload);
 
             if (!string.IsNullOrWhiteSpace(commandTransition.OutputPath))
             {
@@ -1081,6 +1074,29 @@ public sealed class WorkflowExecutionCore
 
     private static Dictionary<string, object?> CloneContext(IReadOnlyDictionary<string, object?> source)
         => source.ToDictionary(static pair => pair.Key, static pair => DeepValueCloner.Clone(pair.Value), StringComparer.Ordinal);
+
+    internal static void MergeResumeInputs(
+        IDictionary<string, object?> context,
+        TransitionBase transition,
+        IReadOnlyDictionary<string, object?> admittedPayload)
+    {
+        // The envelope is available to outputPath, $result and $payload bindings.
+        // Copying it into context as well can overwrite unrelated state or create
+        // an undeclared root (e.g. "result" in a "result.answer" transport path).
+        var key = transition is CommandTransition command
+            && command.Command.Parameters?.TryGetValue("resumeOutputKey", out var value) == true
+            ? Convert.ToString(value)
+            : null;
+        var root = key?.Split('.', 2)[0];
+        foreach (var pair in admittedPayload)
+        {
+            if (!string.Equals(pair.Key, root, StringComparison.Ordinal)
+                && !string.Equals(pair.Key, key, StringComparison.Ordinal))
+            {
+                context[pair.Key] = pair.Value;
+            }
+        }
+    }
 
     private static object? ResolveResumeOutputValue(CommandTransition transition, IReadOnlyDictionary<string, object?> payload)
     {

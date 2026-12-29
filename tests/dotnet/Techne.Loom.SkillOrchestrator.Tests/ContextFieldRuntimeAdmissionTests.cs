@@ -44,6 +44,7 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
         var workflowFile = Path.Combine(Path.GetTempPath(), $"techne-loom-so-context-run-{Guid.NewGuid():N}.json");
         var contextFile = Path.Combine(Path.GetTempPath(), $"techne-loom-so-context-run-{Guid.NewGuid():N}.context.json");
         var instance = CreateContextWorkflow();
+        instance.RunId = "resume-type-error";
         await File.WriteAllTextAsync(workflowFile, WorkflowJsonSerializer.Serialize(instance));
         await File.WriteAllTextAsync(contextFile, JsonSerializer.Serialize(new { review = new { approved = "not-a-boolean" } }));
         var before = await File.ReadAllBytesAsync(workflowFile);
@@ -57,6 +58,10 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
             var message = errorEnvelope.RootElement.GetProperty("payload").GetProperty("message").GetString() ?? string.Empty;
             Assert.Contains("review.approved", message, StringComparison.Ordinal);
             Assert.Contains("JSON type 'boolean'", message, StringComparison.Ordinal);
+            var payload = errorEnvelope.RootElement.GetProperty("payload");
+            Assert.Equal(instance.RunId, payload.GetProperty("run_id").GetString());
+            Assert.Equal(new WorkflowCliDiagnostic("CONTEXT_TYPE_MISMATCH", "review.approved", "boolean", "string"),
+                payload.GetProperty("diagnostic").Deserialize<WorkflowCliDiagnostic>());
             Assert.Equal(before, await File.ReadAllBytesAsync(workflowFile));
             Assert.False(File.Exists(workflowFile + ".events.jsonl"));
         }
@@ -179,6 +184,8 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
         var error = Assert.Throws<InvalidOperationException>(() =>
             ContextFieldRuntimeValidator.ValidateResumeProjection(instance, catalog, transitionId, payload, "workflow.json"));
         Assert.Contains("runtime-owned context field 'runtime_fact'", error.Message, StringComparison.Ordinal);
+        Assert.Equal(new WorkflowCliDiagnostic("RUNTIME_OWNED_FIELD", "runtime_fact", "runtime", "external"),
+            WorkflowCliDiagnostics.FromException(error, "resume"));
 
         var waitTransition = transition with { StepKind = WorkflowStepKind.WaitResume };
         instance.Nodes[transitionId] = waitTransition;
@@ -303,6 +310,8 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
                 new Dictionary<string, object?>(StringComparer.Ordinal),
                 "workflow.json"));
         Assert.Contains("missing declared resumeOutputKey 'result'", missingError.Message, StringComparison.Ordinal);
+        Assert.Equal(new WorkflowCliDiagnostic("MISSING_REQUIRED_INPUT", "result", "present", "missing"),
+            WorkflowCliDiagnostics.FromException(missingError, "resume"));
         Assert.Equal("preserve this value", instance.Context["result_value"]);
 
         var explicitNull = ContextFieldRuntimeValidator.ValidateResumeProjection(

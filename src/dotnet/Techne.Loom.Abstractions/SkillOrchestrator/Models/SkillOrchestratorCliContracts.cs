@@ -109,4 +109,8 @@ public sealed record SkillErrorPayload(
     [property: JsonPropertyName("run_id")] string? RunId = null,
     [property: JsonPropertyName("context_field_warnings")] IReadOnlyList<string>? ContextFieldWarnings = null,
     [property: JsonPropertyName("compile_feedback")] WorkflowCompileFeedback? CompileFeedback = null,
-    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null);
+    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null)
+{
+    [JsonPropertyName("diagnostic")]
+    public WorkflowCliDiagnostic Diagnostic { get; init; } = new("COMMAND_FAILED");
+}

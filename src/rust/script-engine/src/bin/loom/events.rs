@@ -10,7 +10,7 @@ pub fn append(w: &mut V, before: &V, path: &Path, operation: Option<&str>) -> Re
     let event = json!({
         "timestamp_unix_ms": SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
         "event_type": "execution",
-        "workflow_file": path.canonicalize()?,
+        "workflow_file": std::path::absolute(path)?,
         "instance_id": w["instanceId"],
         "case_id": w["caseId"],
         "run_id": w["runId"],

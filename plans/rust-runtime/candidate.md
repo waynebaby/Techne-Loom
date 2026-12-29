@@ -19,9 +19,9 @@ The candidate package IDs are `Techne.Loom.Runtime.Rust.<rid>`:
 | `osx-x64` | `x86_64-apple-darwin` |
 | `osx-arm64` | `aarch64-apple-darwin` |
 
-The candidate CI resolves one beta version with `scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta --include-rust-candidate`. The option includes the eight Rust IDs in the high-water check; it does not change `release-set.json`. The candidate manifest identifies implementation `rust`, Lua 5.4.9, ABI 1, and `candidate-v1` CLI/workflow contract labels.
+Candidate CI resolves one beta version with `scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta --include-rust-candidate`. The eight Rust IDs take part in the high-water check. The Rust manifest declares Lua 5.4.9, ABI 1, workflow contract `candidate-v1` and CLI contract `candidate-v2`. The [shared CLI baseline](cli-parity.md) documents both hosts.
 
-The separate `publish-development.yml` and `publish-main.yml` workflows still use the active nine-package closure: eight .NET RID packages and `Techne.Loom.Abstractions`. The Rust CI builds eight Rust packages and checks them together with the eight existing .NET packages and Abstractions as a 17-package candidate set. It uploads short-lived CI artifacts and contains no NuGet or GitHub release publishing step.
+The restored `development` release line publishes eight .NET RID packages and `Techne.Loom.Abstractions`. The isolated branch retains the dual-platform beta workflow. Its Rust Runtime CI verifies eight additional Rust packages at the same version, producing 17 short-lived artifacts for review with no NuGet publication or GitHub Release.
 
 The workflow defines a 17-package closure check and native package extraction/smoke steps for each RID. This page does not report a pass for the current tree; any run result must be checked against its exact commit and matrix before being cited as evidence.
 
@@ -90,7 +90,7 @@ The Rust SPDX files use the pinned crates' declared license expressions from the
 
 ## Rollback
 
-Current Rust candidates are isolated CI artifacts, not published packages and not selected by the active package resolver. A failed candidate does not replace an installed .NET package or update a user lock. Keep the exact candidate version and CI artifact together for review; rerun into a fresh output directory rather than overwriting a package.
+Keep the exact candidate version and feed together. To select these artifacts, use an isolated cache, a local feed and the matching version. A fresh beta session can prefer Rust where available. Keep existing workflows bound to their original implementation and version. A failed candidate must leave the installed .NET package and existing locks intact.
 
 The workflow's rollback rehearsal checks out Rust source commit `1517f1e26d3b898caea7d94f3a2c93b2dbfc70c6`, builds it separately, and packages that build at the synthetic version `0.0.0-beta`. On Linux x64 it checks exact package selection and switches between the prior and candidate apphosts; the native rollback smoke also receives both apphosts in the RID job. This is a pinned-source rollback rehearsal, not a rollback to a previously published Rust package or historical released version. The Linux x64 workflow also invokes `historical_smoke.py`, which obtains the exact SO runtime version from the repository skill lock, verifies its NuGet registration SHA-512, and tests workflow ownership/recovery across the candidate switch. A production package rollback remains unexercised.
 
@@ -99,7 +99,10 @@ The workflow's rollback rehearsal checks out Rust source commit `1517f1e26d3b898
 Run the following from the repository root with absolute paths to two native apphosts and a fresh output directory.
 
 ```sh
+python3 plans/rust-runtime/compare_installed_cli.py "$DOTNET_LOOM" "$RUST_LOOM" "$LOOM_PACKAGE_VERSION"
 python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT"
+python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT/subtitle"
+python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost "$DOTNET_LOOM" --rust-apphost "$RUST_LOOM" --artifacts "$OUTPUT/enhancement"
 ```
 
 The runner uses .NET C# predicates and equivalent Rust Lua predicates. Each operation starts a new process. It compares status, node, context, stable wait identities by branch, cancellation reasons and transition outcomes. It checks the native execution journal, SO history and audit snapshots and AO event records against their canonical workflows. The common report is `comparison.json`. CI requires an index for all 17 registered cases in `runtime-regression/index.json`. The separate `package-evidence` artifact includes 17 SPDX documents and their package digests.
@@ -107,7 +110,7 @@ The runner uses .NET C# predicates and equivalent Rust Lua predicates. Each oper
 ## Remaining release gaps
 
 - Native package extraction and the fan-out, MCP, and two-apphost isolation smokes are defined for the RID matrix. The Linux x64 package rollback pair uses the pinned prior source commit above with synthetic version `0.0.0-beta`; both source versions are distinct. No released Rust package upgrade/downgrade is tested.
-- The active `release-set.json`, acquisition/cache selectors, package indexes, skill locks, and publication workflows still define the nine-package .NET set.
+- Promotion of the dual-platform candidate requires separate approval. The currently published .NET-only development release does not carry these CLI changes.
 - The cases cover selected workflow paths and shared CLI flags. They do not prove identical raw event formats, scheduler behavior under contention, full Ask browser behavior or support for .NET-only authoring tools.
 - The current Rust CLI/workflow implementation is a prototype. The candidate smoke is not evidence of complete AO/SO or .NET workflow behavior parity.
 - Release approval still requires verified target-host run evidence, exact 17-package closure evidence for the proposed release, a released-version upgrade/rollback exercise, package provenance, and final per-artifact dependency, license, notice, SBOM, and security reconciliation.

@@ -855,7 +855,8 @@ internal static class AoCommandHandlers
         CliFileInputGuard.RequireExistingFiles(("--workflow-file", workflowFile));
         RuntimeArtifactPathGuard.EnsureRuntimeWorkflowFileOutsideSkillDirectory(workflowFile);
         var result = await new WorkflowFileExecutionService().GetStatusAsync(workflowFile).ConfigureAwait(false);
-        return await WriteWorkflowFilePayloadAsync(writer, result).ConfigureAwait(false);
+        await WriteWorkflowFilePayloadAsync(writer, result).ConfigureAwait(false);
+        return 0;
     }
 
     private static async Task<int> WriteWorkflowFilePayloadAsync(AoPropertyWriter writer, WorkflowFileExecutionResult result)
@@ -865,11 +866,10 @@ internal static class AoCommandHandlers
         {
             WorkflowStatus.Succeeded => "completed",
             WorkflowStatus.Failed => "failed",
-            _ => "blocked",
+            WorkflowStatus.WaitingExternal => "blocked",
+            _ => "active",
         };
-        var stepKind = result.PendingStepKind is { } value
-            ? JsonSerializer.Serialize(value, WorkflowJsonSerializer.CreateDefaultOptions(indented: false)).Trim('"')
-            : null;
+        var stepKind = result.PendingStepKind?.ToString();
         var payload = new AoWorkflowFilePayload(
             status,
             result.WorkflowFile,
@@ -888,8 +888,16 @@ internal static class AoCommandHandlers
             SkillHint = result.SkillHint,
             ContextFields = result.ContextFields,
             ContextFieldWarnings = result.ContextFieldWarnings,
+            Diagnostic = status == "failed" ? new("COMMAND_FAILED") : null,
         };
-        writer.WriteAoProperty(new AoPropertyEnvelope(status == "completed" ? "result" : status == "failed" ? "error" : "boundary", DateTimeOffset.UtcNow, payload));
+        var kind = status switch
+        {
+            "completed" => "result",
+            "failed" => "error",
+            "active" => "progress",
+            _ => "boundary",
+        };
+        writer.WriteAoProperty(new AoPropertyEnvelope(kind, DateTimeOffset.UtcNow, payload));
         return AoExitCodeMapper.Map(status);
     }
 

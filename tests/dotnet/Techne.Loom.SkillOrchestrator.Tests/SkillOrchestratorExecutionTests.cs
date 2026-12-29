@@ -110,6 +110,9 @@ public sealed class SkillOrchestratorExecutionTests : SkillOrchestratorBehaviorT
             await store.SaveNewAsync(instance);
             var service = new DefaultWorkflowTaskTrackingService(new DefaultTaskTrackingEngine(store));
             var result = await service.StartOrAdvanceAsync(instance.InstanceId);
+            var saved = await store.GetAsync(instance.InstanceId);
+            Assert.NotNull(saved);
+            Assert.False(saved!.Context.ContainsKey("gate_outputs_present"));
             return result.StatusProjection.Status;
         }
 
@@ -257,6 +260,8 @@ public sealed class SkillOrchestratorExecutionTests : SkillOrchestratorBehaviorT
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ResumeAsync(instance.InstanceId, "transition.ask", payload: new Dictionary<string, object?>(StringComparer.Ordinal)));
         Assert.Contains("missing required inputs", error.Message, StringComparison.Ordinal);
+        Assert.Equal(new WorkflowCliDiagnostic("MISSING_REQUIRED_INPUT", "review.approved", "present", "missing"),
+            WorkflowCliDiagnostics.FromException(error, "resume"));
         Assert.Contains("review.approved", error.Message, StringComparison.Ordinal);
     }
 

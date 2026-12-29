@@ -15,6 +15,8 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 
+from runtime_smoke import response_json
+
 def invoke(
     apphost: Path,
     store: Path,
@@ -31,7 +33,10 @@ def invoke(
         timeout=20,
         check=False,
     )
-    if (result.returncode == 0) != expect_success:
+    blocked = result.returncode == 3
+    if blocked and response_json(result).get("status") != "blocked":
+        raise AssertionError(f"exit 3 lacked blocked response: {result.stdout}")
+    if ((result.returncode == 0 or blocked) != expect_success):
         raise AssertionError(
             f"unexpected exit {result.returncode}: {' '.join(arguments)}\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
@@ -174,7 +179,7 @@ def main() -> int:
             "--operation-id",
             "workflow-ask-run-1",
         )
-        run_payload = json.loads(run_result.stdout)
+        run_payload = response_json(run_result)
         ask = run_payload.get("ask")
         if not isinstance(ask, dict):
             raise AssertionError(f"workflow run did not return its Ask endpoint: {run_payload!r}")
@@ -247,8 +252,8 @@ def main() -> int:
             "--operation-id",
             "workflow-ask-resume-1",
         )
-        resumed_payload = json.loads(resumed.stdout)
-        if resumed_payload.get("status") != "succeeded":
+        resumed_payload = response_json(resumed)
+        if resumed_payload.get("status") != "completed":
             raise AssertionError(f"Owner resume did not complete the workflow: {resumed_payload!r}")
         final_bytes = workflow_file.read_bytes()
         final_state = json.loads(final_bytes)

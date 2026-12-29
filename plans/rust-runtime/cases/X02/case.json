@@ -29,10 +29,12 @@
     ],
     "coverage": [
       "Native smoke covers MCP framing, argument/path validation, context_file, compile audit artifacts, and resume input guards.",
-      "Both hosts compare initialized and restarted sessions, unknown tools, invalid inline payloads and filesystem effects. The closure job checks all 17 package identities, versions, hashes and SPDX inventories."
+      "Both hosts compare initialized and restarted sessions, unknown tools, invalid inline payloads and filesystem effects. The closure job checks all 17 package identities, versions, hashes and SPDX inventories.",
+      "Paired MCP comparisons now run and resume a successful WaitResume workflow through both AO and SO, comparing semantic DTO fields and structuredContent presence."
     ],
     "limitations": [
-      "Selected MCP frames are compared structurally. Candidate closure does not authorize publication."
+      "Successful workflow pairing covers result-file resume on a single WaitResume transition; AskUser receipt/offline submissions and successful inspect, artifact-list, and compile outputs are not paired.",
+      "Candidate closure does not authorize publication."
     ],
     "parity_claim": false
   },

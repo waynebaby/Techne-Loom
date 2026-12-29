@@ -13,12 +13,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+from runtime_smoke import response_json
+
 def call(binary: Path, root: Path, *args: str, expect_success: bool = True) -> dict:
     env = dict(os.environ, TECHNE_LOOM_ASK_STORE_ROOT=str(root))
     result = subprocess.run([str(binary), *args], env=env, capture_output=True, text=True, timeout=15)
-    if (result.returncode == 0) != expect_success:
+    blocked = result.returncode == 3
+    if blocked and response_json(result).get("status") != "blocked":
+        raise AssertionError(f"exit 3 lacked blocked response: {result.stdout}")
+    if ((result.returncode == 0 or blocked) != expect_success):
         raise AssertionError(f"{args}: {result.stderr}")
-    return json.loads(result.stdout) if result.stdout.strip() else {}
+    return response_json(result) if result.stdout.strip() else {}
 
 
 def post(url: str, headers: dict[str, str], body: bytes) -> tuple[int, bytes]:
@@ -145,7 +150,7 @@ def main() -> int:
         assert workflow_a.read_bytes() == before_workflow_a and state_a.read_bytes() == before_state_a
         attachment_path_a.write_bytes(b"offline attachment")
         resumed_a = call(binary, store, "skill", "resume", "--workflow-file", str(workflow_a), "--offline-submission-file", str(offline_file_a))
-        assert resumed_a.get("status") == "succeeded", resumed_a
+        assert resumed_a.get("status") == "completed", resumed_a
         receipt_a = json.loads(state_a.read_text(encoding="utf-8"))["receipt"]
         assert receipt_a["answers"][0]["attachments"][0]["attachmentId"] == attachment_a
 
@@ -169,7 +174,7 @@ def main() -> int:
         assert workflow_b.read_bytes() == before_workflow_b
         attachment_path_b.write_bytes(valid_b)
         resumed_b = call(binary, store, "skill", "resume", "--workflow-file", str(workflow_b), "--offline-submission-file", str(offline_file_b))
-        assert resumed_b.get("status") == "succeeded", resumed_b
+        assert resumed_b.get("status") == "completed", resumed_b
     return 0
 
 

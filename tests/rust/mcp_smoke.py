@@ -123,6 +123,35 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
             raise AssertionError("invalid AskUser resume changed the workflow status")
         if persisted_workflow["context"].get("mcp_input") != "context-loaded":
             raise AssertionError("run_workflow did not apply context_file")
+        pending = persisted_workflow["activeWaitGroups"][0]["entries"][0]
+        result_file = root / "mcp-resume-envelope.json"
+        result_file.write_text(json.dumps({
+            "transition_id": pending["transitionId"],
+            "wait_id": pending["waitId"],
+            "correlation_key": None,
+            "result_id": "mcp-smoke-resume-1",
+            "payload": {"ok": True},
+        }), encoding="utf-8")
+        resume = {"jsonrpc": "2.0", "id": 25, "method": "tools/call", "params": {
+            "name": ("ao" if module == "agent" else "so") + "_resume_workflow",
+            "arguments": {"operation_id": "mcp-resume-1", "workflow_file": str(workflow_file),
+                          "result_file": str(result_file)}}}
+        handshake = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "resume-smoke", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            resume,
+        ]
+        resume_input = "\n".join(json.dumps(frame, separators=(",", ":")) for frame in handshake) + "\n"
+        resumed = subprocess.run([str(binary), module, "mcp", "stdio"], input=resume_input,
+                                 text=True, capture_output=True, check=True, timeout=15)
+        if resumed.stderr:
+            raise AssertionError(f"Unexpected {module} resume stderr: {resumed.stderr}")
+        resume_response = json.loads(resumed.stdout.splitlines()[-1])
+        resumed_result = json.loads(resume_response["result"]["content"][0]["text"])
+        if resumed_result.get("status") != "completed" or resumed_result.get("operation_id") != "mcp-resume-1":
+            raise AssertionError(f"MCP resume did not return the completed execution projection: {resumed_result}")
+        if json.loads(workflow_file.read_text(encoding="utf-8"))["status"] != "succeeded":
+            raise AssertionError("Successful MCP resume did not persist workflow completion")
         compile_result = value(responses[5])
         feedback_file = compile_result.get("artifact_manifest", {}).get("compile_feedback_file")
         if compile_result.get("status") != "completed" or not feedback_file or not Path(feedback_file).is_file():
@@ -145,7 +174,8 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
         listed = responses[1]
         tools = listed["result"]["tools"]
         names = [tool["name"] for tool in tools]
-        if names != [f"{product}_{suffix}" for suffix in ("capture_guide", "inspect_workflow_fragment", "inspect_workflow_events", "list_workflow_artifacts")] + expected_tools:
+        expected_names = [f"{product}_{suffix}" for suffix in ("capture_guide", "inspect_workflow_fragment", "inspect_workflow_events", "list_workflow_artifacts", "run_workflow", "resume_workflow", "get_workflow_status", "compile_workflow")]
+        if names != expected_names:
             raise AssertionError(f"Unexpected native workflow tools: {names}")
         parse_error = responses[2]
         if parse_error.get("error", {}).get("code") != -32700:
@@ -158,7 +188,7 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
             raise AssertionError(f"Successful run response is missing: {successful_call}")
         result_text = successful_call.get("result", {}).get("content", [{}])[0].get("text", "")
         result = json.loads(result_text)
-        if result.get("status") != "waitingExternal":
+        if result.get("status") != "blocked":
             raise AssertionError(f"MCP run did not reach its expected external result boundary: {result}")
 
 

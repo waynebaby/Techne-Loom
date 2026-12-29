@@ -82,7 +82,8 @@ public static class ContextFieldRuntimeValidator
                     || key.StartsWith(field.Path + ".", StringComparison.Ordinal)
                     || field.Path.StartsWith(key + ".", StringComparison.Ordinal))
                 {
-                    throw new InvalidOperationException($"Context update '{key}' attempts to write runtime-owned field '{field.Path}'.");
+                    throw new InvalidOperationException($"Context update '{key}' attempts to write runtime-owned field '{field.Path}'.")
+                        .RuntimeOwned(field.Path);
                 }
             }
         }
@@ -218,7 +219,8 @@ public static class ContextFieldRuntimeValidator
 
                     if (PayloadContainsContextPath(pair.Key, pair.Value, field.Path))
                     {
-                        throw new InvalidOperationException($"Resume payload cannot write runtime-owned context field '{field.Path}'.");
+                        throw new InvalidOperationException($"Resume payload cannot write runtime-owned context field '{field.Path}'.")
+                            .RuntimeOwned(field.Path);
                     }
                 }
 
@@ -239,7 +241,8 @@ public static class ContextFieldRuntimeValidator
         {
             if (admittedPayload is null || !PathValueAccessor.TryGetValue(admittedPayload, outputKey, out output))
             {
-                throw new InvalidOperationException($"Resume payload is missing declared resumeOutputKey '{outputKey}'.");
+                throw new InvalidOperationException($"Resume payload is missing declared resumeOutputKey '{outputKey}'.")
+                    .MissingInput(outputKey);
             }
         }
         if (!string.IsNullOrWhiteSpace(pendingTransition.OutputPath))
@@ -352,7 +355,8 @@ public static class ContextFieldRuntimeValidator
                     : catalog.Fields.Values.First(field => field.Owner == "runtime"
                         && field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal)).Path;
                 throw new InvalidOperationException(
-                    $"External transition '{transitionId}' cannot project runtime-owned context field '{runtimeFieldPath}' outside a WaitResume boundary.");
+                    $"External transition '{transitionId}' cannot project runtime-owned context field '{runtimeFieldPath}' outside a WaitResume boundary.")
+                        .RuntimeOwned(runtimeFieldPath);
             }
 
             return;
@@ -364,7 +368,8 @@ public static class ContextFieldRuntimeValidator
                 || field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(
-                    $"External transition '{transitionId}' cannot project runtime-owned context field '{field.Path}' outside a WaitResume boundary.");
+                    $"External transition '{transitionId}' cannot project runtime-owned context field '{field.Path}' outside a WaitResume boundary.")
+                        .RuntimeOwned(field.Path);
             }
         }
     }

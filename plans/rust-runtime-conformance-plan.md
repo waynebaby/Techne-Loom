@@ -1,21 +1,41 @@
 # Techne Loom Rust-first Runtime & .NET Compatibility — 立项与交付计划
 
-> 状态：用户已授权在 `feature/rust-runtime` 按本计划实施、测试并提交 PR 到 `development`。不包含 PR 自动合并、正式发布、全局或 stable 默认 runtime 切换、或移除 Roslyn。beta `auto` 的 Rust 优先、Rust 缺包时同版本 .NET fallback 策略已由当前产品要求明确；它不代表稳定版切换或跨 runtime 恢复已获批准。当前 R02/R03 有局部证据，R04–R08 尚未完成。状态更新：2026-12-28。
-> 基线：`origin/development` at `de44457b3218b4fbdb0442a978edd809d6536b74`（0.5.13-beta release-doc refresh）；隔离分支 `feature/rust-runtime`。长期定位：Rust-first、Lua-powered、.NET-compatible；现有 .NET 实现是迁移、兼容和一致性验证基线，不承诺永久维护两套完整执行核心。
+> 本轮已完成 §0.1 的 CLI 共同基线验收。[源码 `89c60f60` 的 CI](https://github.com/waynebaby/Techne-Loom/actions/runs/52428515363) 通过全部 11 项任务。验收范围与保留差异见[执行记录](rust-runtime/execution.md#p0-cli-baseline)。效率优化、切换生产运行时和重新合并继续搁置。
+> 最初基线为 `de44457b`。此前 PR #52 和 #53 交付的双平台改动由 `bd1f157c` 在 development 撤回，该分支目前为 .NET 发布线。隔离分支 `feature/rust-runtime` 同时修订 Rust 和 .NET，后续以共同契约和实测结果判断兼容性。
 
 ## 0. 单任务入口
 
-从 §7 找到第一个未完成阶段，再按 §12–14 逐卡执行。用户已授权本分支完成实现与验证，并在完成后提交 PR；每张卡仍需独立证据，不能把计划目标当作已实现事实。R01 已有静态盘点，R02/R03 正在推进；从 execution.md 记录的下一个未完成子项继续。若只收到“读计划”请求，报告下一张卡即可。
+先按 §0.1 逐项修复，再核对 §7 和 §14。将实测范围与残余差异记入 [执行记录](rust-runtime/execution.md)。对照实现必须取自同一份源码构建的 .NET，既有 beta 仅作历史兼容样本。
 
 - 小上下文执行时保留本节、§12、当前卡及指定引用。每次只载入一组相关符号与测试。卡片是 §7 九个阶段的细分，不能另算总进度。
 - 决策冲突按当前用户授权、仓库适用规则及已生效的契约处理。计划中待实现的规则不覆盖现行 `AGENTS.md`。主执行者和获准委派的子代理均可使用任务卡。模型准入以根目录 `AGENTS.md` 为准，本地 Qwen4 35B 可承担自主子代理任务。
 - 先读 §6 再做 R03，先读 §5 再做 R02/R04/R05，先读 §10–11 再做 R06/R07，R01.5 和 R08 读 §9。§13 是实施顺序，§14 是共同验收案例。
 - **完成 R08 仅表示具备提交发布决策的证据**。合并 development、推送触发发布的分支、发布包、切换默认实现、移除 Roslyn 各自遵循单独授权和仓库门槛。
 
+### 0.1 输出一致性修复优先级 P0
+
+**共同基线修订**　按最新授权同时修正两个 runtime。以 [CLI 双端对照](rust-runtime/cli-parity.md) 的可观察行为为准。已发布的 .NET 和 Rust beta 仅用于发现迁移差异。两端均须通过独立断言和进程级对照。调用方只需按 AO 或 SO 模块选择封装，不能按实现猜退出码、回传格式或字段归属。
+
+**问题复现。** 旧版 Rust 将工作流内部状态直接作为 CLI 返回值，正常等待退出 0，.NET 对应路径输出带模块封装的 boundary 并退出 3。旧比较脚本分别允许两套退出码，留存 stdout 却主要比较磁盘状态。MCP 仅对齐工具声明和部分错误帧。字幕测试通过额外读取磁盘节点补足了交接字段，不能用来证明协议一致。
+
+| 卡 | 工作范围 | 必须交付的验证 |
+|---|---|---|
+| P0.1 | 盘点 AO、SO、Ask、CLI、MCP、诊断和审计 | 对照版本、输入、字段类型、退出码和副作用逐项列明。区分已测、待测和差异 |
+| P0.2 | 按修订后的共同契约建立基准矩阵 | 模块封装、阻塞与成功状态、待办、类型、投影、恢复策略、失败原因、审计引用均按路径核对 |
+| P0.3 | 加固配对执行器 | 在同一语义输入上运行两个 apphost。变异字段删除、类型变化、退出码错误、重放与取消均须被检测 |
+| P0.4 | 补齐 Rust 的实际待办交接 | 从本次执行对应的等待组、节点与字段目录推导。不能填假值、弱化 .NET 或要求消费者重新读整图 |
+| P0.5 | 对齐退出、错误与审计 | 检查成功、等待、非法提交、重复操作、取消和重启。核验实际文件、关联身份与可读性 |
+| P0.6 | 对齐 MCP 业务成功帧 | 两个模块均测试初始化后的真实工具调用与结果，保留错误帧和重启测试 |
+| P0.7 | 统一消费者 | 同一解析逻辑消费两端输出。历史 beta 协议如需保留只能显式选择，不能用作新协议通过的证据 |
+| P0.8 | 八个 RID 与 CI | 强制运行负对照和双端实测，区分平台烟测、配对验证和未测场景。差异阻断声明兼容 |
+| P0.9 | 交付与发布边界 | 本分支仅出隔离候选，复测内置 Skill 和历史工作流。重新合并和发布需独立授权，禁止借 development 发 Rust beta |
+
+只允许归一化经核对的非业务差异，如绝对目录、时间戳和随机 ID 的具体值。仍检查关联、顺序、唯一性、类型、路径与文件存在性。不同语言的表达式源按已审核对照用例比较。新增可见差异必须明确记录，不能通过删字段或放宽退出码使验证变绿。
+
 ## 1. 目标与边界
 
 - 以原生 Rust runtime 作为未来主力实现，降低部署门槛、拓展 Loom 的开发者受众，不分裂产品品牌；.NET 主要用于兼容既有 C# workflow、既有客户端和 .NET SDK 集成。
-- 迁移期间两个 runtime 实现同一套可观察的 workflow、CLI、执行、审计与外部参与契约，以 .NET 的成熟行为和共同 conformance 测试为基线；Rust 完成验证后，评估逐步共享核心和 .NET compatibility host，而非永久双份开发。保留受支持的历史行为，未批准不得删改 Roslyn 路线、既有包或 SDK。
+- 迁移期间两个 runtime 实现同一套可观察的 workflow、CLI、执行、审计与外部参与契约，以修订后的 CLI 契约和共同 conformance 测试为基线；Rust 完成验证后，评估逐步共享核心和 .NET compatibility host，而非永久双份开发。保留受支持的历史行为，未批准不得删改 Roslyn 路线、既有包或 SDK。
 - Node.js、Python 与其他环境原则上直接通过平台匹配的原生 `loom` CLI 或 MCP 使用 Loom；不新建独立 Runtime，不默认新增 Binding/SDK。Rust 支持编译目标不代表 Loom 及所有 native dependency 可运行于任意系统，实际支持以平台验证为准。
 - 以 NuGet 为主发布渠道、GitHub Releases 为既有镜像/审批后的 fallback；面向 Rust 开发者的 crates.io SDK 或 CLI 后续按需要评估，不要求用户安装 Rust 或 .NET 工具链。稳定 Rust 发布的目标为现有八种 RID 全覆盖。
 - 保留统一 `loom` 产品入口；AO（Loom Agent Plan-Execution Orchestrator）与 SO（Loom Skill Orchestrator）独立，XO Ask 为共享能力；Loom 不调用模型 API。
@@ -32,7 +52,7 @@
 | `development` | 唯一集成桥头堡，现有 beta 持续发布 |
 | `feature/rust-runtime` | 从 development 分出的独立 worktree；规划、原型及分阶段实现 |
 
-同一 monorepo 内推进，不创建第二个 GitHub repository。本次授权在 `feature/rust-runtime` 完成计划内代码、测试和文档，并在验证后向 `development` 提交 PR；不得直接改写或强推共享历史。继续核对最新 development contract/conformance 基线并优先非破坏性同步。PR 是否合并由仓库门槛处理；main promotion、发布包、默认实现切换仍需各自批准。
+两个实现保留在同一仓库。上一轮 PR 已合并并在 development 撤回。本轮的实现、验证和提交留在 `feature/rust-runtime`。重新合并、发布和切换默认实现均须按当前授权独立处理。
 
 ## 3. 基线证据与架构决策
 
@@ -127,19 +147,19 @@ CI 为每个 feature 记录 implemented / verified / planned / blocked / approve
 
 ## 7. 实施阶段与验收门
 
-以下是固定实施任务 ledger；用户已授权本分支按此计划实施、测试并提交 PR 到 `development`，各项仍须按证据逐步验收，未开始均尚无完成证据。2026-12-26 范围变更：加入共享 Script Engine 及开源引用评估、发布落地文档交付；由 R00–R07 重基线为 R00–R08（9 项），不改变既有技术阶段完成状态。R07 只演练并形成建议，R08 核对同一批候选包，之后才进入授权发布决策。
+本计划在 2026-12-26 纳入共享脚本引擎和开源文档交付，固定为 R00–R08 共九项。§0.1 是其中一次输出契约修订，验收范围与长期发布门槛分开记录。各项现有证据和下一步如下。
 
 | ID | 阶段 | 验收门 | 状态 / 下一步 |
 |---|---|---|---|
 | R00 | 规划与基线 | development SHA 与隔离 worktree 可验证；计划包含决策及验收 | 完成：Git worktree 基线及本文；无进一步规划基础设施动作 |
-| R01 | 源码与功能盘点 | 现有 CLI、契约、全部 feature 与测试映射，定义 contract authority；形成开源候选评估及落地设计初稿，审核后冻结 | 静态盘点完成；候选依赖清单已建，实际锁文件与许可证闭环留至 R03/R08 |
-| R02 | 对照验证框架 | .NET 基线能用真实 apphost 驱动；测试含正常和失败路线，规范化不隐藏语义问题 | 进行中；工具骨架及 X01 Linux x64 .NET 基线已测；其余 13 案例、多平台与 Rust 对照待完成 |
-| R03 | Shared Lua Script Engine PoC | vendored Lua 构建、两端调用同一源码、类型、诊断、Build/Edit/Verify、资源限制及 C ABI 实测；先在 .NET host 证明 Lua 可用且 Roslyn regression 通过；记录包体和冷启动；单独评估 Native AOT | 进行中：R03.1 基础通过；R03.2 类型/catalog 原型和 R03.5/6 Linux x64 资源/C ABI/.NET smoke 有局部证据；静态条件、Build/Edit/Verify、完整诊断/安全门和跨平台/包验证未完成 |
-| R04 | Rust runtime 核心 | shared models、AO/SO 独立执行、wait/resume、fan-out、持久化/恢复/审计通过 conformance | 未开始；按行为切片实现 |
-| R05 | 公共能力与技能适配 | 统一 CLI、MCP、XO Ask、API、fresh guide、代表 AO/SO 真实技能及显式 language/runtime binding 选择通过；旧 C# workflow 保持 .NET 恢复与执行 | 未开始；确定公共接口与锁策略 |
-| R06 | 八平台与发布候选 | 八种现有 RID 均构建、真实目标平台 smoke + 恢复测试、包校验/提取、CLI guide 和开源声明验证；产物机器架构/libc、包体及性能数据可核查；失败平台标 blocked 不冒充通过 | 未开始；按 §11 CI matrix 构建验证、NuGet packing 与发布候选 |
-| R07 | 同步与切换演练 | 在隔离环境核查 registry、CI、升级、回滚及支持矩阵，提交 stable/global 默认切换建议；不合并、不切换 stable 默认值，beta Rust-first package 选择策略按当前产品要求执行 | 未开始；用 R06 候选演练，再交 R08 复核 |
-| R08 | 开源引用评估及发布落地文档 | 基于实际锁定依赖及发布产物更新评估、SBOM、第三方声明、双语集成/发布文档并验证示例；无未处理的合规或安全阻断项 | 未开始；定义交付文件与验收证据，R01 起持续维护 |
+| R01 | 源码与功能盘点 | 现有 CLI、契约、全部 feature 与测试映射，定义 contract authority；形成开源候选评估及落地设计初稿，审核后冻结 | 完成。功能登记表列出 20 项功能及其证据，开源依赖评估、Cargo 锁文件和许可证随仓库保存。本阶段无需后续动作。 |
+| R02 | 对照验证框架 | .NET 基线能用真实 apphost 驱动；测试含正常和失败路线，规范化不隐藏语义问题 | 完成。17 个登记案例均有验收报告。双进程对照和八项负向测试见[本轮记录](rust-runtime/execution.md#p0-cli-baseline)。本阶段无需后续动作。 |
+| R03 | Shared Lua Script Engine PoC | vendored Lua 构建、两端调用同一源码、类型、诊断、Build/Edit/Verify、资源限制及 C ABI 实测；先在 .NET host 证明 Lua 可用且 Roslyn regression 通过；记录包体和冷启动；单独评估 Native AOT | 进行中。两端已实测 Lua 引擎、C ABI、表达式向量和工作流脚本。后续单独评估冷启动、Native AOT 和脚本限制的剩余边界。 |
+| R04 | Rust runtime 核心 | shared models、AO/SO 独立执行、wait/resume、fan-out、持久化/恢复/审计通过 conformance | 进行中。P0 范围内的 S01–S03、W01–W06 和字幕流程已对齐。后续扩展恢复历史、竞争调度和故障注入覆盖。 |
+| R05 | 公共能力与技能适配 | 统一 CLI、MCP、XO Ask、API、fresh guide、代表 AO/SO 真实技能及显式 language/runtime binding 选择通过；旧 C# workflow 保持 .NET 恢复与执行 | 进行中。已验证 CLI、MCP 成功和失败调用、SO 模板交接及现有 Ask 冒烟用例。后续核对浏览器交互和实现专用工具边界。 |
+| R06 | 八平台与发布候选 | 八种现有 RID 均构建、真实目标平台 smoke + 恢复测试、包校验/提取、CLI guide 和开源声明验证；产物机器架构/libc、包体及性能数据可核查；失败平台标 blocked 不冒充通过 | 进行中。八个 RID 和 17 包验收均通过，见[候选 CI](https://github.com/waynebaby/Techne-Loom/actions/runs/52428515363)。后续为发布决策收集平台性能数据。 |
+| R07 | 同步与切换演练 | 在隔离环境核查 registry、CI、升级、回滚及支持矩阵，提交 stable/global 默认切换建议；不合并、不切换 stable 默认值，beta Rust-first package 选择策略按当前产品要求执行 | 进行中。已演练固定源码候选回退与历史 .NET 包恢复。实际发布版 Rust 的升级和回退仍需单独验证。保持当前发布线。 |
+| R08 | 开源引用评估及发布落地文档 | 基于实际锁定依赖及发布产物更新评估、SBOM、第三方声明、双语集成/发布文档并验证示例；无未处理的合规或安全阻断项 | 进行中。双语说明、MIT 许可、第三方声明和 17 份候选包的 SPDX 证据已有记录。发布前复核最终产物的依赖、许可证和安全结论。 |
 
 ## 8. 已确认的方向及仍需实施审批的决策
 

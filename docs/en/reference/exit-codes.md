@@ -2,13 +2,13 @@
 
 [中文](../../zh-cn/reference/exit-codes.md) | [Root](../README.md)
 
-The public binaries should use a compact exit-code model.
+The shared `loom agent` and `loom skill` workflow CLI uses a compact exit-code model. Interpret the code together with the command and its JSON property frame.
 
 ## Direction
 
-- `0`: completed successfully
-- `1`: usage error such as missing required CLI arguments
-- `2`: validation failure or runtime failure
-- `3`: blocked payload with explicit boundary fields, or a no-progress block, that still requires external resolution
+- `0`: normal completion. A `status` command returns 0 even when the workflow is waiting.
+- `2`: failed workflow or command operation, including validation and runtime errors.
+- `3`: `run` or `resume` reached an external wait boundary and requires continuation.
 
-The richer machine-readable detail belongs in JSON payloads, diagnostics files, or event logs rather than in a large numeric exit-code taxonomy.
+
+The richer machine-readable detail belongs in JSON payloads, diagnostic files, or event logs rather than in a larger numeric exit-code taxonomy.

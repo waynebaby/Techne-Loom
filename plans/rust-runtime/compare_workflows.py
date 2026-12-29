@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from compare_mcp import capture as capture_mcp
+from cli_output import check_replay, decode, normalize_output, same
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -205,20 +206,59 @@ def capture(key, app, runtime, version, root):
     path.write_text(json.dumps(state), encoding="utf-8")
     trace, ids = [], {}
 
+    def compile_valid():
+        before = path.read_bytes()
+        proc = subprocess.run([app, module, "compile", "--workflow-file", path], capture_output=True, timeout=60)
+        (folder / "compile.stdout").write_bytes(proc.stdout)
+        require(proc.returncode == 0 and before == path.read_bytes(), "compile altered input or failed")
+        doc = json.loads(proc.stdout)
+        (folder / "compile.stderr").write_bytes(proc.stderr)
+        require(proc.stderr.decode().splitlines() == [f"Validation artifacts: {doc['compile_audit_path']}"],
+                "wrong compile stderr receipt")
+        require(list(doc) == ["status", "workflow_json_file", "workflow_json_bytes", "compile_audit_path"]
+                and doc["status"] == "succeeded", "wrong compile receipt")
+        backup = Path(doc["workflow_json_file"]).resolve(strict=True)
+        require(backup.parent == Path(doc["compile_audit_path"]).resolve(strict=True)
+                and backup != path and doc["workflow_json_bytes"] == backup.stat().st_size
+                and json.loads(backup.read_bytes())["instanceId"] == state["instanceId"], "stale compile audit")
+
+    def stale_resume():
+        before = path.read_bytes()
+        result = folder / "stale.json"
+        result.write_text(json.dumps({"transition_id": "first", "wait_id": "stale",
+                                      "payload": {"value": "bad"}}), encoding="utf-8")
+        proc = subprocess.run([app, module, "resume", "--workflow-file", path, "--result-file", result],
+                              capture_output=True, timeout=60)
+        (folder / "stale.stdout").write_bytes(proc.stdout)
+        require(proc.stderr == b"", "stale resume leaked stderr")
+        require(before == path.read_bytes(), "invalid resume changed workflow")
+        error = decode(proc.stdout, module, proc.returncode, "failed", "resume")[0]
+        payload = error["payload"]
+        require(payload["workflow_file"] == str(path) and payload["message"], "unrelated resume error")
+        for item in payload["must_show_to_user_files"]:
+            require(item in [path.as_uri(), result.as_uri(), Path(str(path) + ".events.jsonl").as_uri()],
+                    "unrelated resume evidence")
+        trace.append(dict(operation="stale", output=json.loads(json.dumps(error).replace(str(folder), "<dir>"))))
+
     def invoke(action, tid=None, replay=False):
         nonlocal state
         before = path.read_bytes()
         op = f"{key}-{action}-{tid or 'start'}"
+        if action == "status":
+            op += "-" + state["status"]
         audit = folder / op
         command = [app, module, action, "--workflow-file", path]
-        if action != "compile":
+        if action in ("run", "resume"):
             command.extend(["--operation-id", op])
             if module == "skill" or runtime == "rust":
                 command.extend(["--audit-output", audit])
         if tid:
             result = folder / f"{op}.json"
-            result.write_text(json.dumps({"transition_id": tid, "wait_id": ids[tid],
-                                          "payload": {"value": tid}}), encoding="utf-8")
+            envelope = {"transition_id": tid, "payload": {"value": tid}}
+            # Serial consumers can identify one pending entry by transition alone.
+            if key not in ("S02", "S03"):
+                envelope["wait_id"] = ids[tid]
+            result.write_text(json.dumps(envelope), encoding="utf-8")
             command.extend(["--result-file", result])
         process = subprocess.run(command, capture_output=True, timeout=60)
         label = op + ("-replay" if replay else "")
@@ -229,21 +269,40 @@ def capture(key, app, runtime, version, root):
             require(process.returncode != 0 and before == path.read_bytes()
                     and b"overlapping output" in process.stdout + process.stderr, f"{runtime} overlap preflight")
         else:
-            allowed = (0, 3) if runtime == "dotnet" else (0,)
-            require(process.returncode in allowed, f"{runtime} {op}: {(process.stdout + process.stderr)[:600]}")
-            if replay:
+            if action == "status":
+                require(before == path.read_bytes(), f"{op} status mutated workflow")
+            elif replay:
+                check_replay((folder / (op + ".stdout")).read_bytes(), process.stdout)
                 require(before == path.read_bytes(), f"{op} replay mutated workflow")
             else:
                 check_events(path, after, audit, runtime, module, op, state["status"])
         state = after
-        trace.append(dict(operation=label, **normalize(state, ids)))
+        snapshot = normalize(state, ids)
+        output = normalize_output(process, module, action, path, state, ids, runtime, version)
+        trace.append(dict(operation=label, **snapshot, output=output))
         (folder / (label + ".state.json")).write_bytes(path.read_bytes())
 
     if key == "W01":
         invoke("compile")
         return trace
+    if key in ("S02", "S03"):
+        compile_valid()
     invoke("run")
     require(state["status"] == "waitingExternal" and ids, f"{key} missing initial wait")
+    if key in ("S02", "S03"):
+        invoke("status")
+        stale_resume()
+    if key == "W04":
+        before = path.read_bytes()
+        result = folder / "missing-wait.json"
+        result.write_text(json.dumps({"transition_id": "first", "payload": {"value": "first"}}), encoding="utf-8")
+        proc = subprocess.run([app, module, "resume", "--workflow-file", path, "--result-file", result],
+                              capture_output=True, timeout=60)
+        error = decode(proc.stdout, module, proc.returncode, "failed", "resume")[0]
+        require(not proc.stderr and path.read_bytes() == before and
+                error["payload"]["diagnostic"] == dict(code="MISSING_REQUIRED_INPUT", field="wait_id",
+                                                        expected="present", actual="missing"),
+                "fan-out accepted an ambiguous result or returned the wrong diagnostic")
     if key == "W06":
         time.sleep(1.1)
     invoke("resume", "second" if key == "S02" else "first")
@@ -252,6 +311,8 @@ def capture(key, app, runtime, version, root):
         invoke("resume", "second")
     if key == "S03":
         invoke("resume", "first", replay=True)
+    if key in ("S02", "S03"):
+        invoke("status")
     if key == "S01":
         require(list(pending(state)) == ["first"] and trace[-1]["results"] == [["first", False]],
                 "false pass did not retain the selected wait")
@@ -281,9 +342,9 @@ def main():
         for host, app in apps.items():
             try:
                 traces[host] = capture(key, app, host, versions[host], root)
-            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            except (OSError, ValueError, KeyError, AssertionError, TypeError, subprocess.SubprocessError) as error:
                 differences.append(f"{host} {error}")
-        if len(traces) == 2 and traces["dotnet"] != traces["rust"]:
+        if len(traces) == 2 and not same(traces["dotnet"], traces["rust"]):
             differences.append("normalized workflow traces differ")
         reports.append(dict(id=key, status="different" if differences else "passed",
                             differences=differences, runtimes=traces))
