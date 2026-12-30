@@ -35,9 +35,11 @@ def main():
     assets = root / "assets/so-workflow"
     lock = json.loads((assets / "so-package-lock.json").read_text(encoding="utf-8-sig"))
     version = args.version or lock["resolved_version"]
-    # A new enhancement cannot use the generic Rust-first / managed fallback policy.
-    enhancement = args.skill == "loom-skill-enhancement" and lock["resolved_version"].endswith("-beta")
-    if enhancement and not version.endswith("-beta"):
+    # The lock forbids downgrading a beta session. An explicit local beta
+    # candidate also needs Rust and target binding in a stable checkout.
+    is_enhancer = args.skill == "loom-skill-enhancement"
+    enhancement = is_enhancer and version.endswith("-beta")
+    if is_enhancer and lock["resolved_version"].endswith("-beta") and not enhancement:
         parser.error("a beta enhancement requires a beta candidate")
     selection = lock["runtime_implementation_selection"]
     command = [sys.executable, Path(__file__).with_name("ResolveLoomRuntime.py"), "--version", version]

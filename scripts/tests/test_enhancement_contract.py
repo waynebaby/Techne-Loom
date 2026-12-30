@@ -320,6 +320,19 @@ class Launcher(unittest.TestCase):
         self.invoke(3)
 
     def test_candidate_pins_target_before_compile_and_rejects_invalid_roots(self):
+        (self.root / LOCK).write_text(json.dumps(self.lock))
+        self.check_candidate_roots()
+
+    def test_explicit_beta_candidate_keeps_its_target_under_a_stable_lock(self):
+        stable = self.lock["resolved_version"].removesuffix("-beta")
+        (self.root / LOCK).write_text(json.dumps({**self.lock, "resolved_version": stable}))
+        template = self.root / self.lock["runtime_implementation_selection"]["new_beta_so_workflow"]["template"]
+        template.write_text(json.dumps({**read(template), "runtimeVersion": stable}))
+        self.check_candidate_roots()
+        self.assertEqual(read(self.root / LOCK)["resolved_version"], stable)
+        self.assertEqual(read(template)["runtimeVersion"], stable)
+
+    def check_candidate_roots(self):
         version = self.manifest["version"]
         (self.base / "runtime.json").write_text(json.dumps(self.manifest))
         target = self.base / "other skill"
@@ -333,7 +346,7 @@ class Launcher(unittest.TestCase):
                 workflow = self.base / f"{OWNER}--local-{i}.json"
                 argv = ["start", OWNER, str(workflow), *options]
                 with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", argv), \
-                        patch("subprocess.check_output", return_value=str(self.base / "loom")), \
+                        patch("subprocess.check_output", return_value=str(self.base / "loom")) as resolve, \
                         patch("subprocess.run") as compile_call, patch("subprocess.call", return_value=3), \
                         contextlib.redirect_stderr(io.StringIO()):
                     if i >= 2:
@@ -343,10 +356,40 @@ class Launcher(unittest.TestCase):
                         compile_call.assert_not_called()
                         continue
                     self.assertEqual(start.main(), 3)
+                    command = resolve.call_args.args[0]
+                    self.assertEqual(command[command.index("--implementation") + 1], "rust")
                     state = read(workflow)
+                    self.assertEqual(state["runtimeVersion"], version)
                     self.assertEqual(state["context"]["target_skill_path"], subject)
                     self.assertEqual(state["contractBinding"]["assetRootPath"], str(self.root))
                     self.assertEqual(state["workflowKind"], "so_self_bootstrap" if i else "target_skill_enhancement")
+
+    def test_beta_override_of_stable_lock_rejects_wrong_host_version_or_pins(self):
+        version = self.manifest["version"]
+        stable = version.removesuffix("-beta")
+        for scenario in ("managed", "wrong-version", "fallback", "wrong-template"):
+            with self.subTest(scenario=scenario):
+                lock = {**read(self.root / LOCK), "resolved_version": stable}
+                lock["runtime_implementation_selection"] = json.loads(json.dumps(self.lock["runtime_implementation_selection"]))
+                selected = lock["runtime_implementation_selection"]
+                if scenario == "fallback":
+                    selected["rust_absence_fallback"] = "dotnet"
+                if scenario == "wrong-template":
+                    selected["new_beta_so_workflow"]["template"] = "assets/so-workflow/foreign.lua.json"
+                (self.root / LOCK).write_text(json.dumps(lock))
+                manifest = {"implementation": "dotnet" if scenario == "managed" else "rust",
+                            "version": stable if scenario == "wrong-version" else version}
+                (self.base / "runtime.json").write_text(json.dumps(manifest))
+                workflow = self.base / f"{OWNER}--{scenario}.json"
+                argv = ["start", OWNER, str(workflow), "--feed", str(self.base), "--version", version]
+                with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", argv), \
+                        patch("subprocess.check_output", return_value=str(self.base / "loom")), \
+                        patch("subprocess.run") as compile_call, patch("subprocess.call") as run, \
+                        contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    start.main()
+                self.assertFalse(workflow.exists())
+                compile_call.assert_not_called()
+                run.assert_not_called()
 
     def test_stable_uses_the_managed_template_and_exact_version(self):
         stable = self.lock["resolved_version"].removesuffix("-beta")
