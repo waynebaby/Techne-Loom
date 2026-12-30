@@ -48,6 +48,12 @@ def main(feed, version):
         app = Path(select(feed))
         assert app.is_absolute() and "rust" in app.parts
         assert json.loads(subprocess.check_output([app, "--version"]))["version"] == version
+        guide = json.loads(subprocess.check_output([app, "--guide"]))
+        for field, relative in (("guide_path", "loom-guide.md"), ("contract_index_path", "contracts/index.md"),
+                                ("builder_template_path", "contracts/workflow-builder.lua")):
+            file = Path(guide[field])
+            assert file.is_absolute() and file.samefile(app.parent / "docs/en" / relative), (field, file)
+            assert file.read_bytes().strip(), field
         for module, product in (("agent", "ao"), ("skill", "so")):
             config = json.loads(select(feed, "--mcp", module))
             server = config["mcpServers"][f"loom-{product}-{version}"]

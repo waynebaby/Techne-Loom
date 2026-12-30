@@ -137,11 +137,34 @@ fn run(args: &[String]) -> Result<V> {
     execute_command(args, Surface::Mcp)
 }
 
+fn installed_guide(root: &Path) -> Result<V> {
+    let docs = root.join("docs").join("en");
+    let guide = docs.join("loom-guide.md");
+    let contracts = docs.join("contracts");
+    let index = contracts.join("index.md");
+    let builder = contracts.join("workflow-builder.lua");
+    // Compare paths in the same namespace (Windows canonicalization can
+    // add a verbatim prefix). Keep the original paths on the public wire.
+    let installed = root.canonicalize()?;
+    for file in [&guide, &index, &builder] {
+        if !file.canonicalize()?.starts_with(&installed)
+            || !file.symlink_metadata()?.is_file()
+            || fs::read_to_string(file)?.trim().is_empty()
+        {
+            return Err("missing guide content".into());
+        }
+    }
+    Ok(
+        json!({"version":VERSION,"implementation":"rust","docs_root":guide.parent(),"guide_path":guide,
+            "contract_docs_root":contracts,"contract_index_path":index,"builder_template_path":builder}),
+    )
+}
+
 fn execute_command(args: &[String], surface: Surface) -> Result<V> {
     if args.first().is_some_and(|v| v == "ask") {
         return ask::run(&args[1..]);
     }
-    let root = env::current_exe()?.parent().unwrap().to_owned();
+
     if args == ["--capabilities"] {
         let mut capabilities: V =
             serde_json::from_str(include_str!("../../../../../loom-capabilities.json"))?;
@@ -161,22 +184,10 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         return Ok(json!({"implementation":"rust","version":VERSION,"lua":"5.4","abi":1}));
     }
     if args == ["--guide"] {
-        let docs = root.join("docs").join("en");
-        let guide = docs.join("loom-guide.md");
-        let contracts = docs.join("contracts");
-        let index = contracts.join("index.md");
-        let builder = contracts.join("workflow-builder.lua");
-        for file in [&guide, &index, &builder] {
-            if !file.canonicalize()?.starts_with(&root)
-                || !file.symlink_metadata()?.is_file()
-                || fs::read_to_string(file)?.trim().is_empty()
-            {
-                return Err("missing guide content".into());
-            }
-        }
-        return Ok(
-            json!({"version":VERSION,"implementation":"rust","docs_root":guide.parent(),"guide_path":guide,
-                "contract_docs_root":contracts,"contract_index_path":index,"builder_template_path":builder}),
+        return installed_guide(
+            env::current_exe()?
+                .parent()
+                .ok_or("missing apphost directory")?,
         );
     }
     let [module, cmd, rest @ ..] = args else {

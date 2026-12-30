@@ -240,3 +240,57 @@ fn governed_run_rechecks_routes_before_writing_any_state() {
         );
     }
 }
+
+fn guide_package(label: &str) -> Fixture {
+    let f = Fixture::new(label);
+    let contracts = f.0.join("docs/en/contracts");
+    fs::create_dir_all(&contracts).unwrap();
+    for file in [
+        "loom-guide.md",
+        "contracts/index.md",
+        "contracts/workflow-builder.lua",
+    ] {
+        fs::write(f.0.join("docs/en").join(file), "direct").unwrap();
+    }
+    f
+}
+
+#[test]
+fn guide_verifies_normalized_paths_but_returns_the_original_package_paths() {
+    let f = guide_package("ordinary");
+    for root in [
+        f.0.clone(),
+        f.0.canonicalize().unwrap(),
+        f.0.join("docs/.."),
+    ] {
+        let g = installed_guide(&root).unwrap();
+        for (key, relative) in [
+            ("guide_path", "loom-guide.md"),
+            ("contract_index_path", "contracts/index.md"),
+            ("builder_template_path", "contracts/workflow-builder.lua"),
+        ] {
+            assert_eq!(g[key], json!(root.join("docs/en").join(relative)));
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn guide_accepts_an_aliased_installation_root() {
+    let f = guide_package("alias");
+    let alias = f.0.join("alias");
+    std::os::unix::fs::symlink(&f.0, &alias).unwrap();
+    let paths = installed_guide(&alias).unwrap();
+    assert_eq!(paths["docs_root"], json!(alias.join("docs/en")));
+}
+
+#[cfg(unix)]
+#[test]
+fn guide_rejects_a_contract_directory_redirected_to_another_package() {
+    let f = guide_package("owned");
+    let other = guide_package("foreign");
+    let contracts = f.0.join("docs/en/contracts");
+    fs::rename(&contracts, f.0.join("original")).unwrap();
+    std::os::unix::fs::symlink(other.0.join("docs/en/contracts"), contracts).unwrap();
+    assert!(installed_guide(&f.0).is_err());
+}
