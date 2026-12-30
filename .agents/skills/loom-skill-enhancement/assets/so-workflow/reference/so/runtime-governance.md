@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `so`
 - source_channel: `beta`
-- source_version: `0.5.25-beta`
-- source_sha256: `904e17e92ce8d3da248a78b0c73ea001dc621db7143ea956aae988e203d103b3`
-- source_package_sha512: `7wOiHon7msdEcjcI6uv4GIH7Aef7ttN7yXJZfYNvyPI6D8GQk6TgYxm+B5Bv4MWI4VqXVDIfvNDj46eHLjgnig==`
-- target_bound_version: `0.5.25-beta`
+- source_version: `0.5.26-beta`
+- source_sha256: `0dfd88ff49c41e303e6c965d4f289232a76dd0a7762b65274d846403a762f6b6`
+- source_package_sha512: `vOpqdCnD78/6n+YK02QCLRfXuvPLzwJM8sT/RW/LYkxjd69p6wAFzn1q+qnHXu05+2TumJWsCsjgifdzqUqsog==`
+- target_bound_version: `0.5.26-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete SO governance page extracted from the exa
 
 # SkillOrchestrator Guide: Governance
 
-[Hub](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.25-beta
-Build: published package 0.5.25-beta
+Version: 0.5.26-beta
+Build: published package 0.5.26-beta
 <!-- guide-version:end -->
 
 

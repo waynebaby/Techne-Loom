@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/so-guide-reference-anti-patterns.md) | [Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.25-beta
-Build: published package 0.5.25-beta
+Version: 0.5.26-beta
+Build: published package 0.5.26-beta
 <!-- guide-version:end -->
 
 

@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `ao`
 - source_channel: `beta`
-- source_version: `0.5.25-beta`
-- source_sha256: `6d34e8941f4ead586758f2f107dc1d20579475dbf6bac86e7c567581e8b2e749`
-- source_package_sha512: `7wOiHon7msdEcjcI6uv4GIH7Aef7ttN7yXJZfYNvyPI6D8GQk6TgYxm+B5Bv4MWI4VqXVDIfvNDj46eHLjgnig==`
-- target_bound_version: `0.5.25-beta`
+- source_version: `0.5.26-beta`
+- source_sha256: `fba275f258caf1b30e4e349018f5e4d6e0935ff6396c48ff443786eef44571f6`
+- source_package_sha512: `vOpqdCnD78/6n+YK02QCLRfXuvPLzwJM8sT/RW/LYkxjd69p6wAFzn1q+qnHXu05+2TumJWsCsjgifdzqUqsog==`
+- target_bound_version: `0.5.26-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete AO behavior page extracted from the exact
 
 # Loom Agent Plan-Execution Orchestrator Guide: Behavior And Responsibilities
 
-[Hub](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/ao-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/ao-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/ao-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/guides/ao-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/guides/ao-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/guides/ao-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.25-beta
-Build: published package 0.5.25-beta
+Version: 0.5.26-beta
+Build: published package 0.5.26-beta
 <!-- guide-version:end -->
 
 
@@ -107,7 +107,7 @@ AO should not:
 ### Caller
 
 - Provide the objective and current known context.
-- When a local runtime is needed, follow [Platform Detection Steps](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/reference/runtime/platform-detection.md) and acquire one exact self-contained AO product/RID package. Verify the registration hash or same-version release sidecar, package identity, archive safety, apphost, and guide before first use.
+- When a local runtime is needed, follow [Platform Detection Steps](https://github.com/waynebaby/Techne-Loom/blob/7590cd58075f4e821dd8d393dc2164ae3042237f/docs/en/reference/runtime/platform-detection.md) and acquire one exact self-contained AO product/RID package. Verify the registration hash or same-version release sidecar, package identity, archive safety, apphost, and guide before first use.
 - Execute external actions requested by AO.
 - Resume AO with structured results.
 - AO fan-out results use the workflow-file resume route; the session-based route rejects `wait_id` and `execution_error`.
