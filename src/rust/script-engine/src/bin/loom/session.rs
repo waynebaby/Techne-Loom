@@ -5,10 +5,28 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static SESSION_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-pub(super) struct SessionLock(PathBuf);
+pub(super) struct SessionLock {
+    marker: PathBuf,
+    // The guard remains held while Drop removes the legacy PID marker.
+    _guard: fs::File,
+}
 
 impl SessionLock {
     pub(super) fn acquire(workflow_file: &Path) -> Result<Self> {
+        // A slow audit must not cause a second resume to expire before it
+        // re-reads the committed workflow. Keep a stable inode across atomic
+        // snapshot replacements and let the OS release it on process exit.
+        let mut guard_name = workflow_file.as_os_str().to_owned();
+        guard_name.push(".lock.guard");
+        let guard = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(guard_name)?;
+        guard.lock()?;
+        // Older hosts understand only the transient PID marker. Bound the
+        // compatibility wait separately, after acquiring the native lock.
         let mut name = workflow_file.as_os_str().to_owned();
         name.push(".lock");
         let path = PathBuf::from(name);
@@ -20,9 +38,13 @@ impl SessionLock {
                 .open(&path)
             {
                 Ok(mut file) => {
+                    let lock = Self {
+                        marker: path,
+                        _guard: guard,
+                    };
                     file.write_all(std::process::id().to_string().as_bytes())?;
                     file.sync_all()?;
-                    return Ok(Self(path));
+                    return Ok(lock);
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                     #[cfg(target_os = "linux")]
@@ -31,7 +53,11 @@ impl SessionLock {
                         .and_then(|s| s.parse::<u32>().ok())
                         && !Path::new("/proc").join(pid.to_string()).exists()
                     {
-                        let _ = fs::remove_file(&path);
+                        if let Err(e) = fs::remove_file(&path)
+                            && e.kind() != std::io::ErrorKind::NotFound
+                        {
+                            return Err(e.into());
+                        }
                         continue;
                     }
                     if std::time::Instant::now() >= deadline {
@@ -47,7 +73,7 @@ impl SessionLock {
 
 impl Drop for SessionLock {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
+        let _ = fs::remove_file(&self.marker);
     }
 }
 

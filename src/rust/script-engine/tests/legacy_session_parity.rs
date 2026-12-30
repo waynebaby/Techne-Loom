@@ -396,7 +396,11 @@ fn concurrent_processes_compete_for_one_terminal_transition() {
     completed.sort_by_key(|r| r.status.code());
     let [ok, rejected] = completed;
     assert_eq!(frame(ok, 0)["status"], "completed");
-    assert!(object_text(&frame(rejected, 2), "message").contains("not in a resumable state"));
+    let rejected = frame(rejected, 2);
+    assert!(
+        object_text(&rejected, "message").contains("not in a resumable state"),
+        "{rejected}"
+    );
     assert_eq!(s.snapshot()["status"], "completed");
     assert_eq!(
         s.events()
@@ -908,4 +912,111 @@ fn compile_rejects_a_context_bearing_legacy_snapshot_with_migration_guidance() {
     assert!(object_text(&error, "message").contains("AO_CONTEXT_FIELDS_REQUIRED"));
     assert!(object_text(&error, "message").contains("WorkflowInstance"));
     assert_eq!(read(file), state);
+}
+
+fn pending_terminal_session() -> Session {
+    let mut s = Session::new();
+    s.start(json!({}), false);
+    write(
+        s.root.join("result.json"),
+        &json!({"transition_id":"transition.clarify","payload":completion()}),
+    );
+    s
+}
+
+#[test]
+fn competing_resume_waits_past_legacy_pid_deadline_and_reads_the_committed_snapshot() {
+    let s = pending_terminal_session();
+    let guard = fs::File::create(s.file("workflow.json.lock.guard")).unwrap();
+    guard.lock().unwrap();
+    let marker = s.file("workflow.json.lock");
+    fs::write(&marker, std::process::id().to_string()).unwrap();
+    let mut cmd = s.resume_cmd();
+    let worker = std::thread::spawn(move || cmd.output().unwrap());
+    // Model a slow owner, including the interval beyond the five second
+    // marker timeout. The waiting command must observe the committed status.
+    std::thread::sleep(std::time::Duration::from_millis(5250));
+    let mut snapshot = s.snapshot();
+    snapshot["status"] = json!("completed");
+    write(s.file("workflow.json"), &snapshot);
+    let saved = s.files();
+    fs::remove_file(marker).unwrap();
+    drop(guard);
+    let rejected = frame(worker.join().unwrap(), 2);
+    assert!(
+        object_text(&rejected, "message").contains("not in a resumable state"),
+        "{rejected}"
+    );
+    assert_eq!(saved, s.files());
+}
+
+#[test]
+fn parallel_resumes_preserve_one_completion_event_and_clear_the_pid_marker() {
+    let s = pending_terminal_session();
+    let workers: Vec<_> = (0..4)
+        .map(|_| {
+            let mut cmd = s.resume_cmd();
+            std::thread::spawn(move || cmd.output().unwrap())
+        })
+        .collect();
+    let mut wins = 0;
+    for worker in workers {
+        let out = worker.join().unwrap();
+        if out.status.success() {
+            assert_eq!(frame(out, 0)["status"], "completed");
+            wins += 1;
+        } else {
+            let rejected = frame(out, 2);
+            assert!(
+                object_text(&rejected, "message").contains("not in a resumable state"),
+                "{rejected}"
+            );
+        }
+    }
+    assert_eq!(wins, 1);
+    assert_eq!(
+        s.events()
+            .iter()
+            .filter(|e| e["event_type"] == "status_change" && e["status"] == "completed")
+            .count(),
+        1
+    );
+    assert!(!s.file("workflow.json.lock").exists());
+}
+
+#[test]
+fn resume_error_releases_both_locks_without_affecting_another_session() {
+    let s = pending_terminal_session();
+    let other = pending_terminal_session();
+    let before = s.files();
+    assert_eq!(
+        s.send(&json!({"transition_id":"wrong","payload":{}}), 2)["status"],
+        "failed"
+    );
+    assert_eq!(before, s.files());
+    assert!(!s.file("workflow.json.lock").exists());
+    let guard = fs::OpenOptions::new()
+        .write(true)
+        .open(s.file("workflow.json.lock.guard"))
+        .unwrap();
+    guard.try_lock().unwrap();
+    assert_eq!(
+        frame(other.resume_cmd().output().unwrap(), 0)["status"],
+        "completed"
+    );
+    drop(guard);
+    assert_eq!(s.resume(completion(), 0)["status"], "completed");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn legacy_orphan_marker_is_reclaimed_under_the_native_guard() {
+    let s = pending_terminal_session();
+    let marker = s.file("workflow.json.lock");
+    fs::write(&marker, u32::MAX.to_string()).unwrap();
+    assert_eq!(
+        frame(s.resume_cmd().output().unwrap(), 0)["status"],
+        "completed"
+    );
+    assert!(!marker.exists());
 }

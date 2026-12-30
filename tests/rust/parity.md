@@ -43,6 +43,7 @@ The release jobs compare the managed run with the inventory. Rust Runtime CI che
 | A fragment baseline had a gate with no producer | Missing consumer, missing write, wrong destination and command metadata on a condition must all fail before caching the baseline. |
 | Replay fixtures carried stale publication and gate declarations | Verify that an unknown gate, ordinary and blocked phantom publications and malformed lists cannot change stored state or event logs. |
 | Parallel CLI fixtures could share the same temporary path | Exclusive allocation on simultaneous requests, drop isolation and repeated runs with a clean directory. |
+| Concurrent legacy AO resumes could time out behind a slow writer | After the PID deadline the waiter must see the committed state. Four simultaneous resumes emit one completion. Validation errors free both locks and allow independent sessions to proceed. A dead Linux PID marker remains recoverable. |
 | Rust packages lacked a revision in NuGet metadata | Check repository URL and full commit on three RIDs, reject malformed SHAs before writing and omit revision claims for historical and local fixtures. |
 | Invalid resume data could replace a projected value or hide a missing key | Empty named output, nested path, unrelated payload, plain legacy payload and unchanged disk state |
 | Route or validation errors were missed on direct execution | Missing validation, gates or routes, read-only failure path and simultaneous file and catalog diagnostics |
