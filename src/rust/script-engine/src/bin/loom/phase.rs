@@ -1,3 +1,7 @@
+mod impact;
+mod interfaces;
+#[cfg(test)]
+mod parity;
 use super::{Result, V};
 use serde_json::{Map, json};
 use std::{
@@ -97,41 +101,15 @@ fn edge(e: &V) -> Result<(String, String, String, String)> {
         st(e, "toEntryId")?.into(),
     ))
 }
-fn ports(s: &V, w: &V) -> Vec<V> {
-    let mut out = Vec::new();
-    let Some(fields) = w.pointer("/context_fields/fields").and_then(V::as_array) else {
-        return out;
-    };
-    let Ok(ps) = phases(s) else { return out };
-    for (id, p) in ps {
-        for (direction, key) in [("input", "imports"), ("output", "exports")] {
-            for path in arr(&p, key).unwrap_or_default() {
-                let field = fields.iter().find(|f| f["path"] == path);
-                if let Some(f) = field {
-                    let kind = f["kind"]
-                        .as_str()
-                        .or(f["type"].as_str())
-                        .unwrap_or("unknown");
-                    let mut descriptor = json!({"phaseId":id,"direction":direction,"path":path,"type":kind,"nullable":f["nullable"].as_bool().unwrap_or(false),"owner":f["owner"].as_str().unwrap_or("caller")});
-                    if !f["itemType"].is_null() {
-                        descriptor["itemType"] = f["itemType"].clone()
-                    }
-                    if !f["valueType"].is_null() {
-                        descriptor["valueType"] = f["valueType"].clone()
-                    }
-                    out.push(descriptor)
-                }
-            }
-        }
-    }
-    out
-}
 fn check(s: &V, w: &V) -> Vec<V> {
+    validate_skeleton(s, w).0
+}
+fn validate_skeleton(s: &V, w: &V) -> (Vec<V>, Vec<V>) {
     let mut d = Vec::new();
     if s["schemaVersion"] != "loom.workflow-skeleton.v1" {
         d.push(diag(
             "LOOM.PHASE.SCHEMA_INVALID",
-            "Unsupported skeleton schema.",
+            "Expected schema loom.workflow-skeleton.v1.",
             None,
         ))
     }
@@ -147,16 +125,17 @@ fn check(s: &V, w: &V) -> Vec<V> {
         Ok(x) => x,
         Err(e) => {
             d.push(diag("LOOM.PHASE.SKELETON_INVALID", e.to_string(), None));
-            return d;
+            return (d, Vec::new());
         }
     };
-    let cat = w
-        .pointer("/context_fields/fields")
-        .and_then(|x| ContextCatalog::from_json(&x.to_string()).ok());
+    let ports = interfaces::ports(&ps, w, &mut d);
     let mut prefixes = BTreeSet::new();
     for (id, p) in &ps {
         let mode = p["mode"].as_str().unwrap_or("");
         let prefix = p["prefix"].as_str().unwrap_or("");
+        if mode == "legacy" {
+            d.push(json!({"severity":"warning","phaseId":id,"code":"LOOM.PHASE.LEGACY_PHASE","message":"Legacy naming still requires a typed phase interface."}));
+        }
         if mode != "legacy" && mode != "phaseSliced" {
             d.push(diag(
                 "LOOM.PHASE.MODE_INVALID",
@@ -218,21 +197,44 @@ fn check(s: &V, w: &V) -> Vec<V> {
                             }
                         }
                     }
-                    if k == "imports" || k == "exports" {
-                        for x in xs {
-                            if cat.as_ref().is_some_and(|c| !c.declares(&x)) {
-                                d.push(diag(
-                                    "LOOM.PHASE.PORT_UNKNOWN",
-                                    format!("Unknown context path {x}"),
-                                    Some(id),
-                                ))
-                            }
-                        }
+                    if xs.iter().any(|x| x.trim().is_empty())
+                        || xs.iter().collect::<BTreeSet<_>>().len() != xs.len()
+                    {
+                        d.push(diag(
+                            "LOOM.PHASE.SKELETON_INVALID",
+                            format!("{k} requires nonempty unique strings"),
+                            Some(id),
+                        ))
                     }
                 }
             }
         }
     }
+    let mut pending: BTreeSet<_> = ps.keys().cloned().collect();
+    while !pending.is_empty() {
+        let ready: Vec<_> = pending
+            .iter()
+            .filter(|id| {
+                arr(&ps[*id], "dependencies")
+                    .unwrap_or_default()
+                    .iter()
+                    .all(|x| !pending.contains(x))
+            })
+            .cloned()
+            .collect();
+        if ready.is_empty() {
+            d.push(diag(
+                "LOOM.PHASE.DEPENDENCY_INVALID",
+                "Dependency cycle",
+                None,
+            ));
+            break;
+        }
+        for id in ready {
+            pending.remove(&id);
+        }
+    }
+    let mut froms = BTreeSet::new();
     for k in ["routes", "backedges"] {
         let Some(es) = s[k].as_array() else {
             d.push(diag(
@@ -243,7 +245,7 @@ fn check(s: &V, w: &V) -> Vec<V> {
             continue;
         };
         let mut seen = BTreeSet::new();
-        let mut froms = BTreeSet::new();
+
         for e in es {
             match edge(e) {
                 Err(e) => d.push(diag("LOOM.PHASE.EDGE_INVALID", e.to_string(), None)),
@@ -275,7 +277,7 @@ fn check(s: &V, w: &V) -> Vec<V> {
                     if !froms.insert((a.clone(), x.clone())) {
                         d.push(diag(
                             "LOOM.PHASE.EXIT_MULTIPLE_TARGETS",
-                            "Exit has multiple targets",
+                            "Exit has more than one cross-phase target",
                             Some(&a),
                         ))
                     }
@@ -283,7 +285,7 @@ fn check(s: &V, w: &V) -> Vec<V> {
             }
         }
     }
-    d
+    (d, ports)
 }
 fn walk(v: &V, o: &mut Vec<(String, String)>, path: &str) {
     match v {
@@ -364,46 +366,58 @@ fn result(w: &V, s: &V, f: &V, id: &str) -> V {
             ))
         }
     }
-    let mut src = Vec::new();
-    walk(&f["nodes"], &mut src, "nodes");
-    for (loc, x) in src {
-        if let Err(e) = compile_decision_syntax(x.as_bytes()) {
-            d.push(diag(
-                "LOOM.PHASE.EXPRESSION_INVALID",
-                format!("{loc}: {e}"),
-                Some(id),
-            ))
-        }
-    }
-    let bad = d.iter().any(|x| x["severity"] == "error");
-    result_doc(
-        wid,
-        id,
-        if bad { "failed" } else { "passed" },
-        d,
-        if bad { None } else { Some(f.clone()) },
-    )
+    interfaces::check_nodes(s, p, nodes, &mut d);
+    let requests = interfaces::check_usage(w, p, nodes, &mut d);
+    let status = if d.iter().any(|x| x["severity"] == "error") {
+        "failed"
+    } else if requests.is_empty() {
+        "passed"
+    } else {
+        "interfaceChangeRequested"
+    };
+    let mut doc = result_doc(wid, id, status, d, (status == "passed").then(|| f.clone()));
+    doc["interfaceChangeRequests"] = json!(requests);
+    doc
 }
 fn result_doc(w: &str, id: &str, status: &str, d: Vec<V>, f: Option<V>) -> V {
     json!({"schemaVersion":"loom.workflow-phase-result.v1","workflowId":w,"skeletonSchemaVersion":"loom.workflow-skeleton.v1","phaseId":id,"status":status,"staticOnly":true,"syntheticBoundaryIds":[format!("__loom_phase_harness.{id}.input"),format!("__loom_phase_harness.{id}.output")],"diagnostics":d,"interfaceChangeRequests":[],"fragment":f})
 }
-fn load_results(paths: Vec<String>) -> Result<BTreeMap<String, V>> {
-    let mut m = BTreeMap::new();
-    for p in paths {
-        let r = read(&p)?;
-        if r["schemaVersion"] != "loom.workflow-phase-result.v1"
-            || r["staticOnly"] != true
-            || r["status"] != "passed"
-            || r["fragment"].is_null()
-        {
-            return Err(format!("invalid or non-passing phase result '{p}'").into());
-        }
-        let id = st(&r, "phaseId")?.to_owned();
-        if m.insert(id.clone(), r).is_some() {
-            return Err(format!("duplicate phase result '{id}'").into());
-        }
+fn passing(r: &V, s: &V) -> bool {
+    r["schemaVersion"] == "loom.workflow-phase-result.v1"
+        && r["staticOnly"] == true
+        && r["workflowId"] == s["workflowId"]
+        && r["skeletonSchemaVersion"] == s["schemaVersion"]
+        && r["status"] == "passed"
+        && !r["fragment"].is_null()
+        && r["interfaceChangeRequests"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+        && r["diagnostics"]
+            .as_array()
+            .is_some_and(|d| d.iter().all(|item| item["severity"] == "warning"))
+}
+fn ensure_template(w: &V) -> Result<()> {
+    if !matches!(w["status"].as_str(), Some("readyToStart" | "drafting"))
+        || w.get("version").is_some_and(|v| v != 0)
+        || ["history", "activeWaitGroups", "fanoutCancellationSignals"]
+            .iter()
+            .any(|k| {
+                w.get(*k)
+                    .is_some_and(|v| v.as_array().is_none_or(|a| !a.is_empty()))
+            })
+        || [
+            "lastGateEvaluation",
+            "lastActivityUtc",
+            "lastHeartbeatUtc",
+            "leaseOwner",
+            "leaseExpiresUtc",
+        ]
+        .iter()
+        .any(|k| !w[*k].is_null())
+    {
+        return Err("merge accepts a design template only".into());
     }
-    Ok(m)
+    Ok(())
 }
 pub fn dispatch(module: &str, command: &str, args: &[String]) -> Result<PhaseResponse> {
     if !matches!(module, "agent" | "skill") || !handles(command) {
@@ -412,17 +426,17 @@ pub fn dispatch(module: &str, command: &str, args: &[String]) -> Result<PhaseRes
     let m = opts(args)?;
     let (json, exit_code) = match command {
         "skeleton-check" => {
-            let w = read(one(&m, "workflow-file")?)?;
+            let w = interfaces::resolve(read(one(&m, "workflow-file")?)?)?;
             let s = read(one(&m, "skeleton-file")?)?;
-            let d = check(&s, &w);
+            let (d, ports) = validate_skeleton(&s, &w);
             let ok = !d.iter().any(|x| x["severity"] == "error");
             (
-                json!({"diagnostics":d,"ports":ports(&s,&w),"isValid":ok}),
+                json!({"diagnostics":d,"ports":ports,"isValid":ok}),
                 if ok { 0 } else { 1 },
             )
         }
         "phase-compile" => {
-            let w = read(one(&m, "workflow-file")?)?;
+            let w = interfaces::resolve(read(one(&m, "workflow-file")?)?)?;
             let s = read(one(&m, "skeleton-file")?)?;
             let f = read(one(&m, "fragment-file")?)?;
             let id = one(&m, "phase-id")?;
@@ -443,25 +457,26 @@ pub fn dispatch(module: &str, command: &str, args: &[String]) -> Result<PhaseRes
                 return Err("merge requires results".into());
             }
             let mut w = read(wf)?;
+            ensure_template(&w)?;
+            super::workflow::validate_file(&w, std::path::Path::new(out))?;
+            let bound = interfaces::resolve(w.clone())?;
             let ps = phases(&s)?;
             let mut rs = BTreeMap::new();
             for path in files {
                 let r = read(&path)?;
                 let id = st(&r, "phaseId")?.to_owned();
-                if r["schemaVersion"] != "loom.workflow-phase-result.v1"
-                    || r["staticOnly"] != true
-                    || r["status"] != "passed"
-                    || r["fragment"].is_null()
-                    || result(&w, &s, &r["fragment"], &id)["status"] != "passed"
-                {
-                    return Err(format!("result {id} not passing").into());
+                if !passing(&r, &s) {
+                    return Err(format!("result {id} not passing: {}", r["status"]).into());
+                }
+                if result(&bound, &s, &r["fragment"], &id)["status"] != "passed" {
+                    return Err(format!("result {id} failed static revalidation").into());
                 }
                 if rs.insert(id.clone(), r).is_some() {
                     return Err(format!("duplicate result {id}").into());
                 }
             }
             if rs.len() != ps.len() || ps.keys().any(|x| !rs.contains_key(x)) {
-                return Err("one result required for every phase".into());
+                return Err("exactly one result required for every phase".into());
             }
             let mut ns = Map::new();
             for id in ps.keys() {
@@ -477,10 +492,14 @@ pub fn dispatch(module: &str, command: &str, args: &[String]) -> Result<PhaseRes
                     }
                 }
             }
+            for route in interfaces::routes(&s) {
+                let (_, exit, _, entry) = edge(route)?;
+                ns.get_mut(&exit).ok_or("missing route exit")?["targetNodeId"] = json!(entry);
+            }
             *w["nodes"]
                 .as_object_mut()
                 .ok_or("workflow nodes not object")? = ns;
-            if check(&s, &w).iter().any(|x| x["severity"] == "error") {
+            if check(&s, &bound).iter().any(|x| x["severity"] == "error") {
                 return Err("merged workflow fails skeleton check".into());
             }
             w["currentNodeId"] = w["startNodeId"].clone();
@@ -499,83 +518,23 @@ pub fn dispatch(module: &str, command: &str, args: &[String]) -> Result<PhaseRes
             )
         }
         "impact" => {
-            let pw = read(one(&m, "previous-workflow-file")?)?;
+            let pw = interfaces::resolve(read(one(&m, "previous-workflow-file")?)?)?;
             let ps = read(one(&m, "previous-skeleton-file")?)?;
-            let cw = read(one(&m, "candidate-workflow-file")?)?;
+            let cw = interfaces::resolve(read(one(&m, "candidate-workflow-file")?)?)?;
             let cs = read(one(&m, "candidate-skeleton-file")?)?;
             let out = one(&m, "output-file")?;
-            let a = phases(&ps)?;
-            let b = phases(&cs)?;
-            let pr = load_results(many(&m, "previous-result-file"))?;
-            let cr = load_results(many(&m, "candidate-result-file"))?;
-            let mut hit = BTreeSet::new();
-            let mut reasons = Vec::new();
-            let allbad = ps["workflowId"] != cs["workflowId"]
-                || !check(&ps, &pw).is_empty()
-                || !check(&cs, &cw).is_empty();
-            if allbad {
-                hit.extend(b.keys().cloned());
-                reasons.push(json!({"code":"LOOM.PHASE.IMPACT.FULL_REVALIDATION","message":"Identity or skeleton validity changed."}))
-            }
-            for id in many(&m, "changed-phase-id") {
-                if b.contains_key(&id) {
-                    hit.insert(id.clone());
-                    reasons.push(json!({"code":"LOOM.PHASE.IMPACT.AUTHORED_PHASE_CHANGED","message":format!("Phase {id} changed."),"phaseId":id}))
-                } else if !a.contains_key(&id) {
-                    hit.extend(b.keys().cloned());
-                    reasons.push(json!({"code":"LOOM.PHASE.IMPACT.CHANGED_PHASE_UNKNOWN","message":format!("Unknown changed phase {id}.")}))
-                }
-            }
-            for (id, p) in &b {
-                if a.get(id) != Some(p) {
-                    hit.insert(id.clone());
-                } else {
-                    let Some(r) = pr.get(id) else {
-                        hit.insert(id.clone());
-                        reasons.push(json!({"code":"LOOM.PHASE.IMPACT.PRIOR_RESULT_MISSING","message":format!("No reusable prior result for phase {id}."),"phaseId":id}));
-                        continue;
-                    };
-                    if r["workflowId"] != ps["workflowId"]
-                        || r["phaseId"] != id.as_str()
-                        || result(&pw, &ps, &r["fragment"], id)["status"] != "passed"
-                        || result(&cw, &cs, &r["fragment"], id)["status"] != "passed"
-                    {
-                        hit.insert(id.clone());
-                        reasons.push(json!({"code":"LOOM.PHASE.IMPACT.RESULT_INCOMPATIBLE","message":format!("Prior result for phase {id} is incompatible with candidate."),"phaseId":id}));
-                    }
-                    if let Some(candidate) = cr.get(id)
-                        && (candidate["workflowId"] != cs["workflowId"]
-                            || result(&cw, &cs, &candidate["fragment"], id)["status"] != "passed")
-                    {
-                        hit.insert(id.clone());
-                        reasons.push(json!({"code":"LOOM.PHASE.IMPACT.CANDIDATE_RESULT_INVALID","message":format!("Candidate result for phase {id} is invalid."),"phaseId":id}));
-                    }
-                }
-            }
-            let mut again = true;
-            while again {
-                again = false;
-                for (id, p) in &b {
-                    if !hit.contains(id)
-                        && arr(p, "dependencies")
-                            .unwrap_or_default()
-                            .iter()
-                            .any(|x| hit.contains(x))
-                    {
-                        hit.insert(id.clone());
-                        again = true
-                    }
-                }
-            }
-            let full = allbad || hit.len() == b.len();
-            let re: Vec<_> = hit.iter().cloned().collect();
-            let reuse: Vec<_> = b
-                .keys()
-                .filter(|x| !hit.contains(*x) && a.contains_key(*x))
-                .cloned()
-                .collect();
-            let removed: Vec<_> = a.keys().filter(|x| !b.contains_key(*x)).cloned().collect();
-            let doc = json!({"schemaVersion":"loom.workflow-impact.v1","workflowId":cs["workflowId"],"status":if full{"fullRevalidation"}else{"targeted"},"fullWorkflowCompileRequired":true,"fullRevalidationRequired":full,"revalidatePhaseIds":re,"reusablePhaseIds":reuse,"removedPhaseIds":removed,"reasons":reasons});
+            let load = |key: &str| {
+                many(&m, key)
+                    .into_iter()
+                    .map(|path| read(&path))
+                    .collect::<Result<Vec<_>>>()
+            };
+            let doc = impact::analyze(
+                (&pw, &ps, load("previous-result-file")?),
+                (&cw, &cs, load("candidate-result-file")?),
+                many(&m, "changed-phase-id"),
+            )?;
+            let full = &doc["fullRevalidationRequired"];
             save(out, &doc)?;
             (
                 json!({"status":"succeeded","full_revalidation_required":full,"revalidate_phase_ids":doc["revalidatePhaseIds"],"reusable_phase_ids":doc["reusablePhaseIds"],"analysis_file":out}),
@@ -608,7 +567,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let workflow = json!({"instanceId":"wf","context_fields":{"fields":[]}});
         let skeleton = json!({"schemaVersion":"loom.workflow-skeleton.v1","workflowId":"wf","phases":[{"id":"p","prefix":"p.","mode":"phaseSliced","entries":["p.in"],"exits":["p.out"],"imports":[],"exports":[],"dependencies":[],"gateIds":[],"terminalRoutes":[]}],"routes":[],"backedges":[]});
-        let fragment = json!({"schemaVersion":"loom.workflow-phase-fragment.v1","skeletonSchemaVersion":"loom.workflow-skeleton.v1","workflowId":"wf","phaseId":"p","nodes":{"p.in":{"id":"p.in","source":"return (true) == true"}}});
+        let fragment = json!({"schemaVersion":"loom.workflow-phase-fragment.v1","skeletonSchemaVersion":"loom.workflow-skeleton.v1","workflowId":"wf","phaseId":"p","nodes":{"p.in":{"$kind":"state","id":"p.in","source":"return (true) == true"},"p.out":{"$kind":"command","id":"p.out"}}});
         let prior = result_doc("wf", "p", "passed", vec![], Some(fragment));
         let paths = [
             ("pw.json", &workflow),
@@ -630,6 +589,8 @@ mod tests {
             "--candidate-skeleton-file",
             "cs.json",
             "--previous-result-file",
+            "pr.json",
+            "--candidate-result-file",
             "pr.json",
             "--output-file",
             "analysis.json",

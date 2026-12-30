@@ -46,3 +46,64 @@ fn operation_id_and_replay_never_repeat_uncertain_writes() {
     assert_eq!(replay(true, false, true, false), Replay::Invalid);
     assert_eq!(replay(true, false, true, true), Replay::Reuse);
 }
+
+// Compare the request envelope structurally. Only omission of optional protocol
+// members is equivalent to null. Explicit null inside caller data remains data.
+pub fn same_request(a: &Value, b: &Value) -> bool {
+    fn fields(v: &Value) -> impl Iterator<Item = (&String, &Value)> {
+        v.as_object().into_iter().flatten().filter(|(key, value)| {
+            !value.is_null()
+                || !matches!(
+                    key.as_str(),
+                    "context" | "askId" | "offline" | "result" | "correlationKey"
+                )
+        })
+    }
+    a.is_object() && b.is_object() && fields(a).eq(fields(b))
+}
+
+#[test]
+fn request_object_order_is_irrelevant_but_array_order_is_significant() {
+    let first = json!({"z":{"b":2,"a":1},"items":["first",2]});
+    assert!(same_request(
+        &first,
+        &json!({"items":["first",2],"z":{"a":1,"b":2}})
+    ));
+    assert!(!same_request(
+        &first,
+        &json!({"items":[2,"first"],"z":{"a":1,"b":2}})
+    ));
+}
+
+#[test]
+fn optional_null_members_do_not_change_operation_identity() {
+    for key in ["correlationKey", "context", "askId", "offline", "result"] {
+        let original = json!({"transitionId":"plan"});
+        let mut request = original.clone();
+        request[key] = Value::Null;
+        assert!(same_request(&original, &request) && same_request(&request, &original));
+    }
+}
+
+#[test]
+fn empty_containers_and_explicit_context_nulls_have_distinct_identities() {
+    let requests = [
+        json!({}),
+        json!({"context":{}}),
+        json!({"context":[]}),
+        json!({"context":{"key":null}}),
+        json!({"context":[null]}),
+    ];
+    for (i, a) in requests.iter().enumerate() {
+        for (j, b) in requests.iter().enumerate() {
+            assert_eq!(same_request(a, b), i == j);
+        }
+    }
+}
+
+#[test]
+fn malformed_or_unrecognized_envelope_fields_are_not_replay_aliases() {
+    for value in [json!({"extra":null}), json!(false), Value::Null, json!([])] {
+        assert!(!same_request(&json!({}), &value));
+    }
+}

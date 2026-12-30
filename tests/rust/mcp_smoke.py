@@ -32,6 +32,12 @@ def request(binary: Path, module: str, expected_tools: list[str], version: str) 
                     "nullable": True,
                     "owner": "caller",
                     "description": "Context supplied by the MCP smoke test.",
+                }, {
+                    "path": "answer", "type": "object", "owner": "runtime", "nullable": False,
+                    "description": "Output of the go transition.",
+                }, {
+                    "path": "answer.ok", "type": "boolean", "owner": "runtime", "nullable": False,
+                    "description": "Result admitted below the declared output.",
                 }],
             },
         }), encoding="utf-8")

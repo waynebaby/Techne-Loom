@@ -11,6 +11,12 @@ const MAX_HTTP_BODY_BYTES: usize = 16 * 1024 * 1024;
 const ASK_LIFETIME_SECONDS: u64 = 24 * 60 * 60;
 
 pub(super) mod attachments;
+pub(super) mod store;
+pub(super) fn mark_applied(id: &str) -> super::Result<()> {
+    store::mark_applied(&store_root(), id)
+}
+#[cfg(test)]
+mod ask_parity;
 
 #[derive(Clone)]
 struct WorkerBootstrap {
@@ -191,21 +197,24 @@ pub(super) fn read_state(root: &Path, ask_id: &str) -> super::Result<Value> {
         return Err("ask state identity or consumer kind is invalid".into());
     }
     if state.get("submitted").and_then(Value::as_bool) == Some(true) {
-        verify_submitted_state(&state)?;
+        verify_submitted_state(root, &state)?;
     }
     Ok(state)
 }
 
-fn verify_submitted_state(state: &Value) -> super::Result<()> {
-    if state["generation"] != 1 {
+fn verify_submitted_state(root: &Path, state: &Value) -> super::Result<()> {
+    let generation = state["generation"]
+        .as_u64()
+        .ok_or("submitted ask generation is invalid")?;
+    if generation == 0 {
         return Err("submitted ask generation is invalid".into());
     }
     let receipt = state
         .get("receipt")
         .ok_or("submitted ask receipt is missing")?;
     if receipt["askId"] != state["askId"]
-        || receipt["generation"] != 1
-        || receipt["previousGeneration"] != 0
+        || receipt["generation"] != generation
+        || receipt["previousGeneration"] != generation - 1
         || receipt["consumerKind"] != state["consumerKind"]
         || receipt.get("owner") != state.get("owner")
         || receipt["answers"] != state["answers"]
@@ -265,7 +274,7 @@ fn verify_submitted_state(state: &Value) -> super::Result<()> {
     let ask_id = state["askId"].as_str().ok_or("submitted ask id missing")?;
     for row in rows {
         for attachment in row["attachments"].as_array().into_iter().flatten() {
-            attachments::verify_file(&store_root(), ask_id, attachment)
+            attachments::verify_file(root, ask_id, attachment)
                 .map_err(|e| format!("submitted attachment integrity check failed: {e}"))?;
         }
     }
@@ -285,12 +294,65 @@ fn verify_submitted_state(state: &Value) -> super::Result<()> {
     Ok(())
 }
 
+/// Workflow bindings belong to the owning transition. The standalone worker
+/// receives a sanitized copy and must never decide which context paths to write.
+pub(super) fn validate_workflow_contract(transition: &Value) -> super::Result<()> {
+    let contract = &transition["userInput"];
+    let params = &transition["command"]["parameters"];
+    if transition["stepKind"] != "askUser" {
+        if !contract.is_null() {
+            return Err("/userInput is valid only on an AskUser transition".into());
+        }
+        return Ok(());
+    }
+    if !params["skillHint"].is_null() && !params["skillHint"].is_string() {
+        return Err("/command/parameters/skillHint must declare a string skillHint".into());
+    }
+    // Unstructured AskUser transitions retain the ordinary external-wait route.
+    if contract.is_null() {
+        return Ok(());
+    }
+    validate_contract(&mut contract.clone()).map_err(|e| format!("/userInput/{e}"))?;
+    let required = params["requiredInputs"]
+        .as_array()
+        .ok_or("AskUser must declare requiredInputs")?;
+    let mut paths = std::collections::BTreeSet::new();
+    for group in contract["questionGroups"].as_array().unwrap() {
+        for q in group["questions"].as_array().unwrap() {
+            let path = nonempty(q.get("contextPath"), "/userInput/contextPath")?;
+            if path.split('.').any(|part| part.trim().is_empty())
+                || !required.iter().any(|p| p == path)
+            {
+                return Err(format!(
+                    "/userInput/contextPath '{path}' is invalid or not declared in requiredInputs"
+                )
+                .into());
+            }
+            if !paths.insert(path) {
+                return Err(
+                    format!("/userInput/contextPath '{path}' is bound more than once").into(),
+                );
+            }
+        }
+    }
+    for path in &paths {
+        for (offset, _) in path.match_indices('.') {
+            if paths.contains(&path[..offset]) {
+                return Err(
+                    format!("/userInput/contextPath '{path}' overlaps another question").into(),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate_contract(contract: &mut Value) -> super::Result<()> {
     let object = contract
         .as_object_mut()
         .ok_or("contract must be a JSON object")?;
     if object.get("version").and_then(Value::as_u64) != Some(1) {
-        return Err("standalone ask supports contract version 1 only".into());
+        return Err("version must be 1".into());
     }
     let groups = object
         .get_mut("questionGroups")
@@ -396,6 +458,31 @@ pub(super) fn validate_contract(contract: &mut Value) -> super::Result<()> {
                 return Err(format!("non-choice question '{id}' cannot declare multiple").into());
             }
             validate_question_constraints(&id, answer_type, question.get("constraints"))?;
+            if choice {
+                let limit = if answer_type == "singleChoice" {
+                    1
+                } else {
+                    options.len() as u64 + 1
+                };
+                if let Some(c) = question.get("constraints")
+                    && ["minSelections", "maxSelections"]
+                        .iter()
+                        .any(|key| c[*key].as_u64().is_some_and(|n| n > limit))
+                {
+                    return Err(format!("question '{id}' selection limit exceeds the number of distinct options plus Other or the single-choice limit").into());
+                }
+            }
+            // A default is only a prefill. Validate it without supplying it as a
+            // missing answer, using the same option, type and bound checks.
+            if let Some(default) = question.get("defaultValue").filter(|v| !v.is_null()) {
+                let prefill = json!({"questionGroups":[{"questions":[question]}]});
+                validate_answers_with_attachments(
+                    &prefill,
+                    &json!({(id.clone()):{"value":default}}),
+                    &json!([]),
+                )
+                .map_err(|e| format!("question '{id}' invalid defaultValue: {e}"))?;
+            }
         }
     }
     Ok(())
@@ -451,10 +538,11 @@ fn validate_question_constraints(
         let values = media_types
             .as_array()
             .ok_or("allowedMediaTypes must be an array")?;
+        let mut types = std::collections::HashSet::new();
         if values.iter().any(|value| {
-            value
-                .as_str()
-                .is_none_or(|text| text.trim().is_empty() || !text.contains('/'))
+            value.as_str().is_none_or(|m| {
+                !attachments::valid_media_type(m) || !types.insert(m.to_ascii_lowercase())
+            })
         }) {
             return Err(format!("question '{id}' has invalid allowedMediaTypes").into());
         }
@@ -502,6 +590,15 @@ pub(super) fn validate_answers_with_attachments(
     answers: &Value,
     attachment_metadata: &Value,
 ) -> super::Result<Vec<Value>> {
+    validate_answers(contract, answers, attachment_metadata, true)
+}
+
+fn validate_answers(
+    contract: &Value,
+    answers: &Value,
+    attachment_metadata: &Value,
+    complete: bool,
+) -> super::Result<Vec<Value>> {
     let answers = answers
         .as_object()
         .ok_or("answers must be an object keyed by question id")?;
@@ -514,6 +611,9 @@ pub(super) fn validate_answers_with_attachments(
         for question in group["questions"].as_array().ok_or("missing questions")? {
             let id = super::field(question, "id")?;
             known.insert(id);
+            if !complete && !answers.contains_key(id) {
+                continue;
+            }
             let answer = answers
                 .get(id)
                 .ok_or_else(|| format!("question '{id}' must be answered or explicitly skipped"))?;
@@ -557,8 +657,8 @@ pub(super) fn validate_answers_with_attachments(
                     .get("required")
                     .and_then(Value::as_bool)
                     .unwrap_or(false)
-                    || answer.contains_key("value")
-                    || answer.contains_key("freeText")
+                    || answer.get("value").is_some_and(|v| !v.is_null())
+                    || answer.get("freeText").is_some_and(|v| !v.is_null())
                     || answer
                         .get("attachmentIds")
                         .and_then(Value::as_array)
@@ -572,7 +672,7 @@ pub(super) fn validate_answers_with_attachments(
                     .push(json!({"questionId":id,"value":null,"skipped":true,"attachments":[]}));
                 continue;
             }
-            let value = answer.get("value").cloned();
+            let value = answer.get("value").filter(|v| !v.is_null()).cloned();
             let free_text = answer
                 .get("freeText")
                 .and_then(Value::as_str)
@@ -580,7 +680,16 @@ pub(super) fn validate_answers_with_attachments(
             let constraints = question.get("constraints").and_then(Value::as_object);
             let mut attachment_rows = Vec::new();
             let answer_type = super::field(question, "type")?;
+            if !matches!(answer_type, "file" | "audio")
+                && answer
+                    .get("attachmentIds")
+                    .and_then(Value::as_array)
+                    .is_some_and(|ids| !ids.is_empty())
+            {
+                return Err(format!("question '{id}' type cannot contain attachments").into());
+            }
             match answer_type {
+                "number" | "boolean" if free_text.is_some() && value.is_none() => {}
                 "text" => {
                     let text = value
                         .as_ref()
@@ -590,11 +699,11 @@ pub(super) fn validate_answers_with_attachments(
                         || constraints
                             .and_then(|c| c.get("minLength"))
                             .and_then(Value::as_u64)
-                            .is_some_and(|n| text.chars().count() < n as usize)
+                            .is_some_and(|n| text.encode_utf16().count() < n as usize)
                         || constraints
                             .and_then(|c| c.get("maxLength"))
                             .and_then(Value::as_u64)
-                            .is_some_and(|n| text.chars().count() > n as usize)
+                            .is_some_and(|n| text.encode_utf16().count() > n as usize)
                     {
                         return Err(format!("text answer '{id}' violates its contract").into());
                     }
@@ -605,11 +714,10 @@ pub(super) fn validate_answers_with_attachments(
                         .and_then(Value::as_f64)
                         .filter(|number| number.is_finite())
                         .ok_or_else(|| format!("number answer '{id}' must be finite"))?;
-                    if free_text.is_some()
-                        || constraints
-                            .and_then(|c| c.get("minimum"))
-                            .and_then(Value::as_f64)
-                            .is_some_and(|minimum| number < minimum)
+                    if constraints
+                        .and_then(|c| c.get("minimum"))
+                        .and_then(Value::as_f64)
+                        .is_some_and(|minimum| number < minimum)
                         || constraints
                             .and_then(|c| c.get("maximum"))
                             .and_then(Value::as_f64)
@@ -619,7 +727,7 @@ pub(super) fn validate_answers_with_attachments(
                     }
                 }
                 "boolean" => {
-                    if !value.as_ref().is_some_and(Value::is_boolean) || free_text.is_some() {
+                    if !value.as_ref().is_some_and(Value::is_boolean) {
                         return Err(format!("boolean answer '{id}' must be true or false").into());
                     }
                 }
@@ -653,9 +761,12 @@ pub(super) fn validate_answers_with_attachments(
                             })?;
                         if metadata["questionId"] != id
                             || metadata["length"].as_u64().unwrap_or(0) == 0
-                            || metadata["sha256"]
+                            || metadata["sha256"].as_str().is_none_or(|hash| {
+                                hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit())
+                            })
+                            || !metadata["mediaType"]
                                 .as_str()
-                                .is_none_or(|hash| hash.len() != 64)
+                                .is_some_and(attachments::valid_media_type)
                         {
                             return Err(format!("attachment '{attachment_id}' metadata is invalid or belongs to another question").into());
                         }
@@ -689,16 +800,9 @@ pub(super) fn validate_answers_with_attachments(
                     }
                     attachment_rows = selected;
                 }
-                _ if answer
-                    .get("attachmentIds")
-                    .and_then(Value::as_array)
-                    .is_some_and(|ids| !ids.is_empty()) =>
-                {
-                    return Err(format!("question '{id}' type cannot contain attachments").into());
-                }
                 "singleChoice" => {
-                    if let Some(text) = free_text {
-                        if value.is_some() || text.trim().is_empty() {
+                    if free_text.is_some() {
+                        if value.is_some() {
                             return Err(format!("single-choice answer '{id}' is invalid").into());
                         }
                     } else {
@@ -716,10 +820,15 @@ pub(super) fn validate_answers_with_attachments(
                     }
                 }
                 "multipleChoice" => {
-                    let values = value
-                        .as_ref()
-                        .and_then(Value::as_array)
-                        .ok_or_else(|| format!("multiple-choice answer '{id}' must be an array"))?;
+                    let values: &[Value] =
+                        match &value {
+                            Some(Value::Array(items)) => items,
+                            None if free_text.is_some() => &[],
+                            _ => return Err(format!(
+                                "multiple-choice answer '{id}' must be an array or include Other"
+                            )
+                            .into()),
+                        };
                     let mut selected = std::collections::HashSet::new();
                     for item in values {
                         let option = item
@@ -737,7 +846,7 @@ pub(super) fn validate_answers_with_attachments(
                         }
                     }
                     let count = values.len() + usize::from(free_text.is_some());
-                    if free_text.is_some_and(|text| text.trim().is_empty())
+                    if free_text.is_some_and(|text| selected.contains(text))
                         || constraints
                             .and_then(|c| c.get("minSelections"))
                             .and_then(Value::as_u64)
@@ -857,6 +966,7 @@ fn make_initial_state(bootstrap: &WorkerBootstrap) -> Value {
         "expiresAtUtc":utc_text(bootstrap.expires_at),
         "contract":bootstrap.contract,
         "submitted":false,
+        "draftAnswers":{},
         "answers":[],
         "attachments":[],
         "receipt":null
@@ -910,7 +1020,12 @@ fn launch(mut contract: Value, owner: Value) -> super::Result<Value> {
     if serde_json::to_vec(&contract)?.len() > MAX_CONTRACT_BYTES as usize {
         return Err("ask contract too large".into());
     }
-    validate_contract(&mut contract)?;
+    if owner.is_null() {
+        validate_contract(&mut contract)?;
+    } else {
+        // Only a paired workflow browser receives the declared context paths.
+        validate_contract(&mut contract.clone())?;
+    }
     let root = store_root();
     apply_private_directory(&root)?;
     let ask_id = random_hex(16)?;
@@ -923,17 +1038,40 @@ fn launch(mut contract: Value, owner: Value) -> super::Result<Value> {
         owner,
         pairing_code: random_hex(32)?,
     };
-    let ask_dir = ask_directory(&root, &ask_id)?;
-    apply_private_directory(&ask_dir)?;
-    let executable = std::env::current_exe()?;
-    #[cfg(windows)]
-    isolate_caller_pipes()?;
-    let mut child = Command::new(executable)
+    launch_worker(&bootstrap, &std::env::current_exe()?)
+}
+
+fn worker_command(executable: &Path) -> Command {
+    let mut command = Command::new(executable);
+    command
         .arg("--ask-user-worker")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
+        .stderr(Stdio::null());
+    command
+}
+
+fn launch_worker(bootstrap: &WorkerBootstrap, executable: &Path) -> super::Result<Value> {
+    let ask_dir = ask_directory(&bootstrap.root, &bootstrap.ask_id)?;
+    // This launch owns only a newly created directory. Never remove an existing
+    // session if the operating system rejects creating or spawning the worker.
+    fs::create_dir(&ask_dir)?;
+    let result = spawn_worker(bootstrap, executable, &ask_dir);
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&ask_dir);
+    }
+    result
+}
+
+fn spawn_worker(
+    bootstrap: &WorkerBootstrap,
+    executable: &Path,
+    ask_dir: &Path,
+) -> super::Result<Value> {
+    apply_private_directory(ask_dir)?;
+    #[cfg(windows)]
+    isolate_caller_pipes()?;
+    let mut child = worker_command(executable).spawn()?;
     let bootstrap_json = json!({
         "askId":bootstrap.ask_id,
         "owner":bootstrap.owner,
@@ -961,7 +1099,6 @@ fn launch(mut contract: Value, owner: Value) -> super::Result<Value> {
     let ready: Value =
         serde_json::from_str(ready_line.trim()).map_err(|_| "ask worker failed to become ready")?;
     if ready.get("ready").and_then(Value::as_bool) != Some(true) {
-        let _ = fs::remove_dir_all(ask_dir);
         return Err("ask worker failed to become ready".into());
     }
     let port = ready
@@ -972,7 +1109,7 @@ fn launch(mut contract: Value, owner: Value) -> super::Result<Value> {
     Ok(json!({
         "action":"start",
         "payload":{
-            "askId":ask_id,
+    "askId":bootstrap.ask_id,
             "url":format!("http://127.0.0.1:{port}/#pair={}", bootstrap.pairing_code),
             "expiresAtUtc":utc_text(bootstrap.expires_at)
         }
@@ -1005,6 +1142,12 @@ fn result(args: &[String], wait: bool) -> super::Result<Value> {
         let current = read_state(&root, &ask_id)?;
         if current["consumerKind"] != 1 {
             return Err("workflow questions must be resumed by the owner".into());
+        }
+        if wait
+            && current["submitted"] == false
+            && now_seconds() >= parse_utc(&current["expiresAtUtc"])?
+        {
+            return Err(format!("ask '{ask_id}' has expired").into());
         }
         if current["submitted"].as_bool() == Some(true)
             || !wait
@@ -1103,8 +1246,10 @@ pub fn serve_worker() -> super::Result<()> {
     }
     let mut contract = bootstrap.contract.clone();
     validate_contract(&mut contract)?;
-    let path = state_path(&bootstrap.root, &bootstrap.ask_id)?;
-    write_private_atomic(&path, &make_initial_state(&bootstrap))?;
+    // Bind receipts to the same sanitized contract used by existing sessions.
+    let mut initial = make_initial_state(&bootstrap);
+    initial["contract"] = contract;
+    store::save(&bootstrap.root, &initial, true, &store::DEFAULT)?;
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
@@ -1112,12 +1257,27 @@ pub fn serve_worker() -> super::Result<()> {
     io::stdout().flush()?;
     let mut session_token: Option<String> = None;
     let mut pairing_consumed = false;
+    let mut closing = None;
     loop {
-        if now_seconds() >= bootstrap.expires_at
-            || read_state(&bootstrap.root, &bootstrap.ask_id)?["submitted"].as_bool() == Some(true)
-        {
+        if now_seconds() >= bootstrap.expires_at {
             return Ok(());
         }
+        // Let the paired browser confirm its receipt once right after submit.
+        // The short grace period does not accept any further writes.
+        if closing.is_none() && read_state(&bootstrap.root, &bootstrap.ask_id)?["submitted"] == true
+        {
+            if !pairing_consumed {
+                return Ok(());
+            }
+            closing = Some(std::time::Instant::now() + Duration::from_secs(1));
+        }
+        let timeout = match closing {
+            Some(deadline) => match deadline.checked_duration_since(std::time::Instant::now()) {
+                Some(left) if !left.is_zero() => left,
+                _ => return Ok(()),
+            },
+            None => Duration::from_secs(10),
+        };
         match listener.accept() {
             Ok((mut stream, address)) => {
                 if !address.ip().is_loopback() {
@@ -1125,9 +1285,15 @@ pub fn serve_worker() -> super::Result<()> {
                 }
                 // BSD may inherit O_NONBLOCK from the listener. Read a full request with a deadline.
                 stream.set_nonblocking(false)?;
-                stream.set_write_timeout(Some(Duration::from_secs(10)))?;
-                stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+                stream.set_write_timeout(Some(timeout))?;
+                stream.set_read_timeout(Some(timeout))?;
                 let response = match read_http_request(&mut stream) {
+                    Ok(request)
+                        if closing.is_some()
+                            && (request.method != "GET" || request.target != "/api/status") =>
+                    {
+                        HttpResponse::json(410, json!({"error":"Ask session is complete."}))
+                    }
                     Ok(request) => handle_http(
                         &bootstrap,
                         port,
@@ -1137,7 +1303,11 @@ pub fn serve_worker() -> super::Result<()> {
                     ),
                     Err(message) => HttpResponse::json(400, json!({"error":message})),
                 };
+                let confirmed = closing.is_some() && response.status == 200;
                 write_http_response(&mut stream, response)?;
+                if confirmed {
+                    return Ok(());
+                }
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(50))
@@ -1285,13 +1455,18 @@ fn handle_http(
     if request.method == "GET" && request.target == "/" {
         return HttpResponse::text(200, "text/html; charset=utf-8", INDEX_HTML);
     }
+    if request.method == "GET" && request.target == "/answer-validator.js" {
+        return HttpResponse::text(200, "text/javascript; charset=utf-8", VALIDATOR_JS);
+    }
     if request.method == "GET" && request.target == "/app.js" {
         return HttpResponse::text(200, "text/javascript; charset=utf-8", APP_JS);
     }
     if request.method == "GET" && request.target == "/style.css" {
         return HttpResponse::text(200, "text/css; charset=utf-8", STYLE_CSS);
     }
-    if request.method == "POST" && header(&request, "origin") != Some(origin.as_str()) {
+    if matches!(request.method.as_str(), "POST" | "PUT")
+        && header(&request, "origin") != Some(origin.as_str())
+    {
         return HttpResponse::json(403, json!({"error":"A same-origin request is required."}));
     }
     if request.method == "POST" && request.target == "/api/session" {
@@ -1326,15 +1501,62 @@ fn handle_http(
     if session_token.is_none() || header(&request, "authorization") != Some(expected.as_str()) {
         return HttpResponse::json(401, json!({"error":"A valid ask session is required."}));
     }
-    if request.method == "GET" && request.target == "/api/ask" {
+    if request.method == "PUT" && request.target == "/api/draft" {
+        let Ok(body) = serde_json::from_slice::<Value>(&request.body) else {
+            return HttpResponse::json(400, json!({"error":"Invalid JSON."}));
+        };
+        let Some(generation) = body["expectedGeneration"].as_u64() else {
+            return HttpResponse::json(400, json!({"error":"Missing generation."}));
+        };
+        let Ok(_guard) = lock_submission(&bootstrap.root, &bootstrap.ask_id) else {
+            return HttpResponse::json(409, json!({"error":"submission in progress"}));
+        };
+        let Ok(mut state) = read_state(&bootstrap.root, &bootstrap.ask_id) else {
+            return HttpResponse::json(500, json!({"error":"Ask state is unavailable."}));
+        };
+        if state["submitted"] != false || state["generation"] != generation {
+            return HttpResponse::json(409, json!({"error":"Stale generation."}));
+        }
+        if let Err(e) = store::draft(&bootstrap.root, &mut state, generation, &body["answers"]) {
+            return HttpResponse::json(422, json!({"error":e.to_string()}));
+        }
+    }
+    if (request.method == "GET"
+        && matches!(
+            request.target.as_str(),
+            "/api/ask" | "/api/status" | "/api/offline"
+        ))
+        || (request.method == "PUT" && request.target == "/api/draft")
+    {
         let state = match read_state(&bootstrap.root, &bootstrap.ask_id) {
             Ok(value) => value,
             Err(_) => return HttpResponse::json(500, json!({"error":"Ask state is unavailable."})),
         };
-        return HttpResponse::json(
-            200,
-            json!({"askId":state["askId"],"generation":state["generation"],"contract":state["contract"],"attachments":state["attachments"]}),
-        );
+        if request.target == "/api/status" {
+            let status = if state["submitted"] == true {
+                "submitted"
+            } else {
+                "pending"
+            };
+            return HttpResponse::json(
+                200,
+                json!({"status":status,"generation":state["generation"],"receipt":state["receipt"]}),
+            );
+        }
+        let contract = if request.target == "/api/ask" && !bootstrap.owner.is_null() {
+            &bootstrap.contract
+        } else {
+            &state["contract"]
+        };
+        let snapshot = json!({"askId":state["askId"],"generation":state["generation"],"contract":contract,"attachments":state["attachments"],"draftAnswers":state["draftAnswers"]});
+        if request.target == "/api/offline" {
+            return HttpResponse::text(
+                200,
+                "text/html; charset=utf-8",
+                &offline_document(&snapshot),
+            );
+        }
+        return HttpResponse::json(200, snapshot);
     }
     if request.method == "POST" && request.target.starts_with("/api/attachments/") {
         let Some(question_id) = request.target.strip_prefix("/api/attachments/") else {
@@ -1343,13 +1565,21 @@ fn handle_http(
         let Some(file_name) = header(&request, "x-file-name") else {
             return HttpResponse::json(400, json!({"error":"X-File-Name is required."}));
         };
+        let (Some(question_id), Some(file_name)) = (
+            attachments::decode_component(question_id),
+            attachments::decode_component(file_name),
+        ) else {
+            return HttpResponse::json(400, json!({"error":"Attachment names must be UTF-8."}));
+        };
         let media_type = header(&request, "content-type").unwrap_or("").trim();
-        if header(&request, "x-ask-generation") != Some("0") {
+        let Some(generation) =
+            header(&request, "x-ask-generation").and_then(|v| v.parse::<u64>().ok())
+        else {
             return HttpResponse::json(
                 409,
                 json!({"error":"A valid X-Ask-Generation header is required."}),
             );
-        }
+        };
         if request.body.len() > MAX_HTTP_BODY_BYTES {
             return HttpResponse::json(413, json!({"error":"Attachment exceeds upload limit."}));
         }
@@ -1361,15 +1591,15 @@ fn handle_http(
             Ok(s) => s,
             Err(_) => return HttpResponse::json(500, json!({"error":"Ask state is unavailable."})),
         };
-        if state["submitted"] == true || state["generation"] != 0 {
-            return HttpResponse::json(409, json!({"error":"Ask already has a submission."}));
+        if state["submitted"] == true || state["generation"] != generation {
+            return HttpResponse::json(409, json!({"error":"Stale generation or submitted ask."}));
         }
         let metadata = match attachments::store(
             &bootstrap.root,
             &bootstrap.ask_id,
             &bootstrap.contract,
-            question_id,
-            file_name,
+            &question_id,
+            &file_name,
             media_type,
             &request.body,
         ) {
@@ -1383,11 +1613,22 @@ fn handle_http(
             .as_array_mut()
             .unwrap()
             .push(metadata.clone());
-        let Ok(path) = state_path(&bootstrap.root, &bootstrap.ask_id) else {
-            return HttpResponse::json(500, json!({"error":"Ask state is unavailable."}));
-        };
-        if write_private_atomic(&path, &state).is_err() {
-            return HttpResponse::json(500, json!({"error":"Attachment could not be persisted."}));
+        // Native clients historically submit at the generation used to stage
+        // uploads. Only saving draft answers increments the editable revision.
+        if store::save(&bootstrap.root, &state, false, &store::DEFAULT).is_err() {
+            if let Some(id) = metadata["attachmentId"].as_str() {
+                let _ = fs::remove_file(
+                    bootstrap
+                        .root
+                        .join(&bootstrap.ask_id)
+                        .join("attachments")
+                        .join(id),
+                );
+            }
+            return HttpResponse::json(
+                409,
+                json!({"error":"Attachment could not be persisted within the store limits."}),
+            );
         }
         return HttpResponse::json(201, metadata);
     }
@@ -1413,13 +1654,14 @@ fn handle_http(
             Ok(value) => value,
             Err(_) => return HttpResponse::json(400, json!({"error":"Invalid JSON."})),
         };
-        let expected_generation = body.get("expectedGeneration").and_then(Value::as_u64);
+        let Some(expected_generation) = body["expectedGeneration"].as_u64() else {
+            return HttpResponse::json(400, json!({"error":"Missing generation."}));
+        };
         let operation_id = body
             .get("operationId")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        if expected_generation != Some(0)
-            || operation_id.is_empty()
+        if operation_id.is_empty()
             || operation_id.len() > 128
             || !operation_id
                 .bytes()
@@ -1430,71 +1672,28 @@ fn handle_http(
                 json!({"error":"Submission generation or operationId is invalid."}),
             );
         }
-        let state_path = match state_path(&bootstrap.root, &bootstrap.ask_id) {
-            Ok(path) => path,
-            Err(_) => return HttpResponse::json(400, json!({"error":"Invalid ask id."})),
-        };
         let Ok(_guard) = lock_submission(&bootstrap.root, &bootstrap.ask_id) else {
             return HttpResponse::json(409, json!({"error":"submission in progress"}));
         };
-        let mut state = match read_state(&bootstrap.root, &bootstrap.ask_id) {
-            Ok(value) => value,
-            Err(_) => return HttpResponse::json(500, json!({"error":"Ask state is unavailable."})),
+        let Ok(state) = read_state(&bootstrap.root, &bootstrap.ask_id) else {
+            return HttpResponse::json(500, json!({"error":"Ask state is unavailable."}));
         };
-        if state["submitted"].as_bool() == Some(true) {
-            return HttpResponse::json(409, json!({"error":"Ask already has a submission."}));
+        if state["submitted"] == false && state["generation"] != expected_generation {
+            return HttpResponse::json(409, json!({"error":"Stale generation."}));
         }
-        let answers = match validate_answers_with_attachments(
-            &bootstrap.contract,
+        return match store::submit(
+            &bootstrap.root,
+            &state,
+            expected_generation,
+            operation_id,
             &body["answers"],
-            &state["attachments"],
         ) {
-            Ok(value) => value,
-            Err(error) => return HttpResponse::json(422, json!({"error":error.to_string()})),
+            Ok(receipt) => HttpResponse::json(200, receipt),
+            Err(e) => HttpResponse::json(
+                if state["submitted"] == true { 409 } else { 422 },
+                json!({"error":e.to_string()}),
+            ),
         };
-        for item in answers
-            .iter()
-            .flat_map(|answer| answer["attachments"].as_array().into_iter().flatten())
-        {
-            if attachments::verify_file(&bootstrap.root, &bootstrap.ask_id, item).is_err() {
-                return HttpResponse::json(
-                    422,
-                    json!({"error":"An uploaded attachment failed content validation."}),
-                );
-            }
-        }
-        let request_hash = sha256(
-            serde_json::to_string(&answers)
-                .unwrap_or_default()
-                .as_bytes(),
-        );
-        let timestamp = utc_text(now_seconds());
-        let mut receipt = json!({
-            "schemaVersion":1,
-            "askId":bootstrap.ask_id,
-            "previousGeneration":0,
-            "generation":1,
-            "operationId":operation_id,
-            "requestHash":request_hash,
-            "submittedAtUtc":timestamp,
-            "answers":answers,
-            "integrityHash":"",
-            "owner":bootstrap.owner,"consumerKind":u8::from(bootstrap.owner.is_null())
-        });
-        let integrity = sha256(
-            serde_json::to_string(&receipt)
-                .unwrap_or_default()
-                .as_bytes(),
-        );
-        receipt["integrityHash"] = json!(integrity);
-        state["submitted"] = json!(true);
-        state["generation"] = json!(1);
-        state["answers"] = receipt["answers"].clone();
-        state["receipt"] = receipt.clone();
-        if write_private_atomic(&state_path, &state).is_err() {
-            return HttpResponse::json(500, json!({"error":"Submission could not be persisted."}));
-        }
-        return HttpResponse::json(200, receipt);
     }
     HttpResponse::json(404, json!({"error":"Not found."}))
 }
@@ -1512,6 +1711,9 @@ fn constant_time_equal(left: &[u8], right: &[u8]) -> bool {
 fn write_http_response(stream: &mut TcpStream, response: HttpResponse) -> io::Result<()> {
     let reason = match response.status {
         200 => "OK",
+        201 => "Created",
+        410 => "Gone",
+        413 => "Content Too Large",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
@@ -1532,139 +1734,37 @@ fn write_http_response(stream: &mut TcpStream, response: HttpResponse) -> io::Re
     stream.flush()
 }
 
-const INDEX_HTML: &str = r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loom Ask</title><link rel="stylesheet" href="/style.css"><main><h1>Standalone Loom Ask</h1><p id="status">Connecting to the local ask session…</p><form id="ask" hidden></form></main><script src="/app.js" defer></script></html>"#;
+const INDEX_HTML: &str = r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loom Ask</title><link rel="stylesheet" href="/style.css"><main><h1>Loom Ask</h1><p id="status">Connecting to the local ask session…</p><form id="ask" hidden></form><button type="button" id="save-copy" hidden>Save offline copy</button></main><script src="/answer-validator.js" defer></script><script src="/app.js" defer></script></html>"#;
 
 const STYLE_CSS: &str = "body{font:16px system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;color:#1d2733}section{border:1px solid #ccd4dd;border-radius:.5rem;margin:1rem 0;padding:1rem}textarea,input,select{display:block;margin:.5rem 0;max-width:100%;min-width:16rem;padding:.5rem}label input[type=checkbox]{display:inline;margin-right:.5rem}button{padding:.6rem 1rem;font-weight:600}#status{padding:.75rem;background:#eef3f8}\n";
 
-const APP_JS: &str = r#"(() => {
-  const status = document.querySelector('#status');
-  const form = document.querySelector('#ask');
-  const element = (tag, text) => {
-    const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-  const api = async (path, body, token) => {
-    const headers = {'Content-Type': 'application/json'};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(path, {method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined});
-    const value = await response.json();
-    if (!response.ok) throw Error(value.error || 'Request failed');
-    return value;
-  };
-  const main = async () => {
-    const pair = new URL(location.href).hash.slice(1).replace(/^pair=/, '');
-    if (!pair) throw Error('This link is missing its pairing code.');
-    const {token} = await api('/api/session', {pairingCode: decodeURIComponent(pair)});
-    const ask = await api('/api/ask', null, token);
-    const answerReaders = {};
-    for (const group of ask.contract.questionGroups) {
-      form.append(element('h2', group.title));
-      for (const question of group.questions) {
-        const section = element('section');
-        section.append(element('h3', question.prompt), element('p', question.context), element('p', question.intent));
-        const skipped = element('input');
-        skipped.type = 'checkbox';
-        const skipLabel = element('label', 'Skip this optional question');
-        skipLabel.prepend(skipped);
-        skipLabel.hidden = question.required;
-        section.append(skipLabel);
-        let control;
-        let other;
-        if (question.type === 'text') {
-          control = element('textarea');
-          control.required = question.required;
-          control.minLength = question.constraints?.minLength ?? 0;
-          control.maxLength = question.constraints?.maxLength ?? 2000;
-        } else if (question.type === 'number') {
-          control = element('input');
-          control.type = 'number';
-          control.step = 'any';
-          if (question.constraints?.minimum !== undefined) control.min = question.constraints.minimum;
-          if (question.constraints?.maximum !== undefined) control.max = question.constraints.maximum;
-        } else if (question.type === 'boolean') {
-          control = element('input');
-          control.type = 'checkbox';
-        } else if (question.type === 'singleChoice') {
-          control = element('select');
-          control.append(new Option('Choose…', ''));
-          for (const option of question.options) control.append(new Option(option.label, option.value));
-          other = element('input');
-          other.placeholder = 'Other (optional)';
-        } else if (question.type === 'multipleChoice') {
-          control = element('div');
-          for (const option of question.options) {
-            const checkbox = element('input');
-            checkbox.type = 'checkbox';
-            checkbox.value = option.value;
-            const label = element('label', option.label);
-            label.prepend(checkbox);
-            control.append(label);
-          }
-          other = element('input');
-          other.placeholder = 'Other (optional)';
-        } else if (question.type === 'file' || question.type === 'audio') {
-          control = element('input');
-          control.type = 'file';
-          control.accept = (question.constraints?.allowedMediaTypes ?? []).join(',');
-          if (question.type === 'audio') control.accept = control.accept || 'audio/*';
-          control.required = false;
-          other = element('textarea');
-          other.placeholder = 'Or provide text instead';
-        } else {
-          throw Error(`Unsupported question type: ${question.type}`);
-        }
-        section.append(control);
-        if (other) section.append(other);
-        answerReaders[question.id] = async () => {
-          if (skipped.checked) return {skipped: true};
-          if (question.type === 'boolean') return {value: control.checked};
-          if (question.type === 'number') return {value: control.value.trim() === '' ? null : Number(control.value)};
-          if (question.type === 'singleChoice' && other.value.trim()) return {freeText: other.value.trim()};
-          if (question.type === 'multipleChoice') {
-            const value = [...control.querySelectorAll('input:checked')].map(item => item.value);
-            return other.value.trim() ? {value, freeText: other.value.trim()} : {value};
-          }
-          if (question.type === 'file' || question.type === 'audio') {
-            const file = control.files[0];
-            if (!file) return other.value.trim() ? {freeText: other.value.trim()} : {attachmentIds: []};
-            const response = await fetch(`/api/attachments/${encodeURIComponent(question.id)}`, {method:'POST',headers:{Authorization:`Bearer ${token}`,'X-Ask-Generation':String(ask.generation),'X-File-Name':file.name,'Content-Type':file.type || 'application/octet-stream'},body:file});
-            const uploaded = await response.json();
-            if (!response.ok) throw Error(uploaded.error || 'Upload failed');
-            return {attachmentIds:[uploaded.attachmentId]};
-          }
-          return {value: control.value};
-        };
-        form.append(section);
-      }
-    }
-    const submit = element('button', 'Submit answers');
-    submit.type = 'submit';
-    form.append(submit);
-    form.hidden = false;
-    status.textContent = 'Answers are sent only to this local session.';
-    form.onsubmit = async event => {
-      event.preventDefault();
-      try {
-        submit.disabled = true;
-        const entries = await Promise.all(Object.entries(answerReaders).map(async ([id, read]) => [id, await read()]));
-        const submittedAnswers = Object.fromEntries(entries);
-        const receipt = await api('/api/submit', {expectedGeneration: ask.generation, operationId: crypto.randomUUID(), answers: submittedAnswers}, token);
-        status.textContent = `Submitted. Receipt generation ${receipt.generation}.`;
-        form.hidden = true;
-      } catch (error) {
-        status.textContent = error.message;
-        submit.disabled = false;
-      }
-    };
-  };
-  main().catch(error => status.textContent = error.message);
-})();"#;
+const APP_JS: &str = include_str!("ask/app.js");
+const VALIDATOR_JS: &str = include_str!("ask/answer-validator.js");
+
+fn offline_document(snapshot: &Value) -> String {
+    // Insert serialized data once, outside executable JavaScript. Text in
+    // prompts and filenames is never processed as a template or HTML markup.
+    let bootstrap = snapshot
+        .to_string()
+        .replace('&', r"\u0026")
+        .replace('<', r"\u003c")
+        .replace('>', r"\u003e");
+    format!(
+        r#"<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Offline Loom Ask</title><style>{STYLE_CSS}</style><main><h1>Offline Loom Ask</h1>
+<p id="status">Opening the offline copy…</p><form id="ask" hidden></form></main>
+<script type="application/json" id="ask-user-bootstrap">{bootstrap}</script>
+<script>{VALIDATOR_JS}</script><script>{APP_JS}</script></html>"#
+    )
+}
 
 pub(super) fn pending(w: &Value) -> Option<&Value> {
     let entry = &w["activeWaitGroups"][0]["entries"][0];
     let tid = entry["transitionId"].as_str()?;
-    (w["nodes"][tid]["stepKind"] == "askUser").then_some(entry)
+    (w["nodes"][tid]["stepKind"] == "askUser" && !w["nodes"][tid]["userInput"].is_null())
+        .then_some(entry)
 }
 
 pub(super) fn workflow_binding(w: &Value, path: &Path) -> super::Result<(Value, Value)> {
@@ -1672,15 +1772,52 @@ pub(super) fn workflow_binding(w: &Value, path: &Path) -> super::Result<(Value, 
     let tid = super::field(entry, "transitionId")?;
     let mut contract = w["nodes"][tid]["userInput"].clone();
     validate_contract(&mut contract)?;
-    Ok((
-        contract,
-        json!({"path":path.canonicalize()?,"instanceId":w["instanceId"],"runtimeBinding":w["runtimeBinding"],"runtimeVersion":w["runtimeVersion"],"waitId":entry["waitId"],"transitionId":tid,"inputDigest":sha256(&serde_json::to_vec(&w["nodes"][tid]["userInput"])?)}),
-    ))
+    let mut owner = json!({
+        "path":path.canonicalize()?,
+        "instanceId":w["instanceId"],
+        "runtimeBinding":w["runtimeBinding"],
+        "runtimeVersion":w["runtimeVersion"],
+        "waitId":entry["waitId"],
+        "transitionId":tid,
+        "inputDigest":sha256(&serde_json::to_vec(&w["nodes"][tid]["userInput"])?)
+    });
+    // Omit the key on historical uncorrelated waits so their receipts still match.
+    let key = &w["activeWaitGroups"][0]["correlationKey"];
+    if !key.is_null() {
+        owner["correlationKey"] = json!(key.as_str().ok_or("invalid ask correlation key")?);
+    }
+    Ok((contract, owner))
 }
 
 pub(super) fn start_workflow(w: &Value, path: &Path) -> super::Result<Value> {
-    let (contract, owner) = workflow_binding(w, path)?;
-    Ok(launch(contract, owner)?["payload"].take())
+    let (_, owner) = workflow_binding(w, path)?;
+    let transition = &w["nodes"][super::field(&owner, "transitionId")?];
+    validate_workflow_contract(transition)?;
+    Ok(launch(transition["userInput"].clone(), owner)?["payload"].take())
+}
+
+fn project_answer(kind: &str, answer: &Value) -> Value {
+    let value = &answer["value"];
+    let attachment = &answer["attachments"][0];
+    let Some(text) = answer["freeText"].as_str() else {
+        return if attachment.is_null() {
+            value.clone()
+        } else {
+            attachment.clone()
+        };
+    };
+    match kind {
+        "multipleChoice" => {
+            let mut items = value.as_array().cloned().unwrap_or_default();
+            items.push(json!(text));
+            Value::Array(items)
+        }
+        "number" | "boolean" if !value.is_null() => json!({"value":value,"freeText":text}),
+        "file" | "audio" if !attachment.is_null() => {
+            json!({"attachment":attachment,"freeText":text})
+        }
+        _ => json!(text),
+    }
 }
 
 pub(super) fn workflow_result(w: &Value, path: &Path, id: &str) -> super::Result<Value> {
@@ -1715,19 +1852,7 @@ pub(super) fn workflow_result(w: &Value, path: &Path, id: &str) -> super::Result
             if answer["questionId"] != question["id"] {
                 return Err("unexpected answer order".into());
             }
-            let mut value = answer["value"].clone();
-            if let Some(text) = answer["freeText"].as_str() {
-                match super::field(question, "type")? {
-                    "singleChoice" => value = json!(text),
-                    "multipleChoice" => value
-                        .as_array_mut()
-                        .ok_or("expected selections")?
-                        .push(json!(text)),
-                    "number" | "boolean" if value.is_null() => value = json!(text),
-                    "number" | "boolean" => value = json!({"value":value,"freeText":text}),
-                    _ => (),
-                }
-            }
+            let value = project_answer(super::field(question, "type")?, answer);
             let mut node = &mut payload;
             for part in super::field(question, "contextPath")?.split('.') {
                 if part.is_empty() {
@@ -1745,7 +1870,11 @@ pub(super) fn workflow_result(w: &Value, path: &Path, id: &str) -> super::Result
             *node = value;
         }
     }
-    Ok(json!({"transition_id":tid,"wait_id":owner["waitId"],"payload":payload}))
+    let mut result = json!({"transition_id":tid,"wait_id":owner["waitId"],"payload":payload});
+    if let Some(key) = owner.get("correlationKey") {
+        result["correlation_key"] = key.clone();
+    }
+    Ok(result)
 }
 
 pub(super) fn wait_workflow(w: &Value, path: &Path, id: &str, seconds: u64) -> super::Result<()> {

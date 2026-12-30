@@ -432,6 +432,7 @@ version = "0.1.0"
 dependencies = [
  "mlua",
  "rustls",
+ "serde_core",
  "serde_json",
  "ureq",
 ]

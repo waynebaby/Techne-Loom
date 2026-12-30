@@ -731,3 +731,56 @@ fn mcp_local_process_dispatch_keeps_stdout_as_json_rpc_only() {
         "MCP tool result missing: {frames:?}"
     );
 }
+
+#[test]
+fn streamed_process_output_escapes_markup_and_keeps_errors_structured() {
+    let app = PathBuf::from(env!("CARGO_BIN_EXE_loom"));
+    let root = TempRoot::new("process-tag");
+    let version = app_version(&app);
+    let run = |name: &str, args: &str, label: &str| {
+        run_workflow(
+            &app,
+            root.path(),
+            "rust",
+            &version,
+            DispatchSpec {
+                label,
+                kind: "commandLine",
+                name,
+                parameters: json!({"args":args}),
+            },
+        )
+        .0
+    };
+    let missing = run(root.path().join("missing").to_str().unwrap(), "", "missing");
+    let error = String::from_utf8_lossy(&missing.stdout);
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(error.contains("<so_property>") && error.contains("\"type\":\"error\""));
+    assert!(!error.contains("Stack Trace") && !error.contains("Unhandled exception"));
+    assert!(missing.stderr.is_empty());
+    #[cfg(unix)]
+    {
+        let script = root.path().join("emit.sh");
+        std::fs::write(
+            &script,
+            "printf '<danger>\\n'\nprintf 'error-line\\n' >&2\n",
+        )
+        .unwrap();
+        let output = run("/bin/sh", &format!("\"{}\"", script.display()), "tags");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && output.stderr.is_empty(),
+            "{output:?}"
+        );
+        for item in [
+            "<wrapped_exec>",
+            "<commandline>/bin/sh",
+            "[stdout] &lt;danger&gt;",
+            "[stderr] error-line",
+            "<so_property>",
+        ] {
+            assert!(stdout.contains(item), "{item}: {stdout}");
+        }
+        assert!(!stdout.contains("<danger>"));
+    }
+}

@@ -1,3 +1,7 @@
+#[cfg(test)]
+mod parity;
+mod report;
+mod view;
 use serde_json::{Value, json};
 use std::{fs, io::Write, path::Path};
 
@@ -16,6 +20,8 @@ fn audit_step(
     if root.as_os_str().is_empty() {
         return Err("invalid audit output".into());
     }
+    super::native::outside(&root)
+        .map_err(|e| format!("--audit-output cannot point inside a skill-owned directory: {e}"))?;
     fs::create_dir_all(&root)?;
     let root = root.canonicalize()?;
     if root.ancestors().any(|p| p.join("SKILL.md").exists()) {
@@ -30,11 +36,52 @@ fn audit_step(
         let candidate = steps.join(format!("step-{sequence:04}-{action}"));
         match fs::create_dir(&candidate) {
             Ok(()) => return Ok((root, candidate, sequence)),
+            Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists && matches!(action,"compiled"|"rendered")=>{
+                return Err(format!("Refusing to overwrite existing audit artifacts in {} (workflow.mermaid.md, workflow.html, workflow.json). Choose a different audit output root.",candidate.display()).into())
+            }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.into()),
         }
     }
     Err("audit sequence exhausted".into())
+}
+
+#[derive(Debug)]
+struct DeliveryError(Value);
+impl std::fmt::Display for DeliveryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl std::error::Error for DeliveryError {}
+
+// The caller has just reserved this step with create_dir. A failed writer
+// must not leave a directory that looks like an already completed delivery.
+fn publish_step(
+    step: &Path,
+    mermaid: &str,
+    html: &str,
+    write_files: impl FnOnce() -> super::Result<()>,
+) -> super::Result<()> {
+    check_delivery(step, mermaid, html)
+        .and_then(|_| write_files())
+        .inspect_err(|_| {
+            let _ = fs::remove_dir_all(step);
+        })
+}
+
+fn check_delivery(step: &Path, mermaid: &str, html: &str) -> super::Result<()> {
+    if !mermaid.contains("flowchart ")
+        || !mermaid.contains('[')
+        || !html.trim_end().ends_with("</html>")
+    {
+        return Err(Box::new(DeliveryError(
+            json!({"step_directory":step,"mermaid_delivery":{
+            "status":"delivery_failed","artifact_generated":false,"link_resolvable":false,"card_input_file":null,"card_fallback":null,
+            "error":"Workflow diagram or HTML is truncated."}}),
+        )));
+    }
+    Ok(())
 }
 
 pub(super) fn model_view_artifacts(artifacts: &Value) -> Value {
@@ -52,33 +99,86 @@ pub(super) fn write(
     workflow_file: &Path,
     audit_root: Option<&Path>,
 ) -> super::Result<Value> {
+    write_session(w, module, action, workflow_file, audit_root, "")
+}
+
+pub(super) fn write_session(
+    w: &Value,
+    module: &str,
+    action: &str,
+    workflow_file: &Path,
+    audit_root: Option<&Path>,
+    summary: &str,
+) -> super::Result<Value> {
     let workflow_id = w["instanceId"]
         .as_str()
         .filter(|s| !s.is_empty())
         .unwrap_or("workflow");
-    let action_segment = segment(action, "action");
+    let script_output = action == "compiled" && !workflow_file.exists();
+    let action_segment = segment(
+        if script_output {
+            "script-compiled"
+        } else {
+            action
+        },
+        "action",
+    );
+    let feedback = if action == "compiled" && !script_output {
+        Some(super::feedback::success(workflow_file, module, w)?)
+    } else {
+        None
+    };
     let (root, step, sequence) = audit_step(audit_root, workflow_id, &action_segment)?;
-    let mermaid = mermaid(w);
+    let graph = view::Graph::new(w, module);
+    let mut mermaid = graph.mermaid();
+    if !summary.is_empty() {
+        let comments = summary
+            .lines()
+            .map(|s| {
+                format!(
+                    "  %% {}\n",
+                    s.replace(['\r', '`'], " ").replace("%%{", "% %{")
+                )
+            })
+            .collect::<String>();
+        if let Some(at) = mermaid.rfind("\n```") {
+            mermaid.insert_str(at + 1, &comments);
+        }
+    }
     let analysis = analysis(w, workflow_id);
     let dataflow = analysis["dataflow"].clone();
-    let html = html(workflow_id, module, action, workflow_file, &mermaid);
+    let mut html = html(workflow_id, module, action, workflow_file, &mermaid);
+    if let Some(at) = html.rfind("</main>") {
+        let mut details = graph.html();
+        if let Some(feedback) = feedback {
+            details.push_str(&report::audit(w, &feedback, &analysis));
+        }
+        html.insert_str(at, &details);
+    }
+    if !summary.is_empty()
+        && let Some(at) = html.rfind("</main>")
+    {
+        html.insert_str(
+            at,
+            &format!(
+                "<h2>Audit Summary</h2><pre>{}</pre>",
+                html_escape(&summary.replace(" | ", ", "))
+            ),
+        );
+    }
     let workflow_path = step.join("workflow.json");
     let mermaid_path = step.join("workflow.mermaid.md");
     let html_path = step.join("workflow.html");
     let analysis_path = step.join("workflow.analysis.json");
     let dataflow_path = step.join("workflow.dataflow.json");
-    let result = (|| -> super::Result<()> {
+    publish_step(&step, &mermaid, &html, || {
         write_new(&workflow_path, &serde_json::to_vec_pretty(w)?)?;
         write_new(&mermaid_path, mermaid.as_bytes())?;
         write_new(&html_path, html.as_bytes())?;
         write_new(&analysis_path, &serde_json::to_vec_pretty(&analysis)?)?;
         write_new(&dataflow_path, &serde_json::to_vec_pretty(&dataflow)?)?;
         Ok(())
-    })();
-    if let Err(e) = result {
-        let _ = fs::remove_dir_all(&step);
-        return Err(e);
-    }
+    })?;
 
     let mermaid_url = file_url(&mermaid_path)?;
     let html_url = file_url(&html_path)?;
@@ -106,25 +206,41 @@ pub(super) fn write(
             "analysis_file": analysis_url,
             "dataflow_file": dataflow_url,
             "compile_feedback_file": null,
-            "mermaid_delivery": {
-                "status": "runtime_path_only", "mermaid_file": mermaid_url, "html_file": html_url,
-                "workspace_root": null, "workspace_step_directory": null, "workspace_mermaid_file": null,
-                "workspace_html_file": null, "mirror_status": "not-requested", "mermaid_exists": true,
-                "html_exists": true, "mermaid_readable": true, "html_readable": true,
-                "mermaid_size_bytes": fs::metadata(&mermaid_path)?.len(), "html_size_bytes": fs::metadata(&html_path)?.len(),
-                "mermaid_sha256": sha256(&mermaid_path)?, "html_sha256": sha256(&html_path)?,
-                "preview_status": "html_available", "card_status": "unavailable", "card_input_file": mermaid_path,
-                "card_fallback": null, "source_step_directory": null, "reuse_manifest_file": null,
-                "error": null, "workspace_relative_mermaid_file": null, "workspace_relative_html_file": null,
-                "workspace_analysis_file": null, "workspace_dataflow_file": null,
-                "workspace_relative_analysis_file": null, "workspace_relative_dataflow_file": null,
-                "analysis_sha256": sha256(&analysis_path)?, "dataflow_sha256": sha256(&dataflow_path)?,
-                "mirror_error":null,
-                "generation_status": "fresh", "artifact_generated": true, "link_resolvable": false,
-                "visual_preview_rendered": false, "card_display_available": false
-            }
+            "mermaid_delivery": delivery(&step,None,None)?
         },
         "must_show_to_user_files": must_show
+    }))
+}
+
+pub(super) fn delivery(
+    step: &Path,
+    source: Option<&Path>,
+    manifest: Option<&Path>,
+) -> super::Result<Value> {
+    let mermaid_path = step.join("workflow.mermaid.md");
+    let html_path = step.join("workflow.html");
+    let mermaid_url = file_url(&mermaid_path)?;
+    let html_url = file_url(&html_path)?;
+    let optional_sha256 = |name: &str| {
+        let file = step.join(name);
+        file.is_file().then(|| sha256(&file)).transpose()
+    };
+    Ok(json!({
+        "status": "runtime_path_only", "mermaid_file": mermaid_url, "html_file": html_url,
+        "workspace_root": null, "workspace_step_directory": null, "workspace_mermaid_file": null,
+        "workspace_html_file": null, "mirror_status": "not-requested", "mermaid_exists": true,
+        "html_exists": true, "mermaid_readable": true, "html_readable": true,
+        "mermaid_size_bytes": fs::metadata(&mermaid_path)?.len(), "html_size_bytes": fs::metadata(&html_path)?.len(),
+        "mermaid_sha256": sha256(&mermaid_path)?, "html_sha256": sha256(&html_path)?,
+        "preview_status": "html_available", "card_status": "unavailable", "card_input_file": mermaid_path,
+        "card_fallback": null, "source_step_directory": source, "reuse_manifest_file": manifest,
+        "error": null, "workspace_relative_mermaid_file": null, "workspace_relative_html_file": null,
+        "workspace_analysis_file": null, "workspace_dataflow_file": null,
+        "workspace_relative_analysis_file": null, "workspace_relative_dataflow_file": null,
+        "analysis_sha256": optional_sha256("workflow.analysis.json")?, "dataflow_sha256": optional_sha256("workflow.dataflow.json")?,
+        "mirror_error":null,
+        "generation_status": if source.is_some() {"reused"} else {"fresh"}, "artifact_generated": true, "link_resolvable": false,
+        "visual_preview_rendered": false, "card_display_available": false
     }))
 }
 
@@ -223,7 +339,11 @@ fn analysis(w: &Value, id: &str) -> Value {
                     .map(|tid| {
                         nodes
                             .get(tid)
-                            .and_then(|n| n["guardExpression"]["source"].as_str())
+                            .and_then(|n| {
+                                n["guardExpression"]["source"]
+                                    .as_str()
+                                    .or_else(|| n["guardExpression"].as_str())
+                            })
                             .unwrap_or("true")
                             .to_owned()
                     })
@@ -316,7 +436,7 @@ fn analysis(w: &Value, id: &str) -> Value {
         }
     }
     let control_risk = !loops.is_empty() && !branches.is_empty();
-    let dataflow = json!({"instanceId":id,"transitions":dataflow_transitions,"gateRequiredOutputFamilies":{},"issues":[],"isResolved":true});
+    let dataflow = json!({"instanceId":id,"transitions":dataflow_transitions,"gateRequiredOutputFamilies":super::governance::gate_families(w),"issues":[],"isResolved":true});
     json!({"instanceId":id,"stateCount":states.len(),"transitionCount":transitions.len(),"stepKindCounts":counts,"requestedInputFields":inputs,
         "publishedOutputFamilies":published,"branches":branches,"loops":loops,"userSeams":user_seams,"runtimeSeams":runtime_seams,"gateIds":gate_ids,
         "declaredUserOwnedFields":w["validation"]["declaredUserOwnedFields"].as_array().cloned().unwrap_or_default(),
@@ -343,54 +463,10 @@ fn path_exists(
         .any(|(_, next, _)| path_exists(next, target, edges, visited))
 }
 
-fn mermaid(w: &Value) -> String {
-    let mut out = String::from("flowchart TD\n");
-    let nodes = match w["nodes"].as_object() {
-        Some(n) => n,
-        None => return "flowchart TD\n  empty[\"Workflow has no nodes\"]\n".into(),
-    };
-    for (id, n) in nodes.iter().filter(|(_, n)| {
-        n["$kind"]
-            .as_str()
-            .unwrap_or("")
-            .eq_ignore_ascii_case("state")
-    }) {
-        let label = n["name"].as_str().unwrap_or(id);
-        out.push_str(&format!(
-            "  {}[\"{}\"]\n",
-            mermaid_id(id),
-            label_escape(label)
-        ));
-        if let Some(groups) = n["groups"].as_array() {
-            for group in groups {
-                for t in group["transitionIds"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                {
-                    let target = nodes
-                        .get(t)
-                        .and_then(|x| x["targetNodeId"].as_str())
-                        .unwrap_or("?");
-                    let tl = nodes.get(t).and_then(|x| x["name"].as_str()).unwrap_or(t);
-                    out.push_str(&format!(
-                        "  {} -->|{}| {}\n",
-                        mermaid_id(id),
-                        label_escape(tl),
-                        mermaid_id(target)
-                    ));
-                }
-            }
-        }
-    }
-    format!("```mermaid\n\n{}\n```\n", out.trim_end())
-}
-
 fn html(id: &str, module: &str, action: &str, workflow_file: &Path, mermaid: &str) -> String {
     let escaped = html_escape(mermaid);
     format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Workflow audit</title><style>body{{font:16px system-ui,sans-serif;max-width:72rem;margin:3rem auto;padding:0 1rem;color:#192536}}pre{{padding:1rem;background:#f4f6f8;overflow:auto}}dt{{font-weight:700}}dd{{margin-bottom:.5rem}}</style></head><body><main><p>TECHNE LOOM / WORKFLOW AUDIT</p><h1>Workflow audit</h1><dl><dt>Workflow</dt><dd>{}</dd><dt>Module</dt><dd>{}</dd><dt>Action</dt><dd>{}</dd><dt>Source file</dt><dd>{}</dd></dl><h2>Workflow diagram</h2><pre>{}</pre></main></body></html>",
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Workflow audit</title><style>body{{font:16px system-ui,sans-serif;max-width:72rem;margin:3rem auto;padding:0 1rem;color:#192536}}pre{{padding:1rem;background:#f4f6f8;overflow:auto}}dt{{font-weight:700}}dd{{margin-bottom:.5rem}}table{{width:100%;border-collapse:collapse;margin:1rem 0}}th,td{{padding:.6rem;text-align:left;border-bottom:1px solid #ccd5de}}.wf-state-active{{background:#fff7ed;outline:2px solid #ea580c}}.wf-legend,.ao-legend{{display:flex;gap:1rem;flex-wrap:wrap}}dd,td{{overflow-wrap:anywhere}}summary{{cursor:pointer;padding:.45rem 0}}@media(max-width:640px){{body{{font-size:14px}}dd{{margin-left:.5rem}}}}</style></head><body><main><p>TECHNE LOOM / WORKFLOW AUDIT</p><h1>Workflow audit</h1><dl><dt>Workflow</dt><dd>{}</dd><dt>Module</dt><dd>{}</dd><dt>Action</dt><dd>{}</dd><dt>Source file</dt><dd>{}</dd></dl><h2>Workflow diagram</h2><pre>{}</pre></main></body></html>",
         html_escape(id),
         html_escape(module),
         html_escape(action),
@@ -416,16 +492,11 @@ fn segment(value: &str, fallback: &str) -> String {
         s.chars().take(80).collect()
     }
 }
-fn mermaid_id(s: &str) -> String {
-    format!(
-        "n{}",
-        s.chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect::<String>()
-    )
-}
 fn label_escape(s: &str) -> String {
     s.replace('"', "'")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('`', "&#96;")
         .replace('|', "/")
         .replace(['\n', '\r'], " ")
 }
@@ -488,7 +559,7 @@ mod tests {
                 .join("workflow.mermaid.md"),
         )
         .unwrap();
-        assert!(markdown.contains("nstate_start -->|Do it| nstate_end"));
+        assert!(markdown.contains("state.start -->|Do it| state.end"));
         assert_eq!(
             first["must_show_to_user_files"].as_array().unwrap().len(),
             5

@@ -90,6 +90,31 @@ fn phase_was_blocked(module: &str, phase: &str, failed: &str) -> bool {
         .any(|prerequisite| phase_was_blocked(module, prerequisite, failed))
 }
 
+/// Keep CLI success artifacts self-describing like failed compile artifacts.
+/// Only the completed parse and integrated validator are reported.
+pub(super) fn success(path: &Path, module: &str, validated: &V) -> Result<V> {
+    let bytes = fs::read(path)?;
+    if serde_json::from_slice::<V>(&bytes)? != *validated {
+        return Err("workflow changed during compile".into());
+    }
+    let hash = ask::sha256(&bytes);
+    let workflow_path = full_path(path);
+    Ok(json!({
+        "schema_version":"workflow.compile-feedback.v1",
+        "product":if module=="agent" {"agent-orchestrator"}else{"skill-orchestrator"},
+        "runtime":if module=="agent" {"rust-ao"} else {"rust-so"}, "status":"succeeded",
+        "workflow_path":workflow_path, "workflow_hash":hash,
+        "candidate_path":workflow_path, "candidate_hash":hash,
+        "runtime_identity":"Techne.Loom.ScriptEngine", "runtime_version":VERSION,
+        "counts":{"total":0,"errors":0,"warnings":0,"info":0,"blocked":0},
+        "diagnostics":[],"truncated":false,
+        "phases":[
+            {"name":"parse","status":"completed","prerequisites":[],"diagnostic_count":0,"blocked_by":[]},
+            {"name":"validate","status":"completed","prerequisites":["parse"],"diagnostic_count":0,"blocked_by":[]}
+        ]
+    }))
+}
+
 pub(super) fn compile(path: &Path, module: &str, message: &str) -> V {
     let bytes = fs::read(path).unwrap_or_default();
     let hash = super::ask::sha256(&bytes);
@@ -297,7 +322,7 @@ pub(super) fn compile(path: &Path, module: &str, message: &str) -> V {
         "suggested_fix": suggested_fix,
         "phase": phase,
         "blocked_by": [],
-        "expression_feedback": null
+        "expression_feedback": if phase=="expressions"{expression_feedback(parsed.as_ref(),&location,code,category,&diagnostic_message,suggested_fix)}else{V::Null}
     });
     let phases = if parse_ok {
         phase_feedback(module, phase, 1, true)
@@ -351,6 +376,56 @@ pub(super) fn compile(path: &Path, module: &str, message: &str) -> V {
     })
 }
 
+fn expression_feedback(
+    workflow: Option<&V>,
+    location: &str,
+    code: &str,
+    category: &str,
+    message: &str,
+    fix: &str,
+) -> V {
+    let Some(w) = workflow else { return V::Null };
+    let binding = &w["expressionBinding"];
+    let node = location
+        .strip_prefix("nodes[")
+        .and_then(|s| s.split_once("]."));
+    let gate = location
+        .strip_prefix("validation.gates[")
+        .and_then(|s| s.split_once("]."));
+    let definition = if let Some((id, key)) = node {
+        if let Some(group) = key.strip_prefix("groups[").and_then(|k| k.split_once(']')) {
+            w["nodes"][id]["groups"]
+                .as_array()
+                .and_then(|gs| gs.iter().find(|g| g["id"] == group.0))
+                .map(|g| &g["passExpression"])
+        } else {
+            Some(&w["nodes"][id][key])
+        }
+    } else {
+        gate.map(|(id, key)| &w["validation"]["gates"][id][key])
+    };
+    let source = definition
+        .and_then(|v| v["source"].as_str())
+        .unwrap_or_default();
+    let span = if source.is_empty() {
+        V::Null
+    } else {
+        json!({"start_line":1,"start_column":1,"end_line":source.lines().count(),
+        "end_column":source.lines().last().unwrap_or_default().encode_utf16().count()+1})
+    };
+    let symbols = techne_loom_script_engine::static_reads(source)
+        .into_iter()
+        .map(|(method, path)| format!("ctx:{method}('{path}')"))
+        .collect::<std::collections::BTreeSet<_>>();
+    json!({"status":"failed","language":binding["language"],"language_version":binding["languageVersion"],
+        "contract_id":binding["contractId"],"contract_version":binding["contractVersion"],"workflow_id":w["instanceId"],
+        "gate_id":gate.map(|p|p.0),"transition_id":node.map(|p|p.0),"field":location,"source_span":span,
+        "diagnostic_code":code,"diagnostic_category":category,"severity":"error","message":message,"suggested_fix":fix,
+        "referenced_symbols":symbols,"compiler_identity":"Techne.Loom.ScriptEngine","kind":"predicate","entry_point":null,
+        "result_type":"bool","capabilities":techne_loom_script_engine::context_capabilities(source),
+        "warnings":[],"diagnostics":[{"code":code,"category":category,"severity":"error","message":message,
+        "source_span":span,"suggested_fix":fix}],"truncated":false,"diagnostic_count":1})
+}
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -203,7 +203,12 @@ class Contracts(unittest.TestCase):
 
     def test_bound_version_is_unique_in_supporting_docs(self):
         for path in (ASSETS / "node-to-file-map.md", ASSETS / "governance-notes.md"):
-            self.assertEqual(set(re.findall(r"\b\d+\.\d+\.\d+-beta\b", markdown(path))), {self.lock["resolved_version"]})
+            body = markdown(path)
+            version = self.lock["resolved_version"]
+            marker = r"(?m)^- Bound SO package runtime version: `(\d+\.\d+\.\d+(?:-beta)?)`\.$"
+            self.assertEqual(re.findall(marker, body), [version])
+            self.assertEqual(set(re.findall(r"\b\d+\.\d+\.\d+-beta\b", body)),
+                             {version} if version.endswith("-beta") else set())
 
 
 class Launcher(unittest.TestCase):
@@ -215,6 +220,12 @@ class Launcher(unittest.TestCase):
         shutil.copytree(ROOT, self.root)
         self.workflow = self.base / (OWNER + "--launch.json")
         self.lock = read(self.root / LOCK)
+        # Keep the beta dispatch suite active even in a stable checkout.
+        if not self.lock["resolved_version"].endswith("-beta"):
+            self.lock["resolved_version"] += "-beta"
+            template = self.root / self.lock["runtime_implementation_selection"]["new_beta_so_workflow"]["template"]
+            self.assertEqual(read(template)["runtimeVersion"] + "-beta", self.lock["resolved_version"])
+            template.write_text(json.dumps({**read(template), "runtimeVersion": self.lock["resolved_version"]}))
         self.manifest = dict(implementation="rust", version=self.lock["resolved_version"])
 
     def invoke(self, status=None, expect_resolve=False):
@@ -236,6 +247,24 @@ class Launcher(unittest.TestCase):
 
     def test_native_start_pins_rust(self):
         self.invoke(3)
+
+    def test_stable_uses_the_managed_template_and_exact_version(self):
+        stable = self.lock["resolved_version"].removesuffix("-beta")
+        self.lock["resolved_version"] = stable
+        (self.root / LOCK).write_text(json.dumps(self.lock))
+        (self.base / "runtime.json").write_text(json.dumps({"implementation": "dotnet", "version": stable}))
+        with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", ["start", OWNER, str(self.workflow)]), \
+                patch("subprocess.check_output", return_value=str(self.base / "loom")) as resolve, \
+                patch("subprocess.run") as compile_call, patch("subprocess.call", return_value=3) as run:
+            self.assertEqual(start.main(), 3)
+            self.assertIn(stable, resolve.call_args.args[0])
+            self.assertEqual(compile_call.call_args.args[0][1:3], ["skill", "compile"])
+            self.assertEqual(run.call_args.args[0][1:3], ["skill", "run"])
+        saved = read(self.workflow)
+        self.assertEqual(saved["runtimeVersion"], stable)
+        self.assertEqual(saved["runtimeBinding"], "dotnet-so")
+        self.assertEqual(saved["expressionBinding"]["language"], "csharp")
+        self.assertEqual(saved["contractBinding"]["path"], "assets/so-workflow/contract.json")
 
     def test_reject_managed_host_or_version_mismatch(self):
         for key, value in (("implementation", "dotnet"), ("implementation", None), ("version", "incorrect")):

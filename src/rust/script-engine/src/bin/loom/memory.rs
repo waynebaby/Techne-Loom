@@ -189,20 +189,19 @@ fn resolve_asset_root(parameters: &serde_json::Map<String, V>, context: &V) -> R
 }
 
 fn resolve_asset(root: &Path, asset: &str) -> Result<PathBuf> {
-    let relative = Path::new(asset);
-    if relative.is_absolute()
-        || relative
-            .components()
-            .any(|part| matches!(part, Component::ParentDir))
-    {
-        return Err(format!("MemoryRead asset path '{asset}' is not root-relative").into());
+    let normalized = asset.replace('\\', "/");
+    let relative = Path::new(&normalized);
+    if relative.is_absolute() || normalized.as_bytes().get(1) == Some(&b':') {
+        return Err(format!("MemoryRead does not allow absolute asset path '{asset}'").into());
+    }
+    if !safe_relative(&normalized) {
+        return Err(format!("MemoryRead '{asset}' escapes asset root").into());
     }
     let path = root.join(relative).canonicalize()?;
     if !path.starts_with(root) || !path.is_file() {
-        return Err(format!(
-            "MemoryRead asset '{asset}' is outside the asset root or is not a file"
-        )
-        .into());
+        return Err(
+            format!("MemoryRead asset '{asset}' escapes asset root or is not a file").into(),
+        );
     }
     Ok(path)
 }
@@ -236,6 +235,7 @@ fn safe_relative(value: &str) -> bool {
     let path = Path::new(value);
     !path.is_absolute()
         && !value.starts_with('/')
+        && value.as_bytes().get(1) != Some(&b':')
         && !value.split('/').any(|segment| segment == "..")
         && !path.components().any(|part| {
             matches!(
@@ -300,16 +300,26 @@ fn validate_document_manifest(
             required(entry, "source_package_path", manifest_path)?.replace('\\', "/");
         let source_path = required(entry, "source_path", manifest_path)?.replace('\\', "/");
         let content_mode = required(entry, "content_mode", manifest_path)?;
-        if source_product != product
-            || !matches!(source_product, "so" | "ao")
-            || !RIDS.contains(&rid)
-            || package_id != format!("Techne.Loom.Runtime.{rid}")
-            || !safe_relative(&target)
-            || !safe_relative(&package_path)
+        if source_product != product {
+            return Err("source_product does not match target_bound_product".into());
+        }
+        if !rid.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
+            return Err(format!("unsafe source_package_rid '{rid}'").into());
+        }
+        if !RIDS.contains(&rid) {
+            return Err(format!("unsupported source_package_rid '{rid}'").into());
+        }
+        if package_id != format!("Techne.Loom.Runtime.{rid}") {
+            return Err("source_package_id does not match source_package_rid".into());
+        }
+        if !safe_relative(&package_path)
             || !safe_relative(&source_path)
             || !package_path.starts_with(&format!("tools/{rid}/docs/en/guides/"))
             || !package_path.ends_with(".md")
-            || content_mode != "full-document"
+        {
+            return Err("source_package_path must identify an English package guide page".into());
+        }
+        if !safe_relative(&target)
             || !target.starts_with(&format!("assets/so-workflow/reference/{source_product}/"))
             || target.rsplit('/').next().is_some_and(|name| {
                 name.to_ascii_lowercase().starts_with("so-guide")
@@ -317,17 +327,21 @@ fn validate_document_manifest(
             })
         {
             return Err(format!(
-                "document-copy manifest contains an unsafe or unsupported document entry '{target}'"
+                "'{target}' is outside the target-local {product} reference policy"
             )
             .into());
         }
-        if required(entry, "source_channel", manifest_path)? != channel
-            || required(entry, "source_version", manifest_path)? != version
-            || required(entry, "artifact_origin", manifest_path)? != "verified-copy"
-        {
-            return Err(
-                "document-copy manifest source metadata does not match target binding".into(),
-            );
+        if content_mode != "full-document" {
+            return Err("content_mode requires full-document".into());
+        }
+        if required(entry, "source_version", manifest_path)? != version {
+            return Err("source_version does not match target_bound_version".into());
+        }
+        if required(entry, "source_channel", manifest_path)? != channel {
+            return Err("source_channel does not match target_bound_channel".into());
+        }
+        if required(entry, "artifact_origin", manifest_path)? != "verified-copy" {
+            return Err("artifact_origin requires verified-copy".into());
         }
         let authority_scope = required(entry, "authority_scope", manifest_path)?;
         let refreshed_by = required(entry, "refreshed_by", manifest_path)?;
@@ -360,7 +374,11 @@ fn validate_document_manifest(
         let source_file = candidates
             .into_iter()
             .find(|path| path.is_file())
-            .ok_or_else(|| format!("document-copy source '{source_path}' was not found"))?;
+            .ok_or_else(|| {
+                format!(
+                    "document-copy source '{source_path}' was not found for provenance verification"
+                )
+            })?;
         let source = normalize_text(&fs::read_to_string(&source_file)?);
         let actual_hash = ask::sha256(source.trim_end().as_bytes());
         let declared_hash = required(entry, "source_sha256", manifest_path)?;
@@ -368,7 +386,9 @@ fn validate_document_manifest(
             || !declared_hash.bytes().all(|byte| byte.is_ascii_hexdigit())
             || !declared_hash.eq_ignore_ascii_case(&actual_hash)
         {
-            return Err(format!("document-copy source hash mismatch for '{source_path}'").into());
+            return Err(
+                format!("source_sha256 does not match the source file '{source_path}'").into(),
+            );
         }
         let target_content = normalize_text(&fs::read_to_string(&target_file)?);
         if source.trim_end().is_empty() || !target_content.contains(source.trim_end()) {
@@ -456,7 +476,7 @@ fn validate_node_map(root: &Path, path: &Path, manifest_targets: &[V]) -> Result
                 || file_name.to_ascii_lowercase().starts_with("ao-guide")
             {
                 return Err(format!(
-                    "node-to-file map contains path outside target skill root: '{candidate}'"
+                    "node-to-file map contains path outside the target skill root: '{candidate}'"
                 )
                 .into());
             }
@@ -473,7 +493,7 @@ fn validate_node_map(root: &Path, path: &Path, manifest_targets: &[V]) -> Result
     }
     if !targets.is_empty() {
         return Err(format!(
-            "node-to-file map omits manifest paths: {}",
+            "node-to-file map does not list manifest document path: {}",
             targets.join(", ")
         )
         .into());
@@ -487,7 +507,7 @@ fn validate_node_map(root: &Path, path: &Path, manifest_targets: &[V]) -> Result
 mod tests {
     use super::*;
 
-    fn temp_root(label: &str) -> PathBuf {
+    pub(super) fn temp_root(label: &str) -> PathBuf {
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -643,3 +663,6 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 }
+
+#[cfg(test)]
+mod parity;

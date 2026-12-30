@@ -7,8 +7,11 @@ use techne_loom_script_engine::{
 mod ask;
 mod cli;
 mod events;
+#[cfg(test)]
+mod expression_tests;
 mod feedback;
 mod fragment;
+mod governance;
 mod handoff;
 mod http;
 mod local;
@@ -23,9 +26,12 @@ mod plan;
 mod process;
 mod progress;
 mod render;
+#[cfg(test)]
+mod replay_tests;
 mod reuse;
 mod session;
 mod snapshot;
+mod verification;
 mod workflow;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = match option_env!("LOOM_PACKAGE_VERSION") {
@@ -161,7 +167,10 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         let index = contracts.join("index.md");
         let builder = contracts.join("workflow-builder.lua");
         for file in [&guide, &index, &builder] {
-            if fs::read_to_string(file)?.trim().is_empty() {
+            if !file.canonicalize()?.starts_with(&root)
+                || !file.symlink_metadata()?.is_file()
+                || fs::read_to_string(file)?.trim().is_empty()
+            {
                 return Err("missing guide content".into());
             }
         }
@@ -247,6 +256,27 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
             .ok_or_else(|| format!("missing {key}"))
     };
     if cmd == "--workflow-script" {
+        for key in [
+            "--input-file",
+            "--script-file",
+            "--base-workflow-file",
+            "--reference-workflow-file",
+            "--verify-script",
+        ] {
+            if let Some(file) = options.get(key) {
+                cli::require_file(key, file)?;
+            }
+        }
+        for key in ["--output-file", "--verification-output-file"] {
+            if let Some(file) = options.get(key)
+                && Path::new(file).try_exists()?
+            {
+                return Err(format!(
+                    "{key} must be a new file and cannot refer to the same file as an input"
+                )
+                .into());
+            }
+        }
         let mut input = read(get("--input-file")?)?;
         let b = &input["scriptBinding"];
         if b["language"] != "lua"
@@ -268,11 +298,8 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 ("Build(input)", json!({"input":input}))
             }
             "edit" => {
-                let base = read(get("--base-workflow-file")?)?;
+                let base = verification::read_draft(get("--base-workflow-file")?)?;
                 workflow::validate(&base, binding)?;
-                if !matches!(base["status"].as_str(), Some("drafting" | "readyToStart")) {
-                    return Err("cannot edit active workflow".into());
-                }
                 (
                     "Edit(workflow,input)",
                     json!({"workflow":base,"input":input}),
@@ -289,19 +316,11 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
             )?)?)
         };
         let w = execute(get("--script-file")?, call, params)?;
-        workflow::validate(&w, binding)?;
-        if !matches!(field(&w, "status")?, "readyToStart" | "drafting")
-            || w["currentNodeId"] != w["startNodeId"]
-            || ["history", "activeWaitGroups", "fanoutCancellationSignals"]
-                .iter()
-                .any(|k| {
-                    w.get(k)
-                        .is_some_and(|v| v.as_array().is_none_or(|a| !a.is_empty()))
-                })
-            || w.get("operationLedger").is_some()
-        {
-            return Err("authoring cannot supply execution state".into());
+        for key in ["runtimeBinding", "runtimeVersion"] {
+            field(&w, key)?;
         }
+        workflow::validate(&w, binding)?;
+        verification::editable(&w)?;
         let output = get("--output-file")?;
         workflow::validate_file(&w, Path::new(output))?;
         let mut verification_report = V::Null;
@@ -309,34 +328,21 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
             || options.contains_key("--reference-workflow-file")
             || options.contains_key("--verification-output-file")
         {
-            let reference = read(get("--reference-workflow-file")?)?;
+            let reference = verification::read_draft(get("--reference-workflow-file")?)?;
             workflow::validate(&reference, binding)?;
             let report = execute(
                 get("--verify-script")?,
                 "Verify(actual,reference,model)",
                 json!({"actual":w,"reference":reference,"model":{"runtimeBinding":binding,"runtimeVersion":VERSION}}),
             )?;
-            let passed = w == reference
-                && report["passed"] == true
-                && report
-                    .get("failures")
-                    .is_none_or(|x| x.as_array().is_some_and(Vec::is_empty))
-                && report.get("testCases").is_some_and(|x| {
-                    x.as_array().is_some_and(|a| {
-                        a.iter()
-                            .any(|t| t["skipped"] != true && t["passed"] == true)
-                            && a.iter()
-                                .all(|t| t["passed"] == true || t["skipped"] == true)
-                    })
-                });
+            verification_report = verification::report(&w, &reference, &report)?;
             let verification = get("--verification-output-file")?;
-            verification_report = json!({"passed":passed,"modelMatched":w==reference,"testCases":report["testCases"],"runtimeEvidenceObserved":false});
             if output == verification {
                 return Err("verification and workflow paths overlap".into());
             }
             save(Path::new(verification), &verification_report, true)?;
-            if !passed {
-                return Err("verification failed".into());
+            if verification_report["passed"] != true {
+                return Err("Workflow script verification failed".into());
             }
         }
         if surface == Surface::Cli {
@@ -372,6 +378,16 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         return Err("audit output requires --operation-id".into());
     }
     let path = Path::new(get("--workflow-file")?);
+    if matches!(cmd.as_str(), "run" | "resume") && path.exists() {
+        // Lock and event files use the supplied directory, while file reads
+        // can follow a symlink. Check both before any side effects.
+        let supplied = std::path::absolute(path)?;
+        for location in [supplied.parent().ok_or("invalid workflow path")?, path] {
+            native::outside(&location.canonicalize()?).map_err(|e| {
+                format!("--workflow-file cannot be in a skill-owned directory: {e}")
+            })?;
+        }
+    }
     if surface == Surface::Cli {
         for key in [
             "--workflow-file",
@@ -461,10 +477,49 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
             context.insert(key.clone(), value.clone());
         }
     }
-    let catalog = match workflow::validate(&w, binding).and_then(|catalog| {
-        workflow::validate_file(&w, path)?;
-        Ok(catalog)
-    }) {
+    if module == "agent"
+        && cmd == "compile"
+        && w.get("nodes").is_none()
+        && w["objective"].is_string()
+        && w["context"].as_object().is_some_and(|c| !c.is_empty())
+    {
+        return Err("AO_CONTEXT_FIELDS_REQUIRED: migrate the context-bearing snapshot to a WorkflowInstance with declared context fields before compiling".into());
+    }
+    // A legacy AO draft snapshot is a presentation-only compile input.
+    // Never accept it for execution or as an instance with context fields.
+    if module == "agent"
+        && cmd == "compile"
+        && surface == Surface::Cli
+        && ["nodes", "runtimeBinding", "runtimeVersion", "instanceId"]
+            .iter()
+            .all(|key| w.get(*key).is_none())
+        && w["status"] == "drafting"
+        && w["objective"]
+            .as_str()
+            .is_some_and(|s| !s.trim().is_empty())
+        && w["context"].as_object().is_some_and(|c| c.is_empty())
+        && w.get("currentNodeId")
+            .or_else(|| w.get("current_node_id"))
+            .and_then(V::as_str)
+            .is_some_and(|s| !s.trim().is_empty())
+    {
+        session::ensure_legacy_owner(&w)?;
+        return cli::compile(
+            &w,
+            module,
+            path,
+            options.get("--audit-output").map(Path::new),
+        );
+    }
+    let checked = match (
+        workflow::validate(&w, binding),
+        workflow::validate_file(&w, path),
+    ) {
+        (Err(content), Err(file)) if cmd == "compile" => Err(format!("{content}\n{file}").into()),
+        (Err(e), _) | (_, Err(e)) => Err(e),
+        (Ok(catalog), Ok(())) => Ok(catalog),
+    };
+    let catalog = match checked {
         Ok(catalog) => catalog,
         Err(error)
             if surface != Surface::Cli
@@ -496,6 +551,9 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
         }
         Err(error) => return Err(error),
     };
+    if let Some(delta) = &context_delta {
+        workflow::validate_delta(&w, &catalog, delta, path)?;
+    }
     let mut endpoint = None;
     let summary = |w: &V| json!({"status":w["status"],"currentNodeId":w["currentNodeId"],"activeWaitGroups":w["activeWaitGroups"],"workflow_file":path});
     let operation = options.get("--operation-id").copied();
@@ -538,6 +596,19 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 .get("--offline-submission-file")
                 .map(|path| read(path))
                 .transpose()?;
+            // Repeated submissions may arrive after the wait is gone. An Ask ID
+            // owns one immutable receipt. Preserve previous offline ledger keys.
+            let ask_operation = if cmd == "resume" && operation.is_none() {
+                offline_input
+                    .as_ref()
+                    .map(|input| json!([input["askId"], input["operationId"]]))
+                    .or_else(|| ask_id.map(|id| json!([id])))
+                    .map(|identity| format!("ask-{}", ask::sha256(identity.to_string().as_bytes())))
+            } else {
+                None
+            };
+            let operation = operation.or(ask_operation.as_deref());
+            let receipt_id = ask_id.or_else(|| offline_input.as_ref()?.get("askId")?.as_str());
             let mut result = if cmd == "resume" && ask_id.is_none() && offline_input.is_none() {
                 Some(read(get("--result-file")?)?)
             } else {
@@ -565,9 +636,9 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 }
                 if let Some(prior) = w["operationLedger"].get(id) {
                     match journal::replay(
-                        prior["request"] == request,
-                        false,
-                        true,
+                        journal::same_request(&prior["request"], &request),
+                        prior["status"] == "started",
+                        prior.get("status").is_none_or(|s| s == "completed"),
                         prior["response"].is_object(),
                     ) {
                         journal::Replay::Reuse => {}
@@ -594,8 +665,8 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
             }
             if let Some(id) = ask_id {
                 result = Some(ask::workflow_result(&w, path, id)?);
-            } else if let Some(input) = offline_input {
-                result = Some(offline::resume(&w, path, &input)?);
+            } else if let Some(input) = &offline_input {
+                result = Some(offline::resume(&w, path, input)?);
             } else if cmd == "resume" && ask::pending(&w).is_some() {
                 return Err("askUser requires a verified owner receipt".into());
             }
@@ -651,6 +722,9 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                 }
 
                 save(path, &w, false)?;
+                if let Some(id) = receipt_id {
+                    ask::mark_applied(id)?;
+                }
                 events::project(path, &w)?;
                 if let Some(output) = &audit {
                     let event = w["executionEvents"]
@@ -659,6 +733,8 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
                         .ok_or("missing execution audit")?;
                     events::audit(output, event)?;
                 }
+            } else if cmd == "run" {
+                events::project(path, &w)?;
             }
             // A one-use pairing secret belongs only to the initiating response.
             if let Some(session) = endpoint {
@@ -705,7 +781,9 @@ fn main() -> ExitCode {
                 }
             };
         }
-        "help" | "--help" | "-h" => println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI."),
+        "help" | "--help" | "-h" => {
+            println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI.")
+        }
         "--version" | "--guide" | "--capabilities" if !rest.is_empty() => {
             eprintln!("The {route} command accepts no additional arguments.");
             return ExitCode::from(2);
@@ -740,12 +818,19 @@ fn main() -> ExitCode {
         "agent" | "skill" if help => println!(
             "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit --input-file <path> --output-file <path> --script-file <path> [--base-workflow-file <path>] | compile --workflow-file <path> | run --workflow-file <path> [--context-file <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask true|false] [--wait-timeout-seconds <seconds>] | status --workflow-file <path>
 compile, run and resume accept [--operation-id <id> [--audit-output <path>]].
-Use loom --capabilities for all module commands, including fragment-design, --patch, --schema-demo-output, inspect-workflow-fragment, inspect-contract-fragment, preflight, skeleton-check, phase-compile, merge and impact. Use --model-view for compact audit references.
+--patch --patch-content-file <path> --patch-target <path> --from-line <n> --to-line <n>
+--schema-demo-output <directory> | inspect-workflow-fragment --workflow-file <path> [--json-pointer <pointer>]
+B+ diagnostic: inspect-contract-fragment --workflow-file <path> or --contract-file <path> --json-pointer <pointer> [--max-bytes <n>] [--max-array-items <n>] [--max-object-properties <n>] [--max-depth <n>]
+The default contract limit is 262,144 bytes (256 KiB). Override with --max-bytes 524288. Fragment truncation metadata explains exceeded limits.
+{planning}Use loom --capabilities for fragment-design, preflight, skeleton-check, phase-compile, merge and impact. Use --model-view for compact audit references.
 For an unstarted .NET source graph use migrate-workflow --input-file SOURCE --auto --output-file NEW.
 For exact reviewed translations replace --auto with --bindings-file REVIEW.
-Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --output-format rust-v1 only for legacy consumers."
+Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --output-format rust-v1 only for legacy consumers.",
+            planning=if route=="agent" {"prompt-plan --objective-file <path> | prompt-replan --workflow-file <path> | run --objective-file <path> --session-dir <path> [--instance-file <path>]\n"}else{"inspect-workflow --workflow-file <path> | inspect-events --workflow-file <path>\n"}
         ),
-        "agent" | "skill" | "--version" | "--guide" | "--capabilities" | "ask" => return dispatch(&args),
+        "agent" | "skill" | "--version" | "--guide" | "--capabilities" | "ask" => {
+            return dispatch(&args);
+        }
         _ => {
             eprintln!("Unknown command '{route}'.\n{USAGE}");
             return ExitCode::from(2);
@@ -754,6 +839,50 @@ Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --
     ExitCode::SUCCESS
 }
 fn dispatch(args: &[String]) -> ExitCode {
+    if let [module, cmd, rest @ ..] = args
+        && matches!(module.as_str(), "agent" | "skill")
+    {
+        if rest
+            .iter()
+            .step_by(2)
+            .any(|k| matches!(k.as_str(), "--script-content" | "--patch-content"))
+        {
+            return cli::failure(
+                args,
+                cli::problem(
+                    "INLINE_CONTENT",
+                    "input",
+                    "File inputs cannot use inline content.".to_string(),
+                )
+                .as_ref(),
+            );
+        }
+        if rest.is_empty() {
+            let option = match (module.as_str(), cmd.as_str()) {
+                (_, "--patch") => Some("--patch-content-file"),
+                ("agent", "run" | "prompt-plan") => Some("--objective-file"),
+                ("agent", "resume" | "prompt-replan") => Some("--session-dir"),
+                (
+                    _,
+                    "compile"
+                    | "run"
+                    | "resume"
+                    | "status"
+                    | "inspect-workflow"
+                    | "inspect-events"
+                    | "inspect-workflow-fragment",
+                ) => Some("--workflow-file"),
+                _ => None,
+            };
+            if let Some(key) = option {
+                let error = format!("Missing required option '{key}'.");
+                return cli::failure(
+                    args,
+                    crate::cli::problem("MISSING_OPTION", key, error).as_ref(),
+                );
+            }
+        }
+    }
     if let [module, command, transport] = args
         && matches!(module.as_str(), "agent" | "skill")
         && matches!(command.as_str(), "mcp" | "--mcp")
@@ -766,6 +895,12 @@ fn dispatch(args: &[String]) -> ExitCode {
                 ExitCode::from(2)
             }
         };
+    }
+    if matches!(args,[module,cmd,transport,..] if transport=="stdio" && matches!(module.as_str(), "agent" | "skill") && matches!(cmd.as_str(),"mcp"|"--mcp"))
+    {
+        let product = if args[0] == "agent" { "AO" } else { "SO" };
+        eprintln!("{product} MCP stdio failed: expected mcp stdio");
+        return ExitCode::from(2);
     }
     if let [module, cmd, rest @ ..] = args
         && module == "agent"

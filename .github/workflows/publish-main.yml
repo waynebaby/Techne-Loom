@@ -384,8 +384,20 @@ jobs:
       - name: Build
         run: dotnet build Techne.Loom.sln -c Release --no-restore /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION
 
+      - name: Build the shared Lua engine for managed integration tests
+        working-directory: src/rust
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          cargo +1.90.0 build --release --locked --lib
+          test -s target/release/libtechne_loom_script_engine.so
+
       - name: Test
-        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo --logger trx --results-directory "$RUNNER_TEMP/loom-results"
+
+      - name: Check the complete .NET case inventory
+        run: python3 scripts/CheckRustTestParity.py --trx "$RUNNER_TEMP/loom-results"
 
       - name: Download self-contained runtime packages
         uses: actions/download-artifact@v4

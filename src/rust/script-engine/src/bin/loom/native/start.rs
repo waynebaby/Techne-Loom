@@ -85,7 +85,7 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
     w["contractBinding"]["assetRootPath"] = json!(root);
     w["context"]["target_skill_path"] = json!(root);
     workflow::validate_file(&w, &path)?;
-    workflow::validate(&w, "rust-so")?;
+    let catalog = workflow::validate(&w, "rust-so")?;
     let mut run = vec![
         "skill".to_owned(),
         "run".to_owned(),
@@ -100,6 +100,14 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
         {
             return Err("cannot override owning skill root".into());
         }
+        // Reject invalid initial inputs before publishing the new instance.
+        // The normal run path revalidates the actual input at dispatch time.
+        let mut candidate = w.clone();
+        candidate["context"]
+            .as_object_mut()
+            .ok_or("invalid context")?
+            .extend(ctx.clone());
+        workflow::validate_delta(&candidate, &catalog, &ctx, &path)?;
     }
     for opt in [
         "--context-file",

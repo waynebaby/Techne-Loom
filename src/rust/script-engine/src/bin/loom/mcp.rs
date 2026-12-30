@@ -126,11 +126,7 @@ fn validate_tool_arguments<'a>(
         string_field(object, key.as_str().unwrap()).ok_or("missing required field")?;
     }
     let operation_id = string_field(object, "operation_id").ok_or("operation_id is required")?;
-    if operation_id.len() > 128
-        || !operation_id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-    {
+    if !techne_loom_script_engine::journal::valid_operation(operation_id) {
         return Err("operation_id must be 1-128 ASCII letters, digits, '.', '_' or '-'");
     }
     if !properties.contains_key("workflow_file") {
@@ -288,7 +284,7 @@ pub(super) fn execution_result(
     });
     let canonical = std::fs::canonicalize(workflow_file)?;
     let event_log_file = format!("{}.events.jsonl", canonical.display());
-    Ok(json!({
+    let mut result = json!({
         "operation_id": operation_id,
         "status": status,
         "workflow_file": canonical,
@@ -305,7 +301,11 @@ pub(super) fn execution_result(
         "next_node_id": workflow.get("currentNodeId").cloned().unwrap_or(Value::Null),
         "error_message": if state == "failed" { workflow["lastError"].clone() } else { Value::Null },
         "ask_user_endpoints": json!([]),
-    }))
+    });
+    if result["pending_step_kind"] == "AskUser" && metadata["skill_hint"].is_string() {
+        result["skill_hint"] = metadata["skill_hint"].clone();
+    }
+    Ok(result)
 }
 
 fn handle_request(
@@ -534,11 +534,14 @@ fn inspect(module: &str, name: &str, args: &Map<String, Value>) -> super::Result
     };
     let max_bytes = limit("max_bytes", 8192, 65536);
     let output = if name.ends_with("_list_workflow_artifacts") {
-        json!({"workflow_file":std::fs::canonicalize(path)?,"events_pointer":"/history"})
+        artifacts(path, &workflow)?
     } else if name.ends_with("_inspect_workflow_events") {
-        let events = workflow["history"].as_array().ok_or("missing history")?;
-        let start = events.len().saturating_sub(limit("max_events", 16, 256));
-        json!({"events":&events[start..],"total":events.len()})
+        let events = workflow
+            .get("executionEvents")
+            .unwrap_or(&workflow["history"])
+            .as_array()
+            .ok_or("missing event history")?;
+        event_tail(events, limit("max_events", 16, 256), max_bytes)?
     } else if let Some(pointer) = args.get("json_pointer").and_then(Value::as_str) {
         if pointer
             .split('~')
@@ -557,7 +560,13 @@ fn inspect(module: &str, name: &str, args: &Map<String, Value>) -> super::Result
             &mut remaining,
         )
     } else {
-        json!({"status":workflow["status"],"currentNodeId":workflow["currentNodeId"],"instanceId":workflow["instanceId"]})
+        let context_keys = workflow["context"]
+            .as_object()
+            .into_iter()
+            .flat_map(|c| c.keys())
+            .take(64)
+            .collect::<Vec<_>>();
+        json!({"status":workflow["status"],"currentNodeId":workflow["currentNodeId"],"instanceId":workflow["instanceId"],"contextKeys":context_keys})
     };
     if serde_json::to_vec(&output)?.len() > max_bytes {
         return Err("fragment exceeds max_bytes".into());
@@ -588,3 +597,54 @@ fn bounded(
         x => x.clone(),
     }
 }
+
+fn artifacts(path: &str, workflow: &Value) -> super::Result<Value> {
+    let workflow_file = std::fs::canonicalize(path)?;
+    let entries = [
+        ("workflow", ""),
+        ("events", ".events.jsonl"),
+        ("operations", ".operations.jsonl"),
+    ]
+    .map(|(kind, suffix)| {
+        let mut name = workflow_file.as_os_str().to_owned();
+        name.push(suffix);
+        let file = std::path::PathBuf::from(name);
+        json!({"path":file, "kind":kind, "exists":file.is_file()})
+    });
+    // Keep the historical pointer for clients that read transition history.
+    Ok(
+        json!({"workflow_file":workflow_file,"events_pointer":"/history",
+        "execution_events_pointer":workflow.get("executionEvents").map(|_|"/executionEvents"),
+        "operations_pointer":workflow.get("operationLedger").map(|_|"/operationLedger"),
+        "artifacts":entries}),
+    )
+}
+
+fn event_tail(events: &[Value], max_events: usize, max_bytes: usize) -> super::Result<Value> {
+    let mut first = events.len();
+    let mut bytes = 0;
+    let mut reason = (first > max_events).then_some("max_events");
+    // A tail is contiguous. Never skip the newest event in favour of an older, shorter one.
+    for event in events.iter().rev().take(max_events) {
+        let size = serde_json::to_vec(event)?.len();
+        if bytes + size > max_bytes {
+            reason = Some("max_bytes");
+            break;
+        }
+        bytes += size;
+        first -= 1;
+    }
+    loop {
+        let output = json!({"events":&events[first..],"total":events.len(),
+            "returnedBytes":bytes,"truncated":reason.is_some(),"truncationReason":reason});
+        if serde_json::to_vec(&output)?.len() <= max_bytes || first == events.len() {
+            return Ok(output);
+        }
+        bytes -= serde_json::to_vec(&events[first])?.len();
+        first += 1;
+        reason = Some("max_bytes");
+    }
+}
+
+#[cfg(test)]
+mod tests;

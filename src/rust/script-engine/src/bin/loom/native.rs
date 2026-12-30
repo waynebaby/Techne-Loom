@@ -5,7 +5,7 @@ mod audit;
 pub(crate) use audit::mirror;
 mod author;
 mod config;
-mod inspect;
+pub(super) mod inspect;
 mod migration;
 mod patch;
 mod predicate;
@@ -122,7 +122,7 @@ pub(super) fn dispatch(module: &str, cmd: &str, args: &[String]) -> Result<ExitC
                 }
                 return Ok(ExitCode::SUCCESS);
             }
-            json!({"status":"succeeded","workflow_json_file":path,"workflow_json_bytes":fs::metadata(&path)?.len()})
+            inspect::workflow_file(&path)?
         }
         "copy-audit-step" if skill => audit::copy(&parse(
             "--source-step --workflow-id --sequence --action --audit-output --reason --verified-by --workspace-root",

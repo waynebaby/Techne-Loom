@@ -7,7 +7,18 @@ pub fn append(w: &mut V, before: &V, path: &Path, operation: Option<&str>) -> Re
     let next = w["activeWaitGroups"][0]["entries"]
         .as_array()
         .and_then(|entries| entries.iter().find(|e| e["completed"] == false));
-    let event = json!({
+    // An active wait identifies the next handoff. At a terminal boundary,
+    // report only a transition executed by this invocation, never an old one.
+    let transition = next.and_then(|e| e["transitionId"].as_str()).or_else(|| {
+        let start = before["history"].as_array().map_or(0, Vec::len);
+        w["history"]
+            .as_array()?
+            .get(start..)?
+            .iter()
+            .rev()
+            .find_map(|e| e["transitionId"].as_str())
+    });
+    let mut event = json!({
         "timestamp_unix_ms": SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
         "event_type": "execution",
         "workflow_file": std::path::absolute(path)?,
@@ -17,11 +28,27 @@ pub fn append(w: &mut V, before: &V, path: &Path, operation: Option<&str>) -> Re
         "from_status": before["status"],
         "to_status": w["status"],
         "current_node_id": w["currentNodeId"],
-        "transition_id": next.map(|e| &e["transitionId"]),
+        "transition_id": transition,
         "wait_id": next.map(|e| &e["waitId"]),
         "operation_id": operation,
         "history_length": w["history"].as_array().map(Vec::len).unwrap_or(0)
     });
+    if w["status"] == "blocked" {
+        event["current_node_name"] = w["nodes"][field(w, "currentNodeId")?]["name"].clone();
+    }
+    // Record the recovery boundary without copying payloads or context into the sidecar.
+    if before["status"] == "failed" {
+        let prior = before["history"]
+            .as_array()
+            .ok_or("missing failure history")?;
+        let failed = prior
+            .iter()
+            .rev()
+            .find(|e| e["nodeType"] == "transition" && e["status"] == "failed")
+            .ok_or("missing failed transition")?;
+        let state = &w["history"][prior.len()];
+        event["recovery"] = json!({"nodeId":failed["nodeId"],"status":failed["status"],"stateId":state["nodeId"],"message":state["message"]});
+    }
     if w.get("executionEvents").is_none() {
         w["executionEvents"] = json!([]);
     }
@@ -38,6 +65,21 @@ pub fn project(path: &Path, w: &V) -> Result<()> {
     };
     let mut name = path.as_os_str().to_owned();
     name.push(".events.jsonl");
+    if let Some(instance) = w["instanceId"].as_str() {
+        let mut metadata_name = name.clone();
+        metadata_name.push(".meta.json");
+        let metadata = Path::new(&metadata_name);
+        let identity = json!({"instance_id":instance});
+        if fs::read(metadata)
+            .ok()
+            .and_then(|s| serde_json::from_slice::<V>(&s).ok())
+            .as_ref()
+            != Some(&identity)
+        {
+            replace(Path::new(&name), false, |file| write_events(file, events))?;
+            return save(metadata, &identity, false);
+        }
+    }
     let sidecar = Path::new(&name);
     if let Some((mut file, count)) = verified_prefix(sidecar, events)? {
         if count == events.len() {
@@ -150,4 +192,49 @@ pub fn audit(path: &Path, event: &V) -> Result<()> {
         return Ok(());
     }
     save(path, event, true)
+}
+
+#[cfg(test)]
+mod transition_tests {
+    use super::*;
+    fn event(history: V, waits: V) -> V {
+        let before = json!({"status":"running","history":[{"transitionId":"previous"}]});
+        let mut current = before.clone();
+        current["status"] = json!("succeeded");
+        current["activeWaitGroups"] = waits;
+        current["history"]
+            .as_array_mut()
+            .unwrap()
+            .extend(history.as_array().unwrap().iter().cloned());
+        append(&mut current, &before, Path::new("instance.json"), None).unwrap();
+        current["executionEvents"][0].clone()
+    }
+    #[test]
+    fn terminal_event_reports_last_transition_before_state_completion() {
+        let e = event(
+            json!([{"transitionId":"first"},{"transitionId":"latest"},{"nodeType":"state","status":"succeeded"}]),
+            json!([]),
+        );
+        assert_eq!(e["transition_id"], "latest");
+        assert!(e["wait_id"].is_null());
+    }
+    #[test]
+    fn terminal_event_without_a_new_transition_never_reuses_prior_history() {
+        for steps in [
+            json!([]),
+            json!([{"nodeType":"state"}]),
+            json!([{"reason":"timeout"}]),
+        ] {
+            assert!(event(steps, json!([]))["transition_id"].is_null());
+        }
+    }
+    #[test]
+    fn pending_wait_remains_preferred_over_last_executed_transition() {
+        let e = event(
+            json!([{"transitionId":"finished"}]),
+            json!([{"entries":[{"transitionId":"finished","completed":true},{"transitionId":"pending","waitId":"attempt-2","completed":false}]}]),
+        );
+        assert_eq!(e["transition_id"], "pending");
+        assert_eq!(e["wait_id"], "attempt-2");
+    }
 }

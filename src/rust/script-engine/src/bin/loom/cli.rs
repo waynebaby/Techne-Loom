@@ -144,9 +144,16 @@ pub(super) fn attach_ask(out: &mut V, module: &str, session: V) {
 }
 
 pub(super) fn compile(w: &V, module: &str, path: &Path, audit: Option<&Path>) -> Result<V> {
+    let feedback = feedback::success(path, module, w)?;
     let artifacts = render::write(w, module, "compiled", path, audit)?;
     let a = &artifacts["audit_artifacts"];
     let file = field(a, "workflow_backup_file")?;
+    let feedback_path =
+        Path::new(field(a, "step_directory")?).join("workflow.compile-feedback.json");
+    let mut output = fs::File::create_new(feedback_path)?;
+    serde_json::to_writer_pretty(&mut output, &feedback)?;
+    output.write_all(b"\n")?;
+    output.sync_all()?;
     Ok(
         json!({"status":"succeeded","workflow_json_file":file,"workflow_json_bytes":fs::metadata(file)?.len(),"compile_audit_path":a["step_directory"]}),
     )
@@ -275,7 +282,22 @@ pub(super) fn output(
         _ => row.skill_exit,
     };
     let mut base = shared(w, &path, status);
-    let meta = handoff::metadata(w, module)?;
+    let mut meta = handoff::metadata(w, module)?;
+    if cmd == "resume"
+        && let Some(entry) = w["history"]
+            .as_array()
+            .and_then(|events| events.iter().rev().find(|e| e["waitId"].is_string()))
+        && entry["contextFieldWarnings"].is_array()
+    {
+        meta["context_field_warnings"] = entry["contextFieldWarnings"].clone();
+    }
+    // The AskUser guidance belongs to the boundary, including status reads.
+    // Keep ordinary AO and SO status envelopes unchanged.
+    if meta["skill_hint"].is_string()
+        && (module == "agent" || (cmd == "status" && meta["current_step_kind"] == "AskUser"))
+    {
+        base["skill_hint"] = meta["skill_hint"].clone();
+    }
     if module == "agent" {
         merge(
             &mut base,
@@ -284,6 +306,13 @@ pub(super) fn output(
         );
         if !meta["pending_transition_id"].is_null() {
             base["context_fields"] = meta["context_fields"].clone();
+        }
+        if cmd == "resume"
+            && meta["context_field_warnings"]
+                .as_array()
+                .is_some_and(|items| !items.is_empty())
+        {
+            base["context_field_warnings"] = meta["context_field_warnings"].clone();
         }
         if status == "failed" {
             base["error"] = w["lastError"].clone();
@@ -294,7 +323,7 @@ pub(super) fn output(
     let node = field(w, "currentNodeId")?;
     merge(
         &mut base,
-        json!({"case_id":w["caseId"],"run_id":w["runId"],"can_resume":w["status"]=="waitingExternal","fresh_instance_required":status == "failed" || (cmd == "status" && status == "completed")}),
+        json!({"case_id":w["caseId"],"run_id":w["runId"],"can_resume":workflow::can_resume(w),"fresh_instance_required":status == "completed" || status == "failed" && !workflow::can_resume(w)}),
     );
     let summary = format!("SO workflow is {status} at '{node}'");
     if cmd == "status" {
@@ -357,6 +386,7 @@ pub(super) fn output(
         frames.push(with_render(base, "error", "failed", summary)?);
     } else {
         let mut progress = base.clone();
+        progress["fresh_instance_required"] = json!(false);
         progress["next_node_id"] = json!(node);
         frames.push(with_render(
             progress,
@@ -450,7 +480,17 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
             .map(|p| p[1].as_str())
     };
     let file = option("--workflow-file").unwrap_or_default();
-    let path = std::path::absolute(file).unwrap_or_else(|_| file.into());
+    let legacy = if module == "agent" && cmd == "resume" && file.is_empty() {
+        option("--session-dir")
+            .and_then(|dir| std::path::absolute(dir).ok())
+            .zip(option("--session-id").filter(|id| session::valid_session_id(id)))
+    } else {
+        None
+    };
+    let path = legacy
+        .as_ref()
+        .map(|(dir, id)| dir.join(format!("session_{id}_workflow.json")))
+        .unwrap_or_else(|| std::path::absolute(file).unwrap_or_else(|_| file.into()));
     let w = read(file).unwrap_or_default();
     let mut p = shared(&w, &path, "failed");
     // Rejections are not wait boundaries. Return the same error envelope as the managed host.
@@ -460,9 +500,12 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
         }
     }
     let result = option("--result-file").and_then(|v| std::path::absolute(v).ok());
-    let events = std::path::PathBuf::from(format!("{}.events.jsonl", path.display()));
+    let events = legacy
+        .as_ref()
+        .map(|(dir, id)| dir.join(format!("session_{id}_events.jsonl")))
+        .unwrap_or_else(|| std::path::PathBuf::from(format!("{}.events.jsonl", path.display())));
     let files = std::iter::once(&path)
-        .chain((module == "skill").then_some(&events))
+        .chain((module == "skill" || legacy.is_some()).then_some(&events))
         .chain(result.iter())
         .filter(|p| p.is_file())
         .filter_map(|p| render::file_url(p).ok())
@@ -510,7 +553,7 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
         error.to_string()
     };
     if module == "agent" {
-        p = json!({"session_id":null,"workflow_file":path,"workflow_instance_file":null,"event_log_file":"","status":"failed","message":message,
+        p = json!({"session_id":legacy.as_ref().map(|(_,id)|id),"workflow_file":path,"workflow_instance_file":null,"event_log_file":if legacy.is_some(){events.to_string_lossy().into_owned()}else{String::new()},"status":"failed","message":message,
             "result_file":result.as_ref().and_then(|p|p.to_str()).unwrap_or_default(),
             "workflow_location_summary":format!("AO CLI failed during '{cmd}' while working from workflow '{}'.",path.display())});
     } else {
@@ -519,7 +562,7 @@ pub(super) fn failure(args: &[String], error: &(dyn std::error::Error + 'static)
             json!({"message":message,"case_id":w["caseId"],"run_id":w["runId"],
             "instance_id":w["instanceId"].as_str().unwrap_or_default(),
             "workflow_location_summary":format!("SO CLI failed during '{cmd}' while working from workflow '{}'.",path.display()),
-            "can_resume":w["status"]=="waitingExternal","fresh_instance_required":matches!(w["status"].as_str(),Some("succeeded"|"failed")),
+            "can_resume":workflow::can_resume(&w),"fresh_instance_required":matches!(w["status"].as_str(),Some("succeeded"|"failed")) && !workflow::can_resume(&w),
             "gate_evaluation":null,"projection_contract":null,"context_field_warnings":null,"must_show_to_user_files":[]}),
         );
     }
@@ -590,6 +633,17 @@ mod tests {
                 {"transition_id":"transition.a","wait_id":"wait-a1"},
                 {"transition_id":"transition.b","wait_id":"wait-b1"}
             ])
+        );
+    }
+
+    #[test]
+    fn skill_result_wire_preserves_epoch_timestamp_and_payload_action() {
+        let mut result = frame("skill", "result", json!({"action":"status"}));
+        result["timestampUtc"] = json!(ask::utc_text(0));
+        let wire_result: V = serde_json::from_str(&wire("skill", &result)).unwrap();
+        assert_eq!(
+            wire_result,
+            json!({"type":"result","timestampUtc":"1970-01-01T00:00:00Z","payload":{"action":"status"}})
         );
     }
 

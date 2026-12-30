@@ -39,6 +39,14 @@ fn segment(v: &str) -> String {
 }
 pub(super) fn copy(o: &Options) -> Result<V> {
     let source = fs::canonicalize(o.get("--source-step")?)?;
+    let absent = FILES[..3]
+        .iter()
+        .filter(|name| !source.join(name).is_file())
+        .copied()
+        .collect::<Vec<_>>();
+    if !absent.is_empty() {
+        return Err(format!("Missing required files: {}", absent.join(", ")).into());
+    }
     let root = std::path::absolute(o.get("--audit-output")?)?;
     let id = o.get("--workflow-id")?;
     let sequence = o.number("--sequence", 0)?;
@@ -55,7 +63,16 @@ pub(super) fn copy(o: &Options) -> Result<V> {
     }
     let step = folder.join(format!("step-{sequence:04}-{action}"));
     let manifest = step.join("audit-reuse.json");
-    fs::create_dir(&step)?;
+    fs::create_dir(&step).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            format!(
+                "Audit destination {} already contains files or directories",
+                step.display()
+            )
+        } else {
+            error.to_string()
+        }
+    })?;
     let result = (|| -> Result<V> {
         let mut hashes = json!({});
         let mut files = vec![];
@@ -68,10 +85,12 @@ pub(super) fn copy(o: &Options) -> Result<V> {
             files.push(name);
         }
         let backup = step.join("workflow.json");
-        let w: V = serde_json::from_slice(&fs::read(&backup)?)?;
-        let original = field(&w, "instanceId")?;
+        let w: V = serde_json::from_slice(&fs::read(&backup)?)
+            .map_err(|e| format!("invalid workflow.json: {e}"))?;
+        let original =
+            field(&w, "instanceId").map_err(|e| format!("invalid workflow.json: {e}"))?;
         if !w["nodes"].is_object() {
-            return Err("invalid workflow backup".into());
+            return Err("invalid workflow.json backup".into());
         }
         let source_name = source
             .parent()
@@ -89,12 +108,9 @@ pub(super) fn copy(o: &Options) -> Result<V> {
           "mermaid_file":uri(0)?,"html_file":uri(1)?,"workflow_backup_file":backup,"analysis_file":uri(3)?,"dataflow_file":uri(4)?,
           "summary_file":optional(6),"compile_feedback_file":optional(5),"reuse_manifest_file":manifest,"reused_from_step_directory":source,
           "reuse_reason":reason,"reuse_verified_by":verifier,"artifact_origin":"verified-copy","official_execution_evidence":false,
-          "mermaid_delivery":{"status":"runtime_path_only","mermaid_file":uri(0)?,"html_file":uri(1)?,"source_step_directory":source,"reuse_manifest_file":manifest,
-          "generation_status":"reused","mermaid_exists":true,"html_exists":true,"mermaid_readable":true,"html_readable":true,"artifact_generated":true,
-          "mermaid_size_bytes":fs::metadata(step.join(FILES[0]))?.len(),"html_size_bytes":fs::metadata(step.join(FILES[1]))?.len(),
-          "mermaid_sha256":hashes[FILES[0]],"html_sha256":hashes[FILES[1]],"analysis_sha256":hashes[FILES[3]],"dataflow_sha256":hashes[FILES[4]],"mirror_status":"not-requested"}});
+          "mermaid_delivery":render::delivery(&step,Some(&source),Some(&manifest))?});
         if let Some(root) = o.opt("--workspace-root") {
-            deliver(&mut audit, Path::new(root))?
+            try_mirror(&mut audit, Path::new(root));
         }
         Ok(audit)
     })();
@@ -153,7 +169,7 @@ fn deliver(artifacts: &mut V, workspace: &Path) -> Result<()> {
         if !same {
             verified_copy(&src, &output)?;
         }
-        delivery[format!("workspace_{key}_file")] = json!(output);
+        delivery[format!("workspace_{key}_file")] = json!(render::file_url(&output)?);
         delivery[format!("workspace_relative_{key}_file")] = json!(
             output
                 .strip_prefix(&workspace)?
@@ -165,17 +181,51 @@ fn deliver(artifacts: &mut V, workspace: &Path) -> Result<()> {
     delivery["mirror_status"] = json!(if same {
         "already-in-workspace"
     } else {
-        "mirrored"
+        "copied"
     });
-    delivery["status"] = json!("workspace_relative");
+    delivery["status"] = json!("workspace_mirror");
     Ok(())
+}
+fn try_mirror(artifacts: &mut V, root: &Path) {
+    let mut candidate = artifacts.clone();
+    match deliver(&mut candidate, root) {
+        Ok(()) => *artifacts = candidate,
+        Err(error) => {
+            let delivery = &mut artifacts["mermaid_delivery"];
+            delivery["mirror_error"] = json!(error.to_string());
+            delivery["mirror_status"] = json!("failed");
+            delivery["link_resolvable"] = json!(false);
+            delivery["status"] = json!("runtime_path_only");
+        }
+    }
 }
 pub(crate) fn mirror(out: &mut V, root: &Path) -> Result<()> {
     if let Some(artifacts) = out
         .get_mut("audit_artifacts")
         .filter(|v| v["mermaid_delivery"].is_object())
     {
-        deliver(artifacts, root)?
+        try_mirror(artifacts, root);
+        let d = &artifacts["mermaid_delivery"];
+        if d["link_resolvable"] == true {
+            let mut paths = Vec::new();
+            for kind in ["mermaid", "html", "analysis", "dataflow"] {
+                if let Some(name) = d[format!("workspace_{kind}_file")].as_str() {
+                    paths.push(json!(name));
+                }
+            }
+            if let Some(existing) = out
+                .get_mut("must_show_to_user_files")
+                .and_then(V::as_array_mut)
+            {
+                // Keep audited runtime paths after the preferred display links.
+                for url in existing.drain(..) {
+                    if !paths.contains(&url) {
+                        paths.push(url);
+                    }
+                }
+                *existing = paths;
+            }
+        }
     }
     if let Some(frames) = out.get_mut("frames").and_then(V::as_array_mut) {
         for frame in frames {

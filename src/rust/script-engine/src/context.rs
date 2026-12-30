@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_CONTEXT_DEPTH: usize = 32;
+mod constraints;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldKind {
@@ -96,13 +97,28 @@ impl std::fmt::Display for ContextError {
 
 #[derive(Debug, Clone, Default)]
 pub struct ContextCatalog {
+    unversioned: bool,
     fields: BTreeMap<String, FieldSpec>,
     caller_inputs: BTreeSet<String>,
     runtime_outputs: BTreeSet<String>,
+    runtime_maps: BTreeSet<String>,
+    map_values: BTreeMap<String, FieldSpec>,
+    constraints: BTreeMap<String, constraints::Constraints>,
     owners: BTreeMap<String, String>,
 }
 
 impl ContextCatalog {
+    /// Catalogs predating schemaVersion allow opaque caller metadata that is
+    /// not otherwise available through typed Lua field reads.
+    pub fn from_unversioned_fields(fields: &str) -> Result<Self, ContextError> {
+        let mut catalog = Self::from_json(fields)?;
+        catalog.unversioned = true;
+        Ok(catalog)
+    }
+    pub fn is_unversioned(&self) -> bool {
+        self.unversioned
+    }
+
     pub fn new(fields: impl IntoIterator<Item = FieldSpec>) -> Result<Self, ContextError> {
         let mut catalog = BTreeMap::new();
         for field in fields {
@@ -125,6 +141,7 @@ impl ContextCatalog {
             .map_err(|error| ContextError::InvalidCatalog(error.to_string()))?;
         let mut caller_inputs = BTreeSet::new();
         let mut runtime_outputs = BTreeSet::new();
+        let mut runtime_maps = BTreeSet::new();
         let mut owners = BTreeMap::new();
         let fields = raw
             .as_array()
@@ -174,6 +191,9 @@ impl ContextCatalog {
                 owners.insert(path.clone(), owner.to_owned());
                 if !owner_policy.context_delta && owner_policy.wait_resume_output {
                     runtime_outputs.insert(path.clone());
+                    if object.get("valueType").is_some_and(Value::is_string) {
+                        runtime_maps.insert(path.clone());
+                    }
                 }
                 if owner_policy.name == "caller" {
                     caller_inputs.insert(path.clone());
@@ -189,16 +209,60 @@ impl ContextCatalog {
         let mut catalog = Self::new(fields)?;
         catalog.caller_inputs = caller_inputs;
         catalog.runtime_outputs = runtime_outputs;
+        catalog.runtime_maps = runtime_maps;
         catalog.owners = owners;
+        for row in raw.as_array().expect("catalog array checked above") {
+            let path = row["path"].as_str().expect("field path checked above");
+            let spec = &catalog.fields[path];
+            if let Some(limits) = constraints::Constraints::parse(spec, row)? {
+                catalog.constraints.insert(path.to_owned(), limits);
+            }
+            if let Some(value_type) = row.get("valueType").filter(|v| !v.is_null()) {
+                let kind = value_type
+                    .as_str()
+                    .and_then(parse_kind)
+                    .filter(|_| spec.kind == FieldKind::Object)
+                    .ok_or_else(|| {
+                        ContextError::InvalidCatalog(format!("invalid valueType for {path}"))
+                    })?;
+                catalog.map_values.insert(
+                    path.to_owned(),
+                    FieldSpec {
+                        path: path.to_owned(),
+                        kind,
+                        nullable: false,
+                        item_kind: None,
+                    },
+                );
+            }
+        }
         Ok(catalog)
     }
 
     pub fn declares(&self, path: &str) -> bool {
-        self.fields.contains_key(path)
+        self.field_spec(path).is_some()
+    }
+
+    /// A catalog can declare nested fields without a separate parent row.
+    pub fn declares_path_or_container(&self, path: &str) -> bool {
+        if self.declares(path) {
+            return true;
+        }
+        let prefix = format!("{path}.");
+        self.fields
+            .range(prefix.clone()..)
+            .next()
+            .is_some_and(|(name, _)| name.starts_with(&prefix))
     }
 
     pub fn field_spec(&self, path: &str) -> Option<&FieldSpec> {
-        self.fields.get(path)
+        self.fields.get(path).or_else(|| {
+            let (prefix, key) = path.rsplit_once('.')?;
+            if key.is_empty() {
+                return None;
+            }
+            self.map_values.get(prefix)
+        })
     }
 
     // Runtime snapshots can carry opaque evidence. A field catalog declaring
@@ -211,9 +275,14 @@ impl ContextCatalog {
             })
     }
     /// Return a runtime-owned field overwritten by an external projection.
-    pub fn runtime_output(&self, path: &str) -> Option<&str> {
+    pub fn runtime_output<'a>(&'a self, path: &'a str) -> Option<&'a str> {
         if let Some(exact) = self.runtime_outputs.get(path) {
             return Some(exact);
+        }
+        if let Some((parent, _)) = path.rsplit_once('.')
+            && self.runtime_maps.contains(parent)
+        {
+            return Some(path);
         }
         let ancestor_allowed = self.declares(path);
         self.runtime_outputs
@@ -236,13 +305,21 @@ impl ContextCatalog {
 
     /// Return the declared ownership class, defaulting legacy programmatic specs to caller.
     pub fn owner(&self, path: &str) -> Option<&str> {
-        self.owners.get(path).map(String::as_str)
+        self.owners
+            .get(path)
+            .or_else(|| {
+                let (prefix, key) = path.rsplit_once('.')?;
+                if key.is_empty() || !self.map_values.contains_key(prefix) {
+                    return None;
+                }
+                self.owners.get(prefix)
+            })
+            .map(String::as_str)
     }
 
     fn check<'a>(&self, path: &str, root: &'a Value) -> Result<Option<&'a Value>, ContextError> {
         let spec = self
-            .fields
-            .get(path)
+            .field_spec(path)
             .ok_or_else(|| ContextError::UnknownPath(path.to_owned()))?;
         let current = match root.as_object().and_then(|object| object.get(path)) {
             Some(value) => value,
@@ -277,6 +354,17 @@ impl ContextCatalog {
 
     pub fn validate_data(&self, root: &Value) -> Result<(), ContextError> {
         for (path, spec) in &self.fields {
+            if path.contains('.')
+                && root.get(path).is_some()
+                && path
+                    .split('.')
+                    .try_fold(root, |v, key| v.get(key))
+                    .is_some()
+            {
+                return Err(ContextError::InvalidPath(format!(
+                    "context field '{path}' appears in both flat and nested form"
+                )));
+            }
             let value = match self.check(path, root) {
                 Ok(Some(value)) => value,
                 Err(ContextError::MissingValue(_)) => continue,
@@ -291,6 +379,9 @@ impl ContextCatalog {
                 Err(error) => return Err(error),
                 Ok(None) => continue,
             };
+            if let Some(limits) = self.constraints.get(path) {
+                limits.validate(path, value)?;
+            }
             match value {
                 Value::Number(number)
                     if number.as_u64().is_some_and(|value| value > i64::MAX as u64) =>
@@ -299,6 +390,24 @@ impl ContextCatalog {
                 }
                 Value::Number(number) if !number.is_i64() && !number.is_u64() => {
                     return Err(ContextError::DecimalUnsupported(path.clone()));
+                }
+                Value::Object(children) if self.map_values.contains_key(path) => {
+                    for (key, child) in children {
+                        let full = format!("{path}.{key}");
+                        if key.is_empty() || key.contains('.') {
+                            return Err(ContextError::InvalidPath(full));
+                        }
+                        self.check(&full, root)?;
+                        validate_opaque_json(&full, child, 0)?;
+                    }
+                }
+                Value::Object(_)
+                    if self
+                        .constraints
+                        .get(path)
+                        .is_some_and(|limits| !limits.allowed.is_empty()) =>
+                {
+                    validate_opaque_json(path, value, 0)?;
                 }
                 Value::Object(_) if self.opaque_snapshot(path) => {
                     validate_opaque_json(path, value, 0)?

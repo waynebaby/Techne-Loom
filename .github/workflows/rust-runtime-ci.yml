@@ -391,7 +391,12 @@ jobs:
         env:
           LOOM_VECTOR_RESULTS: ${{ github.workspace }}/rust-vectors.json
         working-directory: src/rust
-        run: cargo +1.90.0 test --workspace --locked
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo +1.90.0 test --workspace --locked -- --format pretty | tee "$RUNNER_TEMP/loom-rust-tests.log"
+      - name: Verify mapped native assertions passed
+        run: python3 scripts/CheckRustTestParity.py --rust-log "$RUNNER_TEMP/loom-rust-tests.log"
       - name: Run Rust Clippy
         working-directory: src/rust
         run: cargo +1.90.0 clippy --workspace --all-targets --locked -- -D warnings
@@ -416,7 +421,10 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test Techne.Loom.sln -c Release --nologo
+        run: dotnet test Techne.Loom.sln -c Release --nologo --logger trx --results-directory "$RUNNER_TEMP/loom-results"
+      - name: Verify every managed test case has a parity record
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/CheckRustTestParity.py --trx "$RUNNER_TEMP/loom-results"
       - name: Verify router binding rejection behavior
         if: github.event_name != 'pull_request'
         env:

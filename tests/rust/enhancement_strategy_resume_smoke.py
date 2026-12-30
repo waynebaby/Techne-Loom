@@ -24,6 +24,8 @@ class StrategyResumeSmoke(unittest.TestCase):
         template = json.loads(TEMPLATE.read_bytes())
         template["runtimeVersion"] = guide["version"]
         template["contractBinding"]["assetRootPath"] = str(TEMPLATE.parents[2])
+        # Align the portable owner input with this isolated absolute fixture.
+        template["context"]["target_skill_path"] = template["contractBinding"]["assetRootPath"]
         first, second, _ = REVIEWS
         parameters = template["nodes"][first]["command"]["parameters"]
         for destination in (REVIEWS[first] + ".child", REVIEWS[second]):
@@ -45,6 +47,8 @@ class StrategyResumeSmoke(unittest.TestCase):
         template = json.loads(TEMPLATE.read_bytes())
         template["runtimeVersion"] = guide["version"]
         template["contractBinding"]["assetRootPath"] = str(skill)
+        # Align the portable owner input with this isolated absolute fixture.
+        template["context"]["target_skill_path"] = template["contractBinding"]["assetRootPath"]
         template["context"].update(target_skill_path=str(skill), goal="Validate projections.",
                                    requested_target_skill_changes="Review the candidate.")
         assets = template["nodes"]["transition.build_shared_review_context"]["command"]["parameters"]["checkedInAssets"]

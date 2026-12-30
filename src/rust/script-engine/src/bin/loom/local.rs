@@ -422,3 +422,51 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[cfg(test)]
+mod file_cases {
+    use super::*;
+    #[test]
+    fn tmp_targets_resolve_under_the_process_temporary_directory() {
+        for path in [".tmp/test.txt", r".tmp\test.txt"] {
+            assert_eq!(
+                resolve_write_path(path.into()),
+                std::env::temp_dir().join(".tmp/test.txt")
+            );
+        }
+        assert_eq!(
+            resolve_write_path(".tmp2/a".into()),
+            PathBuf::from(".tmp2/a")
+        );
+    }
+    #[test]
+    fn json_writes_are_absolute_pretty_and_utf8() {
+        let target = format!(".tmp/loom-{}.json", nonce());
+        let result = write_file(&json!({"path":target,"content":"{\"word\":\"你好\"}"})).unwrap();
+        let path = Path::new(result.as_str().unwrap());
+        assert!(path.is_absolute());
+        assert_eq!(
+            fs::read_to_string(path).unwrap(),
+            "{\n  \"word\": \"你好\"\n}\n"
+        );
+        fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn unique_writes_preserve_each_file_and_extension() {
+        let mut paths = std::collections::HashSet::new();
+        for i in 0..8 {
+            let result = write_file(
+                &json!({"path":".tmp/shared.txt","uniqueName":true,"content":i.to_string()}),
+            )
+            .unwrap();
+            let path = PathBuf::from(result.as_str().unwrap());
+            assert!(path.starts_with(std::env::temp_dir().canonicalize().unwrap().join(".tmp")));
+            assert_eq!(path.extension().unwrap(), "txt");
+            assert!(paths.insert(path));
+        }
+        for p in paths {
+            assert!(p.is_file());
+            fs::remove_file(p).unwrap();
+        }
+    }
+}

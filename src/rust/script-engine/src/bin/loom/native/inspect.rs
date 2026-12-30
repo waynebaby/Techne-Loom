@@ -51,14 +51,101 @@ impl Limits {
         }
     }
 }
-fn pointer<'a>(v: &'a V, path: &str) -> Result<&'a V> {
-    if path.split('~').skip(1).any(|s| !s.starts_with(['0', '1'])) {
-        return Err("invalid JSON pointer escape".into());
+pub(in super::super) fn pointer<'a>(mut v: &'a V, path: &str) -> Result<&'a V> {
+    if path.is_empty() {
+        return Ok(v);
     }
-    v.pointer(path)
-        .ok_or_else(|| "JSON pointer does not resolve".into())
+    let segments = path
+        .strip_prefix('/')
+        .ok_or("JSON pointer must be empty or start with '/'")?;
+    for raw in segments.split('/') {
+        if raw.split('~').skip(1).any(|s| !s.starts_with(['0', '1'])) {
+            return Err("invalid JSON pointer escape".into());
+        }
+        let key = raw.replace("~1", "/").replace("~0", "~");
+        v = match v {
+            V::Object(map) => map.get(&key).ok_or("JSON pointer does not resolve")?,
+            V::Array(items) => {
+                if key.starts_with(['+', '-']) || (key.starts_with('0') && key.len() > 1) {
+                    return Err("invalid array index".into());
+                }
+                key.parse::<usize>()
+                    .ok()
+                    .and_then(|i| items.get(i))
+                    .ok_or("invalid array index")?
+            }
+            _ => return Err("JSON pointer cannot descend through scalar".into()),
+        };
+    }
+    Ok(v)
 }
-fn summary(w: &V, limit: usize) -> V {
+
+// Run and resume hold this sidecar across atomic workflow replacements.
+// Inspectors never create a sidecar in a read-only template directory.
+fn read_lock(path: &Path) -> Result<Option<fs::File>> {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".lock");
+    match fs::File::open(name) {
+        Ok(file) => {
+            file.lock_shared()?;
+            Ok(Some(file))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+pub(super) fn workflow_file(path: &Path) -> Result<V> {
+    let _guard = read_lock(path)?;
+    Ok(
+        json!({"status":"succeeded","workflow_json_file":path,"workflow_json_bytes":fs::metadata(path)?.len()}),
+    )
+}
+// serde_json::Value sorts object keys. Read just the context names from
+// the same byte snapshot to honor the author's order before limiting them.
+fn context_keys(bytes: &[u8], limit: usize) -> Result<Vec<String>> {
+    use serde_core::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, Visitor};
+    struct Keys {
+        root: bool,
+        limit: usize,
+    }
+    impl<'de> DeserializeSeed<'de> for Keys {
+        type Value = Vec<String>;
+        fn deserialize<D: Deserializer<'de>>(
+            self,
+            d: D,
+        ) -> std::result::Result<Self::Value, D::Error> {
+            d.deserialize_map(self)
+        }
+    }
+    impl<'de> Visitor<'de> for Keys {
+        type Value = Vec<String>;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a workflow object")
+        }
+        fn visit_map<A: MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> std::result::Result<Self::Value, A::Error> {
+            let mut keys = Vec::new();
+            while let Some(k) = map.next_key::<String>()? {
+                if self.root && k == "context" {
+                    keys = map.next_value_seed(Keys {
+                        root: false,
+                        limit: self.limit,
+                    })?;
+                    continue;
+                }
+                if !self.root && keys.len() < self.limit {
+                    keys.push(k);
+                }
+                map.next_value::<IgnoredAny>()?;
+            }
+            Ok(keys)
+        }
+    }
+    Ok(Keys { root: true, limit }.deserialize(&mut serde_json::Deserializer::from_slice(bytes))?)
+}
+fn summary(w: &V, limit: usize, keys: Vec<String>) -> V {
     let nodes = &w["nodes"];
     let current = w.get("currentNodeId").unwrap_or(&w["current_node_id"]);
     let mut transitions = Vec::new();
@@ -80,11 +167,6 @@ fn summary(w: &V, limit: usize) -> V {
         }
     }
     let context = w["context"].as_object();
-    let keys = context
-        .into_iter()
-        .flat_map(|m| m.keys())
-        .take(limit)
-        .collect::<Vec<_>>();
     let len = |k: &str| w[k].as_array().map_or(0, Vec::len);
     let mut out = json!({"instanceId":w.get("instanceId").unwrap_or(&w["instance_id"]).as_str().unwrap_or_default(),
       "startNodeId":w.get("startNodeId").unwrap_or(&w["start_node_id"]),"currentNodeId":current,"endNodeId":w.get("endNodeId").unwrap_or(&w["end_node_id"]),
@@ -107,10 +189,18 @@ fn summary(w: &V, limit: usize) -> V {
 }
 pub(super) fn workflow(o: &Options) -> Result<V> {
     let l = Limits::new(o)?;
-    let w = read(o.get("--workflow-file")?)?;
+    let path = fs::canonicalize(o.get("--workflow-file")?)?;
+    let _guard = read_lock(&path)?;
+    let bytes = fs::read(path)?;
+    let w: V = serde_json::from_slice(&bytes)?;
     if !w.is_object() {
         return Err("workflow must be an object".into());
     }
+    let keys = if w["context"].is_object() {
+        context_keys(&bytes, l.items)?
+    } else {
+        vec![]
+    };
     let path = o.opt("--json-pointer");
     let mut reason = None;
     let mut fragment = V::Null;
@@ -125,7 +215,7 @@ pub(super) fn workflow(o: &Options) -> Result<V> {
         }
     }
     Ok(
-        json!({"summary":summary(&w,l.items),"jsonPointer":path,"fragment":fragment,"returnedBytes":size,"truncated":reason.is_some(),"truncationReason":reason,"operation_id":o.opt("--operation-id")}),
+        json!({"summary":summary(&w,l.items,keys),"jsonPointer":path,"fragment":fragment,"returnedBytes":size,"truncated":reason.is_some(),"truncationReason":reason,"operation_id":o.opt("--operation-id")}),
     )
 }
 pub(super) fn contract(o: &Options) -> Result<V> {
@@ -133,6 +223,7 @@ pub(super) fn contract(o: &Options) -> Result<V> {
     let path = match (o.opt("--workflow-file"), o.opt("--contract-file")) {
         (None, Some(p)) => fs::canonicalize(p)?,
         (Some(p), None) => {
+            let _guard = read_lock(Path::new(p))?;
             let w = read(p)?;
             super::super::workflow::contract_path(&w)?
         }

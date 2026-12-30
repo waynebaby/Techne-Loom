@@ -112,7 +112,9 @@ jobs:
       - name: Test
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo
+        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo --logger trx --results-directory "$RUNNER_TEMP/loom-results"
+      - name: Verify every managed test case has a parity record
+        run: python3 scripts/CheckRustTestParity.py --trx "$RUNNER_TEMP/loom-results"
 
   runtime-packages:
     needs: [version, rust-candidate]

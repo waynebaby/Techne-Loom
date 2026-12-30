@@ -568,3 +568,349 @@ fn plan_bootstrap_rejects_bad_payloads_without_consuming_or_replaying_the_wait()
     );
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn refresh_requires_each_designer_verdict_and_matching_nonblank_evidence() {
+    let (w, c) = template("loom-plan-execution");
+    let expr = &w["nodes"]["transition.refresh_governed_template"]["passExpression"];
+    let valid = json!({"templateRefresh":{"schemaVersion":"loom.plan.so-template-refresh.v1","producerName":"loom-skill-enhancement Workflow Designer","verdict":"passed","candidate_path":"candidate.json","static_review_path":"review.json"},
+    "static_contract_review":{"verdict":"passed","path":"review.json"},
+    "phase_design_evidence":{"verdict":"passed","record_key":"phaseDesignEvidence","record_path":"review.json"}});
+    assert!(decision(expr, &c, &valid));
+    // Some malformed evidence is rejected at catalog admission, before any predicate runs.
+    let denied = |v: &Value| {
+        let result = eval_bool_with_context(
+            expr["source"].as_str().unwrap(),
+            c.clone(),
+            &v.to_string(),
+            EvalLimits::default(),
+        );
+        match c.validate_data(v) {
+            Ok(()) => assert_eq!(result, Ok(false)),
+            Err(error) => assert_eq!(
+                result.unwrap_err(),
+                techne_loom_script_engine::ScriptError::Evaluation(error.to_string())
+            ),
+        }
+    };
+    for key in [
+        "templateRefresh",
+        "static_contract_review",
+        "phase_design_evidence",
+    ] {
+        assert_eq!(c.owner(key), Some("agent"));
+        assert_eq!(c.owner(&format!("{key}.verdict")), Some("agent"));
+        for bad in ["unknown", "failed", ""] {
+            let mut v = valid.clone();
+            v[key]["verdict"] = json!(bad);
+            denied(&v);
+        }
+        let mut v = valid.clone();
+        v.as_object_mut().unwrap().remove(key);
+        assert!(!decision(expr, &c, &v));
+        for input in [Value::Null, json!({}), json!(false)] {
+            v[key] = input;
+            denied(&v);
+        }
+        v[key] = json!(false);
+        assert!(c.validate_data(&v).is_err());
+    }
+    for (path, value) in [
+        ("/templateRefresh/candidate_path", " \t"),
+        ("/templateRefresh/producerName", "other"),
+        ("/templateRefresh/static_review_path", "other"),
+        ("/phase_design_evidence/record_path", "other"),
+        ("/phase_design_evidence/record_key", "other"),
+    ] {
+        let mut v = valid.clone();
+        *v.pointer_mut(path).unwrap() = json!(value);
+        denied(&v);
+    }
+}
+
+#[test]
+fn plan_review_matrices_enforce_ownership_typed_evidence_and_consistency() {
+    let (w, c) = template("loom-plan-execution");
+    for (transition, key, review) in [
+        (
+            "transition.review_ao_skill_wording",
+            "skillReview",
+            json!({"schemaVersion":"loom.plan.skill-review-summary.v2","review_kind":"plan-skill-markdown","checked_in_skill_markdown_asset":"SKILL.md"}),
+        ),
+        (
+            "transition.review_ao_workflow_designer",
+            "designerReview",
+            json!({"schemaVersion":"loom.plan.designer-review-summary.v2","review_kind":"plan-workflow-designer","producerName":"loom-plan-execution Workflow Designer Contract Reviewer",
+        "instanceId":"instance-1","caseId":"case-1","runId":"run-1","transitionId":"transition.review_ao_workflow_designer","checked_in_workflow_designer_asset":"assets/agents/loom-plan-execution-workflow-designer.agent.md","waitId":"wait-1","targetSkillRoot":"skill-root"}),
+        ),
+    ] {
+        let expr = &w["nodes"][transition]["passExpression"];
+        let mut context = json!({"target_skill_path":"skill-root",key:review});
+        context[key]["reviewPath"] = json!("review.json");
+        for (verdict, findings, evidence, expected) in [
+            ("needs_changes", 0, 1, false),
+            ("needs_changes", 1, 0, false),
+            ("needs_changes", 1, 1, true),
+            ("passed", 1, 1, false),
+            ("unknown", 1, 1, false),
+            ("passed", 0, 0, false),
+            ("passed", 0, 1, true),
+        ] {
+            context[key]["verdict"] = json!(verdict);
+            context[key]["findingCount"] = json!(findings);
+            context[key]["evidenceCount"] = json!(evidence);
+            assert_eq!(
+                decision(expr, &c, &context),
+                expected,
+                "{key} {verdict} {findings} {evidence}"
+            );
+        }
+        assert_eq!(c.owner(key), Some("agent"));
+        for path in context[key].as_object().unwrap().keys() {
+            assert_eq!(c.owner(&format!("{key}.{path}")), Some("agent"), "{path}");
+            let mut wrong = context.clone();
+            wrong[key][path] = json!(false);
+            assert!(c.validate_data(&wrong).is_err(), "{key}.{path}");
+        }
+        for bad in ["", "  \t", "\r\n"] {
+            context[key]["reviewPath"] = json!(bad);
+            assert!(!decision(expr, &c, &context));
+        }
+        context[key].as_object_mut().unwrap().remove("reviewPath");
+        assert!(!decision(expr, &c, &context));
+        context.as_object_mut().unwrap().remove(key);
+        assert!(!decision(expr, &c, &context));
+    }
+}
+
+#[test]
+fn compile_review_requires_runtime_status_and_every_render_path() {
+    let (w, c) = template("loom-plan-execution");
+    let key = "workflow_compile_feedback";
+    let t = &w["nodes"]["transition.compile_template"];
+    let p = &t["command"]["parameters"];
+    assert_eq!(t["outputPath"], key);
+    assert_eq!(p["resumeOutputKey"], key);
+    let inputs = p["requiredInputs"].as_array().unwrap();
+    assert!(inputs.contains(&json!(key)) && !inputs.contains(&json!("compileAudit")));
+    assert!(p["outputBindings"].get(key).is_none());
+    assert_eq!(
+        p["outputBindings"]["workflow_dataflow_json"],
+        "$payload:workflow_dataflow_json"
+    );
+    for path in [
+        key,
+        "workflow_compile_feedback.status",
+        "workflow_instance_file",
+        "last_transition_id",
+    ] {
+        assert_eq!(c.owner(path), Some("runtime"));
+        assert!(c.runtime_output(path).is_some());
+        assert!(c.validate_data(&json!({path:123})).is_err(), "{path}");
+    }
+    let expr = &w["validation"]["gates"]["gate.compile_review_ready"]["passExpression"];
+    let mut v = json!({"workflow_mermaid_md":"diagram.md","workflow_html":"diagram.html","workflow_analysis_json":"analysis.json","workflow_dataflow_json":"dataflow.json"});
+    assert!(!decision(expr, &c, &v));
+    for summary in [
+        Value::Null,
+        json!({}),
+        json!({"status":""}),
+        json!({"status":"failed"}),
+    ] {
+        v[key] = summary;
+        assert!(!decision(expr, &c, &v));
+    }
+    v[key] = json!({"status":"succeeded"});
+    assert!(decision(expr, &c, &v));
+    for field in [
+        "workflow_mermaid_md",
+        "workflow_html",
+        "workflow_analysis_json",
+        "workflow_dataflow_json",
+    ] {
+        let mut copy = v.clone();
+        copy.as_object_mut().unwrap().remove(field);
+        assert!(!decision(expr, &c, &copy), "{field}");
+    }
+}
+#[test]
+fn plan_scope_recovery_and_wait_contracts_use_typed_owners() {
+    let (w, c) = template("loom-plan-execution");
+    let expr = &w["nodes"]["transition.collect_governance_scope"]["passExpression"];
+    assert!(!decision(expr, &c, &json!({})));
+    for value in ["", " \t\r\n\u{a0}", "   "] {
+        assert!(!decision(expr, &c, &json!({"governanceScope":value})));
+    }
+    assert!(decision(
+        expr,
+        &c,
+        &json!({"governanceScope":" Example scope "})
+    ));
+    let root = skill_root("loom-plan-execution").join("assets/so-workflow");
+    let schema: Value =
+        serde_json::from_slice(&fs::read(root.join("recovery-proposal.schema.json")).unwrap())
+            .unwrap();
+    for field in [
+        "replan_strategy",
+        "replan_anchor",
+        "candidate_terminal_path",
+        "blocker_report",
+        "attempt_history",
+    ] {
+        assert_eq!(c.owner(field), Some("agent"), "{field}");
+        assert!(c.validate_data(&json!({field:false})).is_err(), "{field}");
+        assert!(!schema["properties"][field].is_null(), "{field}");
+    }
+    assert!(!c.declares("completion_manifest_reference"));
+}
+
+#[test]
+fn enhancement_delivery_gates_verify_generated_artifacts_and_review_evidence() {
+    let (w, c) = template("loom-skill-enhancement");
+    let ctx = json!({
+        "workflow_runtime_copy_json":"copy.json","event_log_file":"events.jsonl","workflow_mermaid_md":"diagram.md",
+        "workflow_html":"diagram.html","workflow_analysis_json":"analysis.json","workflow_dataflow_json":"dataflow.json",
+        "workflow_compile_feedback":{"status":"succeeded"},
+        "mermaid_delivery":{"artifact_generated":true,"status":"workspace_mirror"},
+        "review_fix_loop_evidence":{"path":"review.json"},"commit_report_ready":{"status":"ready"},"skill_plan_md":"plan.md",
+        "governance_notes_md":"governance.md","checked_in_skill_markdown_asset":"SKILL.md",
+        "checked_in_package_lock_asset":"lock.json","node_to_file_map":"map.md","internal_document_evidence":{"target_skill_contract_evidence":{"parsed":true}},
+        "completion_manifest_reference":"completion.md","completion_manifest_md":"completion.md","batch_repair_evidence":{"status":"complete"},
+        "aggregated_post_fix_validation":{"status":"complete"},"serial_validation_evidence":{"status":"complete"}
+    });
+    for gate in [
+        "gate.bootstrap_compile_review",
+        "gate.bootstrap_official_blocked",
+        "gate.bootstrap_official_done",
+    ] {
+        let expr = &w["validation"]["gates"][gate]["passExpression"];
+        assert!(decision(expr, &c, &ctx), "{gate}");
+        for (status, generated, expected) in [
+            ("runtime_path_only", true, true),
+            ("runtime_path_only", false, false),
+            ("workspace_mirror", false, false),
+            ("failed", true, false),
+        ] {
+            let mut sample = ctx.clone();
+            sample["mermaid_delivery"] = json!({"status":status,"artifact_generated":generated});
+            assert_eq!(decision(expr, &c, &sample), expected, "{gate} {status}");
+        }
+        for field in ["workflow_dataflow_json", "mermaid_delivery"] {
+            let mut sample = ctx.clone();
+            sample.as_object_mut().unwrap().remove(field);
+            assert!(!decision(expr, &c, &sample));
+        }
+    }
+    let gate = &w["validation"]["gates"]["gate.bootstrap_official_done"];
+    for key in gate["requiredOutputFamilies"].as_array().unwrap() {
+        let key = key.as_str().unwrap();
+        assert!(ctx.get(key).is_some(), "{key}");
+        let mut sample = ctx.clone();
+        sample.as_object_mut().unwrap().remove(key);
+        assert!(!decision(&gate["passExpression"], &c, &sample), "{key}");
+    }
+    let params = &w["nodes"]["transition.finalize_lock"]["command"]["parameters"];
+    let text = params["content"].as_str().unwrap();
+    assert!(text.contains("# Governance Verdict") && text.contains("completion_manifest_md"));
+    assert!(
+        !text.contains("route_output_gate_evidence") && !text.contains("workflow_location_summary")
+    );
+    assert!(
+        params["outputBindings"]
+            .get("route_output_gate_evidence")
+            .is_none()
+    );
+    assert_eq!(
+        params["outputBindings"]["review_fix_loop_evidence"],
+        "$context:review_fix_loop_evidence"
+    );
+    assert_eq!(
+        params["outputBindings"]["completion_manifest_md"],
+        "$result"
+    );
+    assert_eq!(
+        params["outputBindings"]["completion_manifest_reference"],
+        "$result"
+    );
+}
+
+#[test]
+fn enhancement_post_fix_requires_all_four_independent_attestations() {
+    let (w, c) = template("loom-skill-enhancement");
+    let expr = &w["validation"]["gates"]["gate.bootstrap_post_fix_validation"]["passExpression"];
+    let key = "aggregated_post_fix_validation";
+    let mut ctx = json!({key:{"status":"complete","evidenceQuoteVerified":true,"runtimeDocResolutionPolicyVerified":true,"autopilotAskPolicyVerified":true,"autopilotAskSurfacesVerified":true}});
+    ctx["batch_repair_evidence"] = json!({"post_fix_review_sources_file":"sources.json"});
+    ctx["post_fix_workflow_governance_validation"] = json!({"autopilot_ask_surfaces":{
+        "verdict":"pass","applicableSurfaceCount":1,"reviewedSurfaceCount":1,
+        "missingRequirementCount":0,"surfaceEvidenceFile":"surfaces.json"
+    }});
+    assert!(decision(expr, &c, &ctx));
+    for (name, value) in [
+        ("reviewedSurfaceCount", json!(0)),
+        ("reviewedSurfaceCount", json!(2)),
+        ("missingRequirementCount", json!(1)),
+        ("surfaceEvidenceFile", json!("")),
+        ("verdict", json!("fail")),
+    ] {
+        let mut broken = ctx.clone();
+        broken["post_fix_workflow_governance_validation"]["autopilot_ask_surfaces"][name] = value;
+        assert!(!decision(expr, &c, &broken), "{name}");
+    }
+    let mut missing = ctx.clone();
+    missing
+        .as_object_mut()
+        .unwrap()
+        .remove("batch_repair_evidence");
+    assert!(!decision(expr, &c, &missing));
+    for field in [
+        "evidenceQuoteVerified",
+        "runtimeDocResolutionPolicyVerified",
+        "autopilotAskPolicyVerified",
+        "autopilotAskSurfacesVerified",
+    ] {
+        ctx[key][field] = json!(false);
+        assert!(!decision(expr, &c, &ctx));
+        ctx[key].as_object_mut().unwrap().remove(field);
+        assert!(!decision(expr, &c, &ctx));
+        ctx[key][field] = json!(true);
+    }
+}
+
+#[test]
+fn plan_and_enhancement_templates_keep_owner_identity_and_portable_contract_binding() {
+    for owner in ["loom-plan-execution", "loom-skill-enhancement"] {
+        let (w, _) = template(owner);
+        assert_eq!(w["ownerSkillSlug"], owner);
+        assert_eq!(w["contractBinding"]["assetRootInput"], "target_skill_path");
+        assert_eq!(w["context"]["target_skill_path"], ".");
+        assert!(w["contractBinding"]["assetRootPath"].is_null());
+        assert!(
+            skill_root(owner)
+                .join(w["contractBinding"]["path"].as_str().unwrap())
+                .is_file()
+        );
+        if owner == "loom-skill-enhancement" {
+            assert_eq!(w["taskType"], "skill_enhancement");
+            assert_eq!(w["workflowKind"], "so_self_bootstrap");
+            let route = &w["validation"]["routes"]["official_runnable_route"];
+            assert_eq!(
+                route["requiredBlockedGateIds"][0],
+                "gate.bootstrap_official_blocked"
+            );
+            assert!(
+                skill_root(owner)
+                    .join("assets/so-workflow/node-to-file-map.md")
+                    .is_file()
+            );
+        }
+        for node in w["nodes"].as_object().unwrap().values() {
+            assert!(node.get("succeedExpression").is_none());
+            for key in ["guardExpression", "passExpression"] {
+                if let Some(expr) = node.get(key) {
+                    assert!(expr["source"].is_string());
+                }
+            }
+        }
+    }
+}

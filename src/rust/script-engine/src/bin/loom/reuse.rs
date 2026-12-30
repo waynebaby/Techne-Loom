@@ -1,6 +1,6 @@
 //! Verified reuse of a prior workflow audit step. Source provenance is always
-//! recorded; render changes are labeled fresh-runtime and never elevated to
-//! official execution evidence.
+//! recorded. Only renders produced by this run can attest to execution.
+//! An unchanged copy remains explicitly non-official.
 use super::*;
 use std::{
     collections::BTreeMap,
@@ -63,7 +63,7 @@ pub(super) fn apply(args: &[String], output: &mut V) -> Result<()> {
         .filter(|s| !s.trim().is_empty())
         .ok_or("source workflow has no instanceId")?;
     if stable_projection(&source_workflow) != stable_projection(&current_workflow) {
-        return Err("source audit step does not match the current workflow snapshot inputs".into());
+        return Err("source audit step does not match the current workflow render inputs".into());
     }
     let source_files = available_source_files(&source_dir);
     let hashes = source_files
@@ -151,8 +151,9 @@ pub(super) fn apply(args: &[String], output: &mut V) -> Result<()> {
             "verified_by": verified_by,
             "created_at_utc": ask::utc_text(ask::now_seconds()),
             "artifact_origin": origin,
-            "official_execution_evidence": false,
+            "official_execution_evidence": !renders_match,
             "source_hashes": hashes,
+            "source_file_sha256":hashes,
             "copied_file_names": copied,
             "replaced_file_names": replaced
         });
@@ -172,15 +173,30 @@ pub(super) fn apply(args: &[String], output: &mut V) -> Result<()> {
             .rev()
             .find(|f| f["payload"].get("audit_artifacts").is_some())
     {
+        if !renders_match {
+            let summary = frame["payload"]["workflow_location_summary"]
+                .as_str()
+                .unwrap_or("");
+            if !summary.contains("Mermaid render updated in this call.") {
+                frame["payload"]["workflow_location_summary"] =
+                    json!(format!("{summary} Mermaid render updated in this call."));
+            }
+        }
         frame["payload"]["audit_artifacts"] = artifact.clone();
-        frame["payload"]["must_show_to_user_files"] = json!([
-            file_uri(&artifact["mermaid_file"])?,
-            file_uri(&artifact["html_file"])?,
-            file_uri(&artifact["workflow_backup_file"])?,
-            file_uri(&json!(
-                destination.join("audit-reuse.json").to_string_lossy()
-            ))?
-        ]);
+        let links = [
+            "mermaid_file",
+            "html_file",
+            "analysis_file",
+            "dataflow_file",
+            "workflow_backup_file",
+            "compile_feedback_file",
+            "reuse_manifest_file",
+        ]
+        .iter()
+        .filter_map(|key| artifact.get(key).filter(|v| !v.is_null()))
+        .map(file_uri)
+        .collect::<Result<Vec<_>>>()?;
+        frame["payload"]["must_show_to_user_files"] = json!(links);
     }
     Ok(())
 }
@@ -216,6 +232,8 @@ fn stable_projection(workflow: &V) -> V {
     stable["activeWaitGroups"] = json!([]);
     stable["lastGateEvaluation"] = V::Null;
     for key in [
+        "executionEvents",
+        "operationLedger",
         "lastActivityUtc",
         "lastHeartbeatUtc",
         "leaseOwner",
@@ -225,7 +243,7 @@ fn stable_projection(workflow: &V) -> V {
     }
     if let Some(nodes) = stable["nodes"].as_object_mut() {
         for node in nodes.values_mut() {
-            if node["$kind"] == "state" && node.get("entranceTime").is_some() {
+            if node["$kind"] == "state" {
                 node["entranceTime"] = V::Null;
             }
             if node.get("currentRetryCount").is_some() {
@@ -263,19 +281,11 @@ fn safe_segment(text: &str) -> String {
     }
 }
 fn file_uri(path: &V) -> Result<String> {
-    let path = path
-        .as_str()
-        .ok_or("missing audit artifact path")?
-        .replace('\\', "/");
-    let mut encoded = String::from("file://");
-    for byte in path.bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-._~:".contains(&byte) {
-            encoded.push(byte as char);
-        } else {
-            encoded.push_str(&format!("%{byte:02X}"));
-        }
+    let path = path.as_str().ok_or("missing audit artifact path")?;
+    if path.starts_with("file:///") {
+        return Ok(path.to_owned());
     }
-    Ok(encoded)
+    render::file_url(Path::new(path))
 }
 fn artifacts(dir: &Path, root: &Path, provenance: &V, renders_match: bool) -> Result<V> {
     let id = &provenance["workflow_id"];
@@ -297,8 +307,8 @@ fn artifacts(dir: &Path, root: &Path, provenance: &V, renders_match: bool) -> Re
         "dataflow_file":dir.join("workflow.dataflow.json").is_file().then(|| uri(&dir.join("workflow.dataflow.json")).ok()).flatten(),
         "compile_feedback_file":dir.join("workflow.compile-feedback.json").is_file().then(|| dir.join("workflow.compile-feedback.json")),
         "reuse_manifest_file":manifest,"reused_from_step_directory":source,"reuse_reason":reason,"reuse_verified_by":verified_by,
-        "artifact_origin":origin,"official_execution_evidence":false,
-        "mermaid_delivery":{"status":"runtime_path_only","generation_status":if renders_match {"reused"} else {"fresh"},"source_step_directory":if renders_match {Some(source)} else {None},"reuse_manifest_file":manifest,"mermaid_file":uri(&mermaid)?,"html_file":uri(&html)?,"mermaid_sha256":sha(&mermaid)?,"html_sha256":sha(&html)?}
+        "artifact_origin":origin,"official_execution_evidence":provenance["official_execution_evidence"],
+        "mermaid_delivery":render::delivery(dir,if renders_match {source.as_str().map(Path::new)}else{None},Some(&manifest))?
     }))
 }
 
@@ -381,6 +391,25 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
     #[test]
+    fn volatile_execution_evidence_is_normalized_but_definition_changes_fail_closed() {
+        let w = json!({"instanceId":"w","nodes":{"s":{"$kind":"state","name":"Start"}}});
+        for (k, v) in [
+            ("executionEvents", json!([{"transition_id":"go"}])),
+            ("operationLedger", json!({"run":{"status":"completed"}})),
+            ("lastActivityUtc", json!("later")),
+        ] {
+            let mut after = w.clone();
+            after[k] = v;
+            after["nodes"]["s"]["entranceTime"] = json!("later");
+            assert_eq!(stable_projection(&w), stable_projection(&after));
+            for key in ["name", "workflowPhase", "groups", "transitionIds"] {
+                let mut changed = after.clone();
+                changed["nodes"]["s"][key] = json!("changed");
+                assert_ne!(stable_projection(&w), stable_projection(&changed));
+            }
+        }
+    }
+    #[test]
     fn incompatible_source_workflow_is_rejected() {
         let root = fixture();
         let (args, mut output) = setup(&root, "same", "same");
@@ -397,7 +426,7 @@ mod tests {
             apply(&args, &mut output)
                 .unwrap_err()
                 .to_string()
-                .contains("does not match")
+                .contains("does not match the current workflow render inputs")
         );
         let _ = fs::remove_dir_all(root);
     }

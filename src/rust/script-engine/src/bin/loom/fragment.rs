@@ -1,4 +1,7 @@
+mod graph;
+pub(crate) mod strict;
 use super::*;
+use graph::Graph;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -41,7 +44,7 @@ fn allow(options: &BTreeMap<String, Vec<String>>, names: &[&str]) -> Result<()> 
 }
 
 fn read(path: &str) -> Result<V> {
-    Ok(serde_json::from_slice(&fs::read(path)?)?)
+    strict::parse(&fs::read_to_string(path)?)
 }
 
 fn write_json(path: &Path, value: &V, create_new: bool) -> Result<()> {
@@ -217,45 +220,31 @@ fn fragment_id(value: &V) -> Result<(String, String, String)> {
     if !matches!(kind, "state" | "transition" | "group" | "gate" | "route") {
         return Err(format!("unsupported fragment kind '{kind}'.").into());
     }
+    if owner.contains('|') || slot.contains('|') || (kind == "group") == slot.is_empty() {
+        return Err("invalid fragment owner or slot".into());
+    }
     Ok((kind.to_owned(), owner.to_owned(), slot.to_owned()))
 }
 
 fn graph_ids(workflow: &V) -> BTreeSet<String> {
-    let mut result = BTreeSet::new();
-    if let Some(nodes) = workflow["nodes"].as_object() {
-        for (id, node) in nodes {
-            result.insert(format!(
-                "{}|{}|",
-                if node["$kind"] == "state" {
-                    "state"
-                } else {
-                    "transition"
-                },
-                id
-            ));
-            if let Some(groups) = node["groups"].as_array() {
-                for group in groups {
-                    if let Some(group_id) = group["id"].as_str() {
-                        result.insert(format!("group|{id}|{group_id}"));
-                    }
-                }
+    Graph::index(workflow).locations.into_keys().collect()
+}
+
+fn public_ids(state: &V) -> Result<Vec<V>> {
+    state["authorizedFragments"]
+        .as_array()
+        .ok_or("Missing fragment scope")?
+        .iter()
+        .map(|id| {
+            let mut parts = id.as_str().ok_or("Invalid fragment scope")?.split('|');
+            let mut item = json!({"kind":parts.next(),"owner":parts.next()});
+            if let Some(slot) = parts.next().filter(|s| !s.is_empty()) {
+                item["slot"] = json!(slot);
             }
-        }
-    }
-    for kind in ["gates", "routes"] {
-        if let Some(items) = workflow
-            .pointer(&format!("/validation/{kind}"))
-            .and_then(V::as_object)
-        {
-            for id in items.keys() {
-                result.insert(format!(
-                    "{}|{id}|",
-                    if kind == "gates" { "gate" } else { "route" }
-                ));
-            }
-        }
-    }
-    result
+            encoded_id(&item)?;
+            Ok(item)
+        })
+        .collect()
 }
 
 fn encoded_id(value: &V) -> Result<String> {
@@ -263,7 +252,11 @@ fn encoded_id(value: &V) -> Result<String> {
     Ok(format!("{kind}|{owner}|{slot}"))
 }
 
-fn verify_baseline(state: &V) -> Result<()> {
+fn verify_baseline(state: &V, binding: &str) -> Result<()> {
+    if state["inputs"]["runtimeBinding"] != binding || state["inputs"]["runtimeVersion"] != VERSION
+    {
+        return Err("Fragment session requires its original runtime binding and version".into());
+    }
     let path = field(&state["inputs"], "baselinePath")?;
     let text = fs::read_to_string(path)?;
     if digest(&text) != field(&state["inputs"], "baselineSha256")? {
@@ -321,7 +314,11 @@ fn compile_candidate(module: &str, workflow_path: &Path, audit: Option<&str>) ->
         args.push("--audit-output".to_owned());
         args.push(directory.to_owned());
     }
-    super::execute_command(&args, super::Surface::Cli)
+    let response = super::execute_command(&args, super::Surface::Cli)?;
+    if let Some(path) = response["compile_audit_path"].as_str() {
+        eprintln!("Validation artifacts: {path}");
+    }
+    Ok(response)
 }
 
 fn expression_sources(value: &V, location: &str, output: &mut Vec<(String, String)>) {
@@ -359,18 +356,8 @@ fn check_expressions(
 ) -> Result<(Vec<String>, usize, usize)> {
     let mut expressions = Vec::new();
     expression_sources(workflow, "", &mut expressions);
-    let mut cache_path = None;
-    let mut cached = BTreeSet::new();
     if let Some(directory) = cache_dir {
         fs::create_dir_all(directory)?;
-        let path = Path::new(directory).join("fragment-expression-cache.json");
-        if path.exists() {
-            let value: V = serde_json::from_slice(&fs::read(&path)?)?;
-            if let Some(items) = value.as_array() {
-                cached.extend(items.iter().filter_map(V::as_str).map(str::to_owned));
-            }
-        }
-        cache_path = Some(path);
     }
     let manifest_sha = digest(&fs::read_to_string(manifest_path)?);
     let contract_sha = workflow
@@ -395,20 +382,25 @@ fn check_expressions(
             "decision-v2|{manifest_sha}|{}|{}|{}|{location}|{source}",
             workflow["instanceId"], workflow["expressionBinding"], contract_sha
         ));
-        if cached.contains(&key) {
+        let cache = cache_dir.map(|dir| Path::new(dir).join(format!("{key}.json")));
+        if cache
+            .as_ref()
+            .and_then(|file| fs::read(file).ok())
+            .and_then(|bytes| serde_json::from_slice::<V>(&bytes).ok())
+            .is_some_and(|v| v["key"] == key && v["version"] == VERSION)
+        {
             reused += 1;
             continue;
         }
         checked += 1;
         match techne_loom_script_engine::compile_decision_syntax(source.as_bytes()) {
             Ok(_) => {
-                cached.insert(key);
+                if let Some(file) = cache {
+                    write_json(&file, &json!({"key":key,"version":VERSION}), false)?;
+                }
             }
             Err(error) => errors.push(format!("{location}: {error}")),
         }
-    }
-    if let Some(path) = cache_path {
-        write_json(&path, &json!(cached), false)?;
     }
     Ok((errors, checked, reused))
 }
@@ -421,7 +413,7 @@ fn apply_edit(workflow: &mut V, edit: &V) -> Result<()> {
                 .get_mut(id)
                 .filter(|n| n["$kind"] == "state")
                 .ok_or("state edit target not found")?;
-            node["description"] = edit["description"].clone();
+            node["description"] = json!(field(edit, "description")?);
         }
         "transition-target" => {
             let id = field(edit, "transitionId")?;
@@ -464,8 +456,25 @@ fn apply_edit(workflow: &mut V, edit: &V) -> Result<()> {
         "gate-predicate" => {
             let id = field(edit, "gateId")?;
             let source = field(edit, "source")?;
-            let predicate = workflow
-                .pointer_mut(&format!("/validation/gates/{id}/passExpression/source"))
+            let reads = techne_loom_script_engine::static_reads(source);
+            if let Some(families) = governance::gate_families(workflow).get(id) {
+                for family in families {
+                    if !reads.iter().any(|(_, path)| {
+                        path == family
+                            || path
+                                .strip_prefix(*family)
+                                .is_some_and(|p| p.starts_with('.'))
+                    }) {
+                        return Err(format!(
+                            "Gate {id} does not reference required output family {family}"
+                        )
+                        .into());
+                    }
+                }
+            }
+            let predicate = workflow["validation"]["gates"]
+                .get_mut(id)
+                .and_then(|g| g.pointer_mut("/passExpression/source"))
                 .ok_or("gate predicate not found")?;
             *predicate = json!(source);
         }
@@ -493,6 +502,20 @@ fn blueprint(
         "currentNodeId":manifest["startNodeId"],"endNodeId":manifest["endNodeId"],"nodes":{},"context":manifest.get("context").cloned().unwrap_or_else(||json!({})),
         "expressionBinding":manifest.get("expressionBinding").cloned().unwrap_or_else(||json!({})),
         "contractBinding":manifest["contractBinding"],"validation":{"gates":{},"routes":{},"declaredUserOwnedFields":manifest["declaredUserOwnedFields"],"reservedRuntimeOwnedFields":manifest["reservedRuntimeOwnedFields"]}});
+    for key in ["ownerSkillSlug", "templateKind", "workflowKind", "taskType"] {
+        if workflow[key].is_null() {
+            workflow.as_object_mut().unwrap().remove(key);
+        }
+    }
+    workflow["version"] = json!(0);
+    for key in ["history", "activeWaitGroups", "fanoutCancellationSignals"] {
+        workflow[key] = json!([]);
+    }
+    for key in ["declaredUserOwnedFields", "reservedRuntimeOwnedFields"] {
+        if workflow["validation"][key].is_null() {
+            workflow["validation"].as_object_mut().unwrap().remove(key);
+        }
+    }
     let mut unresolved = Vec::new();
     if manifest["contractBinding"].is_null() {
         unresolved.push("The owning context catalog requires a contractBinding.".to_owned());
@@ -543,6 +566,9 @@ fn blueprint(
             let item = read(path.to_str().ok_or("invalid fragment path")?)?;
             let id = field(&item, "id")?;
             let key = destination.strip_suffix('s').unwrap_or(destination);
+            if !item[key].is_object() || workflow["validation"][destination].get(id).is_some() {
+                return Err(format!("Invalid or duplicate {key} fragment {id}").into());
+            }
             workflow["validation"][destination]
                 .as_object_mut()
                 .ok_or("validation fragment map must be an object")?
@@ -689,7 +715,8 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             allow(&parsed, &["--workflow-file", "--scope-file"])?;
             let workflow_path = option(&parsed, "--workflow-file")?;
             let scope = read(option(&parsed, "--scope-file")?)?;
-            let baseline = read(workflow_path)?;
+            let text = fs::read_to_string(workflow_path)?;
+            let baseline = strict::parse(&text)?;
             if workflow::validate(&baseline, binding).is_err() {
                 return Err("baseline workflow failed Rust validation".into());
             }
@@ -715,7 +742,6 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
                 use std::os::unix::fs::PermissionsExt;
                 fs::set_permissions(&folder, fs::Permissions::from_mode(0o700))?;
             }
-            let text = fs::read_to_string(workflow_path)?;
             let mut revisions = serde_json::Map::new();
             let mut events = Vec::new();
             for id in ids {
@@ -725,18 +751,13 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
                 );
                 events.push(json!({"fragment":id,"action":"freeze","contentRevision":0,"generation":0,"recordedAtUtc":ask::utc_text(now_ms()?/1000),"reason":"Owning baseline validation passed."}));
             }
-            let (contract_path, contract_sha) =
-                if let Some(contract) = baseline.get("contractBinding") {
-                    let root = Path::new(field(contract, "assetRootPath")?).canonicalize()?;
-                    let path = root.join(field(contract, "path")?).canonicalize()?;
-                    if !path.starts_with(&root) {
-                        return Err("contract outside declared asset root".into());
-                    }
-                    (json!(path), json!(digest(&fs::read_to_string(&path)?)))
-                } else {
-                    return Err("fragment design requires an owning contractBinding".into());
-                };
-            let state = json!({"schema":SESSION_SCHEMA,"generation":0,"workflowJson":text,"inputs":{"baselinePath":fs::canonicalize(workflow_path)?,"baselineSha256":digest(&fs::read_to_string(workflow_path)?),"instanceId":baseline["instanceId"],"runtimeVersion":VERSION,"runtimeBinding":binding,"contractPath":contract_path,"contractSha256":contract_sha},"authorizedFragments":authorized,"fragments":revisions,"lockEvents":events});
+            let (contract_path, contract_sha) = if baseline.get("contractBinding").is_some() {
+                let path = workflow::contract_path(&baseline)?;
+                (json!(path), json!(digest(&fs::read_to_string(&path)?)))
+            } else {
+                return Err("fragment design requires an owning contractBinding".into());
+            };
+            let state = json!({"schema":SESSION_SCHEMA,"generation":0,"owningValidationCount":1,"workflowJson":text,"inputs":{"baselinePath":fs::canonicalize(workflow_path)?,"baselineSha256":digest(&text),"instanceId":baseline["instanceId"],"runtimeVersion":VERSION,"runtimeBinding":binding,"contractPath":contract_path,"contractSha256":contract_sha},"authorizedFragments":authorized,"fragments":revisions,"lockEvents":events});
             publish_session(&folder, state.clone())?;
             status(&folder, &state, None)
         }
@@ -745,7 +766,7 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             let session = option(&parsed, "--session-dir")?;
             let _lock = SessionLock::acquire(session)?;
             let (root, state) = read_session(session)?;
-            verify_baseline(&state)?;
+            verify_baseline(&state, binding)?;
             status(&root, &state, None)
         }
         "edit" => {
@@ -753,7 +774,7 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             let session = option(&parsed, "--session-dir")?;
             let _lock = SessionLock::acquire(session)?;
             let (root, mut state) = read_session(session)?;
-            verify_baseline(&state)?;
+            verify_baseline(&state, binding)?;
             let patch = read(option(&parsed, "--edit-file")?)?;
             let generation = patch["expectedGeneration"]
                 .as_u64()
@@ -783,8 +804,35 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
                 return Err("fragment is outside the authorized edit scope".into());
             }
             let mut workflow: V = serde_json::from_str(field(&state, "workflowJson")?)?;
+            let previous = workflow.clone();
             apply_edit(&mut workflow, edit)?;
-            workflow::validate(&workflow, binding)?;
+            if workflow == previous {
+                println!("{}", status(&root, &state, None));
+                return Ok(ExitCode::SUCCESS);
+            }
+            let description = edit["kind"] == "state-description";
+            let freeze_reason = if description {
+                "Reused pinned owning validation for a description-only change."
+            } else {
+                workflow::validate(&workflow, binding)?;
+                state["owningValidationCount"] = json!(
+                    state["owningValidationCount"]
+                        .as_u64()
+                        .unwrap_or(1)
+                        .checked_add(1)
+                        .ok_or("validation counter overflow")?
+                );
+                "Owning candidate validation passed."
+            };
+            let revalidated = if description {
+                BTreeSet::from([id.clone()])
+            } else {
+                Graph::index(&previous).impact(
+                    &Graph::index(&workflow),
+                    BTreeSet::from([id.clone()]),
+                    edit["kind"] == "gate-predicate",
+                )
+            };
             let new_generation = generation
                 .checked_add(1)
                 .ok_or("workflow design generation overflow")?;
@@ -793,6 +841,11 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             let revisions = state["fragments"]
                 .as_object_mut()
                 .ok_or("invalid fragment revisions")?;
+            for changed in revalidated {
+                if let Some(r) = revisions.get_mut(&changed) {
+                    r["lastValidatedGeneration"] = json!(new_generation);
+                }
+            }
             let revision = revisions
                 .get_mut(&id)
                 .ok_or("fragment revision is missing")?;
@@ -804,7 +857,7 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             revision["contentRevision"] = json!(content_revision);
             revision["lastValidatedGeneration"] = json!(new_generation);
             let recorded = ask::utc_text(now_ms()? / 1000);
-            state["lockEvents"].as_array_mut().ok_or("invalid lock history")?.extend([json!({"fragment":id,"action":"unfreeze","contentRevision":content_revision-1,"generation":new_generation,"recordedAtUtc":recorded,"reason":patch["reason"]}),json!({"fragment":id,"action":"freeze","contentRevision":content_revision,"generation":new_generation,"recordedAtUtc":recorded,"reason":"Owning candidate validation passed."})]);
+            state["lockEvents"].as_array_mut().ok_or("invalid lock history")?.extend([json!({"fragment":id,"action":"unfreeze","contentRevision":content_revision-1,"generation":new_generation,"recordedAtUtc":recorded,"reason":patch["reason"]}),json!({"fragment":id,"action":"freeze","contentRevision":content_revision,"generation":new_generation,"recordedAtUtc":recorded,"reason":freeze_reason})]);
             publish_session(&root, state.clone())?;
             status(&root, &state, None)
         }
@@ -813,7 +866,7 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             let session = option(&parsed, "--session-dir")?;
             let _lock = SessionLock::acquire(session)?;
             let (root, state) = read_session(session)?;
-            verify_baseline(&state)?;
+            verify_baseline(&state, binding)?;
             let workflow: V = serde_json::from_str(field(&state, "workflowJson")?)?;
             workflow::validate(&workflow, binding)?;
             let generation = state["generation"].as_u64().unwrap_or_default();
@@ -847,15 +900,29 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
                     &["--design-file", "--cache-dir"]
                 },
             )?;
-            let (workflow, unresolved, count) = blueprint(&parsed, binding)?;
+            let (mut workflow, unresolved, count) = blueprint(&parsed, binding)?;
+            let cache = if action == "check" {
+                Some(
+                    parsed
+                        .get("--cache-dir")
+                        .and_then(|v| v.first())
+                        .map(PathBuf::from)
+                        .unwrap_or_else(|| {
+                            env::temp_dir().join(format!(
+                                "loom-fragment-cache-{}-{}",
+                                std::process::id(),
+                                now_ms().unwrap_or_default()
+                            ))
+                        }),
+                )
+            } else {
+                None
+            };
             let (errors, checked, reused) = if action == "check" {
                 check_expressions(
                     &workflow,
                     option(&parsed, "--design-file")?,
-                    parsed
-                        .get("--cache-dir")
-                        .and_then(|x| x.first())
-                        .map(String::as_str),
+                    cache.as_deref().and_then(Path::to_str),
                 )?
             } else {
                 (Vec::new(), 0, 0)
@@ -865,6 +932,7 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
                 return Err("fragment blueprint is incomplete or invalid; run check".into());
             }
             if action == "build" {
+                workflow["status"] = json!("readyToStart");
                 let scratch = env::temp_dir().join(format!(
                     "loom-fragment-build-{}-{}",
                     std::process::id(),
@@ -888,7 +956,7 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
                 fs::rename(&staging, &candidate)?;
                 json!({"status":"succeeded","candidate_file":candidate,"compile_audit_path":compiled.get("compile_audit_path"),"fragment_count":count})
             } else {
-                json!({"status":if ready{"ready_for_compile"}else{"incomplete"},"fragment_count":count,"unresolved":unresolved,"errors":errors,"checked_expression_count":checked,"reused_expression_count":reused,"cache_dir":parsed.get("--cache-dir").and_then(|x|x.first())})
+                json!({"status":if !errors.is_empty(){"invalid"}else if ready{"ready_for_compile"}else{"incomplete"},"error_count":errors.len(),"fragment_count":count,"unresolved":unresolved,"errors":errors,"checked_expression_count":checked,"reused_expression_count":reused,"cache_dir":cache})
             }
         }
         "prompt" => {
@@ -901,17 +969,18 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             let handoff = if let Some(session) = session {
                 let _lock = SessionLock::acquire(session)?;
                 let (root, state) = read_session(session)?;
-                verify_baseline(&state)?;
+                verify_baseline(&state, binding)?;
                 let workflow: V = serde_json::from_str(field(&state, "workflowJson")?)?;
+                let authorized = public_ids(&state)?;
                 let handoff_text = serde_json::to_string_pretty(
-                    &json!({"schema":"loom.fragment-design-handoff.v1","generation":state["generation"],"workflow":workflow,"authorizedFragments":state["authorizedFragments"]}),
+                    &json!({"schema":"loom.fragment-design-handoff.v1","generation":state["generation"],"workflow":workflow,"authorizedFragments":authorized}),
                 )?;
                 let path = root.join(format!("handoff-{}.json", digest(&handoff_text)));
                 if !path.exists() {
                     fs::write(&path, &handoff_text)?;
                 }
                 Some(
-                    json!({"generation":state["generation"],"baseline_file":state["inputs"]["baselinePath"],"handoff_file":path,"authorized_fragments":state["authorizedFragments"]}),
+                    json!({"generation":state["generation"],"baseline_file":state["inputs"]["baselinePath"],"handoff_file":path,"authorized_fragments":authorized}),
                 )
             } else {
                 None

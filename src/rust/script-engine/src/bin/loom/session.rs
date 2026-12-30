@@ -5,14 +5,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static SESSION_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-struct SessionLock(PathBuf);
+pub(super) struct SessionLock(PathBuf);
 
 impl SessionLock {
-    fn acquire(workflow_file: &Path) -> Result<Self> {
+    pub(super) fn acquire(workflow_file: &Path) -> Result<Self> {
         let mut name = workflow_file.as_os_str().to_owned();
         name.push(".lock");
         let path = PathBuf::from(name);
-        for attempt in 0..2 {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
             match fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -23,7 +24,7 @@ impl SessionLock {
                     file.sync_all()?;
                     return Ok(Self(path));
                 }
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && attempt == 0 => {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                     #[cfg(target_os = "linux")]
                     if let Some(pid) = fs::read_to_string(&path)
                         .ok()
@@ -33,12 +34,14 @@ impl SessionLock {
                         let _ = fs::remove_file(&path);
                         continue;
                     }
-                    return Err("AO session is locked by another process".into());
+                    if std::time::Instant::now() >= deadline {
+                        return Err("AO session is locked by another process".into());
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
                 }
                 Err(error) => return Err(error.into()),
             }
         }
-        Err("could not acquire AO session lock".into())
     }
 }
 
@@ -86,7 +89,7 @@ fn now_ms() -> Result<u64> {
         .try_into()?)
 }
 
-fn valid_session_id(value: &str) -> bool {
+pub(super) fn valid_session_id(value: &str) -> bool {
     !value.is_empty()
         && value
             .bytes()
@@ -102,11 +105,12 @@ fn ensure_outside_skill(path: &Path) -> Result<()> {
         .components()
         .map(|part| part.as_os_str().to_string_lossy())
         .collect();
-    if components
-        .windows(2)
-        .any(|pair| pair[0] == ".agents" && pair[1] == "skills")
+    if native::outside(path).is_err()
+        || components
+            .windows(2)
+            .any(|pair| pair[0] == ".agents" && pair[1] == "skills")
     {
-        return Err("legacy runtime artifacts must stay outside skill source directories".into());
+        return Err("Choose --session-dir and runtime paths outside any skill-owned directory using normalized paths.".into());
     }
     Ok(())
 }
@@ -150,11 +154,11 @@ fn context_file(path: Option<&str>) -> Result<V> {
     Ok(value)
 }
 
-fn compatible_initial_instance(path: &str) -> Result<V> {
-    let workflow = read_json(path)?;
+pub(super) fn ensure_legacy_owner(workflow: &V) -> Result<()> {
     if workflow["ownerSkillSlug"]
         .as_str()
         .is_some_and(|value| !value.trim().is_empty())
+        || workflow["runtimeBinding"] == "rust-so"
         || workflow["templateKind"] == "so-governed-target-skill"
         || matches!(
             workflow["workflowKind"].as_str(),
@@ -163,6 +167,12 @@ fn compatible_initial_instance(path: &str) -> Result<V> {
     {
         return Err("Skill-owned workflows are not supported by legacy session commands; use --workflow-file.".into());
     }
+    Ok(())
+}
+
+fn compatible_initial_instance(path: &str) -> Result<V> {
+    let workflow = read_json(path)?;
+    ensure_legacy_owner(&workflow)?;
     let status = workflow["status"].as_str().unwrap_or("");
     if !matches!(status, "drafting" | "readyToStart")
         || workflow::validate(&workflow, "rust-ao").is_err()
@@ -257,17 +267,7 @@ fn update_runtime(
 }
 
 fn merge_external_runtime(current: &V, mut external: V, session_id: &str) -> Result<V> {
-    if external["ownerSkillSlug"]
-        .as_str()
-        .is_some_and(|value| !value.trim().is_empty())
-        || external["templateKind"] == "so-governed-target-skill"
-        || matches!(
-            external["workflowKind"].as_str(),
-            Some("so_self_bootstrap" | "target_skill_enhancement" | "target_skill_business")
-        )
-    {
-        return Err("external runtime workflow is not owned by AO".into());
-    }
+    ensure_legacy_owner(&external)?;
     if external["runtimeBinding"] != "rust-ao" || external["runtimeVersion"] != VERSION {
         return Err("external runtime workflow binding or version mismatch".into());
     }
@@ -287,12 +287,13 @@ fn merge_external_runtime(current: &V, mut external: V, session_id: &str) -> Res
     Ok(external)
 }
 
-fn current_runtime_for_resume(
+pub(super) fn current_runtime_for_resume(
     session_id: &str,
     runtime_path: &Path,
     pointer_path: &Path,
 ) -> Result<V> {
     let current = read_json(runtime_path.to_str().ok_or("invalid runtime path")?)?;
+    ensure_legacy_owner(&current)?;
     if current["instanceId"] != session_id
         || current["runtimeBinding"] != "rust-ao"
         || current["runtimeVersion"] != VERSION
@@ -309,7 +310,11 @@ fn current_runtime_for_resume(
         .or_else(|| pointer.get("workflowFile"))
         .and_then(V::as_str)
         .ok_or("runtime workflow pointer is missing workflow_instance_file")?;
-    let external_path = Path::new(target).canonicalize()?;
+    let external_path = match Path::new(target).canonicalize() {
+        Ok(path) => path,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(current),
+        Err(e) => return Err(e.into()),
+    };
     ensure_outside_skill(&external_path)?;
     if external_path == runtime_path {
         return Ok(current);
@@ -320,6 +325,7 @@ fn current_runtime_for_resume(
             .to_str()
             .ok_or("invalid external workflow path")?,
     )?;
+    ensure_legacy_owner(&external)?;
     workflow::validate(&external, "rust-ao")?;
     merge_external_runtime(&current, external, session_id)
 }
@@ -334,7 +340,7 @@ fn payload(
 ) -> V {
     let artifacts = &audit["audit_artifacts"];
     let delivery = &artifacts["mermaid_delivery"];
-    let files = [
+    let mut files = [
         delivery["workspace_mermaid_file"]
             .as_str()
             .or_else(|| artifacts["mermaid_file"].as_str()),
@@ -351,13 +357,40 @@ fn payload(
     ]
     .into_iter()
     .flatten()
-    .map(str::to_owned)
+    .filter_map(|s| {
+        if s.starts_with("file:") {
+            Some(s.to_owned())
+        } else {
+            render::file_url(Path::new(s)).ok()
+        }
+    })
     .collect::<Vec<_>>();
+    // Mirror URLs are displayed first. Preserve the runtime files for audit verification.
+    for key in [
+        "mermaid_file",
+        "html_file",
+        "analysis_file",
+        "dataflow_file",
+        "workflow_backup_file",
+    ] {
+        if let Some(raw) = artifacts[key].as_str() {
+            let url = if raw.starts_with("file:") {
+                raw.to_owned()
+            } else if let Ok(uri) = render::file_url(Path::new(raw)) {
+                uri
+            } else {
+                continue;
+            };
+            if !files.contains(&url) {
+                files.push(url);
+            }
+        }
+    }
     json!({"status":snapshot["status"],"session_id":session_id,"workflow_file":snapshot_path,"workflow_instance_file":runtime_path,
         "event_log_file":event_path,"current_node_id":snapshot["current_node_id"],"boundary_reason":snapshot["last_boundary_reason"],
         "pending_requirements":snapshot["pending_requirements"],"next_frontier":snapshot["next_frontier"],"human_or_agent_hint":snapshot["human_or_agent_hint"],
         "replan_history":snapshot["context"]["replan_history"],"weave_out_request":snapshot["weave_out_request"],"must_show_to_user_files":files,
-        "workflow_location_summary":"Legacy AO session state is saved in the paths above.","audit_artifacts":artifacts})
+"workflow_location_summary":format!("AO workflow is {} at '{}'.",snapshot["status"].as_str().unwrap_or_default(),snapshot["current_node_id"].as_str().unwrap_or_default()),"audit_artifacts":artifacts})
 }
 
 fn audit_artifacts(
@@ -368,12 +401,35 @@ fn audit_artifacts(
     workspace_root: Option<&str>,
     action: &str,
 ) -> Result<V> {
-    let rendered = render::write(
+    let list = |key: &str, sep: &str| {
+        snapshot[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(V::as_str)
+            .collect::<Vec<_>>()
+            .join(sep)
+    };
+    let summary_text = format!(
+        "mode: {}\nboundary: {}\npending: {}\nfrontier: {}",
+        if snapshot["authored_instance"] == true {
+            "authored-instance"
+        } else {
+            "minimal-sidecar-only"
+        },
+        snapshot["last_boundary_reason"]
+            .as_str()
+            .unwrap_or("completed"),
+        list("pending_requirements", ", "),
+        list("next_frontier", " | ")
+    );
+    let rendered = render::write_session(
         runtime,
         "agent",
         action,
         runtime_path,
         audit_root.map(Path::new),
+        &summary_text,
     )?;
     let mut artifacts = rendered["audit_artifacts"].clone();
     let step = PathBuf::from(
@@ -382,76 +438,38 @@ fn audit_artifacts(
             .ok_or("audit step directory missing")?,
     );
     let summary = step.join("summary.json");
-    let summary_doc = json!({"status":snapshot["status"],"current_node_id":snapshot["current_node_id"],"boundary_reason":snapshot["last_boundary_reason"],"transition_id":snapshot["last_transition_id"],"pending_requirements":snapshot["pending_requirements"],"next_frontier":snapshot["next_frontier"],"human_or_agent_hint":snapshot["human_or_agent_hint"],"workflow_file":snapshot["workflow_file"],"workflow_instance_file":runtime_path,"event_log_file":snapshot["event_log_file"],"audit_step_sequence":snapshot["audit_step_sequence"],"updated_at":snapshot["updated_at"],"replan_history":snapshot["context"]["replan_history"],"audit_artifacts":artifacts});
-    write_json(&summary, &summary_doc)?;
     artifacts["summary_file"] = json!(summary);
     if let Some(workspace) = workspace_root {
-        let workspace = Path::new(workspace);
-        ensure_outside_skill(workspace)?;
-        fs::create_dir_all(workspace)?;
-        let workspace = workspace.canonicalize()?;
-        let source_step = step.file_name().ok_or("invalid audit step path")?;
-        let workflow_id = runtime["instanceId"]
-            .as_str()
-            .unwrap_or("workflow")
-            .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect::<String>();
-        let mirror = workspace
-            .join("temp")
-            .join(format!(
-                "exec-{}-{}-{}-mermaid-delivery-result",
-                now_ms()?,
-                std::process::id(),
-                SESSION_SEQUENCE.fetch_add(1, Ordering::Relaxed)
-            ))
-            .join(format!("wf-{workflow_id}"))
-            .join(source_step);
-        fs::create_dir_all(&mirror)?;
-        let mut delivery = artifacts["mermaid_delivery"].clone();
-        for (source_name, target_name, relative_name) in [
-            (
-                "workflow.mermaid.md",
-                "workspace_mermaid_file",
-                "workspace_relative_mermaid_file",
-            ),
-            (
-                "workflow.html",
-                "workspace_html_file",
-                "workspace_relative_html_file",
-            ),
-            (
-                "workflow.analysis.json",
-                "workspace_analysis_file",
-                "workspace_relative_analysis_file",
-            ),
-            (
-                "workflow.dataflow.json",
-                "workspace_dataflow_file",
-                "workspace_relative_dataflow_file",
-            ),
-        ] {
-            let source = step.join(source_name);
-            let destination = mirror.join(source_name);
-            if source.is_file() {
-                fs::copy(&source, &destination)?;
-                delivery[target_name] = json!(destination);
-                delivery[relative_name] =
-                    json!(destination.strip_prefix(&workspace)?.to_string_lossy());
-            }
-        }
-        delivery["status"] = json!("copied");
-        delivery["workspace_root"] = json!(workspace);
-        delivery["workspace_step_directory"] = json!(mirror);
-        artifacts["mermaid_delivery"] = delivery;
+        let mut output = json!({"audit_artifacts":artifacts});
+        native::mirror(&mut output, Path::new(workspace))?;
+        artifacts = output["audit_artifacts"].take();
     }
+    let summary_doc = json!({"status":snapshot["status"],"current_node_id":snapshot["current_node_id"],"boundary_reason":snapshot["last_boundary_reason"],"transition_id":snapshot["last_transition_id"],"pending_requirements":snapshot["pending_requirements"],"next_frontier":snapshot["next_frontier"],"human_or_agent_hint":snapshot["human_or_agent_hint"],"workflow_file":snapshot["workflow_file"],"workflow_instance_file":runtime_path,"event_log_file":snapshot["event_log_file"],"audit_step_sequence":snapshot["audit_step_sequence"],"updated_at":snapshot["updated_at"],"replan_history":snapshot["context"]["replan_history"],"audit_artifacts":artifacts});
+    write_json(&summary, &summary_doc)?;
     Ok(json!({"audit_artifacts":artifacts}))
+}
+
+fn record_boundary(
+    event_path: &Path,
+    mut event: V,
+    snapshot: &V,
+    runtime_path: &Path,
+    audit: &V,
+) -> Result<()> {
+    let artifacts = &audit["audit_artifacts"];
+    event["event_type"] = json!(if snapshot["status"] == "completed" {
+        "status_change"
+    } else {
+        "boundary"
+    });
+    event["boundary_reason"] = snapshot["last_boundary_reason"].clone();
+    event["step_sequence"] = snapshot["audit_step_sequence"].clone();
+    event["step_directory"] = artifacts["step_directory"].clone();
+    event["summary_file"] = artifacts["summary_file"].clone();
+    event["pending_requirements"] = snapshot["pending_requirements"].clone();
+    event["next_frontier"] = snapshot["next_frontier"].clone();
+    event["workflow_instance_file"] = json!(runtime_path);
+    append_event(event_path, &event)
 }
 
 fn run(args: &[String]) -> Result<V> {
@@ -492,6 +510,10 @@ fn run(args: &[String]) -> Result<V> {
         "session_{session_id}_runtime.workflow.pointer.json"
     ));
     let boundary = plan(&context);
+    let authored = get(&options, "--instance-file")
+        .map(fs::canonicalize)
+        .transpose()?;
+    let source = authored.as_deref().unwrap_or(&runtime_path);
     let runtime = if let Some(mut workflow) = initial {
         workflow["instanceId"] = json!(session_id);
         workflow["status"] = json!("blocked");
@@ -512,29 +534,34 @@ fn run(args: &[String]) -> Result<V> {
     let snapshot = json!({"objective":objective,"context":context,"status":"blocked","current_node_id":boundary.current,"last_transition_id":boundary.transition,
         "last_boundary_reason":boundary.reason,"updated_at":ask::utc_text(ask::now_seconds()),"pending_requirements":boundary.pending,
         "next_frontier":boundary.frontier,"human_or_agent_hint":boundary.hint,"weave_out_request":boundary.weave,"audit_step_sequence":1,
-        "workflow_file":snapshot_path,"event_log_file":event_path});
+"workflow_file":snapshot_path,"event_log_file":event_path,"authored_instance":authored.is_some()});
     write_json(&snapshot_path, &snapshot)?;
     write_json(&runtime_path, &runtime)?;
     let audit = audit_artifacts(
         &runtime,
-        &runtime_path,
+        source,
         &snapshot,
         get(&options, "--audit-output"),
         get(&options, "--workspace-root"),
         &format!("blocked-{}", boundary.reason),
     )?;
-    write_json(
-        &pointer_path,
-        &json!({"workflowFile":runtime_path,"updatedAt":ask::utc_text(ask::now_seconds())}),
-    )?;
-    append_event(
+    if let Some(path) = &authored {
+        write_json(
+            &pointer_path,
+            &json!({"workflow_instance_file":path,"updated_at":ask::utc_text(ask::now_seconds())}),
+        )?;
+    }
+    record_boundary(
         &event_path,
-        &json!({"event":"session_started","sessionId":session_id,"status":"blocked","currentNodeId":boundary.current,"transitionId":boundary.transition,"reason":boundary.reason,"auditArtifacts":audit["audit_artifacts"]}),
+        json!({"event":"session_started","sessionId":session_id,"status":"blocked","currentNodeId":boundary.current,"transitionId":boundary.transition,"reason":boundary.reason,"auditArtifacts":audit["audit_artifacts"]}),
+        &snapshot,
+        source,
+        &audit,
     )?;
     Ok(payload(
         &session_id,
         &snapshot_path,
-        &runtime_path,
+        source,
         &event_path,
         &snapshot,
         &audit,
@@ -866,7 +893,10 @@ fn resume(args: &[String]) -> Result<V> {
     let pointer_path = directory.join(format!(
         "session_{session_id}_runtime.workflow.pointer.json"
     ));
-    if !snapshot_path.is_file() || !event_path.is_file() || !runtime_path.is_file() {
+    if !event_path.is_file() {
+        return Err("AO session is missing its event log file".into());
+    }
+    if !snapshot_path.is_file() || !runtime_path.is_file() {
         return Err("AO session files are missing".into());
     }
     let _lock = SessionLock::acquire(&snapshot_path)?;
@@ -884,11 +914,20 @@ fn resume(args: &[String]) -> Result<V> {
         return Err("execution_error and wait_id are workflow-file-only resume fields".into());
     }
     let mut snapshot = read_json(snapshot_path.to_str().ok_or("invalid snapshot path")?)?;
-    if snapshot["status"] != "blocked" || snapshot["last_transition_id"] != transition {
-        return Err("result transition does not match the pending AO boundary".into());
+    if snapshot["status"] != "blocked" {
+        return Err(format!(
+            "Workflow is not in a resumable state ({})",
+            snapshot["status"]
+        )
+        .into());
+    }
+    if snapshot["last_transition_id"] != transition {
+        return Err("result transition does not match the current workflow boundary".into());
     }
     for (key, value) in incoming.as_object().ok_or("payload must be object")? {
-        snapshot["context"][key] = value.clone();
+        if key != "replan_history" {
+            snapshot["context"][key] = value.clone();
+        }
     }
     let existing = snapshot["context"]
         .get("replan_history")
@@ -971,9 +1010,12 @@ fn resume(args: &[String]) -> Result<V> {
         get(&options, "--workspace-root"),
         if completed { "completed" } else { "blocked" },
     )?;
-    append_event(
+    record_boundary(
         &event_path,
-        &json!({"event":"resume","transitionId":transition,"status":snapshot["status"],"updatedAt":snapshot["updated_at"],"auditArtifacts":audit["audit_artifacts"]}),
+        json!({"event":"resume","transitionId":transition,"status":snapshot["status"],"updatedAt":snapshot["updated_at"],"auditArtifacts":audit["audit_artifacts"]}),
+        &snapshot,
+        &runtime_path,
+        &audit,
     )?;
     Ok(payload(
         session_id,
@@ -1168,6 +1210,10 @@ mod tests {
         );
         assert_eq!(
             resumed["audit_artifacts"]["mermaid_delivery"]["status"],
+            "workspace_mirror"
+        );
+        assert_eq!(
+            resumed["audit_artifacts"]["mermaid_delivery"]["mirror_status"],
             "copied"
         );
         let _ = fs::remove_dir_all(root);

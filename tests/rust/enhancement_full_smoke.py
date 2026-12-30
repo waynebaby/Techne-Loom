@@ -247,7 +247,16 @@ class Scenario:
         assert state["currentNodeId"] == state["endNodeId"] == "state.done", state["status"]
         assert state["status"] == "succeeded", state["status"]
         assert state["context"]["commit_report_ready"]["status"] == "ready"
-        assert Path(state["context"]["completion_manifest_reference"]).is_file()
+        ctx = state["context"]
+        required = state["validation"]["gates"]["gate.bootstrap_official_done"]["requiredOutputFamilies"]
+        assert all(ctx.get(k) for k in required), [k for k in required if not ctx.get(k)]
+        assert ctx["completion_manifest_reference"] == ctx["completion_manifest_md"]
+        assert read(Path(ctx["completion_manifest_reference"])) == dict(scenario=LABEL, evidence="completion")
+        assert read(Path(ctx["review_fix_loop_evidence"]["path"])) == dict(scenario=LABEL, evidence="review_fix_loop_evidence")
+        assert Path(ctx["workflow_runtime_copy_json"]) == self.file
+        assert Path(ctx["event_log_file"]).is_file()
+        assert Path(ctx["workflow_dataflow_json"]).stat().st_size
+        assert ctx["internal_document_evidence"]["target_skill_contract_evidence"]["parsed"] is True
         print(LABEL, self.version, state["status"], len(self.trace), "external steps")
 
 

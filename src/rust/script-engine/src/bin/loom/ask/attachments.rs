@@ -3,7 +3,27 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
 
-const MAX_UPLOAD_BYTES: usize = 16 * 1024 * 1024;
+const MAX_UPLOAD_BYTES: usize = 50 * 1024 * 1024;
+
+// Match the browser's encodeURIComponent. The plus sign is literal in a
+// path or filename header. Preserve old raw names containing a bare percent.
+pub(super) fn decode_component(value: &str) -> Option<String> {
+    let mut rest = value.as_bytes();
+    let mut decoded = Vec::with_capacity(rest.len());
+    while let Some((&byte, tail)) = rest.split_first() {
+        if byte == b'%'
+            && let [a, b, more @ ..] = tail
+            && let (Some(hi), Some(lo)) = (char::from(*a).to_digit(16), char::from(*b).to_digit(16))
+        {
+            decoded.push((hi * 16 + lo) as u8);
+            rest = more;
+        } else {
+            decoded.push(byte);
+            rest = tail;
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
 
 fn safe_component(value: &str) -> bool {
     !value.is_empty()
@@ -23,19 +43,31 @@ fn question<'a>(contract: &'a Value, question_id: &str) -> Option<&'a Value> {
         .find(|q| q["id"] == question_id)
 }
 
+pub(super) fn valid_media_type(media: &str) -> bool {
+    let Some((kind, subtype)) = media.split_once('/') else {
+        return false;
+    };
+    [kind, subtype].iter().all(|part| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+    })
+}
+
 pub(super) fn media_matches(media: &str, allowed: &Value) -> bool {
     allowed.as_array().is_some_and(|items| {
-        items.iter().filter_map(Value::as_str).any(|pattern| {
-            let Some((ptype, psub)) = pattern.split_once('/') else {
-                return false;
-            };
-            let Some((mtype, msub)) = media.split_once('/') else {
-                return false;
-            };
-            ptype == "*"
-                || (ptype.eq_ignore_ascii_case(mtype)
-                    && (psub == "*" || psub.eq_ignore_ascii_case(msub)))
-        })
+        items.is_empty()
+            || items.iter().filter_map(Value::as_str).any(|pattern| {
+                let Some((ptype, psub)) = pattern.split_once('/') else {
+                    return false;
+                };
+                let Some((mtype, msub)) = media.split_once('/') else {
+                    return false;
+                };
+                (ptype == "*" || ptype.eq_ignore_ascii_case(mtype))
+                    && (psub == "*" || psub.eq_ignore_ascii_case(msub))
+            })
     })
 }
 
@@ -49,7 +81,7 @@ pub(super) fn store(
     bytes: &[u8],
 ) -> Result<Value, String> {
     if bytes.is_empty() || bytes.len() > MAX_UPLOAD_BYTES {
-        return Err("Attachment size is empty or exceeds the 16 MiB limit.".into());
+        return Err("Attachment size is empty or exceeds the 50 MiB limit.".into());
     }
     if file_name.trim().is_empty()
         || file_name.len() > 255
@@ -57,11 +89,7 @@ pub(super) fn store(
     {
         return Err("Attachment filename is invalid.".into());
     }
-    if media_type.contains(';')
-        || media_type.contains('\r')
-        || media_type.contains('\n')
-        || !media_type.contains('/')
-    {
+    if !valid_media_type(media_type) || media_type.contains('*') {
         return Err("Attachment media type is invalid.".into());
     }
     let q = question(contract, question_id).ok_or("Attachment question was not found.")?;

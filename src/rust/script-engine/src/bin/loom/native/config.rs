@@ -29,11 +29,16 @@ pub(in crate::native) fn verify(module: &str) -> Result<()> {
         return Ok(());
     }
     let exe = env::current_exe()?;
-    let expected = binding(module, &exe, &ask::sha256(&fs::read(&exe)?))?;
+    // Check cheap identity fields before reading and hashing the entire host.
+    const HASH: &str = "TECHNE_LOOM_MCP_BINDING_EXECUTABLE_SHA256";
+    let expected = binding(module, &exe, "")?;
     for (k, v) in expected.as_object().unwrap() {
-        if env::var(k).ok().as_deref() != v.as_str() {
+        if k != HASH && env::var(k).ok().as_deref() != v.as_str() {
             return Err(format!("MCP runtime binding mismatch: {k}").into());
         }
+    }
+    if env::var(HASH).ok().as_deref() != Some(&ask::sha256(&fs::read(&exe)?)) {
+        return Err(format!("MCP runtime binding mismatch: {HASH}").into());
     }
     Ok(())
 }

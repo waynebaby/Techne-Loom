@@ -53,31 +53,33 @@ pub(super) fn validate(workflow: &V) -> Result<()> {
                         .all(|path| path.as_str().is_some_and(|value| !value.trim().is_empty()))
             })
         };
+        let mut errors = Vec::new();
         if !valid_paths("inputPaths") {
-            return Err(
-                format!("Plan transition '{id}' must declare non-empty input paths.").into(),
-            );
+            errors.push(format!(
+                "Plan transition '{id}' must declare non-empty input paths. (plan/inputPaths)"
+            ));
         }
         if plan["resultFile"]
             .as_str()
-            .is_none_or(|value| value.trim().is_empty())
+            .is_none_or(|s| s.trim().is_empty())
         {
-            return Err(format!("Plan transition '{id}' must declare a resultFile.").into());
+            errors.push(format!(
+                "Plan transition '{id}' must declare a resultFile. (plan/resultFile)"
+            ));
         }
         if !valid_paths("requiredEvidence") {
-            return Err(format!(
-                "Plan transition '{id}' must declare non-empty required evidence paths."
-            )
-            .into());
+            errors.push(format!("Plan transition '{id}' must declare non-empty required evidence paths. (plan/requiredEvidence)"));
         }
         let apply_mode = plan
             .get("applyMode")
             .map_or("atomic", |value| value.as_str().unwrap_or(""));
         if apply_mode != "atomic" {
-            return Err(format!(
-                "Plan transition '{id}' uses unsupported applyMode '{apply_mode}'."
-            )
-            .into());
+            errors.push(format!(
+                "Plan transition '{id}' uses unsupported applyMode '{apply_mode}'. (plan/applyMode)"
+            ));
+        }
+        if !errors.is_empty() {
+            return Err(errors.join(" ").into());
         }
 
         let target_node = transition["targetNodeId"]
