@@ -3,9 +3,10 @@
 [中文](../../zh-cn/guides/loom-guide.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.13
-Build: published package 0.5.13
+Version: 0.5.19
+Build: published package 0.5.19
 <!-- guide-version:end -->
+
 
 
 
