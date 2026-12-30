@@ -1114,7 +1114,14 @@ fn skill_start_preflights_reserved_workflow_identity_before_creating_the_instanc
             .output()
             .unwrap()
     };
+    // A valid second skill cannot replace the owner of an input-bound contract.
+    let other = run.0.join("another-skill");
+    fs::create_dir(&other).unwrap();
+    fs::write(other.join("SKILL.md"), "# Another").unwrap();
     for invalid in [
+        json!({"target_skill_path":other}),
+        json!({"target_skill_path":null}),
+        json!({"target_skill_path":"."}),
         json!({"workflow_file":run.0.join("other.json")}),
         json!({"workflow_file":null}),
         json!({"workflow_file":"demo-skill--runtime.json"}),
@@ -1126,10 +1133,11 @@ fn skill_start_preflights_reserved_workflow_identity_before_creating_the_instanc
         let out = start();
         assert_eq!(out.status.code(), Some(2), "{invalid}");
         assert!(!workflow.exists(), "{invalid}");
+        assert!(!workflow.with_extension("json.events.jsonl").exists());
     }
     run.write(
         "delta.json",
-        &json!({"workflow_file":workflow,"topic":"safe"}),
+        &json!({"workflow_file":workflow,"topic":"safe","target_skill_path":root}),
     );
     payload(start(), 3);
     let saved = run.read("demo-skill--runtime.json");

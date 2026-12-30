@@ -115,7 +115,7 @@ PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`、`curl`、`gh`、`wget`、BI
 2. 根据 lock 绑定一个精确 product/RID package。校验 package hash，并让 `--guide`、`compile`、`run` 和 `resume` 始终使用同一个 apphost。
 3. 在规划或修改 skill deliverables 前，先得到 fresh `--guide` 结果。
 4. runtime copy、audit output、event sidecar 和 compile artifact 放在 skill 目录之外。
-5. 新建 beta Lua workflow 时，使用 `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`，它按 lock 选择 template 并启动外部副本。若分开执行，先将 template 复制一次到 skill 目录外，再运行 `loom skill compile --workflow-file <path>` 和 `loom skill run --workflow-file <path>`。`compile` 只校验；只有 `run` 和 `resume` 执行 workflow。
+5. 新建 beta Lua workflow 时，使用 `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`，它按 lock 选择 template 并启动外部副本。若分开执行，先将 template 复制一次到 skill 目录外，再运行 `loom skill compile --workflow-file <path>` 和 `loom skill run --workflow-file <path>`。`compile` 只校验；只有 `run` 和 `resume` 执行 workflow。 跨技能增强时，`--skill-root` 指向已安装的 `loom-skill-enhancement` 目录。上下文文件的 `target_skill_path` 填写另一个技能的绝对目录，该目录直接包含 `SKILL.md`。只有增强器自我增强时才省略此字段。工作流副本须存放在两个技能目录之外。
 
 ## 版本匹配的 Workflow Builder 与契约参考
 

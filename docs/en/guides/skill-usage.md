@@ -115,7 +115,7 @@ The following setup steps apply to AO/SO workflow-running skills and the optiona
 2. Bind one exact product/RID package from the lock. Verify its package hash and use that same apphost for `--guide`, `compile`, `run`, and `resume`.
 3. Use a fresh `--guide` result before planning or editing skill deliverables.
 4. Keep runtime copies, audit output, event sidecars, and compile artifacts outside skill directories.
-5. For a fresh beta Lua template, `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]` selects the locked template and starts an external copy. To run explicit steps, copy the template once outside the skill directory, then use `loom skill compile --workflow-file <path>` and `loom skill run --workflow-file <path>`. Treat `compile` as validation; only `run` and `resume` execute a workflow.
+5. For a fresh beta Lua template, `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]` selects the locked template and starts an external copy. To run explicit steps, copy the template once outside the skill directory, then use `loom skill compile --workflow-file <path>` and `loom skill run --workflow-file <path>`. Treat `compile` as validation; only `run` and `resume` execute a workflow. For cross-skill enhancement, `--skill-root` is the installed `loom-skill-enhancement` directory. Set `target_skill_path` in the context file to the absolute directory of the other skill containing `SKILL.md`. Omit the field only for self-enhancement. Use an external workflow path outside both directories.
 
 ## Version-Matched Workflow Builder And Contract References
 

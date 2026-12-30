@@ -39,15 +39,10 @@ def write_assets(target_root: Path, checked_in_assets: list[str]) -> None:
     for relative in checked_in_assets:
         path = target_root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        if relative == "assets/so-workflow/contract.lua.json":
-            contract = json.loads(CONTRACT.read_bytes())
-            contract.update(name="paired-enhancement", inputs={}, outputs={}, default_assumptions={})
-            path.write_text(json.dumps(contract), encoding="utf-8")
-        else:
-            path.write_text("Sanitized paired enhancement fixture.\n", encoding="utf-8")
+        path.write_text("Sanitized paired enhancement fixture.\n", encoding="utf-8")
 
 
-def reduced_workflow(runtime: str, version: str, template: dict[str, Any], target_root: Path) -> dict[str, Any]:
+def reduced_workflow(runtime: str, version: str, template: dict[str, Any], owner_root: Path) -> dict[str, Any]:
     """Keep the six real template transition contracts and the seventh command in a true-expression fixture."""
     all_transition_ids = [*HANDOFF_IDS, "transition.build_shared_review_context"]
     transitions: list[dict[str, Any]] = []
@@ -73,7 +68,7 @@ def reduced_workflow(runtime: str, version: str, template: dict[str, Any], targe
     expression_node["passExpression"] = true_expression
 
     workflow = make_workflow(runtime, "skill", "enhancement-handoff", "firstPass", transitions,
-                             version=version, contract_root=target_root)
+                             version=version, contract_root=owner_root)
     workflow["instanceId"] = "workflow.enhancement-paired-handoff"
     workflow["caseId"] = "case.enhancement-paired-handoff"
     workflow["runId"] = "run.enhancement-paired-handoff"
@@ -83,7 +78,7 @@ def reduced_workflow(runtime: str, version: str, template: dict[str, Any], targe
     workflow["workflowKind"] = template["workflowKind"]
     workflow["ownerSkillSlug"] = template["ownerSkillSlug"]
     workflow["contractBinding"]["path"] = "assets/so-workflow/contract.lua.json"
-    workflow["contractBinding"]["assetRootPath"] = str(target_root)
+    workflow["contractBinding"]["assetRootPath"] = str(owner_root)
     workflow["context"] = {
         "target_skill_path": "fixture://target-skill",
         "goal": "Compare the shared review context handoff.",
@@ -164,7 +159,13 @@ def run_host(apphost: Path, artifact_root: Path, runtime: str, version: str,
     build_parameters = template["nodes"]["transition.build_shared_review_context"]["command"]["parameters"]
     write_assets(target_root, build_parameters["checkedInAssets"])
     workflow_file = host_root / f"{template['ownerSkillSlug']}--run.json"
-    workflow = reduced_workflow(runtime, version, template, target_root)
+    owner_root = host_root / template["ownerSkillSlug"]
+    contract = json.loads(CONTRACT.read_bytes())
+    contract.update(name="paired-enhancement", inputs={}, outputs={}, default_assumptions={})
+    path = owner_root / template["contractBinding"]["path"]
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(contract), encoding="utf-8")
+    workflow = reduced_workflow(runtime, version, template, owner_root)
     workflow_file.write_text(json.dumps(workflow), encoding="utf-8")
 
     outputs: list[dict[str, Any]] = []

@@ -63,7 +63,7 @@ def main(feed, version):
             workflow = root / f"{skill}--test.json"
             # The isolated candidate may be newer than the public lock. Never
             # retarget the source template or an existing instance.
-            owner = root / skill
+            owner = root / ".copilot/skills" / skill
             shutil.copytree(ROOT / ".agents/skills" / skill, owner)
             lock_file = owner / "assets/so-workflow/so-package-lock.json"
             lock = json.loads(lock_file.read_text(encoding="utf-8"))
@@ -74,7 +74,22 @@ def main(feed, version):
             original = template.read_bytes()
             initial = boundary(start)
             second = root / f"{skill}--second.json"
-            another = boundary([*start[:-1], second])
+            second_start = [*start[:-1], second]
+            if skill == "loom-skill-enhancement":
+                # Pass only the public target input, independently of the owner and cwd.
+                target = root / "workspace/.agents/skills/loom-plan-execution"
+                shutil.copytree(ROOT / ".agents/skills" / target.name, target)
+                caller = root / "cross-target.json"
+                caller.write_text(json.dumps({"target_skill_path": str(target.resolve())}), encoding="utf-8")
+                second_start.extend(["--context-file", caller])
+            another = boundary(second_start)
+            if skill == "loom-skill-enhancement":
+                state = json.loads(second.read_bytes())
+                binding = state["contractBinding"]
+                assert "assetRootInput" not in binding and Path(binding["assetRootPath"]).samefile(owner)
+                assert Path(state["context"]["target_skill_path"]).samefile(target)
+                assert state["caseId"] and state["runId"] and another["can_resume"]
+                handoff_results.append(check_template(skill, second, another))
             for path, payload in ((workflow, initial), (second, another)):
                 state = json.loads(path.read_text(encoding="utf-8"))
                 assert payload["run_id"] == state["runId"]
@@ -167,7 +182,9 @@ def expected_fields(
     required_inputs: list[str],
 ) -> list[dict[str, Any]]:
     binding = template.get("contractBinding") or {}
-    contract_path = ROOT / template["context"][binding["assetRootInput"]] / binding["path"]
+    owner = Path(binding["assetRootPath"])
+    assert owner.is_absolute() and owner.name == template["ownerSkillSlug"]
+    contract_path = owner / binding["path"]
     contract = json.loads(contract_path.read_text(encoding="utf-8"))
     paths = set(required_inputs)
     for transition in pending_transitions:

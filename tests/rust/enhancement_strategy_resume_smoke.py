@@ -24,8 +24,6 @@ class StrategyResumeSmoke(unittest.TestCase):
         template = json.loads(TEMPLATE.read_bytes())
         template["runtimeVersion"] = guide["version"]
         template["contractBinding"]["assetRootPath"] = str(TEMPLATE.parents[2])
-        # Align the portable owner input with this isolated absolute fixture.
-        template["context"]["target_skill_path"] = template["contractBinding"]["assetRootPath"]
         first, second, _ = REVIEWS
         parameters = template["nodes"][first]["command"]["parameters"]
         for destination in (REVIEWS[first] + ".child", REVIEWS[second]):
@@ -47,13 +45,14 @@ class StrategyResumeSmoke(unittest.TestCase):
         template = json.loads(TEMPLATE.read_bytes())
         template["runtimeVersion"] = guide["version"]
         template["contractBinding"]["assetRootPath"] = str(skill)
-        # Align the portable owner input with this isolated absolute fixture.
-        template["context"]["target_skill_path"] = template["contractBinding"]["assetRootPath"]
         template["context"].update(target_skill_path=str(skill), goal="Validate projections.",
                                    requested_target_skill_changes="Review the candidate.")
         assets = template["nodes"]["transition.build_shared_review_context"]["command"]["parameters"]["checkedInAssets"]
+        # Resolve the self-review inventory from this target, beyond the common entry points.
+        paths = [*assets, str(TEMPLATE.relative_to(skill)), template["contractBinding"]["path"]]
+        paths.extend(p.relative_to(skill).as_posix() for p in sorted((skill / "assets/agents").glob("*.md")))
         manifest = [{"path": path, "sha256": hashlib.sha256((skill / path).read_bytes()).hexdigest()}
-                    for path in assets[:15]]
+                    for path in paths[:15]]
         self.assertEqual(len({record["path"] for record in manifest}), 15)
 
         with tempfile.TemporaryDirectory(prefix="loom-review-") as tmp:

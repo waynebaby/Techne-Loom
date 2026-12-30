@@ -172,6 +172,26 @@ class LoomSkillMigrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "path traversal"):
                 MIGRATION.validate_manifest(source, candidate, manifest)
 
+    def test_portable_contract_root_is_either_owner_or_input_bound(self) -> None:
+        for fields, supported in [
+            ({"assetRootPath": "."}, True),
+            ({"assetRootInput": "target_skill_path"}, True),
+            ({"assetRootPath": ".", "assetRootInput": "target_skill_path"}, False),
+            ({"assetRootPath": "../another-skill"}, False),
+            ({"assetRootInput": "unrelated_field"}, False),
+            ({}, False),
+        ]:
+            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as temporary:
+                binding = dict(path="assets/so-workflow/contract.json", **fields)
+                source = write_skill(Path(temporary) / "source", {"contractBinding": binding})
+                candidate = Path(temporary) / "candidate"
+                manifest = MIGRATION.make_candidate(source, candidate)
+                if supported:
+                    MIGRATION.validate_manifest(source, candidate, manifest)
+                else:
+                    with self.assertRaisesRegex(ValueError, "contract-root input"):
+                        MIGRATION.validate_manifest(source, candidate, manifest)
+
     def test_rejects_unsafe_contract_path_before_candidate_compile(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source = write_skill(Path(temporary) / "bad-contract")

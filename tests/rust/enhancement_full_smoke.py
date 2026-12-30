@@ -3,6 +3,7 @@
 Synthetic role results and test feedback exercise routing only. Never send these
 inputs to an installed skill, an existing workflow or a real approval session.
 """
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -29,10 +30,10 @@ def write(path, obj):
 
 
 class Scenario:
-    def __init__(self, host, root):
+    def __init__(self, host, root, cross_skill=False):
         self.host = host.resolve()
         self.root = root.resolve()
-        self.skill = self.root / OWNER
+        self.skill = self.root / ".copilot/skills" / OWNER
         shutil.copytree(SKILL, self.skill)
         self.file = self.root / (OWNER + "--" + LABEL + ".json")
         self.assets = self.skill / "assets/so-workflow"
@@ -57,11 +58,21 @@ class Scenario:
         self.context = dict(goal=LABEL, requested_target_skill_changes=LABEL,
                             schema_demo_input=self.schema, reference_pack_manifest=self.ref("manifest"),
                             workflow_design_output_root=str(root), workflow_file=str(self.file))
+        self.target = self.skill
+        if cross_skill:
+            self.target = self.root / "workspace with spaces/.agents/skills/loom-plan-execution"
+            shutil.copytree(SKILL.parent / self.target.name, self.target)
+            self.context["target_skill_path"] = str(self.target)
+            assert not (self.target / "assets/so-workflow/contract.lua.json").exists()
+        target_lock = read(self.target / "assets/so-workflow/so-package-lock.json")
+        selected = target_lock["runtime_implementation_selection"]["new_beta_so_workflow"]
+        self.target_template = self.target / selected["template"]
+        self.target_contract = self.target / read(self.target_template)["contractBinding"]["path"]
         self.trace = []
         self.identity = None
 
     def call(self, *args, codes=(0,)):
-        proc = subprocess.run([self.host, *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, cwd=self.skill, capture_output=True, text=True)
+        proc = subprocess.run([self.host, *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, cwd=self.root, capture_output=True, text=True)
         if proc.returncode not in codes:
             raise AssertionError((args, proc.returncode, proc.stderr[-400:], proc.stdout[-1400:]))
         return proc.stdout
@@ -105,7 +116,7 @@ class Scenario:
             result["autopilot_ask_surfaces"] = dict(verdict="pass", applicableSurfaceCount=1,
                 reviewedSurfaceCount=1, missingRequirementCount=0, surfaceEvidenceFile=self.ref("surfaces")["path"])
         if "skill_markdown" in step:
-            lines = (self.skill / "SKILL.md").read_text(encoding="utf-8").splitlines()
+            lines = (self.target / "SKILL.md").read_text(encoding="utf-8").splitlines()
             for policy, text in [("selective_json_policy", "16 KiB"),
                                  ("runtime_doc_resolution_policy", "guide_path"),
                                  ("autopilot_ask_policy", "autopilot")]:
@@ -120,9 +131,10 @@ class Scenario:
             return {key: "already_so_enhanced"}
         if step.startswith("inspect_existing_"):
             if step.endswith("workflow_assets"):
-                return {key: dict(checkedInAssetRoot=str(self.skill), checkedInAssets=[{"path": str(self.contract)}],
-                                  target_skill_contract_evidence=dict(path=str(self.contract),
-                                                                      parsed=bool(read(self.contract)["name"])))}
+                return {key: dict(checkedInAssetRoot=str(self.target),
+                                  checkedInAssets=[{"path": str(self.target_template)}, {"path": str(self.target_contract)}],
+                                  target_skill_contract_evidence=dict(path=str(self.target_contract),
+                                                                      parsed=bool(read(self.target_contract)["name"])))}
 
             return {key: self.ref(step)}
         if step == "reacquire_runtime":
@@ -182,13 +194,33 @@ class Scenario:
             return {key: self.ref("completion")["path"]}
         raise AssertionError(step)
 
+    def check_invalid_targets(self):
+        for i, invalid in enumerate((None, False, "", ".", str(self.root), str(self.root / "missing"),
+                                     str(self.target / "SKILL.md"))):
+            context = write(self.root / f"bad-target-{i}.json", dict(self.context, target_skill_path=invalid))
+            error = self.call("skill", "start", "--skill-root", self.skill, "--workflow-file", self.file,
+                              "--context-file", context, codes=(2,))
+            assert "target_skill_path" in error and not self.file.exists()
+            assert not Path(str(self.file) + ".events.jsonl").exists()
+
+    def source_hashes(self):
+        return {p: hashlib.sha256(p.read_bytes()).digest() for root in {self.skill, self.target}
+                for p in root.rglob("*") if p.is_file()}
+
     def execute(self):
+        original = self.source_hashes()
+        if self.skill != self.target:
+            self.check_invalid_targets()
         context = write(self.root / "initial.json", self.context)
         self.call("skill", "start", "--skill-root", self.skill, "--workflow-file", self.file,
                   "--context-file", context, "--operation-id", LABEL, codes=(3,))
         while True:
             state = read(self.file)
             assert state["runtimeBinding"] == "rust-so" and state["runtimeVersion"] == self.version
+            binding = state["contractBinding"]
+            assert "assetRootInput" not in binding and Path(binding["assetRootPath"]) == self.skill
+            assert self.skill / binding["path"] == self.contract
+            assert Path(state["context"]["target_skill_path"]) == self.target
             ids = state["caseId"], state["runId"], state["instanceId"]
             if self.identity is None:
                 self.identity = ids
@@ -201,6 +233,10 @@ class Scenario:
             assert tid not in self.trace, (tid, self.trace)
             self.trace.append(tid)
             node = state["nodes"][tid]
+            params = node["command"]["parameters"]
+            if "checkedInAssets" in params:
+                assert params["assetRootInput"] == "target_skill_path"
+                assert all((self.target / path).is_file() for path in params["checkedInAssets"])
             answer = self.payload(tid.removeprefix("transition."), node, state["context"])
             data = dict(transition_id=tid, wait_id=wait["waitId"], payload=answer, result_id=LABEL + tid)
             result = write(self.root / (tid + ".json"), data)
@@ -258,9 +294,14 @@ class Scenario:
         assert Path(ctx["event_log_file"]).is_file()
         assert Path(ctx["workflow_dataflow_json"]).stat().st_size
         assert ctx["internal_document_evidence"]["target_skill_contract_evidence"]["parsed"] is True
-        print(LABEL, self.version, state["status"], len(self.trace), "external steps")
+        evidence = ctx["internal_document_evidence"]
+        assert Path(evidence["checkedInAssetRoot"]) == self.target
+        assert Path(evidence["target_skill_contract_evidence"]["path"]) == self.target_contract
+        assert original == self.source_hashes()
+        print(LABEL, self.target.name, self.version, state["status"], len(self.trace), "external steps")
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix=LABEL) as folder:
-        Scenario(Path(sys.argv[1]), Path(folder)).execute()
+    for cross_skill in (True, False):
+        with tempfile.TemporaryDirectory(prefix=LABEL) as folder:
+            Scenario(Path(sys.argv[1]), Path(folder), cross_skill).execute()

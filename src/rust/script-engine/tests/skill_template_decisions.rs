@@ -889,9 +889,15 @@ fn plan_and_enhancement_templates_keep_owner_identity_and_portable_contract_bind
     for owner in ["loom-plan-execution", "loom-skill-enhancement"] {
         let (w, _) = template(owner);
         assert_eq!(w["ownerSkillSlug"], owner);
-        assert_eq!(w["contractBinding"]["assetRootInput"], "target_skill_path");
         assert_eq!(w["context"]["target_skill_path"], ".");
-        assert!(w["contractBinding"]["assetRootPath"].is_null());
+        let binding = &w["contractBinding"];
+        if owner == "loom-skill-enhancement" {
+            assert_eq!(binding["assetRootPath"], ".");
+            assert!(binding.get("assetRootInput").is_none());
+        } else {
+            assert_eq!(binding["assetRootInput"], "target_skill_path");
+            assert!(binding.get("assetRootPath").is_none());
+        }
         assert!(
             skill_root(owner)
                 .join(w["contractBinding"]["path"].as_str().unwrap())

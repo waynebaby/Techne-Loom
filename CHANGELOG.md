@@ -14,6 +14,8 @@ Check the [beta](packages.beta.md) or [stable](packages.released.md) index for t
 
 ### Rust beta
 
+For cross-skill enhancement, `--skill-root` is the installed `loom-skill-enhancement` directory. Set `target_skill_path` in the context file to the absolute directory of the other skill containing `SKILL.md`. Omit the field only for self-enhancement. Use an external workflow path outside both directories. Update the entire enhancing skill and use the matching runtime for new sessions.
+
 New beta enhancement sessions use Rust and Lua 5.4 throughout. Existing sessions keep their original apphost. The compiler checks missing producers and producers present on only one branch. See the [runtime guide](docs/en/guides/rust-native-runtime-guide.md) and the [case study](docs/en/articles/skill-unchanged-rules-gated.md) for the distinction between compile and execution evidence.
 
 ### Earlier changes

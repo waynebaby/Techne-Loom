@@ -14,7 +14,6 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / ".agents/skills/loom-skill-enhancement/assets/so-workflow/loom-skill-enhancement--so-template.lua.json"
-CONTRACT = ROOT / ".agents/skills/loom-skill-enhancement/assets/so-workflow/contract.lua.json"
 
 # These are the six historical result shapes, reconstructed with harmless fixture
 # values. No historical paths, package identities, hashes, or endpoint values are used.
@@ -130,12 +129,11 @@ class EnhancementHandoffSmoke(unittest.TestCase):
             target_root = root / "sanitized-target"
             target_root.mkdir()
             (target_root / "assets/so-workflow").mkdir(parents=True)
-            (target_root / "assets/so-workflow/contract.lua.json").write_bytes(CONTRACT.read_bytes())
+            # The target has its own catalog. Loading it as the owner's must fail.
+            (target_root / "assets/so-workflow/contract.lua.json").write_text("{}", encoding="utf-8")
             for relative in parameters["checkedInAssets"]:
                 path = target_root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
-                if relative == "assets/so-workflow/contract.lua.json":
-                    continue
                 path.write_text("Sanitized shared-review fixture.\n", encoding="utf-8")
 
             workflow = json.loads(json.dumps(template))
@@ -148,7 +146,7 @@ class EnhancementHandoffSmoke(unittest.TestCase):
                 "requested_target_skill_changes": "Use sanitized fixture inputs.",
                 "workflow_file": "fixture://workflow-copy",
             }
-            workflow["contractBinding"]["assetRootPath"] = str(target_root)
+            workflow["contractBinding"]["assetRootPath"] = str(TEMPLATE.parents[2])
             workflow_file = root / "loom-skill-enhancement--run.json"
             workflow["context"]["workflow_file"] = str(workflow_file)
             workflow_file.write_text(json.dumps(workflow), encoding="utf-8")

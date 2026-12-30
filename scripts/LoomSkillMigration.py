@@ -468,7 +468,9 @@ def validate_manifest(root: Path, candidate: Path, manifest: dict[str, Any]) -> 
             contract_path = resolved_child(candidate, contract_rel)
             if contract_rel not in candidate_paths or not contract_path.is_file():
                 raise ValueError(f"candidate contract is absent or not in the verified file list: {rel}")
-            if binding.get("assetRootInput") != "target_skill_path":
+            input_bound = binding.get("assetRootInput") == "target_skill_path" and "assetRootPath" not in binding
+            owner_bound = binding.get("assetRootPath") == "." and "assetRootInput" not in binding
+            if not (input_bound or owner_bound):
                 raise ValueError(f"unsupported external contract-root input for candidate compile: {rel}")
     preview_path = manifest.get("previewPath")
     preview_hash = manifest.get("previewSha256")

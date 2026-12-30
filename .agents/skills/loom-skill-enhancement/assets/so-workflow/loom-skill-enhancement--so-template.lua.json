@@ -627,31 +627,9 @@
         "parameters": {
           "assetRootInput": "target_skill_path",
           "checkedInAssets": [
-            "assets/so-workflow/node-to-file-map.md",
-            "assets/so-workflow/governance-notes.md",
-            "reference/execution-contract.md",
-            "reference/so-skill-reference.md",
-            "reference/review-and-evidence-contract.md",
-            "assets/agents/workflow-designer-01-authority.md",
-            "assets/agents/workflow-designer-02-runtime.md",
-            "assets/agents/workflow-designer-05-validation.md",
-            "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
-            "assets/so-workflow/contract.lua.json",
-            "reference/runtime-and-dispatch.md",
-            "reference/planning-and-validation.md",
-            "reference/producer-output-evidence-contract.md",
-            "assets/agents/loom-skill-enhancement-workflow-designer.agent.md",
-            "assets/agents/workflow-designer-03-wording.md",
-            "assets/agents/workflow-designer-04-structure.md",
-            "assets/agents/workflow-designer-06-transitions.md",
-            "assets/agents/workflow-designer-07-weave-out.md",
-            "assets/agents/workflow-designer-08-ownership.md",
-            "assets/agents/workflow-designer-09-delivery.md",
-            "assets/so-workflow/reference/document-copy-manifest.json"
+            "SKILL.md",
+            "assets/so-workflow/so-package-lock.json"
           ],
-          "documentCopyManifestPath": "assets/so-workflow/reference/document-copy-manifest.json",
-          "nodeToFileMapPath": "assets/so-workflow/node-to-file-map.md",
-          "targetContractPath": "assets/so-workflow/contract.lua.json",
           "hostStepKind": "memoryRead",
           "resumeOutputKey": "internal_document_evidence"
         },
@@ -661,7 +639,7 @@
       "maxRetries": 10,
       "id": "transition.inspect_existing_workflow_assets",
       "name": "Inspect existing workflow assets",
-      "description": "Inspect the current checked-in workflow template and governance assets from real checked-in file snapshots under the declared skill being enhanced root before bound-version runtime reacquisition. Treat the document-copy manifest and its historical sources as supplemental provenance. Only the selected Rust apphost's fresh English guide and version-matched contract govern this session.",
+      "description": "Inspect the current checked-in workflow template and governance assets from real checked-in file snapshots under the declared skill being enhanced root before bound-version runtime reacquisition. Treat the document-copy manifest and its historical sources as supplemental provenance. Only the selected Rust apphost's fresh English guide and version-matched contract govern this session. Use target_skill_path and the target's lock to identify its template, then read its contractBinding.path and preflight the applicable target assets. Include those files alongside the listed entry points. Never substitute the enhancing skill's template, contract or reviewer files.",
       "targetNodeId": "state.refresh_runtime",
       "outputPath": "internal_document_evidence",
       "priority": 100,
@@ -1812,30 +1790,7 @@
           "assetRootInput": "target_skill_path",
           "checkedInAssets": [
             "SKILL.md",
-            "assets/so-workflow/so-package-lock.json",
-            "assets/so-workflow/governance-notes.md",
-            "assets/so-workflow/node-to-file-map.md",
-            "assets/so-workflow/reference/document-copy-manifest.json",
-            "assets/so-workflow/reference/so/runtime-contracts.md",
-            "assets/so-workflow/reference/so/runtime-governance.md",
-            "reference/execution-contract.md",
-            "reference/so-skill-reference.md",
-            "reference/review-and-evidence-contract.md",
-            "assets/agents/workflow-designer-01-authority.md",
-            "assets/agents/workflow-designer-02-runtime.md",
-            "assets/agents/workflow-designer-05-validation.md",
-            "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
-            "assets/so-workflow/contract.lua.json",
-            "reference/runtime-and-dispatch.md",
-            "reference/planning-and-validation.md",
-            "reference/producer-output-evidence-contract.md",
-            "assets/agents/loom-skill-enhancement-workflow-designer.agent.md",
-            "assets/agents/workflow-designer-03-wording.md",
-            "assets/agents/workflow-designer-04-structure.md",
-            "assets/agents/workflow-designer-06-transitions.md",
-            "assets/agents/workflow-designer-07-weave-out.md",
-            "assets/agents/workflow-designer-08-ownership.md",
-            "assets/agents/workflow-designer-09-delivery.md"
+            "assets/so-workflow/so-package-lock.json"
           ],
           "keys": [
             "target_skill_path",
@@ -1861,7 +1816,7 @@
       "maxRetries": 10,
       "id": "transition.build_shared_review_context",
       "name": "Build shared review context",
-      "description": "Read checked-in assets once into a bounded pre-repair baseline for independent reviews. Post-fix validators and the trusted aggregator must read current sources named by the external repair-manifest file rather than treating these snapshots as repaired files. Support hashes are optional metadata, not freshness or validity gates.",
+      "description": "Read checked-in assets once into a bounded pre-repair baseline for independent reviews. Post-fix validators and the trusted aggregator must read current sources named by the external repair-manifest file rather than treating these snapshots as repaired files. Support hashes are optional metadata, not freshness or validity gates. Use target_skill_path and the target's lock to identify its template, then read its contractBinding.path and preflight the applicable target assets. Include those files alongside the listed entry points. Never substitute the enhancing skill's template, contract or reviewer files.",
       "targetNodeId": "state.post_shared_context_decision",
       "outputPath": "shared_review_context",
       "priority": 100,
@@ -2641,7 +2596,7 @@
   "contractBinding": {
     "path": "assets/so-workflow/contract.lua.json",
     "format": "json",
-    "assetRootInput": "target_skill_path"
+    "assetRootPath": "."
   },
   "validation": {
     "gates": {

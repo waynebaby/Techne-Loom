@@ -82,8 +82,12 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos()
     ));
-    w["contractBinding"]["assetRootPath"] = json!(root);
-    w["context"]["target_skill_path"] = json!(root);
+    let context = o
+        .opt("--context-file")
+        .map(read_context_delta)
+        .transpose()?;
+    let target = context.as_ref().and_then(|c| c.get("target_skill_path"));
+    bind_skill_roots(&mut w, &root, target)?;
     workflow::validate_file(&w, &path)?;
     let catalog = workflow::validate(&w, "rust-so")?;
     let mut run = vec![
@@ -92,14 +96,7 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
         "--workflow-file".to_owned(),
         path.to_str().ok_or("invalid workflow path")?.to_owned(),
     ];
-    if let Some(p) = o.opt("--context-file") {
-        let ctx = read_context_delta(p)?;
-        if ctx
-            .get("target_skill_path")
-            .is_some_and(|v| v != &json!(root))
-        {
-            return Err("cannot override owning skill root".into());
-        }
+    if let Some(ctx) = context {
         // Reject invalid initial inputs before publishing the new instance.
         // The normal run path revalidates the actual input at dispatch time.
         let mut candidate = w.clone();
@@ -125,4 +122,149 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
     fs::create_dir_all(path.parent().ok_or("missing output parent")?)?;
     save(&path, &w, true)?;
     Ok(super::super::dispatch(&run))
+}
+
+// The contract belongs to the skill selected by --skill-root. Only an
+// enhancement template with a portable owner path can take a separate subject.
+fn bind_skill_roots(w: &mut V, owner: &Path, target: Option<&V>) -> Result<()> {
+    let root = json!(owner);
+    let target = target.unwrap_or(&root);
+    if target != &root {
+        let binding = &w["contractBinding"];
+        if w["taskType"] != "skill_enhancement"
+            || binding["assetRootPath"] != "."
+            || binding.get("assetRootInput").is_some()
+        {
+            return Err("cannot override owning skill root".into());
+        }
+        if !target
+            .as_str()
+            .map(Path::new)
+            .is_some_and(|p| p.is_absolute() && p.join("SKILL.md").is_file())
+        {
+            return Err(
+                "target_skill_path must be an absolute skill directory containing SKILL.md".into(),
+            );
+        }
+    }
+    w["context"]["target_skill_path"] = target.clone();
+    w["contractBinding"]["assetRootPath"] = root;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn skill_dir(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../.agents/skills")
+            .join(name)
+            .canonicalize()
+            .unwrap()
+    }
+
+    fn enhancement() -> (V, PathBuf, PathBuf) {
+        let owner = skill_dir("loom-skill-enhancement");
+        let target = skill_dir("loom-plan-execution");
+        let path = owner.join("assets/so-workflow/loom-skill-enhancement--so-template.lua.json");
+        let w = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        (w, owner, target)
+    }
+
+    #[test]
+    fn cross_skill_start_resolves_the_enhancers_catalog_and_the_targets_assets() {
+        let (mut w, owner, target) = enhancement();
+        bind_skill_roots(&mut w, &owner, Some(&json!(target))).unwrap();
+        assert_eq!(w["context"]["target_skill_path"], json!(target));
+        assert_eq!(w["contractBinding"]["assetRootPath"], json!(owner));
+        assert_eq!(
+            workflow::contract_path(&w).unwrap(),
+            owner.join("assets/so-workflow/contract.lua.json")
+        );
+    }
+
+    #[test]
+    fn inspection_uses_the_targets_own_entry_points_for_each_read() {
+        let (w, _, target) = enhancement();
+        for step in [
+            "inspect_existing_skill_markdown",
+            "inspect_existing_package_lock",
+            "inspect_existing_workflow_assets",
+            "build_shared_review_context",
+        ] {
+            let p = &w["nodes"][format!("transition.{step}")]["command"]["parameters"];
+            assert_eq!(p["assetRootInput"], "target_skill_path");
+            assert!(p.get("targetContractPath").is_none());
+            let assets = p["checkedInAssets"].as_array().unwrap();
+            assert!(!assets.is_empty());
+            for asset in assets {
+                assert!(target.join(asset.as_str().unwrap()).is_file());
+            }
+        }
+    }
+
+    #[test]
+    fn same_named_target_contract_cannot_shadow_the_owner() {
+        let (mut w, owner, target) = enhancement();
+        let relative = "assets/so-workflow/contract.json";
+        assert!(target.join(relative).is_file());
+        w["contractBinding"]["path"] = json!(relative);
+        bind_skill_roots(&mut w, &owner, Some(&json!(target))).unwrap();
+        assert_eq!(workflow::contract_path(&w).unwrap(), owner.join(relative));
+    }
+
+    #[test]
+    fn missing_owner_contract_never_falls_back_to_target() {
+        let (mut w, owner, target) = enhancement();
+        // Only the enhancing skill ships contract.lua.json in this pair.
+        // Reverse the roots to put that file exclusively under the subject.
+        assert!(owner.join("assets/so-workflow/contract.lua.json").is_file());
+        bind_skill_roots(&mut w, &target, Some(&json!(owner))).unwrap();
+        assert!(workflow::contract_path(&w).is_err());
+    }
+
+    #[test]
+    fn omitted_and_explicit_self_targets_use_the_same_root() {
+        let (w, owner, _) = enhancement();
+        for target in [None, Some(json!(owner))] {
+            let mut copy = w.clone();
+            bind_skill_roots(&mut copy, &owner, target.as_ref()).unwrap();
+            assert_eq!(copy["context"]["target_skill_path"], json!(owner));
+            assert_eq!(copy["contractBinding"]["assetRootPath"], json!(owner));
+        }
+    }
+
+    #[test]
+    fn invalid_subjects_fail_before_any_binding_changes() {
+        let (w, owner, target) = enhancement();
+        for invalid in [
+            V::Null,
+            json!(true),
+            json!(""),
+            json!("."),
+            json!(target.join("SKILL.md")),
+            json!(target.join("assets")),
+        ] {
+            let mut copy = w.clone();
+            assert!(bind_skill_roots(&mut copy, &owner, Some(&invalid)).is_err());
+            assert_eq!(copy, w);
+        }
+    }
+
+    #[test]
+    fn input_bound_or_non_enhancement_templates_cannot_redirect_the_contract() {
+        let (w, owner, target) = enhancement();
+        let mut business = w.clone();
+        business["taskType"] = json!("business");
+        let mut absolute = w.clone();
+        absolute["contractBinding"]["assetRootPath"] = json!(target);
+        let mut unbound = w.clone();
+        unbound["contractBinding"]["assetRootPath"] = V::Null;
+        let mut dual = w;
+        dual["contractBinding"]["assetRootInput"] = json!("target_skill_path");
+        for mut copy in [business, absolute, unbound, dual] {
+            assert!(bind_skill_roots(&mut copy, &owner, Some(&json!(target))).is_err());
+        }
+    }
 }
