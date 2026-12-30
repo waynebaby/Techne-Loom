@@ -15,8 +15,4 @@ public sealed record AoErrorPayload(
     [property: JsonPropertyName("must_show_to_user_files")] IReadOnlyList<string>? MustShowToUserFiles = null,
     [property: JsonPropertyName("workflow_location_summary")] string? WorkflowLocationSummary = null,
     [property: JsonPropertyName("audit_artifacts")] WorkflowAuditArtifacts? AuditArtifacts = null,
-    [property: JsonPropertyName("compile_feedback")] WorkflowCompileFeedback? CompileFeedback = null)
-{
-    [JsonPropertyName("diagnostic")]
-    public WorkflowCliDiagnostic Diagnostic { get; init; } = new("COMMAND_FAILED");
-}
+    [property: JsonPropertyName("compile_feedback")] WorkflowCompileFeedback? CompileFeedback = null);

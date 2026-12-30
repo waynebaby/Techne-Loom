@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import urllib.error
@@ -140,11 +139,6 @@ def package_ids_from_release_set(manifest_path: Path) -> list[str]:
     return package_ids
 
 
-def rust_candidate_package_ids() -> list[str]:
-    """Return the eight Rust runtime IDs for the opt-in 17-package candidate."""
-    return [f"Techne.Loom.Runtime.Rust.{rid}" for rid in EXPECTED_RIDS]
-
-
 def retired_package_high_water_versions_from_release_set(manifest_path: Path) -> list[str]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     retired = manifest.get("retired_package_high_water", {})
@@ -183,10 +177,8 @@ def collect_published_versions(
 ) -> list[str]:
     fetch = fetcher or fetch_published_versions
     published_versions: list[str] = []
-    ids = list(package_ids)
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(fetch, ids))
-    for package_id, versions in zip(ids, results, strict=True):
+    for package_id in package_ids:
+        versions = fetch(package_id)
         valid_versions = [version for version in versions if NumericVersion.parse(version) is not None]
         if not valid_versions and (versions or not package_id.startswith("Techne.Loom.Runtime.")):
             raise RuntimeError(
@@ -200,16 +192,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--release-set-file", type=Path, required=True)
     parser.add_argument("--channel", choices=("beta", "released"), required=True)
-    parser.add_argument(
-        "--include-rust-candidate",
-        action="store_true",
-        help="include the eight Rust RID packages in the shared 17-package version high-water check",
-    )
     args = parser.parse_args()
 
     package_ids = package_ids_from_release_set(args.release_set_file)
-    if args.include_rust_candidate:
-        package_ids.extend(rust_candidate_package_ids())
     published_versions = collect_published_versions(package_ids)
     retired_high_water_versions = retired_package_high_water_versions_from_release_set(args.release_set_file)
     version_floor = version_floor_from_release_set(args.release_set_file)

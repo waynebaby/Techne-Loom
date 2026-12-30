@@ -418,7 +418,7 @@ internal static class WorkflowValidator
                 }
                 if (group.Strategy == ConcurrencyStrategy.WhenExpression && group.PassExpression is null)
                 {
-                    result.Add(StructuralRule, $"Transition group '{group.Id}' uses whenExpression without a group passExpression.", $"{groupLocation}/passExpression", LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Add a synchronous C# boolean passExpression."));
+                    result.Add(StructuralRule, $"Transition group '{group.Id}' uses whenExpression without a group passExpression.", $"{groupLocation}/passExpression", "Add a synchronous C# boolean passExpression.");
                 }
                 if (group.Strategy != ConcurrencyStrategy.WhenExpression && group.PassExpression is not null)
                 {
@@ -516,7 +516,7 @@ internal static class WorkflowValidator
             }
             if (!transition.PassExpressionWasExplicitlyDeclared)
             {
-                result.Add(StructuralRule, $"Transition '{transition.Id}' must explicitly declare passExpression.", $"transition:{transition.Id}/passExpression", LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Add passExpression as a synchronous C# boolean predicate."));
+                result.Add(StructuralRule, $"Transition '{transition.Id}' must explicitly declare passExpression.", $"transition:{transition.Id}/passExpression", "Add passExpression as a synchronous C# boolean predicate.");
             }
             if (transition is CommandTransition { LegacyMaxRetryWasDeclared: true } commandTransition)
             {
@@ -551,7 +551,7 @@ internal static class WorkflowValidator
                         BusinessGateRule,
                         $"Transition group '{group.Id}' has an invalid passExpression. {groupResult.Feedback.Message}",
                         groupField,
-                        LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Generate passExpression as a synchronous C# boolean expression using context.Get<T>(\"path\") or context[\"path\"].", groupResult.Feedback),
+                        "Generate passExpression as a synchronous C# boolean expression using context.Get<T>(\"path\") or context[\"path\"].",
                         code: "SO3003",
                         category: groupResult.Feedback.DiagnosticCategory,
                         phase: "expressions",
@@ -589,7 +589,7 @@ internal static class WorkflowValidator
                     BusinessGateRule,
                     $"Transition '{transition.Id}' must explicitly declare guardExpression.",
                     guardField,
-                    LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Generate guardExpression as a synchronous C# predicate."),
+                    "Generate guardExpression as a synchronous C# predicate.",
                     code: "SO3001",
                     category: "contract",
                     phase: "expressions");
@@ -600,7 +600,7 @@ internal static class WorkflowValidator
                     BusinessGateRule,
                     $"Transition '{transition.Id}' must explicitly declare passExpression.",
                     passField,
-                    LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Generate passExpression as a synchronous C# predicate."),
+                    "Generate passExpression as a synchronous C# predicate.",
                     code: "SO3001",
                     category: "contract",
                     phase: "expressions");
@@ -611,7 +611,7 @@ internal static class WorkflowValidator
                     BusinessGateRule,
                     $"Transition '{transition.Id}' has an invalid guardExpression. {guardResult.Feedback.Message}",
                     guardField,
-                    LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Generate guardExpression as a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.", guardResult.Feedback),
+                    "Generate guardExpression as a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.",
                     code: "SO3002",
                     category: guardResult.Feedback.DiagnosticCategory,
                     phase: "expressions",
@@ -623,7 +623,7 @@ internal static class WorkflowValidator
                     BusinessGateRule,
                     $"Transition '{transition.Id}' has an invalid passExpression. {passResult.Feedback.Message}",
                     passField,
-                    LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Generate passExpression as a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.", passResult.Feedback),
+                    "Generate passExpression as a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.",
                     code: "SO3003",
                     category: passResult.Feedback.DiagnosticCategory,
                     phase: "expressions",
@@ -998,9 +998,9 @@ internal static class WorkflowValidator
             {
                 result.Add(
                     BusinessGateRule,
-                    $"Gate '{gate.Key}' has an invalid {(instance.ExpressionBinding.Language == LuaExpressionCompiler.Language ? "Lua" : "C#")} passExpression. {compileResult.Feedback.Message}",
+                    $"Gate '{gate.Key}' has an invalid C# passExpression. {compileResult.Feedback.Message}",
                     field,
-                    LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Generate passExpression as a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.", compileResult.Feedback),
+                    "Generate passExpression as a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.",
                     code: "SO3004",
                     category: compileResult.Feedback.DiagnosticCategory,
                     phase: "expressions",
@@ -1043,18 +1043,15 @@ internal static class WorkflowValidator
             .Concat(gate.RequiredMachineReadableOutputFamilies)
             .Concat(gate.RequiredHumanReviewableOutputFamilies)
             .Distinct(StringComparer.Ordinal);
-        var luaReads = instance.ExpressionBinding.Language == LuaExpressionCompiler.Language
-            ? LuaExpressionCompiler.ReadStaticContextCalls(source).Select(call => call.Path).ToHashSet(StringComparer.Ordinal)
-            : null;
         foreach (var family in requiredFamilies)
         {
-            if (!(luaReads?.Contains(family) ?? source.Contains($"\"{family}\"", StringComparison.Ordinal)))
+            if (!source.Contains($"\"{family}\"", StringComparison.Ordinal))
             {
                 result.Add(
                     BusinessGateRule,
                     $"Gate '{gateId}' passExpression does not reference required output family '{family}'.",
                     $"validation.gates.{gateId}/passExpression",
-                    $"Reference '{family}' explicitly in the gate predicate.");
+                    $"Reference '{family}' explicitly in the C# predicate.");
             }
         }
     }

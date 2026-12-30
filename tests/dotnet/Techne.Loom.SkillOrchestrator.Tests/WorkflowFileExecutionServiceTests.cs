@@ -76,13 +76,6 @@ public sealed class WorkflowFileExecutionServiceTests
             var result = await new WorkflowFileExecutionService().GetStatusAsync(workflowFile);
 
             Assert.Equal(selected.Id, result.PendingTransitionId);
-            Assert.Equal(selected.Id, result.TransitionId);
-            Assert.Equal(primaryWait.Entries[0].WaitId, result.WaitId);
-            Assert.Equal(new[]
-            {
-                new WorkflowPendingWait(selected.Id, primaryWait.Entries[0].WaitId),
-                new WorkflowPendingWait(ask.Id, askWait.Entries[0].WaitId),
-            }, result.PendingWaits);
             Assert.Equal(WorkflowStepKind.ToolCall, result.PendingStepKind);
             var hint = Assert.IsType<string>(result.SkillHint);
             Assert.Contains("Additional active AskUser transition 'transition.ask'", hint, StringComparison.Ordinal);
@@ -1242,7 +1235,22 @@ public sealed class WorkflowFileExecutionServiceTests
         var workflowFile = Path.Combine(Path.GetTempPath(), $"techne-loom-operation-replay-{Guid.NewGuid():N}.json");
         try
         {
-            await CanonicalWorkflowFileStore.SaveAsync(workflowFile, CreateOperationReplayWorkflow());
+            await CanonicalWorkflowFileStore.SaveAsync(workflowFile, CreateWorkflow("operation-replay", new CommandTransition
+            {
+                Id = "transition.echo",
+                Name = "Echo",
+                TargetNodeId = "state.done",
+                StepKind = WorkflowStepKind.ToolCall,
+                OutputPath = "result.message",
+                GuardExpression = "true",
+                SucceedExpression = "context.Get<string?>(\"result.message\") == \"hello\"",
+                Command = new CommandInvocation
+                {
+                    Kind = CommandInvocationKind.Tool,
+                    Name = "echo",
+                    Parameters = new Dictionary<string, object?>(StringComparer.Ordinal) { ["message"] = "hello" },
+                },
+            }));
 
             var first = await new WorkflowFileExecutionService().RunAsync(workflowFile, operationId: "run-op-1");
             var afterFirst = await CanonicalWorkflowFileStore.LoadAsync(workflowFile);
@@ -1250,10 +1258,6 @@ public sealed class WorkflowFileExecutionServiceTests
             afterFirst.Nodes[transition.Id] = transition with
             {
                 StepKind = WorkflowStepKind.AskUser,
-                OutputPath = "answer",
-                Command = new CommandInvocation { Kind = CommandInvocationKind.Tool, Name = "ask_user" },
-                SucceedExpression = "true",
-                // Only the invalid contract version should distinguish a new execution from a replay.
                 UserInput = new UserInputContract { Version = 2 },
             };
             await CanonicalWorkflowFileStore.SaveAsync(workflowFile, afterFirst);
@@ -1267,62 +1271,11 @@ public sealed class WorkflowFileExecutionServiceTests
             Assert.Equal(first.Outcome, second.Outcome);
             Assert.Equal(beforeReplay.Version, afterSecond.Version);
             Assert.Equal(2, Assert.IsType<CommandTransition>(afterSecond.Nodes["transition.echo"]).UserInput!.Version);
-            Assert.Equal("hello", PathValueAccessor.GetValue(afterSecond.Context, "result.message"));
             Assert.Equal(afterFirst.History.Count, afterSecond.History.Count);
             Assert.Equal(2, ledger.Length);
             Assert.Contains(ledger, line => line.Contains("\"status\":\"started\"", StringComparison.Ordinal));
             Assert.Contains(ledger, line => line.Contains("\"status\":\"completed\"", StringComparison.Ordinal));
             Assert.Contains("\"operation_id\":\"run-op-1\"", await File.ReadAllTextAsync(first.EventLogFile), StringComparison.Ordinal);
-        }
-        finally
-        {
-            DeleteWorkflowFiles(workflowFile);
-        }
-    }
-
-    [Theory]
-    [InlineData("result.message", null)]
-    [InlineData("answer", "$result")]
-    [InlineData("answer", "$context:answer")]
-    public async Task RunAsync_CompletedOperationCannotBypassRuntimeOutputOwnership(string outputPath, string? binding)
-    {
-        var workflowFile = Path.Combine(Path.GetTempPath(), $"techne-loom-operation-ownership-{Guid.NewGuid():N}.json");
-        try
-        {
-            await CanonicalWorkflowFileStore.SaveAsync(workflowFile, CreateOperationReplayWorkflow());
-            var first = await new WorkflowFileExecutionService().RunAsync(workflowFile, operationId: "owned-output");
-            Assert.Equal(WorkflowStatus.Succeeded, first.Status.Status);
-
-            var instance = await CanonicalWorkflowFileStore.LoadAsync(workflowFile);
-            var transition = Assert.IsType<CommandTransition>(instance.Nodes["transition.echo"]);
-            var command = new CommandInvocation { Kind = CommandInvocationKind.Tool, Name = "ask_user" };
-            if (binding is not null)
-            {
-                command.Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
-                {
-                    ["outputBindings"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["result.message"] = binding },
-                };
-            }
-            instance.Nodes[transition.Id] = transition with
-            {
-                StepKind = WorkflowStepKind.AskUser,
-                OutputPath = outputPath,
-                Command = command,
-                SucceedExpression = "true",
-            };
-            await CanonicalWorkflowFileStore.SaveAsync(workflowFile, instance);
-            var ledgerFile = WorkflowOperationLedger.GetPath(workflowFile);
-            var workflowBefore = await File.ReadAllTextAsync(workflowFile);
-            var ledgerBefore = await File.ReadAllTextAsync(ledgerFile);
-            var eventsBefore = await File.ReadAllTextAsync(first.EventLogFile);
-
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new WorkflowFileExecutionService().RunAsync(workflowFile, operationId: "owned-output"));
-
-            Assert.Contains("Transition 'transition.echo' cannot project runtime-owned context field 'result.message'", error.Message, StringComparison.Ordinal);
-            Assert.Equal(workflowBefore, await File.ReadAllTextAsync(workflowFile));
-            Assert.Equal(ledgerBefore, await File.ReadAllTextAsync(ledgerFile));
-            Assert.Equal(eventsBefore, await File.ReadAllTextAsync(first.EventLogFile));
         }
         finally
         {
@@ -1669,24 +1622,6 @@ public sealed class WorkflowFileExecutionServiceTests
         };
     }
 
-    private static WorkflowInstance CreateOperationReplayWorkflow()
-        => CreateWorkflow("operation-replay", new CommandTransition
-        {
-            Id = "transition.echo",
-            Name = "Echo",
-            TargetNodeId = "state.done",
-            StepKind = WorkflowStepKind.ToolCall,
-            OutputPath = "result.message",
-            GuardExpression = "true",
-            SucceedExpression = "context.Get<string?>(\"result.message\") == \"hello\"",
-            Command = new CommandInvocation
-            {
-                Kind = CommandInvocationKind.Tool,
-                Name = "echo",
-                Parameters = new Dictionary<string, object?>(StringComparer.Ordinal) { ["message"] = "hello" },
-            },
-        });
-
     private static WorkflowInstance CreateWorkflow(string instanceId, CommandTransition transition)
     {
         var start = new StateNode
@@ -1737,7 +1672,6 @@ public sealed class WorkflowFileExecutionServiceTests
             File.Delete(workflowFile);
         }
 
-        File.Delete(CanonicalWorkflowFileStore.GetEventLogPath(workflowFile));
         var operationsFile = WorkflowOperationLedger.GetPath(workflowFile);
         if (File.Exists(operationsFile))
         {

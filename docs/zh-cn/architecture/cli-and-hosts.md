@@ -2,7 +2,7 @@
 
 [English](../../en/architecture/cli-and-hosts.md) | [根目录](../README.md)
 
-Techne Loom 只发布一套 `loom` CLI，并为每个 RID 发布一个自包含 runtime package。`loom agent` 和 `loom skill` 通过同一个 apphost 暴露不同模块命令；独立提问只使用唯一顶层入口 `loom ask`。两个 workflow property frame 都使用外层 `timestampUtc`；`current_step_kind` 为 PascalCase（例如 `WaitResume`）。即使 workflow 正在等待，`status` 也返回退出码 0；`run` 和 `resume` 到达外部等待边界时返回 3；失败时返回 2。错误 frame 包含 `code`、`field`、`expected` 和 `actual` 诊断信息。
+Techne Loom 只发布一套 `loom` CLI，并为每个 RID 发布一个自包含 runtime package。`loom agent` 和 `loom skill` 通过同一个 apphost 暴露不同模块命令；独立提问只使用唯一顶层入口 `loom ask`。
 
 ## Loom Agent Plan-Execution Orchestrator
 

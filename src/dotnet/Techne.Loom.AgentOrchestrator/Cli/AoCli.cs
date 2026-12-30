@@ -75,11 +75,6 @@ internal static class AoCli
                 return await AoCommandHandlers.HandleSchemaDemoOutputAsync(tokens).ConfigureAwait(false);
             }
 
-            if (tokens[0] is "run" or "resume" or "status")
-            {
-                WorkflowOutput.EnsureAvailable();
-            }
-
             return tokens[0] switch
             {
                 "ask" => await AoAskCommand.RunAsync(tokens.Skip(1).ToList()).ConfigureAwait(false),
@@ -165,10 +160,7 @@ internal static class AoCli
                 resultFile),
             BuildTopLevelWorkflowLocationSummary(command, sessionId, workflowFile, workflowInstanceFile),
             auditArtifacts,
-            CompileFeedback: compileFeedback)
-        {
-            Diagnostic = WorkflowCliDiagnostics.FromException(ex, command),
-        };
+            CompileFeedback: compileFeedback);
     }
 
     private static IReadOnlyList<string> BuildTopLevelMustShowToUserFiles(params string?[] candidates)

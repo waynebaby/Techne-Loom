@@ -2,20 +2,6 @@
 
 This contract applies whenever this skill or a declared local agent acquires a runtime, dependency, or external artifact. It does not grant network access or override host, OS, proxy, Zscaler, EDR, or other security controls.
 
-## Beta Runtime Implementation Selection
-
-For a supported beta version, bind one exact version and detected host RID. New CLI and local MCP operations prefer `Techne.Loom.Runtime.Rust.<rid>` only after the exact same-version Rust package is confirmed published in the authoritative source. Fall back to `Techne.Loom.Runtime.<rid>` only when the exact Rust package is confirmed absent there. A source error, timeout, policy denial, redirect, integrity failure, or malformed package is a blocker, not absence; do not fallback around it. Both candidates must pass their own exact identity, RID, manifest, archive safety, apphost, and guide checks.
-
-For a new beta SO workflow, copy the matching `*.lua.json` SO template into the external workflow area, set `runtimeBinding` to `rust-so` and `runtimeVersion` to the exact bound version, and set `contractBinding.assetRootPath` to the absolute owning skill root. Keep the checked-in template unchanged. Run compile/run/resume through that exact selected Rust apphost. Preserve the existing C# JSON template as the .NET fallback and legacy path; its runtime binding stays `dotnet-so`. A workflow copy or recorded session never changes implementations during resume.
-
-Keep workflow session identity pinned. C# scripts and legacy .NET workflow sessions use the exact .NET apphost/version that authored or started them, including all later resumes. Never silently resume or migrate a recorded session with Rust. A new Rust workflow is pinned to its Rust apphost/version. MCP stays optional and must launch the selected apphost through `agent mcp stdio` or `skill mcp stdio`.
-
-
-For Rust Lua workflows, host effects remain external at explicit wait/resume boundaries. `command.parameters.hostStepKind: "askUser"` means a real external human response is required and must not be synthesized as approval. `memoryRead`, `memoryWrite`, `stateUpdate`, `artifactEmit`, tool, MCP, and similar host kinds need a documented host result/path; their labels do not mean the Rust CLI performs them implicitly.
-
-
-Use the installed matching Loom apphost directly: run `loom --version`, `loom --capabilities`, and `loom --guide` before dispatch. Then use `loom agent` or `loom skill`; keep existing workflows pinned to their stored implementation and version.
-
 ## Ordered acquisition policy
 
 Use the first available integrity-checked capability, without installing a runtime, downloader, or package client solely for acquisition:
@@ -23,7 +9,7 @@ Use the first available integrity-checked capability, without installing a runti
 - **L0 - Local artifact/cache:** reuse only after confirming exact identity, version/RID where applicable, and required integrity.
 - **L1 - Agent/host fetch:** use configured host fetch for the exact artifact without a downloader subprocess; if unavailable, skip; a denied source remains blocked.
 - **L2 - Existing NuGet client:** use it only for non-Loom exact NuGet packages, if `nuget.exe` is already installed; exact Loom runtime packages use L3 in-process HTTP.
-- **L3 - Existing runtime API:** use an already-installed in-process HTTP API such as PowerShell-hosted .NET `HttpClient`, Node `fetch`, or Node `fetch`; do not invoke a downloader subprocess.
+- **L3 - Existing runtime API:** use an already-installed in-process HTTP API such as PowerShell-hosted .NET `HttpClient`, Python `urllib`, or Node `fetch`; do not invoke a downloader subprocess.
 - **L4 - Known GitHub MCP asset:** use only a preconfigured, approved repository, exact release tag and asset, and its matching checksum/sidecar.
 - **L5 - Other approved Host/MCP source:** use only an already available, configured, approved source for the exact artifact and required integrity evidence.
 - **L6 - Generic network CLI:** only after L0-L5 are unavailable/exhausted, and only with explicit per-operation human approval naming the tool, source/host, exact artifact/version, destination, and purpose. This includes `Invoke-WebRequest`, `Invoke-RestMethod`, `curl`, `gh`, `wget`, BITS, and equivalent download CLIs.

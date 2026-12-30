@@ -60,20 +60,6 @@ public sealed class UnifiedLoomCliTests
     }
 
     [Fact]
-    public async Task VersionDoesNotRequireAnInstalledGuideOrLoadingNativeCode()
-    {
-        var result = await RunCliAsync("--version");
-        Assert.Equal(0, result.ExitCode);
-        Assert.Empty(result.StandardError);
-        using var doc = System.Text.Json.JsonDocument.Parse(result.StandardOutput);
-        var data = doc.RootElement;
-        Assert.Equal("dotnet", data.GetProperty("implementation").GetString());
-        Assert.False(string.IsNullOrEmpty(data.GetProperty("version").GetString()));
-        Assert.Equal(1, data.GetProperty("abi").GetInt32());
-        Assert.Equal("5.4", data.GetProperty("lua").GetString());
-    }
-
-    [Fact]
     public async Task UnknownAskCommandReportsUnifiedUsage()
     {
         var result = await RunCliAsync("ask", "unknown");

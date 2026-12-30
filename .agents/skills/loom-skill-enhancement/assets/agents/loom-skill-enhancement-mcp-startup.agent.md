@@ -9,7 +9,7 @@ Provide optional local MCP support after the exact published SO package has been
 
 ## Inputs
 
-- Exact runtime version and detected RID from package-validation evidence. Follow [binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). For new beta require `rust-so` and the exact Rust apphost. Reject a different implementation, file or version even for a cached server. Preserve the original binding on resume.
+- Exact runtime version and detected RID from package-validation evidence.
 - Direct apphost path and identity from the current external runtime directory.
 - The later workflow operation that needs MCP and its external workflow-copy identity.
 - Host capability to reuse a registered server or start a local MCP process.

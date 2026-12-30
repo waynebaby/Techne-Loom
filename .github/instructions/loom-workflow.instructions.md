@@ -1,6 +1,6 @@
 ---
 name: Loom Workflow And Expression Rules
-description: Workflow identity, execution state, dataflow, validation, and C#/shared-Lua binding rules for Loom workflow changes.
+description: Workflow identity, execution state, dataflow, validation, and C# expression rules for Loom workflow changes.
 applyTo: ".agents/skills/**,src/dotnet/**,tests/dotnet/**,docs/**,demos/**"
 ---
 
@@ -56,20 +56,19 @@ Use these rules when changing workflow templates, runtime state, workflow valida
 
 ## Expression Contract Rules
 
-- This branch follows the approved Rust + .NET dual-runtime migration plan. The supported target authoring languages are C# on the existing .NET route and Lua 5.4 through the shared Loom Script Engine. C# remains the .NET compatibility default; Lua is explicit opt-in during migration and the Rust route's authoring language. Do not describe Lua as implemented until the R03 gates pass.
-- Each workflow declares exactly one root `runtimeBinding` and `expressionBinding` with language, language version, contract id/version, `requiredExpressionCapabilities`, and `compileFeedbackContract`. The runtime must reject a language it does not implement. Do not introduce parallel capability field names or per-node/per-gate language overrides.
-- Keep the current C# route intact while adding Lua. Roslyn API exposure remains owned by one typed `RoslynCapabilityCatalog` in `Techne.Loom.Common`; each entry identifies a stable capability id, execution surface, exact semantic symbol/signature, required assembly, constraint policy, diagnostic guidance, and documentation id. Do not approve a platform namespace or type with a wildcard.
-- The C# catalog remains the policy authority for both C# semantic analyzers. Method-name or syntax-only allowlists are insufficient; aliases, fully qualified names, extension methods, overloads, static members, conversions, lambdas, and referenced symbols must resolve to an approved catalog entry.
-- C# expressions use native C# syntax. PowerShell forms such as `[regex]::Match(...)` must fail with a correction to `Regex.Match(...)`; C# Regex use must select an approved overload with explicit finite constraints.
-- Lua expressions use the versioned shared engine and the documented read-only typed host API. Conditions return strict booleans; Lua truthiness is not a predicate result. The host owns files, canonical JSON, workflow validation, state, and persistence. Lua receives no direct file, network, process, or persistence capability.
-- Build/Edit/Verify scripts use the shared engine's versioned signatures and preserve the existing typed workflow ownership checks. Scripts cannot read or write workflow files directly, return canonical JSON text as a bypass, or replace built-in validation.
-- C# and Lua execution is synchronous and deterministic under explicit resource budgets. Reject async constructs and unbounded resource use. The timeout and capability checks are not a hostile-code sandbox; docs must state the trusted-template boundary.
-- The C# Regex rules remain specific to C#: positive finite explicit `TimeSpan` timeout no greater than 5 seconds and an allowlisted `RegexOptions` combination. Lua pattern operations must use the separately documented bounded host helper; do not imply the C# Regex API is available in Lua.
-- Guard, succeed, and gate pass expressions use structured `ExpressionDefinition` with `kind`, `source`, `entryPoint`, and `resultType`. String shorthand is accepted only with an explicit supported binding and version; serializers always write the structured form. Legacy or unsupported-language source fails closed.
-- The runtime executes immutable compiled boolean predicates; compile and execute lifecycles are separate, and validate, compile, run, and resume use the selected binding's compiler/router.
-- Expression and builder input is trusted, reviewed workflow source. An analyzer, reference allowlist, read-only contract API, or resource budget is a constraint boundary, not a malicious-code sandbox.
+- Only `csharp` is supported. Legacy expression evaluators and non-C# language values must fail closed. VB and F# must not be added as language values, evaluators, or future candidates.
+- Workflow templates declare root `runtimeBinding` and `expressionBinding` with language, language version, contract id/version, `requiredExpressionCapabilities`, and `compileFeedbackContract`. Do not introduce parallel capability field names.
+- Roslyn API exposure is owned by one typed `RoslynCapabilityCatalog` in `Techne.Loom.Common`. Each entry identifies a stable capability id, execution surface, exact semantic symbol/signature, required assembly, constraint policy, diagnostic guidance, and documentation id. Do not approve a platform namespace or type with a wildcard.
+- The catalog is the policy authority for both semantic analyzers. Method-name or syntax-only allowlists are insufficient; aliases, fully qualified names, extension methods, overloads, static members, conversions, lambdas, and referenced symbols must resolve to an approved catalog entry.
+- Use native C# syntax. PowerShell forms such as `[regex]::Match(...)` must fail with a correction to `Regex.Match(...)`; the C# form must use the approved overload and explicit constraints.
+- Expressions are synchronous and deterministic. Reject `async`, `await`, and `Task`. Scripts are trusted, reviewed checked-in code under constrained references and analyzers; the wait timeout is not a hostile-code sandbox.
+- Regex matching requires a positive finite explicit `TimeSpan` timeout no greater than 5 seconds and an allowlisted `RegexOptions` combination. Reject timeout-free or infinite-timeout overloads, instance matching, compilation/cache mutation, match-evaluator delegates, and disallowed options.
+- Guard, succeed, and gate pass expressions use structured `ExpressionDefinition` with `kind`, `source`, `entryPoint`, and `resultType`. A plain string is only a compatibility shorthand requiring explicit C# binding and version; serializers always write the structured form. Legacy non-C# source fails closed.
+- Per-node or per-gate expression language overrides are unsupported. The root binding is canonical.
+- The runtime executes immutable compiled boolean delegates; compile and execute lifecycles are separate, and validator, compile, run, and resume use the same compiler/router.
+- Expression inputs are trusted checked-in templates that passed review and compile. The analyzer, reference allowlist, and read-only contract API are constraint boundaries, not a malicious-code sandbox. Docs and diagnostics must not claim stronger isolation.
 - `compile` must emit structured `ExpressionCompileFeedback` for every expression: status, language/version, contract identity, location, source span, stable diagnostic code/category, severity, actionable message, suggested fix, referenced symbols, and compiler identity. Success also records resolved kind, entry point, result type, capabilities, and warnings.
-- Both C# and Lua routes must implement `detailedCompileFeedbackV1` before the route is marked supported. Host exceptions alone do not satisfy the contract.
-- Rust uses the shared Lua engine through its native Rust API; .NET uses the same engine through a versioned C ABI. Do not add a second Lua implementation, CEL evaluator, or Rust source execution route under this plan.
-- Node.js and Python remain adapter/ecosystem routes. They do not automatically become workflow expression languages or independent evaluators.
-- Cross-language or cross-runtime migration belongs to the skill. Translate C# to Lua only through an explicit reviewed migration, update binding/version/capabilities, and preserve original source, translated source, translator identity, review, and compile evidence. Runtimes never auto-translate workflow expressions.
+- Every future supported expression language and runtime must implement `detailedCompileFeedbackV1` before it can be marked supported. Host exceptions alone do not satisfy the contract.
+- Rust+CEL is a future cross-platform runtime core with CEL as the canonical expression language, not Rust code execution or a Lua scheme. Its docs must reuse the canonical runtime and expression fields.
+- Node.js and Python remain adapter/ecosystem routes. They do not automatically become expression languages and must not implement independent evaluators without a formal contract with `detailedCompileFeedbackV1`.
+- Cross-language or cross-runtime migration belongs to the skill: translate source, update binding/version/capabilities, and preserve source, translated source, translator, review, and compile evidence. Runtimes never auto-translate expressions.

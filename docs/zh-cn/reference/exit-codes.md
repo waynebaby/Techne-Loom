@@ -2,13 +2,13 @@
 
 [English](../../en/reference/exit-codes.md) | [根目录](../README.md)
 
-共享的 `loom agent` 和 `loom skill` workflow CLI 使用紧凑的退出码模型。应结合具体命令与 JSON property frame 解读退出码。
+公开二进制应使用紧凑的退出码模型。
 
 ## 方向
 
-- `0`：正常完成。即使 workflow 正在等待，`status` 命令也返回 0。
-- `2`：workflow 或命令操作失败，包括校验和运行时错误。
-- `3`：`run` 或 `resume` 到达外部等待边界，需要后续延续。
+- `0`：成功完成
+- `1`：usage error，例如缺少必需 CLI 参数
+- `2`：校验失败或运行时失败
+- `3`：带显式 boundary 字段的 blocked payload，或仍需外部处理的 no-progress 阻塞
 
-
-更丰富的机器可读细节应放在 JSON payload、诊断文件或事件日志中，而不是扩张成更复杂的数字退出码分类。
+更丰富的机器可读细节应放在 JSON payload、诊断文件或事件日志里，而不是扩张成庞大的数字退出码分类。

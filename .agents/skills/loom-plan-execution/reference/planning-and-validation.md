@@ -2,8 +2,6 @@
 
 Before planning, replanning, workflow design, or validation, read this complete contract. Paths in backticks are relative to the skill root unless stated otherwise. Return to the [skill entrypoint](../SKILL.md) for the exact version and execution route.
 
-When planning a decision, state the field type, accepted tokens, missing/null handling and intended route. Apply the workflow designer’s [Lua scalar and presence rules](../assets/agents/workflow-designer-06-transitions.md#lua-scalar-and-presence-rules), including the final `== true` or `== false` Boolean literal on every new Lua predicate.
-
 ## Scope-First Planning And Validation
 
 Before planning a broad review, repair, validation, or run, identify the requested outcome, actual changed files, affected behavior and dependency boundaries, risk, and mandatory approval/terminal gates. Produce a bounded selection matrix before execution: each minimum check names its target, rationale, evidence producer, and expected result; list excluded checks with their scope reason. Match checks to the change rather than defaulting to every node, subsystem, or evidence family. Reuse evidence only when supporting source snapshots, inputs, exact runtime/version where relevant, and dependencies remain unchanged. Invalidate only affected evidence and direct dependents; every repeated check records its concrete invalidation cause. Optional development-support hashes are not freshness gates.
@@ -30,7 +28,7 @@ When using that workflow-designer route, enforce deterministic workflow authorin
 - Every target skill's `SKILL.md` must carry the conditional `Runtime Documentation References` rule: when the target or its local agents need AO/SO runtime docs, resolve English pages from the selected exact apphost's successful `--guide` JSON `docs_root`, verify version/absolute paths/containment/readability, pass exact paths in `referencePackManifest`, and never construct paths relative to the installed skill.
 - each gate must declare machine-checkable pass predicates, required evidence references, and route coverage mapping
 - weave-out hints must preserve resume continuity contract fields and expected payload/evidence shapes
-- accept a final JSON candidate only after the selected AO apphost generates it from Builder/Edit source under the root runtime/expression binding and the candidate passes transition, gate, ownership, and same-apphost compile checks; C# remains the .NET default, and Lua requires a verified shared-engine binding
+- accept a final JSON candidate only after the selected AO apphost generates it from Builder/Edit C# source and the candidate passes transition, gate, ownership, and same-apphost compile checks
 - fail closed: reject vague transition/gate wording that lacks concrete predicates or evidence paths
 
 That exact `.agent.md` file is the authoritative behavior source for the workflow-designer subagent. Do not require it to be mirrored into `.github/agents/`, a user-profile agent folder, or any other discoverable agent root before use. Dispatch it only through [Named Agent Resolution](../SKILL.md#named-agent-resolution): preflight the host agent list, call the exact frontmatter name when it is registered, and otherwise use the driver route with inline or path-only delivery; driver fallback does not require user approval. Do not replace this route with a freeform approximate agent role.

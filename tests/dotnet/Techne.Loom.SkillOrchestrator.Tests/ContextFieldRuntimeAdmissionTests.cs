@@ -44,7 +44,6 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
         var workflowFile = Path.Combine(Path.GetTempPath(), $"techne-loom-so-context-run-{Guid.NewGuid():N}.json");
         var contextFile = Path.Combine(Path.GetTempPath(), $"techne-loom-so-context-run-{Guid.NewGuid():N}.context.json");
         var instance = CreateContextWorkflow();
-        instance.RunId = "resume-type-error";
         await File.WriteAllTextAsync(workflowFile, WorkflowJsonSerializer.Serialize(instance));
         await File.WriteAllTextAsync(contextFile, JsonSerializer.Serialize(new { review = new { approved = "not-a-boolean" } }));
         var before = await File.ReadAllBytesAsync(workflowFile);
@@ -58,10 +57,6 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
             var message = errorEnvelope.RootElement.GetProperty("payload").GetProperty("message").GetString() ?? string.Empty;
             Assert.Contains("review.approved", message, StringComparison.Ordinal);
             Assert.Contains("JSON type 'boolean'", message, StringComparison.Ordinal);
-            var payload = errorEnvelope.RootElement.GetProperty("payload");
-            Assert.Equal(instance.RunId, payload.GetProperty("run_id").GetString());
-            Assert.Equal(new WorkflowCliDiagnostic("CONTEXT_TYPE_MISMATCH", "review.approved", "boolean", "string"),
-                payload.GetProperty("diagnostic").Deserialize<WorkflowCliDiagnostic>());
             Assert.Equal(before, await File.ReadAllBytesAsync(workflowFile));
             Assert.False(File.Exists(workflowFile + ".events.jsonl"));
         }
@@ -184,8 +179,6 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
         var error = Assert.Throws<InvalidOperationException>(() =>
             ContextFieldRuntimeValidator.ValidateResumeProjection(instance, catalog, transitionId, payload, "workflow.json"));
         Assert.Contains("runtime-owned context field 'runtime_fact'", error.Message, StringComparison.Ordinal);
-        Assert.Equal(new WorkflowCliDiagnostic("RUNTIME_OWNED_FIELD", "runtime_fact", "runtime", "external"),
-            WorkflowCliDiagnostics.FromException(error, "resume"));
 
         var waitTransition = transition with { StepKind = WorkflowStepKind.WaitResume };
         instance.Nodes[transitionId] = waitTransition;
@@ -310,8 +303,6 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
                 new Dictionary<string, object?>(StringComparer.Ordinal),
                 "workflow.json"));
         Assert.Contains("missing declared resumeOutputKey 'result'", missingError.Message, StringComparison.Ordinal);
-        Assert.Equal(new WorkflowCliDiagnostic("MISSING_REQUIRED_INPUT", "result", "present", "missing"),
-            WorkflowCliDiagnostics.FromException(missingError, "resume"));
         Assert.Equal("preserve this value", instance.Context["result_value"]);
 
         var explicitNull = ContextFieldRuntimeValidator.ValidateResumeProjection(
@@ -574,71 +565,4 @@ public sealed class ContextFieldRuntimeAdmissionTests : SkillOrchestratorBehavio
         Assert.Equal("complete", instance.Context["result"]);
         catalog.ValidateContextValues(instance.Context, "workflow.json");
     }
-    [Fact]
-    public void ResumeProjection_UsesNestedKeyAndOnePostOutputSnapshot()
-    {
-        using var contract = JsonDocument.Parse("""
-            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[{"path":"result.value","type":"string","nullable":true,"owner":"agent","description":"Primary output."},{"path":"mirror","type":"string","nullable":true,"owner":"agent","description":"Copied primary output."},{"path":"source","type":"string","nullable":false,"owner":"agent","description":"Existing context source."},{"path":"copy","type":"string","nullable":false,"owner":"agent","description":"Copied context source."}]}}
-            """);
-        var catalog = ContextFieldCatalog.Parse(contract.RootElement, "contract.json");
-        const string transitionId = "transition.wait";
-        var transition = new CommandTransition
-        {
-            Id = transitionId,
-            StepKind = WorkflowStepKind.WaitResume,
-            OutputPath = "result.value",
-            Command = new CommandInvocation
-            {
-                Kind = CommandInvocationKind.Tool,
-                Name = "test.wait",
-                Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
-                {
-                    ["resumeOutputKey"] = "bundle.answer",
-                    ["outputBindings"] = new Dictionary<string, object?>(StringComparer.Ordinal)
-                    {
-                        ["mirror"] = "$context:result.value",
-                        ["copy"] = "$context:source",
-                    },
-                },
-            },
-        };
-        var instance = new WorkflowInstance
-        {
-            InstanceId = "nested-projection-test",
-            Nodes = new Dictionary<string, ITaskNode>(StringComparer.Ordinal) { [transitionId] = transition },
-            Context = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["source"] = "stable",
-                ["result"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = "before" },
-            },
-        };
-
-        var admitted = ContextFieldRuntimeValidator.ValidateResumeProjection(
-            instance,
-            catalog,
-            transitionId,
-            new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["bundle"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["answer"] = null },
-            },
-            "workflow.json");
-        Assert.NotNull(admitted.Payload);
-        var admittedBundle = Assert.IsAssignableFrom<IDictionary<string, object?>>(admitted.Payload!["bundle"]);
-        Assert.True(admittedBundle.TryGetValue("answer", out var answer));
-        Assert.Null(answer);
-
-        var missing = Assert.Throws<InvalidOperationException>(() => ContextFieldRuntimeValidator.ValidateResumeProjection(
-            instance,
-            catalog,
-            transitionId,
-            new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["bundle"] = new Dictionary<string, object?>(StringComparer.Ordinal),
-            },
-            "workflow.json"));
-        Assert.Contains("missing declared resumeOutputKey 'bundle.answer'", missing.Message, StringComparison.Ordinal);
-        Assert.Equal(new WorkflowCliDiagnostic("MISSING_REQUIRED_INPUT", "bundle.answer", "present", "missing"),
-            WorkflowCliDiagnostics.FromException(missing, "resume"));
-    }
-
 }

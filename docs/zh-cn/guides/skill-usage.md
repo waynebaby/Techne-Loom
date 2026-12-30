@@ -101,7 +101,7 @@ Skill 与 node 不调用、也不依赖彼此。面向 agent 的结构化问题�
 
 PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`、`curl`、`gh`、`wget`、BITS tools/cmdlets 以及同类第一方或第三方下载 CLI 都属于 L6。不得为获取依赖而安装 runtime 或 downloader。请求失败后，不要自动切换传输方式重试同一个 artifact/source；来源被阻止或拒绝后，必须停止通过所有传输方式访问该来源，只有存在独立配置并获准的来源时才可继续。用户批准不能覆盖 host 安全策略，也不能保证安全告警不会触发。
 
-对 `/loom-ask-user`、`/loom-plan-execution`、`/loom-skill-enhancement` 以及由 `/loom-skill-enhancement` 创建或更新的每个 skill，允许并且必须下载缺失的精确版本 NuGet package；本地缺失绝不能结束运行，也不允许替换版本。在 L3，agent 使用已安装 runtime 的进程内 HTTP API（由 PowerShell 或 `dotnet` 承载的 .NET `HttpClient`，或 Node `fetch`），而不是直接调用 `curl` 或 PowerShell web cmdlet；重试也使用同一个 API。只有没有任何已安装 runtime 提供进程内 HTTP API 时，才使用已批准的 L6 CLI。在精确版本 package 下载并验证通过之前，运行绝不完成、跳过或终止：遇到安全策略阻止或拒绝、用户拒绝 L6 批准、精确版本尚未发布，或完整性反复不匹配时，绝不绕过这些控制，只让运行进入可恢复的暂停，并向用户请求获准的后续方式；这种暂停绝不能报告为完成。
+对 `/loom-ask-user`、`/loom-plan-execution`、`/loom-skill-enhancement` 以及由 `/loom-skill-enhancement` 创建或更新的每个 skill，允许并且必须下载缺失的精确版本 NuGet package；本地缺失绝不能结束运行，也不允许替换版本。在 L3，agent 编写并运行一个简短的下载程序，使用已安装的 runtime（由 PowerShell 或 `dotnet` 承载的 .NET `HttpClient`、Python `urllib.request` 或 Node `fetch`），而不是直接调用 `curl` 或 PowerShell web cmdlet；重试时也只重新运行这个程序。只有没有任何已安装 runtime 提供进程内 HTTP API 时，才使用已批准的 L6 CLI。在精确版本 package 下载并验证通过之前，运行绝不完成、跳过或终止：遇到安全策略阻止或拒绝、用户拒绝 L6 批准、精确版本尚未发布，或完整性反复不匹配时，绝不绕过这些控制，只让运行进入可恢复的暂停，并向用户请求获准的后续方式；这种暂停绝不能报告为完成。
 
 开发支持参考的 hash 可以在生成时作为可选 metadata 记录；消费端不得计算、比较、重新认证、检查 freshness 或用它作为 gate。精确 package SHA-512 与目标业务契约要求的 artifact hash 仍必须校验。详细顺序与流程见 [XO Ask 指南](ask-user-guide.md)。
 
@@ -113,7 +113,7 @@ PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`、`curl`、`gh`、`wget`、BI
 2. 根据 lock 绑定一个精确 product/RID package。校验 package hash，并让 `--guide`、`compile`、`run` 和 `resume` 始终使用同一个 apphost。
 3. 在规划或修改 skill deliverables 前，先得到 fresh `--guide` 结果。
 4. runtime copy、audit output、event sidecar 和 compile artifact 放在 skill 目录之外。
-5. 新建 beta Lua workflow 时，使用 `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`，它按 lock 选择 template 并启动外部副本。若分开执行，先将 template 复制一次到 skill 目录外，再运行 `loom skill compile --workflow-file <path>` 和 `loom skill run --workflow-file <path>`。`compile` 只校验；只有 `run` 和 `resume` 执行 workflow。
+5. `compile` 只是准备或校验；只有 `run` 与 `resume` 是正式 workflow 执行。
 
 ## 版本匹配的 Workflow Builder 与契约参考
 

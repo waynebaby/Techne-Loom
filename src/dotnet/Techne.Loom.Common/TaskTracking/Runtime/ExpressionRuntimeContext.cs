@@ -18,8 +18,6 @@ public sealed class ExpressionRuntimeContext
         _values = values;
     }
 
-    internal string SerializeForLua() => JsonSerializer.Serialize(_values);
-
     public bool Has(string path) => TryGet(path, out _);
 
     public object? this[string path] => TryGet(path, out var value) ? value : null;

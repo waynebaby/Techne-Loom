@@ -5,7 +5,7 @@
 <!-- release-notes:start -->
 ---
 
-## 🚀 Release Notes · `v0.5.19` · December 2026
+## 🚀 Release Notes · `v0.5.13` · December 2026
 
 > **released release — synced by publish actions.**
 > Install the single Loom runtime package matching the host RID; verify its `.sha512` sidecar before extraction.
@@ -14,15 +14,15 @@
 ### 📦 Packages In This Release
 
 ```text
-Techne.Loom.Runtime.win-x64 0.5.19
-Techne.Loom.Runtime.win-arm64 0.5.19
-Techne.Loom.Runtime.linux-x64 0.5.19
-Techne.Loom.Runtime.linux-arm64 0.5.19
-Techne.Loom.Runtime.linux-musl-x64 0.5.19
-Techne.Loom.Runtime.linux-musl-arm64 0.5.19
-Techne.Loom.Runtime.osx-x64 0.5.19
-Techne.Loom.Runtime.osx-arm64 0.5.19
-Techne.Loom.Abstractions 0.5.19
+Techne.Loom.Runtime.win-x64 0.5.13
+Techne.Loom.Runtime.win-arm64 0.5.13
+Techne.Loom.Runtime.linux-x64 0.5.13
+Techne.Loom.Runtime.linux-arm64 0.5.13
+Techne.Loom.Runtime.linux-musl-x64 0.5.13
+Techne.Loom.Runtime.linux-musl-arm64 0.5.13
+Techne.Loom.Runtime.osx-x64 0.5.13
+Techne.Loom.Runtime.osx-arm64 0.5.13
+Techne.Loom.Abstractions 0.5.13
 ```
 
 > The list is updated automatically after each channel publish. No floating package aliases are published.
@@ -108,7 +108,7 @@ Techne.Loom.Abstractions 0.5.19
 
 ![Release](https://img.shields.io/badge/release-focus%3A%20SO%20skills-0F766E)
 ![AO](https://img.shields.io/badge/AO-beta-F59E0B)
-![Runtime](https://img.shields.io/badge/runtime-Rust%20beta%20%7C%20.NET%20stable-512BD4)
+![Runtime](https://img.shields.io/badge/runtime-.NET%20first-512BD4)
 ![SelfContained](https://img.shields.io/badge/run-self--contained%20cross-platform-16A34A)
 ![Docs](https://img.shields.io/badge/docs-bilingual-0EA5E9)
 ![NuGet](https://img.shields.io/badge/distribution-NuGet-004880)
@@ -127,7 +127,7 @@ Skills are easy to share. Reliable execution across real hosts is not.
 
 A skill should not rely entirely on the harness, runtime, or model that happens to execute it. Its workflow structure, persistent state, resume boundaries, and audit evidence should remain explicit, reviewable, and owned by the skill's workflow assets.
 
-The Skill Orchestrator provides these mechanisms through checked-in workflow contracts, tracked runtime workflow copies, structured boundary payloads, and Mermaid, HTML, and workflow JSON evidence. For beta releases, the checkout resolver prefers the native Rust runtime. Stable releases default to .NET. Agents with CLI or MCP access to a compatible Loom apphost can invoke the same workflow contract; Skill discovery, materialization, and permissions remain host-specific.
+Today, the .NET-first Skill Orchestrator provides these mechanisms through checked-in workflow contracts, tracked runtime workflow copies, structured boundary payloads, and Mermaid, HTML, and workflow JSON evidence. Agents with CLI or MCP access to a compatible Loom apphost can invoke the same workflow contract; Skill discovery, materialization, and permissions remain host-specific.
 
 ## Why Teams Get Stuck
 
@@ -443,12 +443,10 @@ Read first:
 
 1. Direct CLI or manual package acquisition chooses package channel first; for a skill under Loom Skill Orchestrator governance, follow the runtime version bound by the current CI/CD-managed skill package version block or checked-in runtime lock.
 2. Direct stable/manual skill runs default to [packages.released.md](packages.released.md); direct prerelease/manual runs default to [packages.beta.md](packages.beta.md).
-3. Use the selected installed Loom apphost directly. Run `loom --version`, `loom --capabilities`, and `loom --guide`, then use `loom agent` or `loom skill`. Keep workflows on their recorded implementation and version.
-4. For automatic package selection, stable versions use .NET. Beta versions prefer the exact-version Rust package and use the same-version .NET package only when the Rust package is confirmed absent for that RID. A network, checksum, extraction, guide, or startup error is a failure, not evidence that Rust is absent.
-5. Keep existing C# workflows and recorded workflow sessions pinned to .NET. Use the .NET apphost for C# builder templates. A workflow's persisted runtime identity remains authoritative; never move a paused session to another implementation.
-6. Keep runtime workflow copies, session state, event sidecars, and audit artifacts outside checked-in skill folders.
-7. Treat the checked-in skill workflow template as immutable source.
-8. Treat checked-in `SKILL.md`, `contract.json`, and `assets/so-workflow/` surfaces as the normative governance contract. Treat demo timelines and recorded-slice narratives as historical records: they explain what happened in a slice, but they do not redefine the current governed completion contract unless the normative target-skill assets say so.
+3. Acquire and validate the one exact product+RID runtime package; do not assemble a multi-package DLL runtime closure.
+4. Keep runtime workflow copies, session state, event sidecars, and audit artifacts outside checked-in skill folders.
+5. Treat the checked-in skill workflow template as immutable source.
+6. Treat checked-in `SKILL.md`, `contract.json`, and `assets/so-workflow/` surfaces as the normative governance contract. Treat demo timelines and recorded-slice narratives as historical records: they explain what happened in a slice, but they do not redefine the current governed completion contract unless the normative target-skill assets say so.
 
 ## Official Guides
 
@@ -476,20 +474,20 @@ Read Loom Agent Plan-Execution Orchestrator through these beta surfaces:
 - [Loom Agent Plan-Execution Orchestrator CLI Usage](docs/en/guides/ao-cli-usage.md) | [Skill Orchestrator CLI Usage](docs/en/guides/so-cli-usage.md)
 - [Agent Integration](docs/en/guides/agent-integration.md)
 
-## Native Rust Beta · Stable .NET Default
+## C# / .NET First · Self-Contained Cross-Platform
 
 | Surface | Active release package |
 | --- | --- |
 | Unified Loom runtime | `Techne.Loom.Runtime.<rid>` (8 supported RIDs; one `loom` apphost) |
 | Contract SDK | `Techne.Loom.Abstractions` (no RID) |
 
-Stable releases continue to default to the eight self-contained .NET runtime packages and the no-RID Abstractions SDK. Beta releases prefer the matching `Techne.Loom.Runtime.Rust.<rid>` package when that exact version and RID are published. The same-version `Techne.Loom.Runtime.<rid>` .NET package is a fallback only when Rust is confirmed absent. AO and SO remain independent implementation modules under one `loom` CLI. Node.js (`src/nodejs`) and Python (`src/python`) remain reserved source roots without runnable runtimes.
+The active release closure contains eight self-contained runtime packages and one no-RID Abstractions SDK. AO and SO remain independent implementation modules, not separate runtime package families. Node.js (`src/nodejs`) and Python (`src/python`) remain reserved source roots without runnable runtimes.
 
-Resolve the exact runtime with the checkout helper, then verify package identity, version, RID, SHA-512, manifest, archive safety, apphost, and guide files before use. A C# workflow or an already-recorded session stays on its .NET binding; no runtime switch is implicit. Both implementations expose `loom agent` and `loom skill`; standalone questions use only `loom ask`. See [Platform Detection Steps](docs/en/reference/runtime/platform-detection.md) and the [native Rust runtime guide](docs/en/guides/rust-native-runtime-guide.md).
+Select the exact self-contained runtime package for the detected host RID. Verify package identity, version, SHA-512, manifest, archive safety, apphost, and guide files before running the extracted `loom` apphost. The same binary exposes `loom agent` and `loom skill`; standalone questions use only `loom ask`. See [Platform Detection Steps](docs/en/reference/runtime/platform-detection.md) and the [released package index](packages.released.md).
 
 ## Runtime Package Family
 
-The stable .NET family contains one self-contained package for each supported RID, plus the no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel. Beta Rust packages use `Techne.Loom.Runtime.Rust.<rid>`. Each runtime package contains one `loom.exe` apphost on Windows or one `loom` apphost on Unix-like systems, with version-matched English guides.
+The unified runtime family contains one self-contained package for each supported RID, plus the no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel. Each runtime package contains one `loom.exe` apphost on Windows or one `loom` apphost on Unix-like systems, with the version-matched English guides.
 
 | RID | Runtime package | Apphost path |
 | --- | --- | --- |
@@ -502,7 +500,7 @@ The stable .NET family contains one self-contained package for each supported RI
 | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `tools/osx-x64/loom` |
 | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `tools/osx-arm64/loom` |
 
-The stable release contains eight .NET RID runtime packages plus one no-RID SDK (nine packages total). Beta Rust packages use `Techne.Loom.Runtime.Rust.<rid>` when the exact version and RID are published; the same-version .NET package is a fallback only after Rust package absence is confirmed. Stable GitHub fallback aliases follow the `nuget-stable-latest` release; beta uses `nuget-beta-latest`. Use NuGet.org V3 flat-container URLs or exact-version GitHub assets as documented in [packages.released.md](packages.released.md).
+The complete release contains eight RID runtime packages plus one no-RID SDK (nine packages total). Stable GitHub fallback aliases follow the `nuget-stable-latest` release; beta uses `nuget-beta-latest`. Use NuGet.org V3 flat-container URLs or exact-version GitHub assets as documented in [packages.released.md](packages.released.md).
 
 GitHub exact-version package and checksum shape (use `nuget-beta-latest` for beta):
 
@@ -517,7 +515,7 @@ https://api.nuget.org/v3-flatcontainer/<lowercased-package-id>/<normalized-exact
 
 ## Direct Apphost Invocation
 
-Use the apphost path returned by the checkout resolver for the exact version, RID, and implementation. The module command is selected after starting that apphost:
+Use the exact `Techne.Loom.Runtime.<rid>` package for the detected RID. The module command is selected after starting the single apphost:
 
 ```text
 Windows: .\loom.exe agent run --workflow-file <workflow-path>
@@ -530,7 +528,7 @@ Unix: ./loom ask start --contract-file <contract-path>
 Unix: ./loom --guide
 ```
 
-Stable `auto` selects .NET; beta `auto` prefers Rust, with same-version .NET fallback only when the exact Rust package is confirmed absent. C# workflows and recorded sessions stay on .NET. The resolver accepts `--implementation dotnet` for C# templates, and `--workflow-file <path>` to honor an existing workflow binding. There is no shared-host DLL launch mode. Follow the package index and [platform-detection guide](docs/en/reference/runtime/platform-detection.md) for exact package selection and validation.
+There is no shared-host DLL launch mode. Follow the package index and platform-detection guide for exact package selection and validation.
 ## Read Next
 
 - [Using Techne Loom Skills](docs/en/guides/skill-usage.md)

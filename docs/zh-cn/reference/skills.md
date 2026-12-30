@@ -26,7 +26,7 @@
 在 AO、SO 以及受 Loom Skill Orchestrator 治理的 skill being enhanced 中，workflow 定义文件是规范英文信息载体。workflow 自己拥有的 schema key、node 和 transition 名称/描述、workflow phase、expression、hint、failure guidance、evidence reference 以及 control metadata 必须使用英文。用户/业务 payload 可以保留来源语言，面向用户的输出可以使用请求语言；本地化属于展示层，不能改变 workflow key 或控制语义。
 ## Runtime 选择
 
-stable release 包含八个自包含 .NET `Techne.Loom.Runtime.<rid>` package，以及一个同版本、无 RID 的 `Techne.Loom.Abstractions` SDK。beta release 也可能包含 `Techne.Loom.Runtime.Rust.<rid>`。直接使用已安装的 Loom apphost。先运行 `loom --version`、`loom --capabilities` 和 `loom --guide`；stable package 使用 .NET，beta package 优先匹配的 Rust package，只有确认宿主 RID 对应 Rust package 缺失后才使用同版本 .NET。现有 workflow 和已记录 session 保持绑定其 implementation 与版本。
+当前发布集合包含八个自包含的 `Techne.Loom.Runtime.<rid>` package，以及一个同版本、无 RID 的 `Techne.Loom.Abstractions` SDK。每个 runtime package 都提供供两个独立模块共用的 `loom` apphost。使用 owning skill 绑定的精确版本；宿主根据操作系统、CPU 架构和 Linux libc 选择一个受支持的 RID。获取包时不探测 `dotnet` host，也不选择 DLL 模式。
 
 - 首先复用当前用户 OS temp 共享缓存 `<OS-temp>/TechneLoom/runtime-cache/` 中通过校验的 generation，其 key 包含精确 package ID、版本、RID 和完整 `.nupkg` SHA-512；使用前重新校验哈希和 package identity。标准 NuGet global-packages cache 是下一回退。
 - GitHub 回退只能使用同版本 Release asset，且对应 `.sha512` sidecar 必须通过校验。不要使用浮动包别名。
@@ -53,7 +53,7 @@ stable release 包含八个自包含 .NET `Techne.Loom.Runtime.<rid>` package，
 
 ### /loom-plan-execution 默认假设
 - 使用与当前 CI/CD skill 版本区块匹配的 released 或 beta package index 绝对 URL 作为获取指南
-- 获取 Loom runtime package 前，按[平台检测步骤](runtime/platform-detection.md)检测唯一 RID，并且只获取所选 RID 的精确 implementation package（.NET 使用 `Techne.Loom.Runtime.<rid>`，Rust 使用 `Techne.Loom.Runtime.Rust.<rid>`）
+- 获取 Loom runtime package 前，按[平台检测步骤](runtime/platform-detection.md)检测唯一 RID，并且只获取精确版本的 `Techne.Loom.Runtime.<rid>` package
 - 首先复用当前用户 OS temp 共享缓存 `<OS-temp>/TechneLoom/runtime-cache/` 中通过校验的 generation，其 key 包含精确 package ID、版本、RID 和完整 `.nupkg` SHA-512；若无有效 generation，再检查标准 NuGet cache。获取的精确 package 必须通过 registration hash 校验；同版本 GitHub `.sha512` sidecar 仅作为回退。
 - 用户明确要求在本仓库调试时，才可使用 `repo-src-debug` 构建 Agent 实现模块；它不能替代正式的 package runtime
 - 需要集成 Loom runtime 的产品应保留 released/beta package index 绝对 URL 和对应的本地化镜像
@@ -107,7 +107,7 @@ stable release 包含八个自包含 .NET `Techne.Loom.Runtime.<rid>` package，
 ### /loom-skill-enhancement 默认假设
 - 使用与绑定 SO 版本匹配的 released/beta package index 绝对 URL 作为获取指南
 - 每次增强前，从 `assets/so-workflow/so-package-lock.json` 读取精确版本；检测一个 host RID；获取、校验并安全解压对应的统一 Loom runtime package；直接运行 apphost `--guide` 后再编辑或收集后续输入
-- 首先复用当前用户 OS temp 共享缓存 `<OS-temp>/TechneLoom/runtime-cache/` 中通过校验的 generation，其 key 包含精确 package ID、版本、RID 和完整 `.nupkg` SHA-512；若无有效 generation，再检查标准 NuGet cache。下载的精确 package 必须通过 registration SHA-512 校验；同版本 GitHub `.sha512` sidecar 仅作为回退。使用 package index 和所选 apphost 的版本、capabilities、guide 作为 runtime 证据；不要添加第二个 resolver、skill/workspace 专用缓存或缓存锁。
+- 首先复用当前用户 OS temp 共享缓存 `<OS-temp>/TechneLoom/runtime-cache/` 中通过校验的 generation，其 key 包含精确 package ID、版本、RID 和完整 `.nupkg` SHA-512；若无有效 generation，再检查标准 NuGet cache。下载的精确 package 必须通过 registration SHA-512 校验；同版本 GitHub `.sha512` sidecar 仅作为回退。不要添加固定 bootstrap script、skill/workspace 专用缓存、缓存锁或第二 resolver。
 - 把稳定模板、lock、reference 和 map 放在目标 skill 的 `assets/so-workflow/`；plan 和可变运行文件放在外部 execution output 根目录
 - checked-in workflow template 保持不可变；每次新运行先复制到一个外部 workflow file，所有 resume 继续使用该副本和同一持久状态
 - package lock 只记录精确 Loom runtime 版本；RID、apphost、hash 和解压路径是临时 runtime evidence
@@ -137,7 +137,7 @@ stable release 包含八个自包含 .NET `Techne.Loom.Runtime.<rid>` package，
 - 确认 workflow node 没有隐藏多步计划
 ### /loom-skill-enhancement 运行时衔接
 - Windows 直接运行 `loom.exe --guide`，Unix 运行 `loom --guide`，作为第一个 Loom runtime 操作；校验 fresh JSON 与可读 guide path 后再继续
-- 使用 package index 和 checked-in skill lock 指定的精确 package。通过 `loom --version`、`loom --capabilities`、`loom --guide` 检查已安装 apphost；C# builder template 使用 .NET apphost，Skill Orchestrator 操作使用 `loom skill` 路由。
+- 使用宿主已有工具获取并校验 lock 中的精确统一 Loom runtime package 与检测到的 RID；不需要 runtime resolver 或固定 bootstrap script
 - 直接使用解压后的同一个 `loom` apphost 执行 `loom skill compile`、`loom skill run` 和 `loom skill resume`；保持 apphost、外部 workflow copy 与持久状态一致
 - 每次新运行前把 checked-in template 复制为新的外部 workflow copy；执行时不修改源模板
 - Compile 只校验模板；完整交付还需在同一 workflow copy 上通过 direct apphost run/resume 到 `Done`

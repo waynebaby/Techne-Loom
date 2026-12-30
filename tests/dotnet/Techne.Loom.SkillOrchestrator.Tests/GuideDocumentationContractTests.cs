@@ -37,36 +37,6 @@ public sealed class GuideDocumentationContractTests
     }
 
     [Fact]
-    public void PublicRuntimeSelectionDocsMatchBetaAndStablePolicy()
-    {
-        var repositoryRoot = FindRepositoryRoot();
-        string Read(string relativePath) => File.ReadAllText(Path.Combine(repositoryRoot, relativePath));
-
-        foreach (var readmePath in new[] { "README.md", "README.zh-CN.md" })
-        {
-            var readme = Read(readmePath);
-            Assert.Contains("loom --capabilities", readme, StringComparison.Ordinal);
-            Assert.Contains("Rust", readme, StringComparison.Ordinal);
-        }
-
-        foreach (var language in new[] { "en", "zh-cn" })
-        {
-            var platform = Read($"docs/{language}/reference/runtime/platform-detection.md");
-            var mcp = Read($"docs/{language}/reference/mcp.md");
-            var guide = Read($"docs/{language}/guides/rust-native-runtime-guide.md");
-            Assert.Contains("loom --capabilities", platform, StringComparison.Ordinal);
-            Assert.Contains("loom skill mcp stdio", mcp, StringComparison.Ordinal);
-            Assert.Contains("loom skill start --skill-root", guide, StringComparison.Ordinal);
-            Assert.Contains("loom skill compile --workflow-file", guide, StringComparison.Ordinal);
-        }
-
-        var rules = Read("AGENTS.md");
-        Assert.Contains("Stable releases default to the .NET runtime", rules, StringComparison.Ordinal);
-        Assert.Contains("beta auto-selection prefers the exact-version Rust runtime", rules, StringComparison.Ordinal);
-        Assert.Contains("loom --capabilities", Read(".github/instructions/loom-runtime.instructions.md"), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void RuntimePackageLockGuideExamplesMatchExactRidPackageContract()
     {
         var repositoryRoot = FindRepositoryRoot();

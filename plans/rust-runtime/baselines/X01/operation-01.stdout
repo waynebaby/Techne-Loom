@@ -1,4 +1,0 @@
-Usage: loom ask <start|result|wait> [options]
-  start --contract-file <path>
-  result --ask-id <id>
-  wait --ask-id <id> [--wait-timeout-seconds <seconds>]

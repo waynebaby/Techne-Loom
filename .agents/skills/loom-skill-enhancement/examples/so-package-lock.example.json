@@ -1,22 +1,17 @@
 {
-  "resolved_version": "1.2.3-beta",
+  "resolved_version": "1.2.3",
   "runtime_restore": {
-    "source": "nuget-registration",
-    "fallback_source": "same-version-github-release-asset",
-    "cache_policy": "validated-shared-runtime-cache-first-then-standard-nuget-cache-exact-package",
-    "reuse_exact_package_when_valid": true,
-    "download_exact_locked_package_when_missing_or_invalid": true,
+    "source": "nuget",
+    "fallback_source": "github-release-asset",
+    "cache_policy": "exact-version-first",
+    "reuse_exact_local_bundle_when_valid": true,
+    "download_exact_locked_version_when_missing_or_invalid": true,
     "never_float_to_latest": true,
-    "create_loom_specific_cache": false,
-    "required_package_validation": [
+    "required_bundle_validation": [
       "package_id_matches",
       "exact_version_matches",
-      "rid_matches",
-      "source_specific_package_sha512_matches",
       "nuspec_identity_matches",
-      "runtime_manifest_matches",
-      "archive_paths_and_sizes_are_safe",
-      "apphost_and_english_guide_are_present"
+      "complete_three_package_bundle"
     ]
   },
   "enhancement": {
@@ -24,27 +19,10 @@
     "selected_language": "en"
   },
   "notes": [
-    "Example only. Replace the version with the verified published beta before use.",
-    "Require the exact Rust apphost for new sessions. Preserve the recorded implementation and version on resume."
-  ],
-  "runtime_implementation_selection": {
-    "beta_new_cli_and_mcp": "rust-only",
-    "rust_package_id_template": "Techne.Loom.Runtime.Rust.{rid}",
-    "rust_absence_fallback": "disabled",
-    "failure_is_absence": false,
-    "workflow_session_policy": "preserve_runtime_binding_and_exact_version_for_run_and_resume",
-    "new_beta_so_workflow": {
-      "template": "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
-      "runtime_binding": "rust-so",
-      "contract": "assets/so-workflow/contract.lua.json",
-      "expression_language": "lua",
-      "expression_language_version": "5.4",
-      "runtime_version_source": "resolved_version",
-      "asset_root_path": "absolute_owning_skill_root"
-    },
-    "legacy_dotnet_resume_only": {
-      "template": "assets/so-workflow/loom-skill-enhancement--so-template.json",
-      "runtime_binding": "dotnet-so"
-    }
-  }
+    "Read the exact resolved_version from this lock before package acquisition.",
+    "Validate all three package ids, exact versions, and nuspec identity in local cache before reuse.",
+    "Download only the exact locked version when any bundle member is missing or invalid; never resolve or download latest.",
+    "Do not restore only Techne.Loom.SkillOrchestrator; always restore Techne.Loom.Common and Techne.Loom.Abstractions with it.",
+    "Use GitHub release assets only when NuGet.org is unavailable."
+  ]
 }

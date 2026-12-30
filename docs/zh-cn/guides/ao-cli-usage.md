@@ -68,8 +68,6 @@ Unix 通过 `./loom agent` 执行本模块命令。
 
 `--mode export` 从 `--input-file` 读取符合条件的 draft 或未启动 workflow JSON，并通过 `--output-file` 写出 `Edit(WorkflowInstance, WorkflowScriptInput)` C# 起始脚本；该模式不使用 `--script-file`。`--mode build` 执行包含 `Build(WorkflowScriptInput)` 的磁盘脚本以新建 workflow。`--mode edit` 执行包含 `Edit(WorkflowInstance, WorkflowScriptInput)` 的磁盘脚本，并从 `--base-workflow-file` 读取外部 base JSON。Build 和 edit 需要 `--script-file` 与 workflow-script 输入文件；edit 还需要 `--base-workflow-file`。调用 apphost 前，先把所有输入文件完整写入磁盘。
 
-当前 AO package guide 使用 C# builder source 和现有 .NET apphost。本分支迁移目标会通过共享引擎增加显式 Lua 5.4；R03 门限通过且对应 package guide 发布前，当前 apphost 不宣称支持执行 Lua。
-
 Package 中的 `workflow-instance-builder.csx.md` 是 Markdown 参考文本，不是可执行文件。新建 workflow 必须使用 `Build`，修订必须使用 `Edit`。脚本和候选 JSON 应放在 skill bundle 之外。脚本不得嵌入完整 workflow JSON 或执行文件 I/O：apphost 会读取并反序列化外部 base JSON，并写出规范候选。Authoring 和 compile 必须使用同一个精确版本的 apphost。完整的中英 authoring route 见[使用指南](skill-usage.md)。
 ## 文件编辑
 
@@ -149,7 +147,7 @@ Unix 使用 `./loom --guide` 查看共享指南，并通过 `./loom agent` 前�
 
 ## 输出形状与执行状态
 
-AO 控制状态以 `<ao_property>{json}</ao_property>` 的形式输出，payload 使用 snake_case 字段。外层 frame 使用 `type`、`timestampUtc` 和 `payload`；AO 与 SO 的 `current_step_kind` 都使用 PascalCase，例如 `WaitResume`。即使 workflow 正在等待，`status` 也返回退出码 0；`run` 和 `resume` 到达外部等待边界时返回 3；操作失败时返回 2。错误 frame 包含 `code`、`field`、`expected` 和 `actual` 诊断信息。按 repo 术语，`loom.exe agent run` / `loom agent run` 可能会 weave out，而 `loom.exe agent resume` / `loom agent resume` 是 weave-back 入口。canonical 的 `--workflow-file` run、resume、status 和 prompt-replan 路径都是 sessionless 的：workflow JSON 及其 `.events.jsonl` sidecar 负责保存状态，MCP/CLI 进程可以随时结束。Plan 结果 envelope 必须带非空 `result_id`；重复提交同一个 Plan 结果不会产生副作用。旧 session 形式仍作为兼容路径保留。当 AO 需要 workflow JSON 时，由调用 agent 先编写该文件，再使用 `loom.exe agent compile` / `loom agent compile` 做校验。Compile 不会覆盖已有 audit artifact 文件，而是直接失败。旧版 AO snapshot 仅在 `context` 为空时可用于只读编译渲染；带 context 值的 snapshot 必须迁移为通过 `contractBinding` 指向所属 `contract.json` 的 `WorkflowInstance`。
+AO 控制状态以 `<ao_property>{json}</ao_property>` 的形式输出，使用 snake_case 字段名。按 repo 术语，`loom.exe agent run` / `loom agent run` 可能会 weave out，而 `loom.exe agent resume` / `loom agent resume` 是 weave-back 入口。canonical 的 `--workflow-file` run、resume、status 和 prompt-replan 路径都是 sessionless 的：workflow JSON 及其 `.events.jsonl` sidecar 负责保存状态，MCP/CLI 进程可以随时结束。Plan 结果 envelope 必须带非空 `result_id`；重复提交同一个 Plan 结果不会产生副作用。旧 session 形式仍作为兼容路径保留。当 AO 需要 workflow JSON 时，由调用 agent 先编写该文件，再使用 `loom.exe agent compile` / `loom agent compile` 做校验。Compile 不会覆盖已有 audit artifact 文件，而是直接失败。旧版 AO snapshot 仅在 `context` 为空时可用于只读编译渲染；带 context 值的 snapshot 必须迁移为通过 `contractBinding` 指向所属 `contract.json` 的 `WorkflowInstance`。
 
 `loom agent resume --result-file` 读取包含 `transition_id`、可选 `correlation_key` 和 `payload` 的 JSON envelope。Plan 结果必须携带非空 `result_id`；每个 fan-out 结果还必须携带持久化 workflow 中当前条目的 `wait_id`。外部执行失败时，提供非空 `execution_error`，且不要提供非空结果 payload。
 

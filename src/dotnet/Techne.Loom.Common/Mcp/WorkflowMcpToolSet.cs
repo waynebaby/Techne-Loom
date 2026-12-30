@@ -21,7 +21,6 @@ public static class WorkflowMcpToolSet
         }
 
         ArgumentNullException.ThrowIfNull(askStoreFactory);
-        WorkflowOutput.EnsureAvailable();
         var registry = new McpToolRegistry();
         registry.Register(new CaptureGuideTool($"{toolPrefix}_capture_guide", toolPrefix));
         registry.Register(new InspectWorkflowFragmentTool($"{toolPrefix}_inspect_workflow_fragment"));
@@ -43,16 +42,6 @@ public static class WorkflowMcpToolSet
         }
 
         public McpToolDefinition Definition { get; }
-
-        protected WorkflowFileExecutionService ExecutionService() => new()
-        {
-            ExpectedRuntimeBinding = Definition.Name.Split('_', 2)[0] switch
-            {
-                "ao" => "dotnet-ao",
-                "so" => "dotnet-so",
-                _ => null
-            }
-        };
 
         public abstract Task<McpToolResult> InvokeAsync(JsonElement arguments, CancellationToken ct = default);
 
@@ -163,7 +152,13 @@ public static class WorkflowMcpToolSet
 
         protected static McpToolResult ExecutionResult(WorkflowFileExecutionResult result, string operationId)
         {
-            var status = WorkflowOutput.For(result.Status.Status).Mcp;
+            var status = result.Status.Status switch
+            {
+                WorkflowStatus.Succeeded => "completed",
+                WorkflowStatus.Failed => "failed",
+                WorkflowStatus.WaitingExternal => "blocked",
+                _ => "running",
+            };
             var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["operation_id"] = operationId,
@@ -174,9 +169,6 @@ public static class WorkflowMcpToolSet
                 ["current_node_id"] = result.Status.CurrentNodeId,
                 ["pending_step_kind"] = result.PendingStepKind?.ToString(),
                 ["pending_transition_id"] = result.PendingTransitionId,
-                ["transition_id"] = result.TransitionId,
-                ["wait_id"] = result.WaitId,
-                ["pending_waits"] = result.PendingWaits,
                 ["result_file"] = result.ResultFile,
                 ["required_inputs"] = result.RequiredInputs,
                 ["next_node_id"] = result.Outcome.NextNodeId,
@@ -381,7 +373,7 @@ public static class WorkflowMcpToolSet
             var operationId = McpToolArguments.RequiredOperationId(arguments, "operation_id");
             var workflowFile = RequiredPath(arguments, "workflow_file");
             var context = await LoadContextAsync(arguments, ct).ConfigureAwait(false);
-            var result = await ExecutionService().RunAsync(workflowFile, context, ct, operationId).ConfigureAwait(false);
+            var result = await new WorkflowFileExecutionService().RunAsync(workflowFile, context, ct, operationId).ConfigureAwait(false);
             return ExecutionResult(result, operationId);
         }
     }
@@ -461,7 +453,7 @@ public static class WorkflowMcpToolSet
             }
 
             WorkflowFileExecutionResult result;
-            var service = ExecutionService();
+            var service = new WorkflowFileExecutionService();
             if (!string.IsNullOrWhiteSpace(resultFile))
             {
                 var envelope = await LoadResumeEnvelopeAsync(arguments, ct).ConfigureAwait(false);

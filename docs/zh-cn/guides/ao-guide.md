@@ -3,10 +3,9 @@
 [English](../../en/guides/ao-guide.md) | [根目录](../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.19
-构建：已发布的 0.5.19 包
+版本：0.5.13
+构建：已发布的 0.5.13 包
 <!-- guide-version:end -->
-
 
 
 

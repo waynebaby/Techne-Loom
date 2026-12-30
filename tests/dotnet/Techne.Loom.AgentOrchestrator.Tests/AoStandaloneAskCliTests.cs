@@ -145,10 +145,6 @@ public sealed class AoStandaloneAskCliTests
                 {
                     return;
                 }
-                catch (SocketException exception) when (exception.SocketErrorCode == SocketError.ConnectionReset)
-                {
-                    // Shutdown can reset an in-flight connect. Poll until the listener actually refuses.
-                }
 
                 await Task.Delay(TimeSpan.FromMilliseconds(100), shutdownDeadline.Token);
             }

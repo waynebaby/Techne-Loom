@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <EmbeddedResource Include="../../loom-capabilities.json" LogicalName="loom-capabilities.json" />
     <ProjectReference Include="..\Techne.Loom.AgentOrchestrator\Techne.Loom.AgentOrchestrator.csproj" />
     <ProjectReference Include="..\Techne.Loom.SkillOrchestrator\Techne.Loom.SkillOrchestrator.csproj" />
     <ProjectReference Include="..\Techne.Loom.Common\Techne.Loom.Common.csproj" />
@@ -20,8 +19,5 @@
     <TechneLoomDirectDocsForBuild>true</TechneLoomDirectDocsForBuild>
     <TechneLoomDirectDocsForPackage>true</TechneLoomDirectDocsForPackage>
   </PropertyGroup>
-  <ItemGroup Condition="'$(LoomLuaEngine)' != ''">
-    <Content Include="$(LoomLuaEngine)" Link="%(Filename)%(Extension)" CopyToPublishDirectory="Always" ExcludeFromSingleFile="false" />
-  </ItemGroup>
   <Import Project="..\Techne.Loom.DirectDocs.targets" />
 </Project>

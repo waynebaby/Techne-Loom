@@ -4,18 +4,13 @@ namespace Techne.Loom.Common.TaskTracking.Runtime;
 
 public sealed class CSharpExpressionEvaluator : IExpressionEvaluator
 {
-    internal IExpressionCompiler Compiler { get; }
+    private readonly ExpressionCompilerCache _compiler;
     private readonly ExpressionBinding _binding;
 
     public CSharpExpressionEvaluator(ExpressionBinding? binding = null)
-        : this(binding, null)
-    {
-    }
-
-    internal CSharpExpressionEvaluator(ExpressionBinding? binding, ContextFieldCatalog? catalog)
     {
         _binding = binding ?? new ExpressionBinding();
-        Compiler = new ExpressionCompilerCache(new ExpressionCompilerRouter { RuntimeCatalog = catalog });
+        _compiler = new ExpressionCompilerCache(new ExpressionCompilerRouter());
     }
 
     public object? Evaluate(string expression, IReadOnlyDictionary<string, object?> context)
@@ -24,7 +19,7 @@ public sealed class CSharpExpressionEvaluator : IExpressionEvaluator
     public object? Evaluate(string expression, IReadOnlyDictionary<string, object?> context, ExpressionBinding binding)
     {
         var definition = new ExpressionDefinition { Source = expression };
-        var result = Compiler.Compile(binding, definition);
+        var result = _compiler.Compile(binding, definition);
         if (!result.IsSuccess)
         {
             throw new CSharpExpressionException(expression, result.Feedback);
@@ -43,9 +38,7 @@ public sealed class CSharpExpressionEvaluator : IExpressionEvaluator
 public sealed class CSharpExpressionException : InvalidOperationException
 {
     public CSharpExpressionException(string expression, ExpressionCompileFeedback feedback)
-        : base(feedback.Language == LuaExpressionCompiler.Language
-            ? $"Lua expression evaluation failed. Expression: '{expression}'. Diagnostic: {feedback.Message}"
-            : $"C# expression evaluation failed. Expression: '{expression}'. Diagnostic: {feedback.DiagnosticCode}. {feedback.Message}")
+        : base($"C# expression evaluation failed. Expression: '{expression}'. Diagnostic: {feedback.DiagnosticCode}. {feedback.Message}")
     {
         Expression = expression;
         Feedback = feedback;

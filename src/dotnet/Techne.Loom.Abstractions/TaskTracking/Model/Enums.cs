@@ -91,7 +91,7 @@ public enum CommandInvocationKind
     NativeCode,
     Http,
     Tool,
-
+    PythonScript,
 }
 
 public enum WorkflowStepKind

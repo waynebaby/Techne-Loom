@@ -27,10 +27,10 @@ Repo-wide loom terms such as **weave out** and **weave back** are defined in [Wo
 - Polymorphic task nodes use the `$kind` discriminator.
 - Nested `context`, command parameters, and side-loaded object values are expected to survive round-trips as dictionaries/lists rather than raw `JsonElement` payloads.
 
-### AO and SO control payloads
+### SO control payloads
 
-- Both `<ao_property>` and `<so_property>` JSON envelopes use camelCase outer fields: `type`, `timestampUtc`, `payload`. Their public workflow payloads use snake_case stable caller-facing fields; `current_step_kind` uses PascalCase values such as `WaitResume`. Error payloads include a `diagnostic` object with `code`, `field`, `expected`, and `actual`.
-- The SO payload uses snake_case fields such as `workflow_file`, `event_log_file`, `current_node_id`, `required_inputs`, and `memory_for_next_step`.
+- The `<so_property>` JSON envelope currently uses camelCase outer fields: `type`, `timestampUtc`, `payload`.
+- The public payload inside that envelope uses snake_case for stable caller-facing fields such as `workflow_file`, `event_log_file`, `current_node_id`, `required_inputs`, and `memory_for_next_step`.
 
 ### SO resume envelope
 

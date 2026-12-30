@@ -22,19 +22,8 @@ public static class ContextFieldProjectionValidator
         var diagnostics = new List<ContextFieldProjectionDiagnostic>();
         foreach (var transition in instance.GetTransitionNodes().Values.OfType<CommandTransition>())
         {
-            var allowRuntimeOwnedOutput = !WorkflowExecutionCore.IsExternalStep(transition.StepKind)
-                || transition.StepKind == WorkflowStepKind.WaitResume;
             if (!string.IsNullOrWhiteSpace(transition.OutputPath))
             {
-                if (!allowRuntimeOwnedOutput)
-                {
-                    RejectRuntimeOwnedOutput(
-                        catalog,
-                        transition.OutputPath,
-                        $"transition:{transition.Id}/outputPath",
-                        transition.Id,
-                        diagnostics);
-                }
                 RequireTarget(
                     catalog,
                     transition.OutputPath,
@@ -58,38 +47,8 @@ public static class ContextFieldProjectionValidator
 
             if (transition.Command.Parameters?.TryGetValue("outputBindings", out var bindingsValue) == true)
             {
-                var bindings = GetMap(bindingsValue).ToArray();
-                foreach (var binding in bindings)
+                foreach (var binding in GetMap(bindingsValue))
                 {
-                    var isContextPassThrough = binding.Value is string contextPath
-                        && contextPath.StartsWith("$context:", StringComparison.Ordinal)
-                        && string.Equals(contextPath["$context:".Length..], binding.Key, StringComparison.Ordinal);
-                    if (!allowRuntimeOwnedOutput && !isContextPassThrough
-                        && !string.Equals(transition.OutputPath, binding.Key, StringComparison.Ordinal))
-                    {
-                        RejectRuntimeOwnedOutput(
-                            catalog,
-                            binding.Key,
-                            $"transition:{transition.Id}/outputBindings/{binding.Key}",
-                            transition.Id,
-                            diagnostics);
-                    }
-
-                    if (binding.Value is string contextReference && contextReference.StartsWith("$context:", StringComparison.Ordinal))
-                    {
-                        var contextSourcePath = contextReference["$context:".Length..];
-                        if (!string.Equals(contextSourcePath, binding.Key, StringComparison.Ordinal)
-                            && bindings.Any(other => !string.Equals(other.Key, binding.Key, StringComparison.Ordinal)
-                                && PathsOverlap(contextSourcePath, other.Key)))
-                        {
-                            diagnostics.Add(new ContextFieldProjectionDiagnostic(
-                                "LOOM.CONTEXT.PROJECTION.SOURCE_SIBLING_OUTPUT",
-                                $"Projection source '{contextSourcePath}' refers to a sibling output binding destination.",
-                                $"transition:{transition.Id}/outputBindings/{binding.Key}",
-                                "Read an existing context path or the primary outputPath; sibling output bindings share one pre-binding snapshot."));
-                        }
-                    }
-
                     ValidateBindingValue(
                         catalog,
                         binding.Key,
@@ -227,31 +186,6 @@ public static class ContextFieldProjectionValidator
             "Declare the destination context path with its JSON type in the owning context_fields catalog."));
         return false;
     }
-
-    private static void RejectRuntimeOwnedOutput(
-        ContextFieldCatalog catalog,
-        string outputPath,
-        string location,
-        string transitionId,
-        ICollection<ContextFieldProjectionDiagnostic> diagnostics)
-    {
-        var runtimeField = catalog.FindRuntimeOwnedOutput(outputPath);
-        if (runtimeField is null)
-        {
-            return;
-        }
-
-        diagnostics.Add(new ContextFieldProjectionDiagnostic(
-            "LOOM.CONTEXT.PROJECTION.RUNTIME_OWNED",
-            $"Transition '{transitionId}' cannot project runtime-owned context field '{runtimeField.Path}' outside a WaitResume boundary.",
-            location,
-            "Route runtime-owned output through a WaitResume transition or keep the existing runtime-owned context value unchanged."));
-    }
-
-    private static bool PathsOverlap(string left, string right)
-        => string.Equals(left, right, StringComparison.Ordinal)
-            || left.StartsWith(right + ".", StringComparison.Ordinal)
-            || right.StartsWith(left + ".", StringComparison.Ordinal);
 
     private static bool HasCompatibleType(ContextFieldDefinition source, ContextFieldDefinition target)
         => string.Equals(source.Type, target.Type, StringComparison.Ordinal)

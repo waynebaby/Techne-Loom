@@ -22,12 +22,10 @@ public sealed class CliLifecycleFlagsBehaviorTests
             parameters["skillHint"] = "Keep the authored instruction.";
             await File.WriteAllTextAsync(workflowPath, WorkflowJsonSerializer.Serialize(workflow));
 
-            var run = await RunCliAsync(repoRoot, $"run --workflow-file \"{Path.GetRelativePath(repoRoot, workflowPath)}\" --audit-output \"{testRoot}\"");
+            var run = await RunCliAsync(repoRoot, $"run --workflow-file \"{workflowPath}\" --audit-output \"{testRoot}\"");
             Assert.Equal(3, run.ExitCode);
             using var envelope = ReadEnvelope(run.StdOut);
             Assert.Equal("boundary", envelope.RootElement.GetProperty("type").GetString());
-            Assert.Equal(workflowPath, envelope.RootElement.GetProperty("payload").GetProperty("workflow_file").GetString());
-            Assert.Equal(workflowPath + ".events.jsonl", envelope.RootElement.GetProperty("payload").GetProperty("event_log_file").GetString());
             var hint = envelope.RootElement.GetProperty("payload").GetProperty("skill_hint").GetString();
             Assert.NotNull(hint);
             Assert.Contains("Keep the authored instruction.", hint, StringComparison.Ordinal);
@@ -97,13 +95,11 @@ public sealed class CliLifecycleFlagsBehaviorTests
         await File.WriteAllTextAsync(workflowPath, WorkflowJsonSerializer.Serialize(CreateWaitingWorkflow()));
         await File.WriteAllTextAsync(resultPath, "{\"transition_id\":\"transition.ask\",\"payload\":{}}");
 
-        var run = await RunCliAsync(repoRoot, $"resume --workflow-file \"{Path.GetRelativePath(repoRoot, workflowPath)}\" --result-file \"{resultPath}\"");
+        var run = await RunCliAsync(repoRoot, $"resume --workflow-file \"{workflowPath}\" --result-file \"{resultPath}\"");
 
         Assert.Equal(2, run.ExitCode);
         using var envelope = ReadEnvelope(run.StdOut);
         var payload = envelope.RootElement.GetProperty("payload");
-        Assert.Equal(workflowPath, payload.GetProperty("workflow_file").GetString());
-        Assert.Equal(workflowPath + ".events.jsonl", payload.GetProperty("event_log_file").GetString());
         Assert.True(payload.GetProperty("can_resume").GetBoolean());
         Assert.False(payload.GetProperty("fresh_instance_required").GetBoolean());
         Assert.Equal("waiting-flags", payload.GetProperty("instance_id").GetString());
@@ -116,13 +112,11 @@ public sealed class CliLifecycleFlagsBehaviorTests
         var workflowPath = Path.Combine(Path.GetTempPath(), $"techne-loom-cli-flags-failed-{Guid.NewGuid():N}.json");
         await File.WriteAllTextAsync(workflowPath, WorkflowJsonSerializer.Serialize(CreateFailedWorkflow()));
 
-        var run = await RunCliAsync(repoRoot, $"status --workflow-file \"{Path.GetRelativePath(repoRoot, workflowPath)}\"");
+        var run = await RunCliAsync(repoRoot, $"status --workflow-file \"{workflowPath}\"");
 
         Assert.Equal(0, run.ExitCode);
         using var envelope = ReadEnvelope(run.StdOut);
         var payload = envelope.RootElement.GetProperty("payload");
-        Assert.Equal(workflowPath, payload.GetProperty("workflow_file").GetString());
-        Assert.Equal(workflowPath + ".events.jsonl", payload.GetProperty("event_log_file").GetString());
         Assert.True(payload.GetProperty("can_resume").GetBoolean());
         Assert.False(payload.GetProperty("fresh_instance_required").GetBoolean());
     }

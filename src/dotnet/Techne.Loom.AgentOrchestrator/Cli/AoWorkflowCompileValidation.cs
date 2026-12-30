@@ -394,7 +394,7 @@ internal static class AoWorkflowCompileValidator
                 }
                 if (group.Strategy == ConcurrencyStrategy.WhenExpression && group.PassExpression is null)
                 {
-                    result.Add(StructuralRule, $"Transition group '{group.Id}' uses whenExpression without a group passExpression.", $"{groupLocation}/passExpression", LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Add a synchronous C# boolean passExpression."));
+                    result.Add(StructuralRule, $"Transition group '{group.Id}' uses whenExpression without a group passExpression.", $"{groupLocation}/passExpression", "Add a synchronous C# boolean passExpression.");
                 }
                 if (group.Strategy != ConcurrencyStrategy.WhenExpression && group.PassExpression is not null)
                 {
@@ -502,7 +502,7 @@ internal static class AoWorkflowCompileValidator
             }
             if (!transition.PassExpressionWasExplicitlyDeclared)
             {
-                result.Add(StructuralRule, $"Transition '{transition.Id}' must explicitly declare passExpression.", $"transition:{transition.Id}/passExpression", LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Add passExpression as a synchronous C# boolean predicate."));
+                result.Add(StructuralRule, $"Transition '{transition.Id}' must explicitly declare passExpression.", $"transition:{transition.Id}/passExpression", "Add passExpression as a synchronous C# boolean predicate.");
             }
             if (transition is CommandTransition { LegacyMaxRetryWasDeclared: true })
             {
@@ -651,7 +651,7 @@ internal static class AoWorkflowCompileValidator
                 ExpressionRule,
                 $"The AO {expressionName} at '{field}' could not be compiled: {exception.Message}",
                 field,
-                LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Use a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog."),
+                "Use a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.",
                 code: code,
                 category: "resource",
                 phase: "expressions");
@@ -671,7 +671,7 @@ internal static class AoWorkflowCompileValidator
             ExpressionRule,
             $"The AO {expressionName} at '{field}' is invalid. {feedback.Message}",
             field,
-            LuaExpressionCompiler.PredicateHint(instance.ExpressionBinding, "Use a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.", feedback),
+            "Use a synchronous C# expression whose context.Get<T> type matches the owning context_fields catalog.",
             code: code,
             category: string.IsNullOrWhiteSpace(feedback.DiagnosticCategory) ? "contract" : feedback.DiagnosticCategory,
             phase: "expressions",

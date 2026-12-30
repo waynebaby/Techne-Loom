@@ -24,33 +24,13 @@ public sealed class DefaultCommandDispatcher : ICommandDispatcher
     {
         return invocation.Kind switch
         {
-            CommandInvocationKind.NativeCode when invocation.Name == "directory.list" => ListDirectory(invocation, progress),
             CommandInvocationKind.Tool => await ExecuteToolAsync(invocation, workflowContextReference, ct).ConfigureAwait(false),
             CommandInvocationKind.CommandLine => await ExecuteProcessAsync(invocation, progress, ct).ConfigureAwait(false),
             CommandInvocationKind.NativeCode => await ExecuteToolAsync(invocation, workflowContextReference, ct).ConfigureAwait(false),
             CommandInvocationKind.Http => await ExecuteHttpAsync(invocation, ct).ConfigureAwait(false),
-
+            CommandInvocationKind.PythonScript => await ExecutePythonScriptAsync(invocation, ct).ConfigureAwait(false),
             _ => throw new NotSupportedException($"Unsupported command invocation kind '{invocation.Kind}'."),
         };
-    }
-
-    private static string ListDirectory(CommandInvocation invocation, IProgress<object>? progress)
-    {
-        var path = GetPath(invocation.Parameters ?? new Dictionary<string, object?>());
-        var label = $"ls -1 \"{path}\"";
-        progress?.Report(new CommandStreamStart(label));
-        try
-        {
-            var names = Directory.EnumerateFileSystemEntries(path).Select(Path.GetFileName)
-                .OfType<string>().Where(static name => OperatingSystem.IsWindows() || !name.StartsWith('.'))
-                .Order(StringComparer.Ordinal).ToArray();
-            foreach (var name in names) progress?.Report(new CommandStreamChunk(label, "stdout", name));
-            return string.Join(Environment.NewLine, names);
-        }
-        finally
-        {
-            progress?.Report(new CommandStreamEnd(label));
-        }
     }
 
     private static Task<object?> ExecuteToolAsync(
@@ -139,6 +119,25 @@ public sealed class DefaultCommandDispatcher : ICommandDispatcher
         }
     }
 
+    private Task<object?> ExecutePythonScriptAsync(CommandInvocation invocation, CancellationToken ct)
+    {
+        var parameters = invocation.Parameters is null
+            ? new Dictionary<string, object?>(StringComparer.Ordinal)
+            : new Dictionary<string, object?>(invocation.Parameters, StringComparer.Ordinal);
+
+        parameters.TryAdd("args", parameters.TryGetValue("args", out var argsValue) ? argsValue : string.Empty);
+
+        return ExecuteProcessAsync(new CommandInvocation
+        {
+            Kind = CommandInvocationKind.CommandLine,
+            Name = "python",
+            Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["args"] = $"\"{invocation.Name}\" {Convert.ToString(parameters["args"])}".Trim(),
+                ["workingDirectory"] = parameters.TryGetValue("workingDirectory", out var workingDirectory) ? workingDirectory : Environment.CurrentDirectory,
+            },
+        }, progress: null, ct);
+    }
 
     private async Task<object?> PostAsync(string url, Dictionary<string, object?> parameters, CancellationToken ct)
     {

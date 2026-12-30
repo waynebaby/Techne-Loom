@@ -16,21 +16,17 @@ Keep this entrypoint at or below 200 lines. Detailed contracts live in this skil
 ## Runtime Version
 
 <!-- skill-package-version-block:start -->
-- Current published Loom runtime version for the Agent module: `0.5.19`.
+- Current published Loom runtime version for the Agent module: `0.5.13`.
 - This block is refreshed whenever the published Loom runtime changes, so this skill remains aligned with the latest package set.
 <!-- skill-package-version-block:end -->
 
-## Beta Runtime Selection
-
-For an officially supported beta release, bind the exact version and host RID before choosing an implementation. For new CLI and local MCP operations, prefer the matching exact-version Rust package `Techne.Loom.Runtime.Rust.<rid>` when its publication is confirmed. If that exact Rust package is confirmed absent from the selected authoritative feed, use only the .NET package `Techne.Loom.Runtime.<rid>` at the same exact version. A timeout, blocked source, hash failure, invalid package, or ambiguous lookup is not proof of absence and must not trigger fallback. Use the installed matching Loom apphost directly. Check `loom --version`, `loom --capabilities`, and `loom --guide`, then use `loom agent` or `loom skill` for workflow operations. Keep recorded workflows on their stored implementation and version. Never mix versions, float to `latest`, or replace a corrupt candidate with .NET.
-
-Preserve implementation identity for workflow sessions. C# workflow scripts, legacy .NET workflows, and any recorded session remain bound to the .NET apphost and exact version that created them; resume with that same validated implementation and version. New Rust-backed workflows use their Rust binding and likewise stay on that apphost/version. Keep CLI/MCP implementation selection separate from workflow session migration. MCP configuration must launch the exact selected apphost with the owning route (`agent mcp stdio` or `skill mcp stdio`), and MCP remains optional.
+Guide-first plan execution skill.
 
 ## Mission
 
 This skill does not hide package setup behind its own template. It first points the user to the package and guide surface that matches the current CI/CD-managed skill package version block, then routes execution through the applicable Loom Agent Plan-Execution Orchestrator runtime surface.
 
-Once the skill-bound version is chosen, detect one supported host RID, acquire and verify the exact implementation package selected by Beta Runtime Selection (Rust first for a supported beta; .NET only after confirmed Rust-package absence), extract it safely, then directly run `loom.exe --guide` on Windows or `loom --guide` on Unix. Verify the JSON version and readable contained `guide_path`; for workflow design, also require absolute readable `contract_docs_root`, `contract_index_path`, and `builder_template_path` from the same package version before planning or downstream work. The package carries the English docs; no guide page is embedded in the apphost.
+Once the skill-bound version is chosen, detect one supported host RID, acquire and verify that exact published `Techne.Loom.Runtime.<rid>` self-contained package, extract it safely, then directly run `loom.exe --guide` on Windows or `loom --guide` on Unix. Verify the JSON version and readable contained `guide_path`; for workflow design, also require absolute readable `contract_docs_root`, `contract_index_path`, and `builder_template_path` from the same package version before planning or downstream work. The package carries the English docs; no guide page is embedded in the apphost.
 
 When the caller is explicitly debugging this skill inside the current repository and asks to use the current source tree, this skill may build and use the local Loom Agent Plan-Execution Orchestrator repo output instead of downloading package assets. That local-source override is for repository debugging only and does not create a second official execution authority.
 
@@ -53,8 +49,6 @@ Published Agent execution uses the unified self-contained `loom` apphost through
 Use `/loom-ask-user` by default for structured clarification or choices that an agent needs outside an authored workflow, and batch known independent questions. Submitted sessions return validated typed answers and a receipt; unattended direct answers have no receipt and must carry a clear agent-generated, user-unconfirmed warning. When the host explicitly identifies autopilot or unattended mode, apply the [unattended AskUser policy](../loom-ask-user/SKILL.md) before acquiring a runtime for the ask or invoking a blocking question tool, browser, or wait. For this skill's own questions and workflow `AskUser` boundaries, use the same active runtime-returned endpoint's supported HTTP session/submission flow for context-supported, type-valid answers only when genuine human approval is not required; never start another worker, guess routes, or expose credentials. Otherwise provide best-supported warned suggestions without fabricating a receipt or approval, and leave the workflow or human approval waiting when required. Preserve the absence explanation in writable additional-context or existing question `context` before a session starts; never mutate an active contract or invent wire fields. Do not make a workflow prerequisite. Use an optional AO `AskUser` node only when an authored workflow owns a user-owned value and must project the answer back into that same `WorkflowInstance`; runtime-owned facts, provenance, and artifact paths stay on runtime-owned boundaries. Outside autopilot, use the normal approved interactive route; if the selected published apphost lacks standalone `ask`, report the exact capability gap instead of silently substituting an agent-native form or workflow node.
 
 ## Workflow File Language
-
-For user-facing replies, use the language the user explicitly requested; when they did not specify one, use the language they are using in the current conversation. Keep workflow definition files in English as required below.
 
 Workflow definition files are the canonical English information carrier across AO, SO, and skills being enhanced under Loom Skill Orchestrator governance. Keep workflow-owned schema keys, node and transition names/descriptions, workflow phases, expressions, hints, failure guidance, evidence references, and control metadata in English. Keep user/business payload values and localized user-facing output in their source or requested language; localization belongs in the presentation layer and must not change workflow keys or control semantics.
 
@@ -85,8 +79,7 @@ Follow the current skill package version block first, then derive the matching p
 - SO governance designer-contract review: [Workflow Designer Contract Reviewer](assets/agents/loom-plan-execution-workflow-designer-contract-reviewer.agent.md). Its versioned summary and report are unconfirmed agent analysis, not human approval; independently validate the same instance, current wait, report, and exact citations before continuing. Until a deployable verifier exists, leave this review waiting.
 - Loom Skill Orchestrator governance baseline assets for AO enhancement:
 	- Per-run plan output: `<execution-output-root>/plan/skill-plan.md` (runtime-owned; not a stable skill asset)
-	- `assets/so-workflow/loom-plan-execution--so-template.json` (pinned .NET C# template)
-	- `assets/so-workflow/loom-plan-execution--so-template.lua.json` (new beta Rust Lua template; copy externally and bind `rust-so` plus the exact locked version before use)
+	- `assets/so-workflow/loom-plan-execution--so-template.json`
 	- `assets/so-workflow/so-package-lock.json`
 	- `assets/so-workflow/node-to-file-map.md`
 - `assets/so-workflow/reference/ao/runtime-contracts.md`
@@ -109,18 +102,13 @@ If the request is too short, redirect the user into plan mode or require a detai
 Use one request-level task ledger with stable task IDs and statuses `未开始` (not started), `进行中` (in progress), `受阻` (blocked), or `完成` (complete). Every item carries verifiable evidence, or an explicit no-evidence-yet statement, and its next action; completed items say no further action is required. Keep the task set and denominator fixed across phases. Report a progress percentage only against that fixed denominator and state the basis; otherwise show the checklist without a percentage. If scope changes, record and re-baseline the ledger explicitly rather than silently changing the denominator. Execution confidence is a separate estimate, not task completion.
 
 Planners and designers must apply the [live-wait and recovery checklist](./reference/planning-and-validation.md#continuation-planning-and-recovery) before planning a continuation or resuming. Keep candidate generation, compile success, source writeback, and terminal execution as separate milestones.
-
-For a new beta SO workflow, use `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]` to read the exact skill lock, copy the matching Lua template to an external workflow, compile, and start it. If using separate commands, copy the checked-in Lua template once to a fresh external file, then use `loom skill compile` and `loom skill run`. Keep `runtimeBinding` as `rust-so`, bind the exact locked `runtimeVersion`, and set `contractBinding.assetRootPath` to the absolute root that owns the contract file. Keep the checked-in template immutable. Use the existing C# JSON template only for the pinned .NET path, including legacy workflows and same-version .NET fallback. Resume every existing workflow with the same implementation and exact version recorded in that external copy. For Rust workflows, model tool, MCP, agent, and other externally produced results as explicit wait/resume boundaries; do not assume unsupported command kinds execute internally.
-
-The Rust Lua templates keep host operations at explicit wait/resume boundaries: `command.parameters.hostStepKind: "askUser"` requires a real external human response; memory, state update, artifact, tool, MCP, and similar host steps require host-provided results or a documented host path. Do not treat those labels as work the Rust CLI executes implicitly.
-
 ## Runtime Flow
 
 0. Classify intent first: business execution versus explicit runtime verification. Lock business-first mode when objectives clearly request business deliverables.
 1. Confirm the current skill-bound package version, derive channel from its version shape when needed, and confirm runtime source (`package-channel` or explicit `repo-src-debug`).
 2. Prepare runtime:
 	- `repo-src-debug`: build Loom Agent Plan-Execution Orchestrator from `src/dotnet/Techne.Loom.AgentOrchestrator`.
-	- `package-channel`: acquire and verify the exact package selected by Beta Runtime Selection, safely extract it outside the skill folder, then run its direct apphost `--guide`. No DLL, Roslyn bundle, generated `.deps.json`, or framework startup contract is used.
+	- `package-channel`: acquire and verify the exact `Techne.Loom.Runtime.<rid>` package, safely extract it outside the skill folder, then run its direct apphost `--guide`. No DLL, Roslyn bundle, generated `.deps.json`, or framework startup contract is used.
 3. Prove the selected runtime can run the bare `--guide` command, parse its JSON result, and read the returned `guide_path` and `docs_root` before proceeding.
 4. Only after that guide result exists, run planning surfaces (`prompt-plan`) and capture required prompt blocks.
 5. When creating or revising a workflow, invoke the local workflow-designer subagent and give it the relevant skill files, guide files, plan files, and audit artifacts through relative links.

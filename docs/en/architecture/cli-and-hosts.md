@@ -2,7 +2,7 @@
 
 [中文](../../zh-cn/architecture/cli-and-hosts.md) | [Root](../README.md)
 
-Techne Loom publishes one `loom` CLI and one self-contained runtime package per RID. `loom agent` and `loom skill` expose distinct module commands through the same apphost; standalone questions use the single top-level `loom ask` route. Both workflow property frames use outer `timestampUtc`; their `current_step_kind` values are PascalCase (for example, `WaitResume`). `status` returns exit code 0 even while waiting, `run` and `resume` return 3 at an external wait boundary, and failures return 2. Error frames include diagnostic details `code`, `field`, `expected`, and `actual`.
+Techne Loom publishes one `loom` CLI and one self-contained runtime package per RID. `loom agent` and `loom skill` expose distinct module commands through the same apphost; standalone questions use the single top-level `loom ask` route.
 
 ## Loom Agent Plan-Execution Orchestrator
 

@@ -7,18 +7,6 @@ namespace Techne.Loom.SkillOrchestrator.Models;
 
 public sealed record SoPropertyEnvelope(string Type, DateTimeOffset TimestampUtc, object Payload);
 
-public abstract record SkillWaitPayload
-{
-    [JsonPropertyName("transition_id")]
-    public string? TransitionId => PendingWaits.FirstOrDefault()?.TransitionId;
-
-    [JsonPropertyName("wait_id")]
-    public string? WaitId => PendingWaits.FirstOrDefault()?.WaitId;
-
-    [JsonPropertyName("pending_waits")]
-    public IReadOnlyList<WorkflowPendingWait> PendingWaits { get; init; } = [];
-}
-
 public sealed record SkillResumeEnvelope(
     [property: JsonPropertyName("transition_id")] string TransitionId,
     [property: JsonPropertyName("correlation_key")] string? CorrelationKey,
@@ -40,7 +28,7 @@ public sealed record SkillStatusPayload(
     [property: JsonPropertyName("fresh_instance_required")] bool FreshInstanceRequired = false,
     [property: JsonPropertyName("case_id")] string? CaseId = null,
     [property: JsonPropertyName("run_id")] string? RunId = null,
-    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null) : SkillWaitPayload;
+    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null);
 
 public sealed record SkillProgressPayload(
     [property: JsonPropertyName("workflow_file")] string WorkflowFile,
@@ -56,7 +44,7 @@ public sealed record SkillProgressPayload(
     [property: JsonPropertyName("fresh_instance_required")] bool FreshInstanceRequired = false,
     [property: JsonPropertyName("case_id")] string? CaseId = null,
     [property: JsonPropertyName("run_id")] string? RunId = null,
-    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null) : SkillWaitPayload;
+    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null);
 
 public sealed record SkillAskUserPayload(
     [property: JsonPropertyName("workflow_file")] string WorkflowFile,
@@ -84,7 +72,7 @@ public sealed record SkillBoundaryPayload(
     [property: JsonPropertyName("run_id")] string? RunId = null,
     [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null,
     [property: JsonPropertyName("context_fields")] IReadOnlyList<ContextFieldWeaveOutField>? ContextFields = null,
-    [property: JsonPropertyName("context_field_warnings")] IReadOnlyList<string>? ContextFieldWarnings = null) : SkillWaitPayload;
+    [property: JsonPropertyName("context_field_warnings")] IReadOnlyList<string>? ContextFieldWarnings = null);
 
 public sealed record SkillResultPayload(
     [property: JsonPropertyName("workflow_file")] string WorkflowFile,
@@ -101,7 +89,7 @@ public sealed record SkillResultPayload(
     [property: JsonPropertyName("case_id")] string? CaseId = null,
     [property: JsonPropertyName("run_id")] string? RunId = null,
     [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null,
-    [property: JsonPropertyName("context_field_warnings")] IReadOnlyList<string>? ContextFieldWarnings = null) : SkillWaitPayload;
+    [property: JsonPropertyName("context_field_warnings")] IReadOnlyList<string>? ContextFieldWarnings = null);
 
 public sealed record SkillErrorPayload(
     [property: JsonPropertyName("workflow_file")] string WorkflowFile,
@@ -121,8 +109,4 @@ public sealed record SkillErrorPayload(
     [property: JsonPropertyName("run_id")] string? RunId = null,
     [property: JsonPropertyName("context_field_warnings")] IReadOnlyList<string>? ContextFieldWarnings = null,
     [property: JsonPropertyName("compile_feedback")] WorkflowCompileFeedback? CompileFeedback = null,
-    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null)
-{
-    [JsonPropertyName("diagnostic")]
-    public WorkflowCliDiagnostic Diagnostic { get; init; } = new("COMMAND_FAILED");
-}
+    [property: JsonPropertyName("fanout_cancellation_signals")] IReadOnlyList<FanoutCancellationSignal>? FanoutCancellationSignals = null);
