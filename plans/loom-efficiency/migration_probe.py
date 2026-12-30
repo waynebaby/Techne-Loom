@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -36,7 +37,7 @@ def pending(doc: dict[str, Any]) -> tuple[str, str]:
 
 
 def call(host: Path, *args: str, success: bool | None = None) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run([str(host), *args], text=True, capture_output=True, timeout=45, check=False)
+    result = subprocess.run([str(host), *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, text=True, capture_output=True, timeout=45, check=False)
     if success is True and result.returncode not in (0, 3):
         raise RuntimeError(f"unexpected apphost exit {result.returncode}: {result.stdout} {result.stderr}")
     if success is False and result.returncode in (0, 3):

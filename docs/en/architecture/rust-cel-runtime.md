@@ -4,9 +4,9 @@
 
 ## Status
 
-The branch's approved migration target is a Rust runtime core plus the existing .NET compatibility runtime, using one shared Lua 5.4 script engine for workflow predicates and Build/Edit/Verify authoring. This is a target architecture, not a claim that Rust or Lua support is already implemented. Current released behavior remains the .NET runtime with C# 12 and Roslyn.
+Stable ships eight .NET runtimes and one Abstractions SDK. Beta adds eight `Techne.Loom.Runtime.Rust.<rid>` packages at the same beta version. Beta auto-selection prefers Rust. New `/loom-skill-enhancement` beta sessions require Rust and Lua 5.4 throughout. Keep existing sessions on their original implementation and version.
 
-During migration, C# remains the default binding for existing .NET workflows. Lua is an explicit opt-in binding in .NET after the shared-engine gates pass, and the authoring language for the Rust runtime. A runtime must reject an unsupported binding; it must never relabel or silently translate a workflow.
+The beta .NET runtime defaults to C# 12 with Roslyn and accepts an explicit Lua 5.4 binding. Rust uses Lua 5.4. Use `migrate-workflow` only on unstarted drafts and compile the new copy before use.
 
 ## Contract Ownership
 
@@ -22,7 +22,7 @@ A workflow has one root binding. Per-node and per-gate language overrides are no
 
 ## Shared Lua Engine
 
-The proposed engine embeds PUC-Rio Lua 5.4 through `mlua` with a pinned Lua source, toolchain, features, and build configuration. Rust calls the engine through its Rust API. .NET calls the same compiled engine through a versioned C ABI. Both hosts therefore share the same Lua implementation and script semantics rather than shipping separate interpreters.
+The shared engine embeds PUC-Rio Lua 5.4 through `mlua` with a pinned Lua source, toolchain, features, and build configuration. Rust calls the engine through its Rust API. .NET calls the same compiled engine through a versioned C ABI. Both hosts therefore share the same Lua implementation and script semantics rather than shipping separate interpreters.
 
 Lua is limited to deterministic, synchronous operations over typed values and a read-only context API. A condition must return an actual boolean; Lua truthiness does not count. Build/Edit/Verify return typed tables which the host validates and serializes. Lua does not read or write workflow files, access the network or process, persist workflow state, or bypass built-in validation. The apphost owns file I/O, canonical JSON, model validation, state, persistence, and audit.
 
@@ -39,7 +39,7 @@ The engine must reject binary chunks and ambiguous tables, preserve exact numeri
 
 ## Packages and Versioning
 
-The Rust and .NET runtime packages join the same release set and consume the same development version job output. Every package in a published release set uses the exact same version and channel. The migration target is eight .NET RID packages, eight Rust RID packages, and one Abstractions package, validated as one 17-package closure before any release-set switch. Current nine-package locks remain authoritative until that closure is built and verified. Rust must not calculate or publish an independent version line.
+The development version job supplies one exact version to all 17 beta packages. The stable channel currently has nine packages. Validate each channel as a complete set before updating its locks.
 
 NuGet remains the primary distribution route, with the existing exact-version GitHub fallback policy. Each RID artifact must include its runtime manifest, guide and contract documentation, required license notices, and an artifact-linked SBOM. A NuGet package with no package dependencies can still contain vendored or statically linked third-party code.
 
@@ -55,4 +55,4 @@ The migration plan in `plans/rust-runtime-conformance-plan.md` is the implementa
 - a single exact-version release-set closure and package install/rollback rehearsal;
 - dependency lock, third-party notices and SBOM evidence for actual artifacts.
 
-The current work records one Linux x64 .NET CLI baseline. That is not Rust conformance and does not establish Windows, WSL, ARM, macOS, or release readiness.
+For the test mapping, paired workflow checks and platform matrix, see [Rust test coverage](../../../tests/rust/parity.md) and the [CI workflow](../../../.github/workflows/rust-runtime-ci.yml). Verify the run for the specific release commit.

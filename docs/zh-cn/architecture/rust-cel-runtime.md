@@ -4,9 +4,9 @@
 
 ## 状态
 
-本分支批准的迁移目标是 Rust runtime core 与现有 .NET 兼容 runtime 并行，通过一个共享 Lua 5.4 script engine 执行 workflow predicate 和 Build/Edit/Verify authoring。这是目标架构，不代表 Rust 或 Lua 已实现。当前已发布行为仍是使用 C# 12 与 Roslyn 的 .NET runtime。
+稳定版提供八个 .NET 运行包和一个 Abstractions SDK。beta 还提供八个同版 `Techne.Loom.Runtime.Rust.<rid>` 包。beta 自动选择时优先 Rust，新的 `/loom-skill-enhancement` beta 会话全程要求 Rust 和 Lua 5.4。已有会话保留原实现和版本。
 
-迁移期间，现有 .NET workflow 仍默认绑定 C#。共享引擎门限通过后，.NET 可显式选择 Lua；Rust runtime 使用 Lua authoring。runtime 必须拒绝自身不支持的 binding，不得只改标签或静默翻译 workflow。
+beta 的 .NET 运行时默认使用 C# 12 与 Roslyn，也支持显式绑定 Lua 5.4。Rust 使用 Lua 5.4。`migrate-workflow` 只适用于未启动的草稿，使用前应编译新副本。
 
 ## 合同归属
 
@@ -22,7 +22,7 @@
 
 ## 共享 Lua Engine
 
-候选引擎通过 `mlua` 嵌入 PUC-Rio Lua 5.4，并锁定 Lua 源码、工具链、feature 与构建配置。Rust 通过 Rust API 调用该引擎；.NET 通过版本化 C ABI 调用相同的已编译引擎。两个宿主共享相同 Lua 实现与脚本语义，不分别携带独立解释器。
+共享引擎通过 `mlua` 嵌入 PUC-Rio Lua 5.4，并锁定 Lua 源码、工具链、feature 与构建配置。Rust 通过 Rust API 调用该引擎；.NET 通过版本化 C ABI 调用相同的已编译引擎。两个宿主共享相同 Lua 实现与脚本语义，不分别携带独立解释器。
 
 Lua 仅能对 typed values 与只读 context API 执行确定性同步操作。条件必须返回实际 boolean，不能用 Lua truthiness 代替。Build/Edit/Verify 返回 typed tables，由宿主校验和序列化。Lua 不读写 workflow 文件，不访问网络或进程，不持久化 workflow 状态，也不能绕过内置校验。文件 I/O、canonical JSON、模型校验、状态、持久化与 audit 都归 apphost 管理。
 
@@ -39,7 +39,7 @@ Lua 仅能对 typed values 与只读 context API 执行确定性同步操作。�
 
 ## 包与版本管理
 
-Rust 与 .NET runtime package 加入同一 release set，并使用同一个 development version job 输出。一个已发布 release set 中所有包必须使用完全相同的 version 和 channel。迁移目标是八个 .NET RID 包、八个 Rust RID 包和一个 Abstractions 包；发布集合切换前必须作为一个 17 包闭包完成构建和校验。现有九包 locks 在该闭包构建、验证前继续权威。Rust 不得自行计算或发布独立版本线。
+开发分支的版本任务为全部 17 个 beta 包提供同一个精确版本。稳定通道目前有 9 个包。更新锁之前按通道验证整套包。
 
 NuGet 仍是主要分发渠道，并沿用当前精确版本 GitHub fallback policy。每个 RID artifact 都要包含 runtime manifest、guide 与合同文档、必要许可证声明，以及可关联到 artifact 的 SBOM。NuGet 没有 package dependency，不代表没有 vendored 或静态链接的第三方代码。
 
@@ -55,4 +55,4 @@ NuGet 仍是主要分发渠道，并沿用当前精确版本 GitHub fallback pol
 - 单一精确版本 release-set 闭包及安装/回退演练；
 - 对真实 artifact 提供 dependency lock、third-party notices 与 SBOM 证据。
 
-当前只记录了一个 Linux x64 .NET CLI baseline。这不是 Rust conformance，也不能证明 Windows、WSL、ARM、macOS 或发布已就绪。
+测试映射、双运行时工作流对照和平台矩阵见 [Rust 测试说明](../../../tests/rust/parity.md)与 [CI 流程](../../../.github/workflows/rust-runtime-ci.yml)。请核对目标发布提交的运行结果。

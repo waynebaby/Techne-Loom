@@ -2,6 +2,8 @@
 
 [English](../../en/architecture/package-layout.md) | [根目录](../README.md)
 
+稳定版提供八个 .NET 运行包和一个 Abstractions SDK。beta 还提供八个同版 `Techne.Loom.Runtime.Rust.<rid>` 包。beta 自动选择时优先 Rust，新的 `/loom-skill-enhancement` beta 会话全程要求 Rust 和 Lua 5.4。已有会话保留原实现和版本。
+
 Techne Loom 保持实现模块相互独立，同时发布统一的 runtime package 系列。
 
 ## 当前 .NET 发布集合

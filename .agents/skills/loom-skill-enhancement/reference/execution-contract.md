@@ -180,3 +180,7 @@ Runtime evidence records exact package ID/version/RID, hash, archive validation,
 - The skill being enhanced states in its own `SKILL.md` that direct apphost `loom.exe skill compile`/`loom skill compile` is validation evidence only and full-delivery governed completion requires the public direct apphost `run`/`resume` chain to reach final `Done` on the same runtime workflow copy.
 - MCP is optional and does not block package acquisition, guide retrieval, or official execution. If a later workflow step uses MCP, bind it to the running self-contained apphost identity; MCP does not replace official direct apphost `run`/`resume`, and Web or remote transports are unsupported.
 - Official run evidence comes only from Loom Skill Orchestrator workflow state, event log, and audit artifacts. The runtime-owned completion manifest may summarize that evidence for final handoff, but it does not replace or self-certify the underlying runtime evidence families.
+
+## Reading CLI output
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.

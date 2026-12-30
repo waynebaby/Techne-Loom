@@ -6,6 +6,7 @@ inputs to an installed skill, an existing workflow or a real approval session.
 import json
 from pathlib import Path
 import shutil
+import os
 import subprocess
 import sys
 import tempfile
@@ -60,7 +61,7 @@ class Scenario:
         self.identity = None
 
     def call(self, *args, codes=(0,)):
-        proc = subprocess.run([self.host, *args], cwd=self.skill, capture_output=True, text=True)
+        proc = subprocess.run([self.host, *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, cwd=self.skill, capture_output=True, text=True)
         if proc.returncode not in codes:
             raise AssertionError((args, proc.returncode, proc.stderr[-400:], proc.stdout[-1400:]))
         return proc.stdout

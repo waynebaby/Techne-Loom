@@ -4,11 +4,6 @@ using Techne.Loom.AgentOrchestrator.Cli;
 using Techne.Loom.Common.Documentation;
 using Techne.Loom.Common.TaskTracking.Runtime;
 
-if (args.Length == 1 && string.Equals(args[0], "--ask-user-worker", StringComparison.Ordinal))
-{
-    return await AskScopedWorkerCommand.RunFromStandardInputAsync().ConfigureAwait(false);
-}
-
 return await LoomCli.RunAsync(args).ConfigureAwait(false);
 
 public static class LoomCli
@@ -38,10 +33,30 @@ public static class LoomCli
     public static async Task<int> RunAsync(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
+        var suppressHint = args is ["--no-compat-hint", ..];
+        if (suppressHint)
+        {
+            args = args[1..];
+        }
+
+        if (args is ["--ask-user-worker"])
+        {
+            return await AskScopedWorkerCommand.RunFromStandardInputAsync().ConfigureAwait(false);
+        }
+
+        if (!suppressHint && args is not ["agent" or "skill", "mcp" or "--mcp", "stdio", ..]
+            && Environment.GetEnvironmentVariable("LOOM_NO_COMPAT_HINT") != "1")
+        {
+            var version = DocumentationBundleInstaller.ResolveVersion(Assembly.GetExecutingAssembly());
+            var branch = version.Contains('-') ? "development" : "main";
+            Console.WriteLine($"Skills + Designer {version} | Missing or mismatched? Update full skill: https://github.com/waynebaby/Techne-Loom/tree/{branch}/.agents/skills");
+        }
+
         if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
         {
             Console.WriteLine(UsageText);
             Console.WriteLine("Use loom --version to identify the runtime and Lua ABI.");
+            Console.WriteLine("Scripts: loom --no-compat-hint <command> or LOOM_NO_COMPAT_HINT=1 for raw stdout.");
             return 0;
         }
 

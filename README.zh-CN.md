@@ -37,7 +37,6 @@ Techne.Loom.Abstractions 0.5.21-beta
 
 ### 🔭 即将推出
 
-- Loom Flow Weaver：新建、转换和修改 workflow，并逐步验证、冻结和导出 C# script 资产
 - `loom-target-profile` 与覆盖 paths、tools、hooks、permissions、context mode 的 host capability profile
 - 带机器可读 semantic loss report 的只读 host adapter：`preserved`、`approximated`、`dropped`、`unsafe`
 - activation、script、MCP、permission、runtime 与 resume probes，以及固定的跨宿主 conformance corpus
@@ -47,69 +46,6 @@ Techne.Loom.Abstractions 0.5.21-beta
 
 ---
 <!-- release-notes:end -->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## 让 Agent Skills 在生产中站得住
 
@@ -318,6 +254,10 @@ Loom Agent Plan-Execution Orchestrator 和 `/loom-plan-execution` 仍然重要�
 - 每一步的 Mermaid、HTML、workflow JSON 审计产物
 - 带 `skill_hint`、`memory_for_next_step` 和 required continuation inputs 的严格 boundary payload
 
+## 最新变化
+
+近期功能见[更新日志](CHANGELOG.zh-CN.md)，具体案例见[文章与博客](docs/zh-cn/articles/README.md)。可使用 [Flow Weaver 技能](.agents/skills/loom-flow-weaver/SKILL.md)编写工作流。
+
 ## 快速开始
 
 ### 运行一个已发布的 Skill Under Loom Skill Orchestrator Governance
@@ -521,6 +461,12 @@ https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/<
 ```text
 https://api.nuget.org/v3-flatcontainer/<lowercased-package-id>/<normalized-exact-version>/<lowercased-package-id>.<normalized-exact-version>.nupkg
 ```
+
+## CLI 输出与版本匹配
+
+普通命令会在 stdout 首行显示运行包要求的技能及内置 Designer 版本，重定向输出和命令报错时也会显示。缺失或不匹配时，请从 [beta 目录](https://github.com/waynebaby/Techne-Loom/tree/development/.agents/skills)或[稳定版目录](https://github.com/waynebaby/Techne-Loom/tree/main/.agents/skills)更新**整个技能目录**，包括子代理、合同、模板和版本锁。目录会随发布更新，新会话启动前请核对精确版本。旧会话继续使用原版本和原可执行文件。
+
+脚本在子命令**之前**加 `--no-compat-hint`，例如 `loom --no-compat-hint --guide` 或 `loom --no-compat-hint skill status --workflow-file run.json`。也可为子进程设置 `LOOM_NO_COMPAT_HINT=1`，兼容不认识该开关的旧版。解析 JSON、工作流帧、Ask 响应和进度链接时请使用这种模式。MCP stdio 和内部 Ask 工作进程始终省略提示。提示本身不会检查或安装文件。
 
 ## 直接运行 Apphost
 

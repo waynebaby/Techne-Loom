@@ -24,6 +24,7 @@ impl Drop for TempRoot {
 
 fn run(app: &Path, cwd: &Path, args: &[&str]) -> Output {
     Command::new(app)
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(args)
         .current_dir(cwd)
         .output()

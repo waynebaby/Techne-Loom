@@ -94,6 +94,7 @@ fn hosts() -> Vec<(&'static str, PathBuf)> {
 
 fn run(app: &Path, args: &[&str]) -> Output {
     Command::new(app)
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(args)
         .env("PATH", "")
         .output()

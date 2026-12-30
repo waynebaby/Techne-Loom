@@ -458,15 +458,22 @@ fn plan_bootstrap_rejects_bad_payloads_without_consuming_or_replaying_the_wait()
         fs::copy(original.join(file), skill.join(file)).unwrap();
     }
     // Only the disposable test copy selects this Cargo-built apphost.
-    let version: Value =
-        serde_json::from_slice(&Command::new(app).arg("--version").output().unwrap().stdout)
-            .unwrap();
+    let version: Value = serde_json::from_slice(
+        &Command::new(app)
+            .env("LOOM_NO_COMPAT_HINT", "1")
+            .arg("--version")
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
     lock["resolved_version"] = version["version"].clone();
     fs::write(skill.join(lock_path), lock.to_string()).unwrap();
     let wf = root.join("loom-plan-execution--replay.json");
     let result = root.join("result.json");
     let call = |args: &[&str], code: i32| {
         let output = Command::new(app)
+            .env("LOOM_NO_COMPAT_HINT", "1")
             .arg("skill")
             .args(args)
             .arg("--workflow-file")

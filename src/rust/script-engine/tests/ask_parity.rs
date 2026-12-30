@@ -34,6 +34,7 @@ impl Run {
 
     fn command(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_loom"));
+        cmd.env("LOOM_NO_COMPAT_HINT", "1");
         cmd.current_dir(&self.0)
             .env("TECHNE_LOOM_ASK_STORE_ROOT", self.0.join("store"))
             .env("PATH", "")

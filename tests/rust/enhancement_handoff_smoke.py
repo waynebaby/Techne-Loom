@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -43,7 +44,7 @@ HISTORICAL_HANDOFFS: tuple[tuple[str, dict[str, Any]], ...] = (
 
 
 def invoke(apphost: Path, *arguments: str, expect_success: bool = True) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run([str(apphost), *arguments], capture_output=True, text=True, check=False, timeout=30)
+    result = subprocess.run([str(apphost), *arguments], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True, check=False, timeout=30)
     blocked = result.returncode == 3
     if ((result.returncode == 0 or blocked) != expect_success):
         raise AssertionError(

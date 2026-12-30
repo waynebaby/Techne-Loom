@@ -2,54 +2,23 @@
 
 [English](../../en/getting-started/install.md) | [根目录](../README.md)
 
-## 环境要求
+稳定版提供八个 .NET 运行包和一个 Abstractions SDK。beta 还提供八个同版 `Techne.Loom.Runtime.Rust.<rid>` 包。beta 自动选择时优先 Rust，新的 `/loom-skill-enhancement` beta 会话全程要求 Rust 和 Lua 5.4。已有会话保留原实现和版本。
 
-- .NET SDK 9 或更高版本
-- Git
-- 能执行 `dotnet` 的本地 shell
+## 使用已发布的包
 
-## 仓库布局
+从 [beta](../../../packages.beta.zh-CN.md) 或[稳定版](../../../packages.released.zh-CN.md)索引选择精确版本、实现和 RID，按照[平台检测及校验步骤](../reference/runtime/platform-detection.md)验证。解压后的程序自带运行环境。在 `tools/<rid>` 下运行以下命令，Windows 上将 `./loom` 换成 `.\loom.exe`。
 
-- `src/dotnet` 承载首个可运行实现。
-- `src/nodejs` 与 `src/python` 预留给未来兼容移植。
-- `docs` 保存双语作者文档源文件。
-
-## 首批命令
-
-```powershell
-dotnet restore
-dotnet build Techne.Loom.sln
-dotnet test Techne.Loom.sln
+```sh
+./loom --guide
+./loom --no-compat-hint --version
+./loom --no-compat-hint --capabilities
+./loom skill ls .
 ```
 
-如果 solution 还没有 restore，请先在仓库根目录执行 `dotnet restore`。
+> 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
 
-## 第一个真实 smoke 命令
+最后一条命令列出当前目录并写出进度和结果帧。读取最后一个 `<so_property>` 块获取结果。旧包没有全局开关时请用环境变量。
 
-build 成功后，最短的真实 SO 命令路径是：
-在已解压 package 的 RID 专用目录中，直接运行对应 apphost：
-```powershell
-.\loom.exe skill ls .
-# Unix: ./loom skill ls .
-```
+## 从源码构建
 
-预期输出形状：
-
-```xml
-<wrapped_exec>
-<commandline>...</commandline>
-<exectionstream>
-...目录列举输出...
-</exectionstream>
-</wrapped_exec>
-<so_property>
-{"type":"result", ...}
-</so_property>
-```
-
-这条命令一次性证明四件事：
-
-- 统一 CLI 入口 `loom`、`loom agent` 和 `loom skill` 均可使用
-- shorthand 扩展有效
-- wrapped command output 与 SO control payload 分离
-- completed 结果路径会以 machine-readable 形式输出
+开发环境使用 Git、.NET SDK 9 和 Rust 1.90。原生 Lua 库和测试命令见[贡献指南](../../../CONTRIBUTING.zh-CN.md)及 [Rust 测试说明](../../../tests/rust/parity.md)。

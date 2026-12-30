@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 from typing import Any
@@ -217,7 +218,7 @@ def main() -> int:
     parser.add_argument("--artifacts", type=Path, required=True)
     args = parser.parse_args()
     apphost = args.apphost.resolve(strict=True)
-    version_info = subprocess.run([str(apphost), "--version"], capture_output=True, text=True,
+    version_info = subprocess.run([str(apphost), "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True,
                                   timeout=15, check=True)
     identity = json.loads(version_info.stdout)
     if identity.get("implementation") != "rust":

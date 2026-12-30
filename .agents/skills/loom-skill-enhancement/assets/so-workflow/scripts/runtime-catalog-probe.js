@@ -162,7 +162,7 @@ function main() {
     || validation.documentation_extraction_and_hash_validation !== 'passed'
     || typeof validation.version !== 'string'
     || typeof validation.rid !== 'string'
-    || validation.package_id !== `Techne.Loom.Runtime.${validation.rid}`
+    || !common.runtimeImplementation(validation)
     || !Number.isSafeInteger(validation.archive_bytes)
     || typeof validation.package_sha512 !== 'string') {
     common.fail('Runtime package validation report does not prove a verified self-contained NuGet runtime package.');
@@ -205,7 +205,11 @@ function main() {
       '--max-object-properties', String(providerLimits.max_object_properties),
       '--max-depth', String(providerLimits.max_depth),
     ];
-    const result = spawnSync(apphostPath, invocationArgs, { encoding: 'utf8', windowsHide: true });
+    const result = spawnSync(apphostPath, invocationArgs, {
+      encoding: 'utf8',
+      windowsHide: true,
+      env: { ...process.env, LOOM_NO_COMPAT_HINT: '1' },
+    });
     const stdout = result.stdout ?? '';
     const stderr = result.stderr ?? '';
     const stdoutPath = path.join(outputDirectory, `${name}.stdout.txt`);
@@ -264,7 +268,7 @@ function main() {
   const guideInvocation = invoke('runtime-guide', null, ['--guide']);
   const guidePassed = guideInvocation.exit_code === 0
     && common.isRecord(guideInvocation.payload)
-    && guideInvocation.payload.version === validation.version
+    && common.matchesRuntimeGuide(validation, guideInvocation.payload)
     && samePath(guideInvocation.payload.guide_path, guidePath);
   if (!guidePassed) blockers.push({ code: 'runtime_guide_identity_mismatch', message: guideInvocation.message });
 

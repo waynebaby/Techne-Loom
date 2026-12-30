@@ -84,6 +84,8 @@ This is agent-behavior guidance, not an operating-system permission boundary. Us
 
 ## Guide Surface Rules
 
+- For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.
+
 - Run `loom.exe --guide` on Windows or `loom --guide` on Unix by directly executing the extracted apphost. The command reads the version-matched English `docs/en` tree shipped beside the apphost and emits one JSON object containing the actual absolute `version`, `docs_root`, and `guide_path` values. No guide pages are embedded in the executable.
 - The guide path is authoritative. Callers may inspect the returned docs root only when the guide leaves a question unresolved. The command is English-only and rejects `--lang`, `--section`, and `--export`.
 - For `loom agent`- and `loom skill`-routed skills, exact package and hash validation, safe extraction, direct apphost startup, and a fresh readable top-level `loom --guide` result are required before planning, authoring, validation, compile, run, resume, or downstream input collection. No descriptor, MCP registration, or fragment inspection is a prerequisite for package startup or guide retrieval.

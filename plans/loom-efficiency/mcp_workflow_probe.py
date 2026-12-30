@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 from typing import Any
@@ -86,7 +87,7 @@ def run_probe(apphost: Path, module: str, artifacts: Path) -> dict[str, Any]:
                          "initialize_ms": session.measurements[0]["latency_ms"],
                          "discovery_ms": session.measurements[1]["latency_ms"]})
         server = init.get("serverInfo", {})
-        version_probe = subprocess.run([str(apphost), "--version"], capture_output=True, text=True,
+        version_probe = subprocess.run([str(apphost), "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True,
                                        timeout=15, check=True)
         implementation = json.loads(version_probe.stdout).get("implementation")
         runtime = implementation if implementation in ("rust", "dotnet") else None

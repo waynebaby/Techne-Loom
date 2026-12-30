@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -209,7 +210,7 @@ def capture(key, app, runtime, version, root):
 
     def compile_valid():
         before = path.read_bytes()
-        proc = subprocess.run([app, module, "compile", "--workflow-file", path], capture_output=True, timeout=60)
+        proc = subprocess.run([app, module, "compile", "--workflow-file", path], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, timeout=60)
         (folder / "compile.stdout").write_bytes(proc.stdout)
         require(proc.returncode == 0 and before == path.read_bytes(), "compile altered input or failed")
         doc = json.loads(proc.stdout)
@@ -229,6 +230,7 @@ def capture(key, app, runtime, version, root):
         result.write_text(json.dumps({"transition_id": "first", "wait_id": "stale",
                                       "payload": {"value": "bad"}}), encoding="utf-8")
         proc = subprocess.run([app, module, "resume", "--workflow-file", path, "--result-file", result],
+                              env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
                               capture_output=True, timeout=60)
         (folder / "stale.stdout").write_bytes(proc.stdout)
         require(proc.stderr == b"", "stale resume leaked stderr")
@@ -261,7 +263,7 @@ def capture(key, app, runtime, version, root):
                 envelope["wait_id"] = ids[tid]
             result.write_text(json.dumps(envelope), encoding="utf-8")
             command.extend(["--result-file", result])
-        process = subprocess.run(command, capture_output=True, timeout=60)
+        process = subprocess.run(command, env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, timeout=60)
         label = op + ("-replay" if replay else "")
         (folder / (label + ".stdout")).write_bytes(process.stdout)
         (folder / (label + ".stderr")).write_bytes(process.stderr)
@@ -298,6 +300,7 @@ def capture(key, app, runtime, version, root):
         result = folder / "missing-wait.json"
         result.write_text(json.dumps({"transition_id": "first", "payload": {"value": "first"}}), encoding="utf-8")
         proc = subprocess.run([app, module, "resume", "--workflow-file", path, "--result-file", result],
+                              env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
                               capture_output=True, timeout=60)
         error = decode(proc.stdout, module, proc.returncode, "failed", "resume")[0]
         require(not proc.stderr and path.read_bytes() == before and

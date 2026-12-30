@@ -40,6 +40,7 @@ fn hosts() -> Vec<(&'static str, PathBuf)> {
 
 fn run(app: &Path, args: &[&str]) -> Output {
     Command::new(app)
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(args)
         .output()
         .unwrap_or_else(|error| panic!("cannot run {app:?} {args:?}: {error}"))
@@ -117,6 +118,7 @@ fn exercise_host(runtime: &str, app: &Path, root: &Path) {
     std::fs::write(&workflow, graph.to_string()).unwrap();
 
     let run_output = Command::new(app)
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(["agent", "run", "--workflow-file"])
         .arg(&workflow)
         .output()
@@ -145,6 +147,7 @@ fn exercise_host(runtime: &str, app: &Path, root: &Path) {
     .expect("write Plan result");
 
     let resume = Command::new(app)
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(["agent", "resume", "--workflow-file"])
         .arg(&workflow)
         .arg("--result-file")
@@ -173,6 +176,7 @@ fn exercise_host(runtime: &str, app: &Path, root: &Path) {
     let version_before_duplicate = after_resume["version"].clone();
     let history_before_duplicate = after_resume["history"].clone();
     let duplicate = Command::new(app)
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(["agent", "resume", "--workflow-file"])
         .arg(&workflow)
         .arg("--result-file")

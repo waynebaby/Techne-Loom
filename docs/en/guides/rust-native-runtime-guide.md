@@ -7,6 +7,8 @@ Version: 0.5.21-beta
 Build: published package 0.5.21-beta
 <!-- guide-version:end -->
 
+> Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.
+
 The native Rust runtime is the preferred implementation for beta releases when the exact-version package is present for the host RID. This source-tree guide describes candidate behavior; the version shown above is not proof that a package has been published. Stable releases continue to default to the self-contained .NET runtime. After installing the exact package, inspect its apphost directly:
 
 The published runtime, CLI, stdio MCP, and target skills do not require Python. Repository tests may use Python drivers. Check `requiresPython` in `loom --capabilities` and invoke the installed executable directly.

@@ -1,6 +1,7 @@
 """Cross-platform check of both installed apphosts, including Windows loom.exe."""
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ CONTRACT = Path(__file__).parent / "fixtures" / "workflow_context_contract.json"
 
 def capture(app: Path, module: str, missing: Path):
     result = subprocess.run([app, module, "status", "--workflow-file", missing],
+                            env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
                             capture_output=True, check=False, timeout=30)
     check(not result.stderr, f"{module} status printed unexpected diagnostics on stderr")
     frames = decode(result.stdout, module, result.returncode, "failed", "status", invocation_failed=True)
@@ -39,6 +41,7 @@ def probe(app, module, runtime, version, folder, *, state="readyToStart", missin
         extra = [missing, "missing.json"]
     # Use the same relative input for both processes. All returned paths must be absolute.
     proc = subprocess.run([app, module, action, "--workflow-file", path.name, *extra],
+                          env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
                           cwd=folder, capture_output=True, check=False, timeout=30)
     check(not proc.stderr and path.read_bytes() == before, f"{module} {action} wrote stderr or changed state")
     status = "failed" if missing or state == "failed" else "active"
@@ -60,13 +63,13 @@ def probe(app, module, runtime, version, folder, *, state="readyToStart", missin
 
 
 def identity(app, implementation, packaged):
-    process = subprocess.run([app, "--version"], capture_output=True, check=True, timeout=30)
+    process = subprocess.run([app, "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, check=True, timeout=30)
     data = json.loads(process.stdout)
     check(not process.stderr and list(data) == ["abi", "implementation", "lua", "version"]
           and data["implementation"] == implementation and data["version"]
           and data["lua"] == "5.4" and same(data["abi"], 1), "invalid runtime identity")
     if packaged:
-        result = subprocess.run([app, "--guide"], capture_output=True, check=True, timeout=30)
+        result = subprocess.run([app, "--guide"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, check=True, timeout=30)
         info = json.loads(result.stdout)
         check(list(info) == ["version", "docs_root", "guide_path", "contract_docs_root",
                              "contract_index_path", "builder_template_path", "implementation"]

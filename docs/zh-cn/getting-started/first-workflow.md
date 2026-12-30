@@ -2,6 +2,8 @@
 
 [English](../../en/getting-started/first-workflow.md) | [根目录](../README.md)
 
+> 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
+
 最短且有意义的第一个 workflow，建议从 SO 拥有的确定性流程开始。
 
 ## 路径 1：最快可运行路径
@@ -24,6 +26,8 @@
 当你想直接看到当前公开 workflow 契约时，用这条路径。
 
 最小 workflow file：
+
+这个历史示例使用 `dotnet-so` 和 C#，下文保留当时的编译证据。当前 Rust 工作流请使用[架构和示例导出](../reference/workflow-schema.md)。
 
 ```json
 {

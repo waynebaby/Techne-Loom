@@ -68,6 +68,7 @@
     "prompt"
   ],
   "options": [
+    "--no-compat-hint",
     "--model-view",
     "--wait-for-ask",
     "--workspace-root"

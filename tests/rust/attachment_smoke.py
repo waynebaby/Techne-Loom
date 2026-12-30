@@ -17,7 +17,7 @@ from runtime_smoke import ask_property_json, response_json
 
 def call(binary: Path, root: Path, *args: str, expect_success: bool = True) -> dict:
     env = dict(os.environ, TECHNE_LOOM_ASK_STORE_ROOT=str(root))
-    result = subprocess.run([str(binary), *args], env=env, capture_output=True, text=True, timeout=15)
+    result = subprocess.run([str(binary), *args], env={**env, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True, timeout=15)
     blocked = result.returncode == 3
     if blocked and response_json(result).get("status") != "blocked":
         raise AssertionError(f"exit 3 lacked blocked response: {result.stdout}")
@@ -126,7 +126,7 @@ def main() -> int:
         assert stored.read_bytes() == b"hello attachment"
         stored.write_bytes(b"tampered")
         env = dict(os.environ, TECHNE_LOOM_ASK_STORE_ROOT=str(root))
-        tampered = subprocess.run([str(binary), "ask", "result", "--ask-id", started["askId"]], env=env, capture_output=True, text=True)
+        tampered = subprocess.run([str(binary), "ask", "result", "--ask-id", started["askId"]], env={**env, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True)
         tampered_frame = ask_property_json(tampered, expected_type="error")
         assert tampered.returncode == 2 and "attachment integrity" in json.dumps(tampered_frame["payload"]).lower(), tampered.stdout
 

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Techne.Loom.Common.Runtime;
 
 namespace Techne.Loom.SkillOrchestrator.Tests;
@@ -57,7 +58,20 @@ public sealed class RuntimePackagePolicyTests
 
         Assert.Contains("TechneLoomDirectDocsForPackage", soProject, StringComparison.Ordinal);
 
-        Assert.Contains("guides/(?:loom|ao|so)-guide", docsTarget, StringComparison.Ordinal);
+        var versionSelector = Regex.Match(docsTarget, "Regex.IsMatch\\(relativePath, @\"(\\^guides/[^\"]+)\"");
+        Assert.True(versionSelector.Success);
+        var selector = new Regex(versionSelector.Groups[1].Value, RegexOptions.IgnoreCase);
+        foreach (var name in new[] { "loom-guide", "ao-guide", "so-guide", "ao-guide-reference-tools",
+                                      "so-guide-reference-contracts", "ask-user-guide", "rust-native-runtime-guide" })
+        {
+            Assert.Matches(selector, $"guides/{name}.md");
+        }
+
+        foreach (var other in new[] { "guides/README.md", "articles/loom-guide.md", "guides/ao-guide.md.bak" })
+        {
+            Assert.DoesNotMatch(selector, other);
+        }
+
         Assert.Contains(@"(?m)^Build: (?:(?:draft )?repository source|published package", docsTarget, StringComparison.Ordinal);
 
         Assert.False(File.Exists(Path.Combine(repoRoot, "src", "dotnet", "Techne.Loom.DocsBundle.targets")));

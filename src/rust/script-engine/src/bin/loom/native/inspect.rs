@@ -19,6 +19,34 @@ impl Limits {
         }
         Ok(l)
     }
+    // Contract reads reject an oversized fragment. Workflow inspection can truncate it.
+    fn check_contract(&self, value: &V, path: &str, depth: usize) -> Result<()> {
+        let exceeded =
+            |name: &str, limit| format!("Contract fragment '{path}' exceeds max {name} {limit}.");
+        if depth > self.depth {
+            return Err(exceeded("depth", self.depth).into());
+        }
+        match value {
+            V::Array(items) if items.len() > self.items => {
+                return Err(exceeded("array items", self.items).into());
+            }
+            V::Object(map) if map.len() > self.props => {
+                return Err(exceeded("object properties", self.props).into());
+            }
+            V::Array(items) => {
+                for item in items {
+                    self.check_contract(item, path, depth + 1)?;
+                }
+            }
+            V::Object(map) => {
+                for item in map.values() {
+                    self.check_contract(item, path, depth + 1)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
     fn project(&self, v: &V, d: usize, reason: &mut Option<&'static str>) -> V {
         if d >= self.depth && (v.is_array() || v.is_object()) {
             reason.get_or_insert("max_depth");
@@ -218,6 +246,26 @@ pub(super) fn workflow(o: &Options) -> Result<V> {
         json!({"summary":summary(&w,l.items,keys),"jsonPointer":path,"fragment":fragment,"returnedBytes":size,"truncated":reason.is_some(),"truncationReason":reason,"operation_id":o.opt("--operation-id")}),
     )
 }
+// Use the original UTF-8 slice, including whitespace and escapes, just as the
+// managed provider does. The parsed pointer has already passed syntax checks.
+fn raw_fragment_bytes(bytes: &[u8], path: &str) -> Result<usize> {
+    use serde_json::value::RawValue;
+    use std::collections::BTreeMap;
+    let mut raw: &RawValue = serde_json::from_slice(bytes)?;
+    for token in path.split('/').skip(1) {
+        let key = token.replace("~1", "/").replace("~0", "~");
+        raw = if raw.get().starts_with('[') {
+            serde_json::from_str::<Vec<&RawValue>>(raw.get())?
+                .get(key.parse::<usize>()?)
+                .copied()
+        } else {
+            serde_json::from_str::<BTreeMap<String, &RawValue>>(raw.get())?.remove(&key)
+        }
+        .ok_or("JSON pointer does not resolve")?;
+    }
+    Ok(raw.get().len())
+}
+
 pub(super) fn contract(o: &Options) -> Result<V> {
     let l = Limits::new(o)?;
     let path = match (o.opt("--workflow-file"), o.opt("--contract-file")) {
@@ -243,12 +291,12 @@ pub(super) fn contract(o: &Options) -> Result<V> {
     let mut size = 0;
     if !p.trim().is_empty() {
         let value = pointer(&doc, p)?;
-        let mut reason = None;
-        fragments[p] = l.project(value, 0, &mut reason);
-        size = serde_json::to_vec(value)?.len();
-        if size > l.bytes || reason.is_some() {
-            return Err("contract fragment exceeds limits".into());
+        size = raw_fragment_bytes(&bytes, p)?;
+        if size > l.bytes {
+            return Err(format!("Contract fragment '{p}' exceeds max bytes {}.", l.bytes).into());
         }
+        l.check_contract(value, p, 0)?;
+        fragments[p] = value.clone();
     }
     Ok(
         json!({"contractPath":path,"contractSha256":ask::sha256(&bytes),"readAtUtc":ask::utc_text(ask::now_seconds()),"cacheHit":false,"fragments":fragments,"returnedBytes":size,

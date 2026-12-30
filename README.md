@@ -37,7 +37,6 @@ Techne.Loom.Abstractions 0.5.21-beta
 
 ### 🔭 Coming Next
 
-- Loom Flow Weaver: create, convert, and modify workflows, including incremental C# script validation, freezing, and export
 - `loom-target-profile` and host capability profiles for paths, tools, hooks, permissions, and context mode
 - Read-only host adapters with machine-readable semantic loss reports: `preserved`, `approximated`, `dropped`, and `unsafe`
 - Activation, script, MCP, permission, runtime, and resume probes with a fixed cross-host conformance corpus
@@ -47,70 +46,6 @@ Techne.Loom.Abstractions 0.5.21-beta
 
 ---
 <!-- release-notes:end -->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## Make Agent Skills Defensible In Production
 
@@ -319,6 +254,10 @@ A skill under Loom Skill Orchestrator governance ships with:
 - Mermaid, HTML, and workflow JSON audit artifacts for each step
 - strict boundary payloads with `skill_hint`, `memory_for_next_step`, and required continuation inputs
 
+## What’s New
+
+See the [change log](CHANGELOG.md) for recent changes and [articles](docs/en/articles/README.md) for worked examples. The [Flow Weaver skill](.agents/skills/loom-flow-weaver/SKILL.md) supports workflow authoring.
+
 ## Start Fast
 
 ### Run A Released Skill Under Loom Skill Orchestrator Governance
@@ -522,6 +461,12 @@ https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/<
 ```text
 https://api.nuget.org/v3-flatcontainer/<lowercased-package-id>/<normalized-exact-version>/<lowercased-package-id>.<normalized-exact-version>.nupkg
 ```
+
+## CLI output and version matching
+
+Ordinary commands print one line on stdout before the command output, even on errors or when redirected. It names the running package version required by the skill and its bundled Designer. If either is missing or mismatched, update the **whole skill directory**, including its agents, contracts, templates and locks, from the [beta catalog](https://github.com/waynebaby/Techne-Loom/tree/development/.agents/skills) or [stable catalog](https://github.com/waynebaby/Techne-Loom/tree/main/.agents/skills). Check the exact version before starting a new session. Catalogs advance with releases. Keep an existing session on its original version and apphost.
+
+For scripts, put `--no-compat-hint` **before** the command, as in `loom --no-compat-hint --guide` or `loom --no-compat-hint skill status --workflow-file run.json`. Alternatively set `LOOM_NO_COMPAT_HINT=1` on the child process. The environment setting also works with older apphosts that lack the switch. Parse JSON, property frames, Ask responses and progress URLs in this mode. MCP stdio and the internal Ask worker always omit the line. The hint does not verify or install files.
 
 ## Direct Apphost Invocation
 

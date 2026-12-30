@@ -118,6 +118,8 @@ AO 不应当：
 .\loom.exe agent --schema-demo-output outputs\schema-demo
 ```
 
+下文的 C# 文件用于 .NET 导出。Rust 导出 `workflow.schema.json`、`workflow.demo.json`、`workflow.input.json`、`contract.json`、`workflow.model.lua`、`workflow.demo.lua` 和 `workflow.demo.verify.lua`。使用对应实现编译 `workflow.demo.json`。
+
 这个命令会一次性写出完整文件集：`workflow.schema.json`、`workflow.demo.json`、`workflow.model.cs`、`workflow.demo.cs` 与 `workflow.demo.verify.cs`。其中两个可执行示例是普通 `.cs` 文件；把它们的路径传给 `--script-file` 和 `--verify-script`，不需要 project 文件，也不需要额外安装 C# script runtime。请使用同一份 runtime 通过 `compile --workflow-file <path>` 校验生成的 demo。除非明确要求作为交付物，否则生成文件必须放在 skill 目录之外。
 
 ```guide-template

@@ -179,7 +179,7 @@ def resolve(version, rid, cache, feed=None, offline=False, implementation="auto"
             continue
         directory, pin = artifact
         app = install(directory, cache / "hosts", runtime, rid, version, pin, consumer=True)
-        result = subprocess.run([app, "--guide"], capture_output=True, timeout=30, check=True)
+        result = subprocess.run([app, "--guide"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, timeout=30, check=True)
         guide = json.loads(result.stdout)
         docs = app.parent / "docs/en"
         path = docs / ("loom-guide.md" if runtime == "rust" else "guides/loom-guide.md")

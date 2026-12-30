@@ -7,7 +7,7 @@
 构建：已发布的 0.5.21-beta 包
 <!-- guide-version:end -->
 
-
+> 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
 
 运行包、CLI、stdio MCP 和目标 Skill 均无需安装 Python。仓库的开发测试可以使用 Python。可通过 `loom --capabilities` 的 `requiresPython` 字段确认，直接调用安装好的可执行文件。
 当所选 feed 中存在宿主 RID 对应的精确版本 package 时，beta 优先使用原生 Rust runtime。本源码树 guide 描述候选行为；版本号本身不证明 package 已发布。stable release 仍默认使用自包含 .NET runtime。安装精确 package 后，直接检查其 apphost：

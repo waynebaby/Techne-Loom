@@ -62,7 +62,7 @@ public sealed class UnifiedLoomCliTests
     [Fact]
     public async Task VersionDoesNotRequireAnInstalledGuideOrLoadingNativeCode()
     {
-        var result = await RunCliAsync("--version");
+        var result = await RunCliAsync("--no-compat-hint", "--version");
         Assert.Equal(0, result.ExitCode);
         Assert.Empty(result.StandardError);
         using var doc = System.Text.Json.JsonDocument.Parse(result.StandardOutput);
@@ -107,7 +107,7 @@ public sealed class UnifiedLoomCliTests
             await File.WriteAllTextAsync(entryPath, entry, new UTF8Encoding(false));
             await File.WriteAllTextAsync(targetPath, "Previous bytes.", new UTF8Encoding(false));
 
-            var result = await RunCliAsync("progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
+            var result = await RunCliAsync("--no-compat-hint", "progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal("Previous bytes.\n" + entry, await File.ReadAllTextAsync(targetPath));
@@ -153,7 +153,7 @@ public sealed class UnifiedLoomCliTests
             var outputRoot = Path.Combine(temporaryRoot.FullName, "missing");
             await File.WriteAllTextAsync(entryPath, "entry\n", new UTF8Encoding(false));
 
-            var result = await RunCliAsync("progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
+            var result = await RunCliAsync("--no-compat-hint", "progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
 
             Assert.Equal(1, result.ExitCode);
             Assert.False(Directory.Exists(outputRoot));

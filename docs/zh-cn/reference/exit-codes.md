@@ -2,6 +2,8 @@
 
 [English](../../en/reference/exit-codes.md) | [根目录](../README.md)
 
+> 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
+
 共享的 `loom agent` 和 `loom skill` workflow CLI 使用紧凑的退出码模型。应结合具体命令与 JSON property frame 解读退出码。
 
 ## 方向

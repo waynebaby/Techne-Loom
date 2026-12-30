@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 import uuid
@@ -89,7 +90,7 @@ def main():
             start = [app, "skill", "start", "--skill-root", root, "--workflow-file", output]
             if args.context_file is not None:
                 start.extend(["--context-file", args.context_file.resolve()])
-            return subprocess.call(start)
+            return subprocess.call(start, env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"})
     workflow["runtimeVersion"] = version
     workflow["instanceId"] = f"{args.skill}-{uuid.uuid4().hex}"
     workflow["contractBinding"]["assetRootPath"] = str(root)
@@ -97,11 +98,11 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x", encoding="utf-8") as stream:
         json.dump(workflow, stream, ensure_ascii=False, indent=2)
-    subprocess.run([app, "skill", "compile", "--workflow-file", output], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([app, "skill", "compile", "--workflow-file", output], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, check=True, stdout=subprocess.DEVNULL)
     run = [app, "skill", "run", "--workflow-file", output]
     if args.context_file is not None:
         run.extend(["--context-file", args.context_file.resolve()])
-    return subprocess.call(run)
+    return subprocess.call(run, env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"})
 
 
 if __name__ == "__main__":

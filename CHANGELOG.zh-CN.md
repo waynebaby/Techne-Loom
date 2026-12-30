@@ -2,13 +2,22 @@
 
 [English](CHANGELOG.md)
 
-本文件记录仓库的所有重要变更。
+## 最新变化
 
-项目当前仍处于首个公开版本前的开源抽取阶段。在第一个正式标签发布前，日志条目主要记录仓库成形过程中的关键里程碑。
+精确发布版本见 [beta](packages.beta.zh-CN.md) 和[稳定版](packages.released.zh-CN.md)索引。下文说明 development 分支的变化，旧包保持原有输出约定。
 
-## Unreleased
+### CLI 兼容性
+
+- stdout 首行给出所需技能及 Designer 版本和完整技能更新目录。版本与 `loom --version` 来自同一次构建。
+- 解析 JSON、工作流帧或文件链接时，使用 `loom --no-compat-hint --guide` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1`。环境变量兼容新旧版本。MCP stdio 和内部 Ask 工作进程保持原协议。
+- 打包检查将首行、程序身份、能力清单和包内指南逐一与发布版本比对。
+
+### Rust beta
+
+新建的 beta 增强会话全程使用 Rust 和 Lua 5.4。旧会话沿用原程序。编译器会检查生产者缺失，以及仅部分分支存在生产者的情形。编译证据与执行证据的区别见[运行时指南](docs/zh-cn/guides/rust-native-runtime-guide.md)和[案例文章](docs/zh-cn/articles/skill-unchanged-rules-gated.md)。
+
+### 早期更新
 
 - 修正 Windows 本地产物 URL，改用标准的三斜杠 `file:///C:/...` 形式，替代无效的双斜杠 `file://C:/...` 形式——后者把盘符放在 URL authority 位置，导致宿主无法打开。Linux/macOS 的 URL 原本即符合标准，保持不变。
-- 在 `AGENTS.md` 与 `AGENTS.zh-CN.md` 中建立双语仓库执行规则。
 - 在 `README.md` 与 `README.zh-CN.md` 中建立旗舰落地页。
 - 开始搭建公开文档树，并编写 AO/SO guide 源文档。

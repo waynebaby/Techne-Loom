@@ -20,6 +20,26 @@ def job(text, name):
 
 
 class BetaWorkflowTests(unittest.TestCase):
+    def test_stable_refresh_updates_file_names_as_well_as_version_directories(self):
+        workflow = (WORKFLOWS / "publish-main.yml").read_text(encoding="utf-8")
+        pattern = re.search('released_version_pattern = r"([^"]+)"', workflow).group(1)
+        source = workflow[workflow.index("          def replace_active_version_literals("):
+                          workflow.index("          released_index_paths = [")]
+        namespace = {"re": re}
+        exec(textwrap.dedent(source), namespace)
+        refresh = namespace["replace_active_version_literals"]
+        for literal in [
+            "/0.5.9/pkg.0.5.9.nupkg",
+            "<PackageId>.0.5.9.nupkg",
+            "Techne.Loom.Runtime.linux-x64.0.5.9.nupkg.sha512",
+            "`dotnet add package Techne.Loom.Abstractions --version 0.5.9`",
+        ]:
+            with self.subTest(literal=literal):
+                self.assertEqual(refresh(literal, pattern, "1.23.45"), literal.replace("0.5.9", "1.23.45"))
+        for pinned in ["0.5.0-beta", "0.5.9-beta.nupkg", "0.5.9.1", "v0.5.9",
+                       "12.34.56.78", "pkg.0.5.9.1.nupkg", "bad: pkg.0.5.9.nupkg"]:
+            self.assertEqual(refresh(pinned, pattern, "1.23.45"), pinned)
+
     def test_dependency_failure_prevents_login(self):
         body = job(BETA, "publish")
         headers, steps = body.split("    steps:\n", 1)
@@ -138,6 +158,10 @@ class BetaIndexRefreshTests(unittest.TestCase):
         self.offline_step(self.verify)
         first = self.snapshot(targets)
         for path in self.readmes:
+            rendered = first[path].decode()
+            self.assertIn(f"Designer `{self.version}`", rendered)
+            self.assertEqual(rendered.count("loom --no-compat-hint --version"), 1)
+            self.assertIn("CHANGELOG", rendered)
             self.assertEqual(set(re.findall(r"(?m)^(Techne\.Loom\.\S+) " + re.escape(self.version) + "$",
                                            first[path].decode())), set(self.expected))
         for path in self.beta:

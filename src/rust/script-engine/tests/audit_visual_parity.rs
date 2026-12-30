@@ -38,6 +38,7 @@ impl Case {
     }
     fn command(&self, args: &[&str]) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_loom"));
+        c.env("LOOM_NO_COMPAT_HINT", "1");
         c.current_dir(&self.0)
             .env("PATH", "")
             .env("TMPDIR", &self.0)

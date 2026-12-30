@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -175,7 +176,7 @@ def run_host(apphost: Path, artifact_root: Path, runtime: str, version: str,
                 "--operation-id", operation_id, "--audit-output", str(host_root / "audit" / operation_id)]
         if result_file is not None:
             args.extend(["--result-file", str(result_file)])
-        process = subprocess.run(args, capture_output=True, check=False, timeout=60)
+        process = subprocess.run(args, env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, check=False, timeout=60)
         (host_root / f"{operation_id}.stdout").write_bytes(process.stdout)
         (host_root / f"{operation_id}.stderr").write_bytes(process.stderr)
         if process.returncode not in (0, 3):
@@ -246,6 +247,7 @@ def run_host(apphost: Path, artifact_root: Path, runtime: str, version: str,
     }), encoding="utf-8")
     failure = subprocess.run([str(apphost), "skill", "resume", "--workflow-file", str(workflow_file),
                               "--operation-id", "paired-invalid-shared-context", "--result-file", str(invalid_file)],
+                             env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
                              capture_output=True, text=True, check=False, timeout=60)
     if failure.returncode in (0, 3) or workflow_file.read_bytes() != before_failure:
         raise AssertionError(f"{runtime} accepted or persisted an invalid shared-context result")

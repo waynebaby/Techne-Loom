@@ -5,6 +5,7 @@ import argparse
 import copy
 import json
 from pathlib import Path
+import os
 import subprocess
 import time
 
@@ -81,7 +82,7 @@ def main() -> None:
     parser.add_argument("--counts", type=int, choices=(2, 10, 100), nargs="+", default=[10, 100])
     args = parser.parse_args()
     app = args.apphost.resolve(strict=True)
-    identity = json.loads(subprocess.check_output([app, "--version"], timeout=15))
+    identity = json.loads(subprocess.check_output([app, "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, timeout=15))
     if identity.get("implementation") != "rust":
         parser.error("the generated fixture requires the Rust SO host")
     root = args.artifacts.resolve()

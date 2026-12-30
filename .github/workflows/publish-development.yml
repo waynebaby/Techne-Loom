@@ -217,7 +217,8 @@ jobs:
           test -f "$executable_path"
           test -d "$smoke_root/tools/${{ matrix.rid }}/docs/en"
           chmod +x "$executable_path"
-          guide_json="$("$executable_path" --guide)"
+          python3 tests/rust/compat_hint_smoke.py "$executable_path" "$PACKAGE_VERSION" dotnet
+          guide_json="$(LOOM_NO_COMPAT_HINT=1 "$executable_path" --guide)"
           printf '%s' "$guide_json" | grep -F "\"version\":\"$PACKAGE_VERSION\"" >/dev/null
           printf '%s' "$guide_json" | grep -Eq '"guide_path":"/.+"'
 
@@ -639,6 +640,8 @@ jobs:
                   "",
                   f"## 🚀 Release Notes · `v{version}` · {month_en}",
                   "",
+                  f"> [What’s New](CHANGELOG.md) · Skills + Designer `{version}` · JSON via `loom --no-compat-hint --version`",
+                  "",
                   f"> **{channel_label} release — synced by publish actions.**",
                   runtime_selection_en,
                   f"> Full package list → [`packages.{channel_label}.md`](packages.{channel_label}.md)",
@@ -653,7 +656,6 @@ jobs:
                   "",
                   "### 🔭 Coming Next",
                   "",
-                  "- Loom Flow Weaver: create, convert, and modify workflows, including incremental C# script validation, freezing, and export",
                   "- `loom-target-profile` and host capability profiles for paths, tools, hooks, permissions, and context mode",
                   "- Read-only host adapters with machine-readable semantic loss reports: `preserved`, `approximated`, `dropped`, and `unsafe`",
                   "- Activation, script, MCP, permission, runtime, and resume probes with a fixed cross-host conformance corpus",
@@ -670,6 +672,8 @@ jobs:
                   "",
                   f"## 🚀 发布说明 · `v{version}` · {month_zh}",
                   "",
+                  f"> [更新日志](CHANGELOG.zh-CN.md) · 技能与 Designer `{version}` · 获取 JSON 请用 `loom --no-compat-hint --version`",
+                  "",
                   f"> **{channel_label} 发布版本 — 由发布工作流自动同步。**",
                   runtime_selection_zh,
                   f"> 完整包列表 → [`packages.{channel_label}.zh-CN.md`](packages.{channel_label}.zh-CN.md)",
@@ -684,7 +688,6 @@ jobs:
                   "",
                   "### 🔭 即将推出",
                   "",
-                  "- Loom Flow Weaver：新建、转换和修改 workflow，并逐步验证、冻结和导出 C# script 资产",
                   "- `loom-target-profile` 与覆盖 paths、tools、hooks、permissions、context mode 的 host capability profile",
                   "- 带机器可读 semantic loss report 的只读 host adapter：`preserved`、`approximated`、`dropped`、`unsafe`",
                   "- activation、script、MCP、permission、runtime 与 resume probes，以及固定的跨宿主 conformance corpus",
@@ -812,7 +815,7 @@ jobs:
               path.write_text(replace_block(text, active_runtime_set_start_marker, active_runtime_set_end_marker, runtime_set_block, path), encoding="utf-8")
               apphost_route_block = "\n".join([
                   "<!-- runtime-apphost-invocation:start -->",
-                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom {module_route}`.",
+                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output. After the guide is readable, route this skill's commands through `loom {module_route}`.",
                   "<!-- runtime-apphost-invocation:end -->",
               ])
               text = path.read_text(encoding="utf-8")

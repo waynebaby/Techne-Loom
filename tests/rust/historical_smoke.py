@@ -90,7 +90,7 @@ def invoke(
     env["TECHNE_LOOM_ASK_STORE_ROOT"] = str(store)
     result = subprocess.run(
         [str(apphost), *args],
-        env=env,
+        env={**env, "LOOM_NO_COMPAT_HINT": "1"},
         text=True,
         capture_output=True,
         timeout=120,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import subprocess
 import sys
 import tempfile
@@ -90,7 +91,7 @@ def frames(output: str) -> list[dict[str, Any]]:
 
 
 def invoke(apphost: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([str(apphost), *args], capture_output=True, text=True, timeout=30, check=False)
+    return subprocess.run([str(apphost), *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True, timeout=30, check=False)
 
 
 def workflow(root: Path, version: str) -> dict[str, Any]:

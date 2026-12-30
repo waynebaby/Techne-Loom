@@ -71,3 +71,7 @@ This seed has no governing workflow template, exact runtime lock, authoritative 
 - A successful workflow script compile does not prove formal SO authority.
 - Formal SO use requires a template and lock, fresh exact guide evidence, and direct same-copy `loom skill run` and `loom skill resume` evidence through one success route and one blocked-to-resume route.
 - The external child strand requires a separately verified adapter contract. Until it exists, emit a structured blocker rather than inventing child status, resume descriptors, session IDs, or audit paths.
+
+## Reading CLI output
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.

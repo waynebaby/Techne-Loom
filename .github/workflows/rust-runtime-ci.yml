@@ -51,6 +51,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run isolated package, conformance and efficiency suites in parallel
         run: python3 scripts/RunOfflineTests.py
+      - name: Check skill preflight, runtime identity and migration fixtures
+        working-directory: .agents/skills/loom-skill-enhancement/assets/so-workflow/scripts
+        run: |
+          node preflight-fixture-tests.js
+          node migration-fixture-tests.js
       - id: resolve
         env:
           SHARED_VERSION: ${{ inputs.package_version }}
@@ -282,7 +287,9 @@ jobs:
           app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           chmod +x "$app"
           "$app" --guide
+          python tests/rust/compat_hint_smoke.py "$app" "$LOOM_PACKAGE_VERSION" rust
           chmod +x dotnet-package/tools/${{ matrix.rid }}/loom*
+          python tests/rust/compat_hint_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom* "$LOOM_PACKAGE_VERSION" dotnet
           python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom*
           python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom* "$app" "$LOOM_PACKAGE_VERSION"
       - name: Verify CLI and progress append
@@ -342,6 +349,8 @@ jobs:
             python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom
             python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom extracted/tools/${{ matrix.rid }}/loom "$LOOM_PACKAGE_VERSION"
             extracted/tools/${{ matrix.rid }}/loom --guide
+            python tests/rust/compat_hint_smoke.py extracted/tools/${{ matrix.rid }}/loom "$LOOM_PACKAGE_VERSION" rust
+            python tests/rust/compat_hint_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom "$LOOM_PACKAGE_VERSION" dotnet
             python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/subtitle_smoke.py extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/enhancement_handoff_smoke.py extracted/tools/${{ matrix.rid }}/loom

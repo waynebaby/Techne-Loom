@@ -2,6 +2,8 @@
 
 [中文](../../zh-cn/getting-started/first-workflow.md) | [Root](../README.md)
 
+> Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.
+
 The shortest useful first workflow is an SO-owned deterministic flow.
 
 ## Path 1: Fastest Runnable Path
@@ -24,6 +26,8 @@ What it does:
 Use this when you want to see the current public workflow contract directly.
 
 Minimal workflow file:
+
+This historical example uses `dotnet-so` and C# and preserves its original compile evidence below. For the current Rust shape, follow the [schema and demo export](../reference/workflow-schema.md).
 
 ```json
 {

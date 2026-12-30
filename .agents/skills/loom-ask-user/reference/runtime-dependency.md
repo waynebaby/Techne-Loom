@@ -91,3 +91,7 @@ The workflow `AskUser` node is a separate consumer of XO Ask. Its adapter suppli
 Standalone `ask` support is version-specific. Confirm the selected exact published Loom apphost's fresh help exposes `loom ask start` and `loom ask result`; also verify `loom ask wait` when the caller needs to wait for a submission. If a required command is absent, report the exact runtime limitation; do not create a workflow wait as an undocumented substitute.
 
 Do not add a second resolver, a skill-owned package lock, a per-skill/workspace cache, or cache state outside the shared OS-temp root. Package paths and extraction locations are transient for the current run.
+
+## Reading CLI output
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.

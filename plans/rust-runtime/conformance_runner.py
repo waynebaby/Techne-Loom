@@ -87,7 +87,7 @@ def run_case(case_path: Path, workspace: Path, artifact_root: Path, apphost: Pat
                 raise CaseError(f"operation {index} stdin file escapes case directory")
             stdin_data = input_path.read_bytes()
         before = _snapshot(workspace, observe)
-        completed = subprocess.run(command, cwd=workspace, input=stdin_data, capture_output=True, check=False)
+        completed = subprocess.run(command, env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, cwd=workspace, input=stdin_data, capture_output=True, check=False)
         after = _snapshot(workspace, observe)
         prefix = out_dir / f"operation-{index:02d}"
         (prefix.with_suffix(".stdout")).write_bytes(completed.stdout)

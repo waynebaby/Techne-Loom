@@ -47,8 +47,8 @@ def main(feed, version):
 
         app = Path(select(feed))
         assert app.is_absolute() and "rust" in app.parts
-        assert json.loads(subprocess.check_output([app, "--version"]))["version"] == version
-        guide = json.loads(subprocess.check_output([app, "--guide"]))
+        assert json.loads(subprocess.check_output([app, "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}))["version"] == version
+        guide = json.loads(subprocess.check_output([app, "--guide"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}))
         for field, relative in (("guide_path", "loom-guide.md"), ("contract_index_path", "contracts/index.md"),
                                 ("builder_template_path", "contracts/workflow-builder.lua")):
             file = Path(guide[field])
@@ -117,7 +117,7 @@ def main(feed, version):
                         resume_command = [app, "skill", "resume", "--workflow-file", workflow, "--result-file", result]
                         if case == "missing" and transition == "collect_governance_scope":
                             before = workflow.read_bytes()
-                            rejected = subprocess.run(resume_command, capture_output=True, text=True, timeout=90)
+                            rejected = subprocess.run(resume_command, env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True, timeout=90)
                             assert rejected.returncode == 2
                             diagnostic = json.loads(rejected.stdout.splitlines()[1])["payload"]["diagnostic"]
                             assert diagnostic["code"] == "MISSING_REQUIRED_INPUT"
@@ -151,7 +151,7 @@ def main(feed, version):
 
 def boundary(command):
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=90,
-                            env={**os.environ, "PATH": ""})
+                            env={**os.environ, "PATH": "", "LOOM_NO_COMPAT_HINT": "1"})
     assert result.returncode == 3, (result.returncode, result.stdout, result.stderr)
     lines = result.stdout.splitlines()
     assert lines[0] == "<so_property>" and lines[2] == "</so_property>", lines

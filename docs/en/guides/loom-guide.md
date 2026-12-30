@@ -7,20 +7,11 @@ Version: 0.5.21-beta
 Build: published package 0.5.21-beta
 <!-- guide-version:end -->
 
+## CLI output and version matching
 
+Ordinary commands print one line on stdout before the command output, even on errors or when redirected. It names the running package version required by the skill and its bundled Designer. If either is missing or mismatched, update the **whole skill directory**, including its agents, contracts, templates and locks, from the [beta catalog](https://github.com/waynebaby/Techne-Loom/tree/development/.agents/skills) or [stable catalog](https://github.com/waynebaby/Techne-Loom/tree/main/.agents/skills). Check the exact version before starting a new session. Catalogs advance with releases. Keep an existing session on its original version and apphost.
 
-
-
-
-
-
-
-
-
-
-
-
-
+For scripts, put `--no-compat-hint` **before** the command, as in `loom --no-compat-hint --guide` or `loom --no-compat-hint skill status --workflow-file run.json`. Alternatively set `LOOM_NO_COMPAT_HINT=1` on the child process. The environment setting also works with older apphosts that lack the switch. Parse JSON, property frames, Ask responses and progress URLs in this mode. MCP stdio and the internal Ask worker always omit the line. The hint does not verify or install files.
 
 ## Guide Output
 
@@ -52,7 +43,7 @@ File-valued arguments are paths, not inline content. Create and close each input
 
 ## Runtime Package
 
-The unified Loom runtime package family consists of eight self-contained RID packages named `Techne.Loom.Runtime.<rid>` and one no-RID `Techne.Loom.Abstractions` contract SDK, published at the same exact version and channel. Each runtime package includes the `loom` apphost, version-matched English docs, and runtime identity metadata. Select one runtime package for the host OS, architecture, and Linux libc. Use `loom agent` for Agent module commands, `loom skill` for Skill module commands, and the top-level `loom ask` for workflow-independent questions. See the [released](../../../packages.released.md) and [beta](../../../packages.beta.md) package indexes for exact versions.
+Stable ships eight .NET runtimes and one Abstractions SDK. Beta adds eight `Techne.Loom.Runtime.Rust.<rid>` packages at the same beta version. Beta auto-selection prefers Rust. New `/loom-skill-enhancement` beta sessions require Rust and Lua 5.4 throughout. Keep existing sessions on their original implementation and version. Use the [stable](../../../packages.released.md) and [beta](../../../packages.beta.md) indexes to choose the exact RID package.
 
 Verify the exact package identity, version, RID, checksum, manifest, and archive paths before extraction. Invoke the extracted apphost directly; do not launch a DLL or switch to another package or source build.
 

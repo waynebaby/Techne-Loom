@@ -775,8 +775,31 @@ const ASK_USAGE: &str = "Usage: loom ask <start|result|wait> [options]
   wait --ask-id <id> [--wait-timeout-seconds <seconds>]";
 const PROGRESS_USAGE: &str = "Usage: loom progress append --entry-file <path> --output-root <path>
 Appends a validated UTF-8 entry to <output-root>/progress-report.md.";
+fn is_mcp_stdio(args: &[String]) -> bool {
+    matches!(args, [module, cmd, transport, ..]
+        if matches!(module.as_str(), "agent" | "skill")
+            && matches!(cmd.as_str(), "mcp" | "--mcp")
+            && transport == "stdio")
+}
+
 fn main() -> ExitCode {
-    let args = env::args().skip(1).collect::<Vec<_>>();
+    let mut args = env::args().skip(1).collect::<Vec<_>>();
+    // A global switch is only meaningful before the command. Keep user values intact.
+    if args.first().is_some_and(|a| a == "--no-compat-hint") {
+        args.remove(0);
+    } else if !matches!(args.as_slice(), [worker] if worker == "--ask-user-worker")
+        && !is_mcp_stdio(&args)
+        && env::var("LOOM_NO_COMPAT_HINT").as_deref() != Ok("1")
+    {
+        let branch = if VERSION.contains('-') {
+            "development"
+        } else {
+            "main"
+        };
+        println!(
+            "Skills + Designer {VERSION} | Missing or mismatched? Update full skill: https://github.com/waynebaby/Techne-Loom/tree/{branch}/.agents/skills"
+        );
+    }
     let (route, rest) = args
         .split_first()
         .map_or(("--help", &[][..]), |(a, b)| (a.as_str(), b));
@@ -793,7 +816,7 @@ fn main() -> ExitCode {
             };
         }
         "help" | "--help" | "-h" => {
-            println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI.")
+            println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI.\nScripts: loom --no-compat-hint <command> or LOOM_NO_COMPAT_HINT=1 for raw stdout.")
         }
         "--version" | "--guide" | "--capabilities" if !rest.is_empty() => {
             eprintln!("The {route} command accepts no additional arguments.");
@@ -829,6 +852,7 @@ fn main() -> ExitCode {
         "agent" | "skill" if help => println!(
             "Usage: loom {route} --help | mcp stdio | --workflow-script --mode build|edit --input-file <path> --output-file <path> --script-file <path> [--base-workflow-file <path>] | compile --workflow-file <path> | run --workflow-file <path> [--context-file <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask true|false] [--wait-timeout-seconds <seconds>] | status --workflow-file <path>
 compile, run and resume accept [--operation-id <id> [--audit-output <path>]].
+--workflow-script --mode export --input-file <draft> --output-file <edit.lua>
 --patch --patch-content-file <path> --patch-target <path> --from-line <n> --to-line <n>
 --schema-demo-output <directory> | inspect-workflow-fragment --workflow-file <path> [--json-pointer <pointer>]
 B+ diagnostic: inspect-contract-fragment --workflow-file <path> or --contract-file <path> --json-pointer <pointer> [--max-bytes <n>] [--max-array-items <n>] [--max-object-properties <n>] [--max-depth <n>]
@@ -837,7 +861,7 @@ The default contract limit is 262,144 bytes (256 KiB). Override with --max-bytes
 For an unstarted .NET source graph use migrate-workflow --input-file SOURCE --auto --output-file NEW.
 For exact reviewed translations replace --auto with --bindings-file REVIEW.
 Workflow output follows the module contract (exit 3 on wait, 2 on error). Use --output-format rust-v1 only for legacy consumers.",
-            planning=if route=="agent" {"prompt-plan --objective-file <path> | prompt-replan --workflow-file <path> | run --objective-file <path> --session-dir <path> [--instance-file <path>]\n"}else{"inspect-workflow --workflow-file <path> | inspect-events --workflow-file <path>\n"}
+            planning=if route=="agent" {"prompt-plan --objective-file <path> | prompt-replan --workflow-file <path> | run --objective-file <path> --session-dir <path> [--instance-file <path>]\n"}else{"start --skill-root <directory> --workflow-file <new-path> [--context-file <path>]\ninspect-workflow --workflow-file <path> | inspect-events --workflow-file <path>\nls <directory> | copy-audit-step | mcp generate-config\n"}
         ),
         "agent" | "skill" | "--version" | "--guide" | "--capabilities" | "ask" => {
             return dispatch(&args);
@@ -907,8 +931,7 @@ fn dispatch(args: &[String]) -> ExitCode {
             }
         };
     }
-    if matches!(args,[module,cmd,transport,..] if transport=="stdio" && matches!(module.as_str(), "agent" | "skill") && matches!(cmd.as_str(),"mcp"|"--mcp"))
-    {
+    if is_mcp_stdio(args) {
         let product = if args[0] == "agent" { "AO" } else { "SO" };
         eprintln!("{product} MCP stdio failed: expected mcp stdio");
         return ExitCode::from(2);

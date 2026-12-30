@@ -26,6 +26,7 @@ fn status_after_rejection_and_completion_is_read_only_on_both_hosts() {
             let path = root.join(host).join(case).join("run.json");
             let before = std::fs::read(&path).unwrap();
             let result = Command::new(&app)
+                .env("LOOM_NO_COMPAT_HINT", "1")
                 .args(["skill", "status", "--workflow-file"])
                 .arg(&path)
                 .output()
@@ -72,6 +73,7 @@ fn file_diagnostics_agree_on_both_hosts() {
             (&missing, "FILE_NOT_FOUND", "existing file", "missing"),
         ] {
             let result = Command::new(&app)
+                .env("LOOM_NO_COMPAT_HINT", "1")
                 .args(["skill", "run", "--workflow-file"])
                 .arg(path)
                 .output()

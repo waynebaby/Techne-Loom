@@ -252,10 +252,12 @@ def pack(rid: str, version: str, binary: Path, output_dir: Path, commit: str | N
     notices = notices_path.read_bytes()
     license_data = license_bytes()
     manifest = runtime_manifest(package_id, rid, version, entrypoint)
+    title, _, body = guide_path.read_text(encoding="utf-8-sig").partition("\n")
+    guide = f"{title}\n\nVersion: {version}\n\n{body.lstrip()}"
     entries: dict[str, bytes] = {
         f"tools/{rid}/{entrypoint}": binary_data,
         f"tools/{rid}/runtime.json": (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"),
-        f"tools/{rid}/docs/en/loom-guide.md": guide_path.read_bytes(),
+        f"tools/{rid}/docs/en/loom-guide.md": guide.encode("utf-8"),
         f"tools/{rid}/docs/en/contracts/index.md": guide_path.with_name("workflow-contracts.md").read_bytes(),
         f"tools/{rid}/docs/en/contracts/workflow-builder.lua": guide_path.with_name("workflow-builder.lua").read_bytes(),
         f"tools/{rid}/LICENSE": license_data,

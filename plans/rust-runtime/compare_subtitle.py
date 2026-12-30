@@ -32,7 +32,7 @@ def app_version(app: Path, runtime: str) -> str:
     if runtime == "dotnet":
         # X04's versioned MCP handshake is the repository's existing .NET version probe.
         return capture_mcp(app, "X04")[2]["version"]
-    proc = subprocess.run([str(app), "--version"], capture_output=True, text=True, timeout=15, check=False)
+    proc = subprocess.run([str(app), "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True, timeout=15, check=False)
     if proc.returncode != 0 or proc.stderr:
         raise ValueError(f"Rust version probe failed: {proc.stderr}{proc.stdout}")
     payload = json.loads(proc.stdout)
@@ -132,7 +132,7 @@ def invoke(app: Path, args: tuple[str, ...], *, env: dict[str, str], trace: list
            actions: list[dict[str, Any]] | None = None) -> subprocess.CompletedProcess[bytes]:
     before = file_snapshot(files)
     started = time.perf_counter_ns()
-    process = subprocess.run([str(app), *args], capture_output=True, timeout=180, check=False, env=env)
+    process = subprocess.run([str(app), *args], capture_output=True, timeout=180, check=False, env={**env, "LOOM_NO_COMPAT_HINT": "1"})
     elapsed = time.perf_counter_ns() - started
     after = file_snapshot(files)
     if trace is not None:

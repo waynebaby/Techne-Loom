@@ -1,6 +1,7 @@
 """Replay X04/X05 against two executables. Fail on drift of the common MCP surface."""
 import argparse
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -50,7 +51,7 @@ def protocol(app, module, prefix):
 def capture(app, case):
     folder = Path(__file__).parent / "cases" / case
     operation, = json.loads((folder / "case.json").read_text())["execution"]["operations"]
-    process = subprocess.run([app, *operation["argv"][1:]], timeout=30, check=True,
+    process = subprocess.run([app, *operation["argv"][1:]], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, timeout=30, check=True,
                              input=(folder / operation["stdin_file"]).read_bytes(), capture_output=True)
     if process.stderr:
         raise ValueError(process.stderr.decode())

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,7 @@ from runtime_smoke import response_json
 def invoke(apphost: Path, *arguments: str, expect_success: bool = True) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         [str(apphost), *arguments],
+        env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
         text=True,
         capture_output=True,
         check=False,

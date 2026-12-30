@@ -7,6 +7,7 @@ import hashlib
 import re
 import json
 import shutil
+import os
 import subprocess
 import tempfile
 import sys
@@ -484,7 +485,7 @@ def verify_candidate(skill_root: Path, candidate_root: Path, apphost: Path) -> d
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_manifest(root, candidate, manifest)
     app = apphost.resolve(strict=True)
-    version_result = subprocess.run([str(app), "--version"], check=False, capture_output=True, text=True)
+    version_result = subprocess.run([str(app), "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, check=False, capture_output=True, text=True)
     if version_result.returncode:
         raise RuntimeError(f"apphost --version failed: {version_result.stderr.strip()}")
     version = json.loads(version_result.stdout)
@@ -510,9 +511,11 @@ def verify_candidate(skill_root: Path, candidate_root: Path, apphost: Path) -> d
                 compile_input = Path(scratch) / candidate_template.name
                 compile_input.write_text(json.dumps(compile_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 result = subprocess.run([str(app), "skill", "compile", "--workflow-file", str(compile_input)],
+                                        env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
                                         check=False, capture_output=True, text=True)
         else:
             result = subprocess.run([str(app), "skill", "compile", "--workflow-file", str(candidate_template)],
+                                    env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"},
                                     check=False, capture_output=True, text=True)
         compile_results.append({"path": rel, "exitCode": result.returncode,
                                 "stdout": result.stdout.strip(), "stderr": result.stderr.strip(),

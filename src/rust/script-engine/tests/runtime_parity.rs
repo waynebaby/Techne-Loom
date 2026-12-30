@@ -33,6 +33,7 @@ impl Run {
     }
     fn cmd(&self, module: &str, cmd: &str) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_loom"));
+        c.env("LOOM_NO_COMPAT_HINT", "1");
         c.current_dir(&self.0)
             .env("TMPDIR", &self.0)
             .env("TEMP", &self.0)
@@ -44,6 +45,7 @@ impl Run {
     fn graph(&self, external: bool) -> V {
         let version: V = serde_json::from_slice(
             &Command::new(env!("CARGO_BIN_EXE_loom"))
+                .env("LOOM_NO_COMPAT_HINT", "1")
                 .arg("--version")
                 .output()
                 .unwrap()
@@ -471,6 +473,7 @@ fn skill_ls_reports_the_requested_directory() {
     let run = Run::new();
     fs::write(run.0.join("expected.txt"), "directory fixture").unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_loom"))
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(["skill", "ls"])
         .arg(&run.0)
         .output()
@@ -660,6 +663,7 @@ fn skill_source_trees_reject_mutation_before_sidecars_and_allow_compilation() {
         fs::write(&file, w.to_string()).unwrap();
         for op in ["run", "resume", "compile", "status"] {
             let mut c = Command::new(env!("CARGO_BIN_EXE_loom"));
+            c.env("LOOM_NO_COMPAT_HINT", "1");
             c.current_dir(&run.0)
                 .env("TMPDIR", &run.0)
                 .env("TEMP", &run.0)
@@ -712,6 +716,7 @@ fn skill_source_tree_protection_checks_both_symlink_locations() {
         std::os::unix::fs::symlink(source, target).unwrap();
         let p = payload(
             Command::new(env!("CARGO_BIN_EXE_loom"))
+                .env("LOOM_NO_COMPAT_HINT", "1")
                 .current_dir(&run.0)
                 .args(["skill", "run", "--workflow-file"])
                 .arg(target)
@@ -1095,6 +1100,7 @@ fn skill_start_preflights_reserved_workflow_identity_before_creating_the_instanc
     let workflow = run.0.join("demo-skill--runtime.json");
     let start = || {
         Command::new(env!("CARGO_BIN_EXE_loom"))
+            .env("LOOM_NO_COMPAT_HINT", "1")
             .current_dir(&run.0)
             .env("TMPDIR", &run.0)
             .env("TEMP", &run.0)

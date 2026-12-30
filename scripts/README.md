@@ -91,3 +91,9 @@ node scripts/tests/ApplyLineRangeEditContract.test.js
 ```
 
 The test exercises all five entries with LF, CRLF, and CR input, BOM and trailing-newline variants, multiple ranges, empty replacements, empty logical lines, invalid UTF-8, boundary mismatches, overlapping and out-of-range ranges, and argument failures. Use `--only=node`, `--only=python`, `--only=powershell`, `--only=bash`, or `--only=csx` to validate one entry when a runtime is unavailable. A missing runtime is an environment block, not a passing implementation.
+
+## Loom CLI consumers
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.
+
+For the optional enhancement catalog check, `runtime-catalog-probe.js` reads an independently verified NuGet package report. The Rust package ID includes `.Rust.` and requires the same RID and a guide declaring `implementation: rust`. Older .NET guides may omit implementation. Both probes bind their evidence to the apphost, catalog, version and guide. Keep reports outside the target skill. New beta enhancement sessions still require Rust.

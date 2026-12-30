@@ -106,7 +106,7 @@ def capture(app, runtime, version, module, root, scenario):
     binding = runtime + ("-ao" if module == "agent" else "-so")
 
     def invoke(*arguments, code=0):
-        result = subprocess.run([app, module, *arguments], cwd=root, env=env, capture_output=True, timeout=90)
+        result = subprocess.run([app, module, *arguments], cwd=root, env={**env, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, timeout=90)
         check(result.returncode == code, f"{binding} {arguments}: {result.returncode} != {code}\n"
               f"{result.stdout.decode('utf-8', 'replace')}\n{result.stderr.decode('utf-8', 'replace')}")
         return result

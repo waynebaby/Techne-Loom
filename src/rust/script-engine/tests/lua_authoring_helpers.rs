@@ -183,6 +183,7 @@ fn real_skill_build_and_compile_accept_the_lua_helper_candidate() {
     std::fs::write(&input, include_str!("fixtures/lua_authoring_input.json")).unwrap();
 
     let build = Command::new(env!("CARGO_BIN_EXE_loom"))
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args([
             "skill",
             "--workflow-script",
@@ -205,6 +206,7 @@ fn real_skill_build_and_compile_accept_the_lua_helper_candidate() {
     assert!(workflow.is_file());
 
     let compile = Command::new(env!("CARGO_BIN_EXE_loom"))
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(["skill", "compile", "--workflow-file"])
         .arg(&workflow)
         .output()
@@ -217,6 +219,7 @@ fn real_skill_build_and_compile_accept_the_lua_helper_candidate() {
     let read_workflow =
         || serde_json::from_slice::<Value>(&std::fs::read(&workflow).unwrap()).unwrap();
     let run = Command::new(env!("CARGO_BIN_EXE_loom"))
+        .env("LOOM_NO_COMPAT_HINT", "1")
         .args(["skill", "run", "--workflow-file"])
         .arg(&workflow)
         .output()
@@ -241,6 +244,7 @@ fn real_skill_build_and_compile_accept_the_lua_helper_candidate() {
         std::fs::write(&result, payload.to_string()).unwrap();
         let request = || {
             Command::new(env!("CARGO_BIN_EXE_loom"))
+                .env("LOOM_NO_COMPAT_HINT", "1")
                 .args(["skill", "resume", "--workflow-file"])
                 .arg(&workflow)
                 .arg("--result-file")

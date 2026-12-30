@@ -187,3 +187,7 @@ Count only authored state nodes, excluding transitions and synthetic harness nod
 ## Mermaid Artifact Delivery
 
 Follow [Mermaid Artifact Delivery](./reference/mermaid-artifact-delivery.md): `not_emitted` is host-only continuity; `runtime_path_only` has verified absolute runtime paths but no workspace mirror; `delivery_failed` emits no unverified artifact links. A `workspace-relative` mirror is a separate host/editor action and is usable only when `link_resolvable=true`.
+
+## Reading CLI output
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.

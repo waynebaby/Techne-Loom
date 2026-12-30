@@ -24,6 +24,7 @@ impl Root {
     }
     fn cli(&self, code: i32, args: &[&str]) -> Output {
         let out = Command::new(APP)
+            .env("LOOM_NO_COMPAT_HINT", "1")
             .args(args)
             .current_dir(&self.0)
             .env("PATH", "")
@@ -268,6 +269,7 @@ fn invalid_mcp_arguments_and_failed_bindings_never_write_property_frames() {
         let done = f.cli(0, &[module, "mcp", "stdio"]);
         assert!(done.stdout.is_empty());
         let failed = Command::new(APP)
+            .env("LOOM_NO_COMPAT_HINT", "1")
             .args([module, "mcp", "stdio"])
             .env("TECHNE_LOOM_MCP_BINDING_REQUIRED", "true")
             .env_remove("TECHNE_LOOM_MCP_BINDING_PRODUCT")
@@ -322,6 +324,7 @@ fn mcp_configuration_preserves_neighbors_and_rejects_changed_identity() {
         "LAUNCH_ARGUMENTS_SHA256",
     ] {
         let out = Command::new(APP)
+            .env("LOOM_NO_COMPAT_HINT", "1")
             .args(["skill", "mcp", "stdio"])
             .envs(config.iter().map(|(k, v)| (k, v.as_str().unwrap())))
             .env(format!("TECHNE_LOOM_MCP_BINDING_{key}"), "changed.dll")
@@ -626,14 +629,22 @@ fn guide_resolves_only_nonempty_direct_english_package_assets() {
     let call = || {
         // Another thread can briefly inherit the write descriptor across fork.
         for _ in 0..20 {
-            match Command::new(&app).arg("--guide").output() {
+            match Command::new(&app)
+                .env("LOOM_NO_COMPAT_HINT", "1")
+                .arg("--guide")
+                .output()
+            {
                 Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
                     std::thread::sleep(std::time::Duration::from_millis(10))
                 }
                 output => return output.unwrap(),
             }
         }
-        Command::new(&app).arg("--guide").output().unwrap()
+        Command::new(&app)
+            .env("LOOM_NO_COMPAT_HINT", "1")
+            .arg("--guide")
+            .output()
+            .unwrap()
     };
     let docs = f.0.join("docs/en");
     fs::create_dir_all(docs.join("contracts")).unwrap();
@@ -700,5 +711,147 @@ fn builder_accepts_only_the_supported_lua_script_contract() {
         f.write("input.json", original.to_string());
         f.cli(0, &args);
         assert!(f.0.join("new.json").is_file());
+    }
+}
+
+#[test]
+fn catalog_limits_identify_the_exact_dimension_and_accept_the_boundary() {
+    let f = Root::new("catalog-limits");
+    for (option, dimension, limit, at, over) in [
+        (
+            "--max-bytes",
+            "bytes",
+            "128",
+            json!("a".repeat(126)),
+            json!("b".repeat(127)),
+        ),
+        (
+            "--max-array-items",
+            "array items",
+            "2",
+            json!([1, 2]),
+            json!([1, 2, 3]),
+        ),
+        (
+            "--max-object-properties",
+            "object properties",
+            "1",
+            json!({"a": 1}),
+            json!({"a":1,"b":2}),
+        ),
+        (
+            "--max-depth",
+            "depth",
+            "2",
+            json!({"a":{"b":1}}),
+            json!({"a":{"b":{"c":1}}}),
+        ),
+    ] {
+        for module in ["agent", "skill"] {
+            let args = [
+                module,
+                "inspect-contract-fragment",
+                "--contract-file",
+                "contract.json",
+                "--json-pointer",
+                "/context_fields",
+                option,
+                limit,
+            ];
+            let write = |fields: &V| {
+                f.write(
+                    "contract.json",
+                    json!({"name":"probe","inputs":{},"outputs":{},
+                    "default_assumptions":{},"context_fields":fields})
+                    .to_string(),
+                );
+            };
+            write(&at);
+            let ok: V = serde_json::from_str(&f.out(0, &args)).unwrap();
+            assert_eq!(ok["fragments"]["/context_fields"], at);
+            write(&over);
+            let error = f.out(2, &args);
+            assert!(
+                error.contains(&format!("exceeds max {dimension} {limit}.")),
+                "{error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn contract_byte_budget_uses_source_text_including_whitespace_escapes_and_utf8() {
+    let f = Root::new("contract-bytes");
+    for raw in [
+        r#"{ "x" : [1,  2] }"#,
+        r#""\u4e2d\u6587""#,
+        r#""中文""#,
+        "1.000e+2",
+    ] {
+        let text = format!(
+            r#"{{"name":"probe","inputs":{{}},"outputs":{{}},"default_assumptions":{{}},"a/b":[{{"~":{raw}}}]}}"#
+        );
+        f.write("contract.json", text);
+        let out = f.out(
+            0,
+            &[
+                "skill",
+                "inspect-contract-fragment",
+                "--contract-file",
+                "contract.json",
+                "--json-pointer",
+                "/a~1b/0/~0",
+            ],
+        );
+        let payload: V = serde_json::from_str(&out).unwrap();
+        assert_eq!(payload["returnedBytes"], raw.len());
+    }
+    let args = [
+        "skill",
+        "inspect-contract-fragment",
+        "--contract-file",
+        "contract.json",
+        "--json-pointer",
+        "/inputs",
+        "--max-bytes",
+        "128",
+    ];
+    for n in [125, 126, 127, 128, 256] {
+        f.write(
+            "contract.json",
+            format!(
+                r#"{{"name":"probe","inputs":{{{}}},"outputs":{{}},"default_assumptions":{{}}}}"#,
+                " ".repeat(n)
+            ),
+        );
+        let output = f.out(if n + 2 > 128 { 2 } else { 0 }, &args);
+        assert_eq!(output.contains("exceeds max bytes 128"), n + 2 > 128);
+    }
+}
+
+#[test]
+fn contract_depth_counts_children_instead_of_rejecting_empty_containers() {
+    let f = Root::new("contract-depth");
+    for leaf in [json!([]), json!({}), json!(null), json!("ok"), json!(false)] {
+        f.write(
+            "contract.json",
+            json!({"name":"probe","inputs":{"x":leaf},"outputs":{},"default_assumptions":{}})
+                .to_string(),
+        );
+        let raw = f.out(
+            0,
+            &[
+                "agent",
+                "inspect-contract-fragment",
+                "--contract-file",
+                "contract.json",
+                "--json-pointer",
+                "/inputs",
+                "--max-depth",
+                "1",
+            ],
+        );
+        let body: V = serde_json::from_str(&raw).unwrap();
+        assert_eq!(body["fragments"]["/inputs"]["x"], leaf);
     }
 }

@@ -55,8 +55,8 @@ Agent 和 Skill 保留独立的实现身份与 workflow 语义。它们共享一
 
 - 当前 .NET 路线：通过规范 root `runtimeBinding` 与 `expressionBinding` 合同，由 Roslyn 编译 C# 表达式。所有 predicate compile 都输出 `detailedCompileFeedbackV1`。
 - Adapter 路线：Node.js 与 Python 可以提供生态 adapter，但宿主语言不会自动成为表达式语言。任何未来 adapter 都必须先实现同一结构化 compile-feedback 合同。
-- 已批准的迁移目标：Rust runtime core 与现有 .NET 兼容 runtime 共用一个 Lua 5.4 script engine。Rust 通过 Rust API 调用；.NET 通过版本化 C ABI 调用同一引擎。该路线不执行 Rust source，并复用 `ExpressionDefinition`、`requiredExpressionCapabilities`、`compileFeedbackContract` 与 `ExpressionCompileFeedback`。
-- C# 与 Roslyn 继续作为 .NET 兼容路线的默认值。迁移期间 Lua 显式 opt-in，共享引擎门限通过前不得描述为已可用。跨语言翻译由 skill 负责，并保留原始 source、translated source、tool、review、binding 与 compile evidence。
+- 当前 beta 实现：Rust runtime core 与现有 .NET 兼容 runtime 共用一个 Lua 5.4 script engine。Rust 通过 Rust API 调用；.NET 通过版本化 C ABI 调用同一引擎。该路线不执行 Rust source，并复用 `ExpressionDefinition`、`requiredExpressionCapabilities`、`compileFeedbackContract` 与 `ExpressionCompileFeedback`。
+- .NET 默认使用 C# 与 Roslyn，beta 可显式绑定 Lua 5.4。Rust 使用 Lua 5.4。迁移草稿时保留原文、翻译评审、绑定和编译证据。
 
 ## 当前与下一步切片
 

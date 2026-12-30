@@ -98,6 +98,7 @@ impl Session {
     }
     fn cmd(&self, args: &[&str]) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_loom"));
+        c.env("LOOM_NO_COMPAT_HINT", "1");
         c.current_dir(&self.root)
             .env("PATH", "")
             .arg("agent")
@@ -183,6 +184,7 @@ impl Session {
     fn instance(&self) -> Value {
         let version: Value = serde_json::from_slice(
             &Command::new(env!("CARGO_BIN_EXE_loom"))
+                .env("LOOM_NO_COMPAT_HINT", "1")
                 .arg("--version")
                 .output()
                 .unwrap()

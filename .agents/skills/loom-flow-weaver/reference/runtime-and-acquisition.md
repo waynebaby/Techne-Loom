@@ -54,3 +54,7 @@ Use the selected exact apphost successful `--guide` JSON. Verify the runtime ver
 For workflow/task contracts, validate same-version `contract_docs_root`, `contract_index_path`, and `builder_template_path`. Follow index links only within `contract_docs_root`; pass resolved paths through `referencePackManifest` or bounded parent context. Do not construct skill-relative `docs/...` paths or copy runtime package documentation into this skill.
 
 Runner and external-child-adapter contracts are hard verification inputs, not defaults for inferred runtime behavior. If authoritative guide/contract evidence is absent, emit a structured blocker with evidence, required inputs, decision scope, and next action.
+
+## Reading CLI output
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.

@@ -14,7 +14,7 @@ def run(app, work, context):
     result = subprocess.run(
         [app, "agent", "run", "--objective-file", work / "objective.md",
          "--context-file", work / "context.json", "--session-dir", work / "session"],
-        cwd=work, env=dict(os.environ, TMPDIR=str(work)), capture_output=True,
+        cwd=work, env={**dict(os.environ, TMPDIR=str(work)), "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True,
         encoding="utf-8", timeout=60,
     )
     if result.returncode != 3:

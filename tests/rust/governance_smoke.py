@@ -1,6 +1,7 @@
 """Prove first-arrival gate checks through the installed Skill CLI and audit files."""
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -96,7 +97,7 @@ def probe(root, app, version, template, case):
     path = root / "synthetic-owner--probe.json"
 
     def invoke(*args):
-        return subprocess.run([app, "skill", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
+        return subprocess.run([app, "skill", *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, cwd=root, capture_output=True, text=True, encoding="utf-8")
 
     build = invoke("--workflow-script", "--mode", "build", "--script-file", "build.lua",
                    "--input-file", "input.json", "--output-file", path)

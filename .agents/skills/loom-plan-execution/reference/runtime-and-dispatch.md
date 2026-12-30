@@ -74,3 +74,7 @@ There is one package-channel apphost path per operation: the exact implementatio
 - Run `loom.exe --guide` on Windows or `loom --guide` on Unix immediately after extraction. Verify its version and readable contained paths before downstream work.
 - Use the same extracted apphost for schema/demo, compile, run, and resume. A failed package, extraction, startup, or guide check fails closed.
 - Do not require an installed .NET host, DLL mode, runtime resolver, launch descriptor, or fixed bootstrap script. The shared Loom runtime cache is permitted; do not add a cache lock.
+
+## Reading CLI output
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.

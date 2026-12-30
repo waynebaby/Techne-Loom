@@ -220,7 +220,7 @@ function writeRuntimeEvidence(fixture) {
   fs.writeFileSync(fixture.runtimeApphostPath, 'fixture runtime apphost bytes', 'utf8');
   json(fixture.runtimeManifestPath, { fixture: true, runtime: 'fixture-runtime' });
 
-  const packageId = 'Techne.Loom.Runtime.fixture-win-x64';
+  const packageId = fixture.packageId ?? 'Techne.Loom.Runtime.fixture-win-x64';
   const version = 'fixture-runtime';
   const rid = 'fixture-win-x64';
   const packageSha512 = crypto.createHash('sha512').update(fs.readFileSync(fixture.runtimePackagePath)).digest('base64');
@@ -336,7 +336,7 @@ function writeRuntimeEvidence(fixture) {
     return { schemaVersion: 'loom.context-fields.v1', fields: [], probe: nested };
   }
 
-  addInvocation('runtime-guide', null, { version, guide_path: fixture.runtimeGuide });
+  addInvocation('runtime-guide', null, { version, guide_path: fixture.runtimeGuide, implementation: fixture.guideImplementation });
   addInvocation('current-catalog', fixture.catalogPath, {
     contractPath: fixture.catalogPath,
     contractSha256: hash(fixture.catalogPath),
@@ -474,6 +474,33 @@ function runTests() {
     check(designResult.report.context_path_closure.payload_paths.some(item => item.path === 'answer' && item.catalog_path === 'answer' && item.type === 'string'), 'payload path should be typed by the owning context catalog');
     check(!designResult.report.context_path_closure.context_paths.some(item => item.path === 'answer'), 'payload source should remain distinct from existing context inputs');
     equal(designResult.report.context_path_closure.memory_read_assets.length, 1, 'MemoryRead should resolve one real rooted file');
+
+    for (const [index, asset] of ['SKILL.md', 'assets/so-workflow/contract.json', 'assets/so-workflow/reference/notes.md'].entries()) {
+      const mismatch = designInput(clean, baseline);
+      const item = mismatch.asset_inventory.find(entry => entry.path === asset);
+      const original = item.path;
+      item.path = original === 'SKILL.md' ? 'skill.md' : original.toUpperCase();
+      const insensitive = process.platform === 'win32';
+      const result = run(mismatch, path.join(clean.evidence, `case-${index}.json`), insensitive ? 0 : 2);
+      check(insensitive || result.report.blockers.some(b => b.code === 'required_asset_missing'), 'case-sensitive asset lookup');
+      item.path = original;
+    }
+
+    for (const [id, implementation, expected] of [
+      ['Rust.fixture-win-x64', 'rust', null],
+      ['Rust.fixture-win-x64', undefined, 'runtime_guide_invocation_mismatch'],
+      ['Rust.fixture-win-x64', 'dotnet', 'runtime_guide_invocation_mismatch'],
+      ['fixture-win-x64', 'rust', 'runtime_guide_invocation_mismatch'],
+      ['Rust.linux-x64', 'rust', 'runtime_package_evidence_mismatch'],
+    ]) {
+      const fixture = makeFixture();
+      fixtures.push(fixture);
+      fixture.packageId = `Techne.Loom.Runtime.${id}`;
+      fixture.guideImplementation = implementation;
+      const captured = captureBaseline(fixture);
+      if (expected) expectBlocked(fixture, captured, 'identity.json', () => {}, expected);
+      else run(designInput(fixture, captured), path.join(fixture.evidence, 'rust.json'), 0);
+    }
 
     const missingInputFixture = makeFixture();
     fixtures.push(missingInputFixture);

@@ -1,6 +1,7 @@
 """Check X01 framing, X03 module help and UTF-8 progress append behavior."""
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -12,7 +13,7 @@ def check(app):
     cases = Path(__file__).resolve().parents[2] / "plans/rust-runtime/cases"
     case = json.loads((cases / "X01/case.json").read_text(encoding="utf8"))
     for op in case["execution"]["operations"]:
-        proc = subprocess.run([app, *op["argv"][1:]], capture_output=True, text=True, timeout=15)
+        proc = subprocess.run([app, *op["argv"][1:]], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True, timeout=15)
         result = dict(exit_code=proc.returncode, stdout=proc.stdout, stderr=proc.stderr)
         if result != op["expected"]:
             raise AssertionError(result)

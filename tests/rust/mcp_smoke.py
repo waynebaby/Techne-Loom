@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -204,7 +205,7 @@ def main() -> int:
     binary = Path(sys.argv[1])
     if not binary.is_file():
         raise SystemExit(f"Loom apphost not found: {binary}")
-    version_output = subprocess.run([str(binary), "--version"], text=True, capture_output=True, check=True, timeout=15)
+    version_output = subprocess.run([str(binary), "--version"], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, text=True, capture_output=True, check=True, timeout=15)
     version = json.loads(version_output.stdout)["version"]
     request(binary, "skill", [
         "so_compile_workflow",

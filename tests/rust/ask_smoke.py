@@ -23,7 +23,7 @@ def invoke(binary: Path, store: Path, *args: str, expect_success: bool = True) -
     environment["TECHNE_LOOM_ASK_STORE_ROOT"] = str(store)
     result = subprocess.run(
         [str(binary), *args],
-        env=environment,
+        env={**environment, "LOOM_NO_COMPAT_HINT": "1"},
         text=True,
         capture_output=True,
         timeout=15,
@@ -204,7 +204,7 @@ def main() -> int:
         waiter_env["TECHNE_LOOM_ASK_STORE_ROOT"] = str(store)
         waiter = subprocess.Popen(
             [str(binary), "ask", "wait", "--ask-id", ask_id, "--wait-timeout-seconds", "30"],
-            env=waiter_env,
+            env={**waiter_env, "LOOM_NO_COMPAT_HINT": "1"},
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

@@ -8,11 +8,14 @@ Requires the matching shared Lua native library to be discoverable by the apphos
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 EDIT_SOURCE = """local function Edit(workflow, input)
     workflow.instanceId = workflow.instanceId .. '.lua-package-edit'
@@ -49,7 +52,7 @@ end
 
 def invoke(apphost: Path, arguments: list[str]) -> dict[str, Any]:
     command = [str(apphost), *arguments]
-    result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=180)
+    result = subprocess.run(command, env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, capture_output=True, text=True, check=False, timeout=180)
     if result.returncode != 0:
         raise RuntimeError(
             f"apphost failed ({result.returncode}): {command!r}\n"
@@ -61,6 +64,26 @@ def invoke(apphost: Path, arguments: list[str]) -> dict[str, Any]:
         raise RuntimeError(
             f"apphost returned non-JSON stdout for {command!r}: {result.stdout!r}"
         ) from error
+
+
+def check_document_links(root: Path) -> None:
+    standalone = {"ao-guide-reference-behavior.md", "ao-guide-reference-contracts.md",
+                  "so-guide-reference-contracts.md", "so-guide-reference-governance.md"}
+    for page in root.rglob("*.md"):
+        text = page.read_text(encoding="utf-8-sig")
+        for target in re.findall(r"\]\(([^)\n]+)\)", text):
+            path = unquote(target.split("#")[0])
+            if not path or re.match(r"[a-zA-Z]+:", path):
+                continue
+            dest = (page.parent / path).resolve()
+            assert page.name not in standalone, (page, target)
+            assert dest.is_relative_to(root) and dest.exists(), (page, target)
+    article = (root / "articles/skill-unchanged-rules-gated.md").read_text(encoding="utf-8")
+    assert "/raw/" in article and "/docs/assets/images/" in article
+    guide = (root / "guides/loom-guide.md").read_text(encoding="utf-8")
+    assert "/blob/main/packages.released.md" in guide
+    assert "/blob/development/packages.beta.md" in guide
+    assert "](ao-guide.md)" in guide and "](so-guide.md)" in guide
 
 
 def smoke_module(apphost: Path, module: str, root: Path) -> dict[str, Any]:
@@ -153,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     if not apphost.is_file():
         print(f"apphost not found: {apphost}", file=sys.stderr)
         return 2
+    check_document_links(Path(invoke(apphost, ["--guide"])["docs_root"]).resolve())
     results = []
     with tempfile.TemporaryDirectory(prefix="loom-dotnet-package-smoke-") as temporary:
         root = Path(temporary)
