@@ -33,13 +33,19 @@ def check(app, version, implementation):
         if args in [("--version",), ("--guide",), ("--capabilities",)]:
             assert json.loads(body)["version"] == version
             if args == ("--guide",):
-                guide = Path(json.loads(body)["guide_path"]).read_text(encoding="utf-8-sig")
+                guide_path = Path(json.loads(body)["guide_path"])
+                guide = guide_path.read_text(encoding="utf-8-sig")
                 assert f"Version: {version}" in guide.splitlines(), (app, guide[:300])
                 if implementation == "dotnet":
-                    for page in Path(json.loads(body)["guide_path"]).parent.glob("*-guide*.md"):
+                    for page in guide_path.parent.glob("*-guide*.md"):
                         lines = page.read_text(encoding="utf-8-sig").splitlines()
                         assert f"Version: {version}" in lines, page
                         assert f"Build: published package {version}" in lines, page
+                else:
+                    contracts = guide_path.parent / "contracts"
+                    index = (contracts / "index.md").read_text(encoding="utf-8-sig")
+                    for link in ("../loom-guide.md", "workflow-builder.lua"):
+                        assert f"]({link})" in index and (contracts / link).is_file(), link
             if args == ("--capabilities",):
                 assert "--no-compat-hint" in json.loads(body)["capabilities"]["options"]
             if args != ("--guide",):

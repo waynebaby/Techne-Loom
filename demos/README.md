@@ -10,7 +10,9 @@ Use demos when you want concrete change-history slices, staged artifacts, and si
 
 | Demo | Focus | What you can inspect |
 | --- | --- | --- |
-| [loom-enhanced-research](loom-enhanced-research/README.md) | Current released snapshot of `/loom-enhanced-research` | the released 0.3.282 governed workflow, semantic references, and migration tools |
+| [loom-enhanced-research](loom-enhanced-research/README.md) | Archived release of `/loom-enhanced-research` | the released 0.3.282 governed workflow, semantic references, and migration tools |
+
+The 0.3.282 snapshot preserves references to its original package layout. Some links inside the snapshot require that package. For current contracts, see the [Skill guide](../docs/en/guides/so-guide.md).
 
 ## Scope And Conventions
 

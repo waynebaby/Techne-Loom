@@ -20,6 +20,23 @@ def job(text, name):
 
 
 class BetaWorkflowTests(unittest.TestCase):
+    def test_refresh_keeps_the_apphost_quote_intact_for_both_routes_and_channels(self):
+        skills = WORKFLOWS.parents[1] / ".agents/skills"
+        for branch in ("development", "main"):
+            workflow = (WORKFLOWS / f"publish-{branch}.yml").read_text(encoding="utf-8")
+            start = workflow.index("apphost_route_block = ")
+            block = workflow[start:workflow.index("])", start) + len("])")]
+            for module, skill in (("agent", "loom-plan-execution"), ("skill", "loom-skill-enhancement")):
+                with self.subTest(branch=branch, module=module):
+                    context = dict(module_route=module, apphost_start_marker="start", apphost_end_marker="end")
+                    exec(block, context)
+                    _, paragraph, _ = context["apphost_route_block"].splitlines()
+                    page = (skills / skill / "reference/packages.released.md").read_text(encoding="utf-8")
+                    original = page.split("<!-- runtime-apphost-invocation:start -->")[1].splitlines()[1]
+                    self.assertIn(f"`loom {module}`", original)
+                    self.assertIn(original.split(" Set `LOOM_NO_COMPAT_HINT=1`")[0], paragraph)
+                    self.assertEqual(paragraph.count("LOOM_NO_COMPAT_HINT=1"), 1)
+
     def test_stable_refresh_updates_file_names_as_well_as_version_directories(self):
         workflow = (WORKFLOWS / "publish-main.yml").read_text(encoding="utf-8")
         pattern = re.search('released_version_pattern = r"([^"]+)"', workflow).group(1)
@@ -253,6 +270,27 @@ class BetaIndexRefreshTests(unittest.TestCase):
             for suffix in ("--so-template.json", "--so-template.lua.json"):
                 template = json.loads((assets / (name + suffix)).read_text(encoding="utf-8"))
                 self.assertEqual(template["runtimeVersion"], self.version)
+                # Check the regenerated pages, including references that cross version blocks.
+                root = assets.parents[1]
+                references = 0
+                for gate, rule in template["validation"]["gates"].items():
+                    if "failureGuidance" not in rule:
+                        continue
+                    evidence = rule["failureGuidance"]["evidenceReferences"]
+                    self.assertTrue(evidence, (name, suffix, gate))
+                    for ref in evidence:
+                        with self.subTest(skill=name, template=suffix, gate=gate, page=ref["path"]):
+                            path = (root / ref["path"]).resolve(strict=True)
+                            self.assertTrue(path.is_relative_to(root.resolve()))
+                            lines = path.read_text(encoding="utf-8-sig").splitlines()
+                            first, last = ref["startLine"], ref["endLine"]
+                            self.assertTrue(1 <= first <= last <= len(lines))
+                            self.assertTrue(ref["quote"].strip())
+                            self.assertIn(ref["quote"], "\n".join(lines[first - 1:last]))
+                            references += 1
+                self.assertGreater(references, 0)
+            instructions = (root / "reference/packages.beta.md").read_text(encoding="utf-8")
+            self.assertEqual(instructions.count("LOOM_NO_COMPAT_HINT=1"), 1)
         before = self.snapshot(path.relative_to(self.root) for path in self.root.rglob("*.md"))
         self.offline_step("Refresh skill package version blocks", PUBLISHED_DOCS_ROOT=docs)
         for path, contents in before.items():

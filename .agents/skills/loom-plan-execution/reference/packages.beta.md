@@ -24,7 +24,7 @@ Never install a runtime/downloader. After a failed request, do not automatically
 ## Extract and launch
 
 <!-- runtime-apphost-invocation:start -->
-Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output. After the guide is readable, route this skill's commands through `loom agent`.
+Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom agent`. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output.
 <!-- runtime-apphost-invocation:end -->
 
 Use the same extracted apphost for schema/demo, compile, run, and resume. Do not probe for an installed .NET host, use DLL/FDD execution, switch RIDs, or use a floating version. The shared current-user `<OS-temp>/TechneLoom/runtime-cache/` is permitted; no resolver descriptor, fixed bootstrap script, or cache lock is required.

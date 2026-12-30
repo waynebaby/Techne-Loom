@@ -769,7 +769,7 @@ jobs:
               ])
               apphost_route_block = "\n".join([
                   apphost_start_marker,
-                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output. After the guide is readable, route this skill's commands through `loom {module_route}`.",
+                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom {module_route}`. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output.",
                   apphost_end_marker,
               ])
               text = path.read_text(encoding="utf-8")

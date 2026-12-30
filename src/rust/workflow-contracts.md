@@ -16,6 +16,6 @@ Inspect `workflow.dataflow.json` after `skill compile`. Check the expected famil
 
 ## Consumer responses
 
-The [runtime guide](../loom-guide.md) describes the command envelopes. Resolve the workflow and event paths from that response. Use the contract's declared fields and the selected transition's projection. Preserve the distinction between an absent property, null, false, an empty array and an empty object. Keep Ask pairing links out of application logs.
+The [runtime guide](loom-guide.md) describes the command envelopes. Resolve the workflow and event paths from that response. Use the contract's declared fields and the selected transition's projection. Preserve the distinction between an absent property, null, false, an empty array and an empty object. Keep Ask pairing links out of application logs.
 
 > Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.

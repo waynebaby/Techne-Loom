@@ -815,7 +815,7 @@ jobs:
               path.write_text(replace_block(text, active_runtime_set_start_marker, active_runtime_set_end_marker, runtime_set_block, path), encoding="utf-8")
               apphost_route_block = "\n".join([
                   "<!-- runtime-apphost-invocation:start -->",
-                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output. After the guide is readable, route this skill's commands through `loom {module_route}`.",
+                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom {module_route}`. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output.",
                   "<!-- runtime-apphost-invocation:end -->",
               ])
               text = path.read_text(encoding="utf-8")
