@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `so`
 - source_channel: `beta`
-- source_version: `0.5.21-beta`
-- source_sha256: `6976ee34277f5364d7ae714a1ca1234b3d8e7e17247ae66724c2a97a14b52e85`
-- source_package_sha512: `TOqIVHj/ozXABnQwh6DxrCcxJWLdcAS9lcpEyx9OEhdEbROAXRgt2ES9EqrkUaspTyvi6kj0GqAy6Z4cKY4UAg==`
-- target_bound_version: `0.5.21-beta`
+- source_version: `0.5.22-beta`
+- source_sha256: `c99a6639298a1421ad07eb867dda7741c5b8861fca12af58fd4674b43a530cce`
+- source_package_sha512: `IW0vR4bIoyiFQ5c7nHksJERU1a6HvqbEpGyxxuVhzT5QNxkyGq1nUbAuE0zhjgaO0Cj1nSWDV4evg835/S4lBQ==`
+- target_bound_version: `0.5.22-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete SO governance page extracted from the exa
 
 # SkillOrchestrator Guide: Governance
 
-[Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [Root](../README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/341c8f95863d56af7fb57caf54b05cf1d6ed96ee/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/341c8f95863d56af7fb57caf54b05cf1d6ed96ee/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/341c8f95863d56af7fb57caf54b05cf1d6ed96ee/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/341c8f95863d56af7fb57caf54b05cf1d6ed96ee/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.21-beta
-Build: published package 0.5.21-beta
+Version: 0.5.22-beta
+Build: published package 0.5.22-beta
 <!-- guide-version:end -->
 
 
@@ -130,11 +130,11 @@ Local MCP is optional and may be configured only after the package guide has bee
 
 ### Expression Contract
 
-The existing .NET default expression language is **C#**, compiled in-process by Roslyn. The branch migration target adds explicit Lua 5.4 through the shared Loom Script Engine; do not claim it is available until its R03 gate passes. The root workflow declares `runtimeBinding` and `expressionBinding`; do not add per-node language overrides. The binding includes `language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, and `compileFeedbackContract: "detailedCompileFeedbackV1"`.
+The .NET default is **C#** with Roslyn. The beta .NET runtime also accepts explicit Lua 5.4. Rust uses Lua 5.4. The root workflow declares `runtimeBinding` and `expressionBinding`; do not add per-node language overrides. The binding includes `language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, and `compileFeedbackContract: "detailedCompileFeedbackV1"`.
 
 `guardExpression` and `passExpression` use structured `ExpressionDefinition` values with `kind`, `source`, `entryPoint`, and `resultType`. Existing string shorthand is accepted only with an explicit C# binding and is always serialized as an object; Lua source must use the structured form. Legacy `succeedExpression` is rejected and must be explicitly renamed to `passExpression`. Expressions are synchronous predicates; unsupported bindings fail closed. Use the selected language’s documented read-only typed context API rather than implicit bare identifiers.
 
-Every compile emits `ExpressionCompileFeedback` under `detailedCompileFeedbackV1`, including location, source span, stable code/category, severity, actionable message, suggested fix, referenced symbols, compiler identity, resolved form, result type, capabilities, and warnings. Raw compiler text alone is insufficient. The migration target is a Rust runtime using the shared Lua engine through its Rust API and a .NET adapter using that same engine through a versioned C ABI; this does not execute Rust source. Node.js and Python remain adapter routes until they implement the same contract.
+Every compile emits `ExpressionCompileFeedback` under `detailedCompileFeedbackV1`, including location, source span, stable code/category, severity, actionable message, suggested fix, referenced symbols, compiler identity, resolved form, result type, capabilities, and warnings. Raw compiler text alone is insufficient. The beta Rust runtime uses the shared Lua engine through its Rust API and the .NET adapter uses that same engine through a versioned C ABI; this does not execute Rust source. Node.js and Python remain adapter routes until they implement the same contract.
 ### Deterministic Gate Contract
 
 Every gate authored or reviewed for that skill must declare all of the following:
@@ -179,7 +179,7 @@ Use the exact runtime to write the current workflow schema contract and a compil
 # On Unix: loom skill --schema-demo-output outputs/schema-demo
 ```
 
-The command writes the complete set `workflow.schema.json`, `workflow.demo.json`, `workflow.model.cs`, `workflow.demo.cs`, and `workflow.demo.verify.cs`. The two executable examples are ordinary `.cs` files: pass their paths to `--script-file` and `--verify-script`; no project file or external C# script runtime is required. Use the same runtime to validate the generated demo with `compile --workflow-file <path>`. Keep these generated files outside skill folders unless they are explicitly requested deliverables.
+The .NET C# export is described below. Rust exports `workflow.schema.json`, `workflow.demo.json`, `workflow.input.json`, `contract.json`, `workflow.model.lua`, `workflow.demo.lua` and `workflow.demo.verify.lua`. Use the matching apphost to compile `workflow.demo.json`. The command writes the complete set `workflow.schema.json`, `workflow.demo.json`, `workflow.model.cs`, `workflow.demo.cs`, and `workflow.demo.verify.cs`. The two executable examples are ordinary `.cs` files: pass their paths to `--script-file` and `--verify-script`; no project file or external C# script runtime is required. Use the same runtime to validate the generated demo with `compile --workflow-file <path>`. Keep these generated files outside skill folders unless they are explicitly requested deliverables.
 
 ```guide-template
 .\loom.exe skill compile --workflow-file my-skill--so-template.json --audit-output outputs/audit

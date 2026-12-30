@@ -3,8 +3,8 @@
 [English](../../en/guides/loom-guide.md) | [根目录](../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.21-beta
-构建：已发布的 0.5.21-beta 包
+版本：0.5.22-beta
+构建：已发布的 0.5.22-beta 包
 <!-- guide-version:end -->
 
 ## CLI 输出与版本匹配

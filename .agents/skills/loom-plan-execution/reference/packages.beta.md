@@ -3,7 +3,7 @@
 [Published beta package index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md)
 
 <!-- package-version-block:start -->
-- The current latest published beta runtime version is `0.5.21-beta`.
+- The current latest published beta runtime version is `0.5.22-beta`.
 <!-- package-version-block:end -->
 
 ## Choose a runtime and download source
@@ -24,7 +24,7 @@ Never install a runtime/downloader. After a failed request, do not automatically
 ## Extract and launch
 
 <!-- runtime-apphost-invocation:start -->
-Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom agent`.
+Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output. After the guide is readable, route this skill's commands through `loom agent`.
 <!-- runtime-apphost-invocation:end -->
 
 Use the same extracted apphost for schema/demo, compile, run, and resume. Do not probe for an installed .NET host, use DLL/FDD execution, switch RIDs, or use a floating version. The shared current-user `<OS-temp>/TechneLoom/runtime-cache/` is permitted; no resolver descriptor, fixed bootstrap script, or cache lock is required.
@@ -34,28 +34,28 @@ The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Ab
 
 | Implementation | RID | Loom runtime package | Version |
 | --- | --- | --- | --- |
-| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.21-beta` |
-| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.21-beta` |
-| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.21-beta` |
-| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.21-beta` |
-| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.21-beta` |
-| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.21-beta` |
-| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.21-beta` |
-| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.21-beta` |
-| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.21-beta` |
-| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.21-beta` |
-| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.21-beta` |
-| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.21-beta` |
-| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.21-beta` |
-| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.21-beta` |
-| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.21-beta` |
-| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.21-beta` |
+| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.22-beta` |
+| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.22-beta` |
+| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.22-beta` |
+| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.22-beta` |
+| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.22-beta` |
+| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.22-beta` |
+| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.22-beta` |
+| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.22-beta` |
+| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.22-beta` |
+| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.22-beta` |
+| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.22-beta` |
+| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.22-beta` |
+| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.22-beta` |
+| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.22-beta` |
+| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.22-beta` |
+| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.22-beta` |
 <!-- active-runtime-set:end -->
 
 <!-- abstractions-sdk-version:start -->
 ## Shared Abstractions SDK (no RID)
 Install the version-matched SDK independently of runtime RID selection:
-`dotnet add package Techne.Loom.Abstractions --version 0.5.21-beta`
+`dotnet add package Techne.Loom.Abstractions --version 0.5.22-beta`
 <!-- abstractions-sdk-version:end -->
 
 
