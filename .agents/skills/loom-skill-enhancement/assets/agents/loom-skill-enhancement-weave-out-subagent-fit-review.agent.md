@@ -12,7 +12,7 @@ You review every current weave-out in the skill being enhanced and decide whethe
 Read these relative references first:
 
 - [../../SKILL.md](../../SKILL.md)
-- [../so-workflow/contract.json](../so-workflow/contract.json)
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent's bounded reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -51,3 +51,5 @@ Return structured results that the parent workflow can weave back as:
 - Do not stop at generic “could use a subagent” language.
 - Do not return prose-only suggestions without explicit file paths.
 - Do not treat missing target `SKILL.md` or reference-doc link updates as optional when a dedicated subagent is required.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Check the target candidate against role files under the target. Never satisfy a missing link with an enhancer role. Keep `target_skill_path` distinct from the enhancer root.

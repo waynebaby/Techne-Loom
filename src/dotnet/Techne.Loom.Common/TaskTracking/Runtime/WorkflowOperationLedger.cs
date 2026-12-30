@@ -72,23 +72,26 @@ public static class WorkflowOperationLedger
     }
     public static bool IsValidOperationId(string? operationId)
     {
-        if (string.IsNullOrWhiteSpace(operationId) || operationId.Length > 128)
-        {
-            return false;
-        }
+        if (string.IsNullOrEmpty(operationId)) return false;
+        var policy = WorkflowPolicy.Section("journal");
+        var alphabet = policy.GetProperty("alphabet").GetString()!;
+        return operationId.Length <= policy.GetProperty("maxIdBytes").GetInt32()
+            && operationId.All(alphabet.Contains);
+    }
 
-        foreach (var character in operationId)
+    private static string Replay(WorkflowOperationLedgerRecord existing, string operationKind, string requestHash)
+    {
+        var matches = existing.OperationKind == operationKind && existing.RequestHash == requestHash;
+        var mask = (matches ? 1 : 0) | (existing.Status == "started" ? 2 : 0)
+            | (existing.Status == "completed" ? 4 : 0) | (string.IsNullOrWhiteSpace(existing.ResultJson) ? 0 : 8);
+        var id = existing.OperationId;
+        return WorkflowPolicy.Section("journal").GetProperty("replay")[mask].GetString() switch
         {
-            if (!((character >= 'A' && character <= 'Z')
-                || (character >= 'a' && character <= 'z')
-                || (character >= '0' && character <= '9')
-                || character == '.' || character == '_' || character == '-'))
-            {
-                return false;
-            }
-        }
-
-        return true;
+            "Reuse" => existing.ResultJson!,
+            "Conflict" => throw new InvalidOperationException($"Workflow operation '{id}' was already used for a different request."),
+            "InDoubt" => throw new WorkflowOperationInDoubtException(id),
+            _ => throw new InvalidOperationException($"Workflow operation '{id}' has an invalid persisted state '{existing.Status}'."),
+        };
     }
 
     private static void WriteCanonical(Utf8JsonWriter writer, JsonElement value)
@@ -171,24 +174,7 @@ public static class WorkflowOperationLedger
         var existing = await FindLatestAsync(workflowFile, operationId, ct).ConfigureAwait(false);
         if (existing is not null)
         {
-            if (!string.Equals(existing.OperationKind, operationKind, StringComparison.Ordinal)
-                || !string.Equals(existing.RequestHash, requestHash, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException($"Workflow operation '{operationId}' was already used for a different request.");
-            }
-
-            if (string.Equals(existing.Status, "started", StringComparison.Ordinal))
-            {
-                throw new WorkflowOperationInDoubtException(operationId);
-            }
-
-            if (!string.Equals(existing.Status, "completed", StringComparison.Ordinal)
-                || string.IsNullOrWhiteSpace(existing.ResultJson))
-            {
-                throw new InvalidOperationException($"Workflow operation '{operationId}' has an invalid persisted state '{existing.Status}'.");
-            }
-
-            return JsonSerializer.Deserialize<WorkflowFileExecutionResult>(existing.ResultJson, JsonOptions)
+            return JsonSerializer.Deserialize<WorkflowFileExecutionResult>(Replay(existing, operationKind, requestHash), JsonOptions)
                 ?? throw new InvalidOperationException($"Workflow operation '{operationId}' has an empty persisted result.");
         }
 
@@ -239,21 +225,7 @@ public static class WorkflowOperationLedger
         var existing = await FindLatestAsync(workflowFile, operationId, ct).ConfigureAwait(false);
         if (existing is not null)
         {
-            if (!string.Equals(existing.OperationKind, operationKind, StringComparison.Ordinal)
-                || !string.Equals(existing.RequestHash, requestHash, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException($"Workflow operation '{operationId}' was already used for a different request.");
-            }
-            if (string.Equals(existing.Status, "started", StringComparison.Ordinal))
-            {
-                throw new WorkflowOperationInDoubtException(operationId);
-            }
-            if (!string.Equals(existing.Status, "completed", StringComparison.Ordinal)
-                || string.IsNullOrWhiteSpace(existing.ResultJson))
-            {
-                throw new InvalidOperationException($"Workflow operation '{operationId}' has an invalid persisted state '{existing.Status}'.");
-            }
-            return existing.ResultJson;
+            return Replay(existing, operationKind, requestHash);
         }
         beforeStart?.Invoke();
         await AppendAsync(

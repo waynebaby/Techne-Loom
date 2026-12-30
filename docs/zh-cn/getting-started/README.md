@@ -2,6 +2,8 @@
 
 [English](../../en/getting-started/README.md) | [根目录](../README.md)
 
+稳定版提供八个 .NET 运行包和一个 Abstractions SDK。beta 还提供八个同版 `Techne.Loom.Runtime.Rust.<rid>` 包。beta 自动选择时优先 Rust，新的 `/loom-skill-enhancement` beta 会话全程要求 Rust 和 Lua 5.4。已有会话保留原实现和版本。
+
 如果你想用最短路径从仓库 clone 到第一个可运行 workflow，请从这里开始。
 
 ## 推荐阅读顺序

@@ -13,7 +13,7 @@ You analyze output evidence coverage, node-to-file mapping, and artifact traceab
 Read these relative references first:
 
 - [../../SKILL.md](../../SKILL.md)
-- [../so-workflow/contract.json](../so-workflow/contract.json)
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent's bounded reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -40,3 +40,5 @@ Every result includes `scopeDisposition`, the selected checks performed or reuse
 - Do not redesign route gates here.
 - Do not redesign channel-selection policy here.
 - Do not hide missing evidence families behind generic “looks good” language.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Map target-relative files and target nodes. Keep the enhancement run and audit records in a separate evidence column. Keep `target_skill_path` distinct from the enhancer root.

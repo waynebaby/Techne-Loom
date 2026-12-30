@@ -3,10 +3,9 @@
 [Hub](ao-guide.md) | [Flow](ao-guide-flow.md) | [Index](ao-guide-reference.md) | [English](../../en/guides/ao-guide-reference-contracts.md) | [根目录](../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.20
-构建：已发布的 0.5.20 包
+版本：0.5.25-beta
+构建：已发布的 0.5.25-beta 包
 <!-- guide-version:end -->
-
 
 
 
@@ -115,7 +114,7 @@ AO runtime 可以通过共享的 bounded provider 消费 target contract。skill
 
 `compile` 只校验 workflow binding 和引用语法。`run` 与 `resume` 在引用 transition 执行前读取当前 contract，并使用同一份字节快照完成 parse 与 fragment projection，再把 bounded fragment 注入 transition 的 `contract_context`。成功读取的 metadata 包含路径、可选 SHA-256、缓存状态、返回字节数和 refs。fragment 超过任一配置限制时会 fail closed，并在替换旧 contract context 前失败。允许手动修改 contract；hash 变化会刷新 path-plus-hash cache，但本身不会阻断执行。
 
-SO 使用相同的 B+ provider 和语义。runtime 不解释领域含义，业务步骤负责解释。参见 [Contract Context 参考](../../architecture/contract-context-reference.zh-CN.md) 与 [Contract 一致性规则](../../architecture/contract-consistency-rules.zh-CN.md)。
+SO 使用相同的 B+ provider 和语义。runtime 不解释领域含义，业务步骤负责解释。参见 [Contract Context 参考](../architecture/contract-context-reference.zh-CN.md) 与 [Contract 一致性规则](../architecture/contract-consistency-rules.zh-CN.md)。
 
 ## Contracts
 

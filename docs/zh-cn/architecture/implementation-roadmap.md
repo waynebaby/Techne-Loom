@@ -55,8 +55,8 @@ Agent 和 Skill 保留独立的实现身份与 workflow 语义。它们共享一
 
 - 当前 .NET 路线：通过规范 root `runtimeBinding` 与 `expressionBinding` 合同，由 Roslyn 编译 C# 表达式。所有 predicate compile 都输出 `detailedCompileFeedbackV1`。
 - Adapter 路线：Node.js 与 Python 可以提供生态 adapter，但宿主语言不会自动成为表达式语言。任何未来 adapter 都必须先实现同一结构化 compile-feedback 合同。
-- 未来第四条路线：用 Rust 实现跨平台 Loom Runtime Core，以 CEL 作为规范表达式语言。它不是执行 Rust 代码，必须复用 `ExpressionDefinition`、`requiredExpressionCapabilities`、`compileFeedbackContract` 与 `ExpressionCompileFeedback`。
-- Rust+CEL 六个里程碑：(1) 文档先行，(2) 原型验证，(3) 合同冻结，(4) runtime 实现，(5) CLI 发布，(6) .NET adapter 集成。跨语言翻译仍由 skill 负责，并保留 source、translated source、tool、review 与 compile evidence。
+- 当前 beta 实现：Rust runtime core 与现有 .NET 兼容 runtime 共用一个 Lua 5.4 script engine。Rust 通过 Rust API 调用；.NET 通过版本化 C ABI 调用同一引擎。该路线不执行 Rust source，并复用 `ExpressionDefinition`、`requiredExpressionCapabilities`、`compileFeedbackContract` 与 `ExpressionCompileFeedback`。
+- .NET 默认使用 C# 与 Roslyn，beta 可显式绑定 Lua 5.4。Rust 使用 Lua 5.4。迁移草稿时保留原文、翻译评审、绑定和编译证据。
 
 ## 当前与下一步切片
 

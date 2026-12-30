@@ -2,6 +2,8 @@
 
 [中文](../../zh-cn/guides/ao-cli-usage.md) | [Root](../README.md)
 
+> Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.
+
 This page documents the `loom agent` route for Loom Agent Plan-Execution Orchestrator: commands, file inputs, output, and audit behavior. Loom Skill Orchestrator commands are documented in [Loom Skill CLI Usage](so-cli-usage.md). Agent and Skill remain independent modules under one public CLI and runtime package family.
 
 The unified Loom runtime package contains one `loom` apphost per supported RID. Run `loom agent` for this module on Windows or Unix. Package selection and integrity checks are documented in [Platform Detection Steps](../reference/runtime/platform-detection.md); there is no runtime-resolution command or DLL launch mode.
@@ -38,6 +40,8 @@ The unified Loom runtime package contains one `loom` apphost per supported RID. 
 
 For bounded fragment reads, the size options are `--max-bytes`, `--max-array-items`, `--max-object-properties`, and `--max-depth`. Without `--json-pointer`, workflow inspection returns summary metadata; with it, the command returns the selected bounded fragment. The default `--max-bytes` limit is `262,144` bytes (256 KiB) for both `inspect-workflow-fragment` and `inspect-contract-fragment`; raise it for one call with `--max-bytes 524288` (512 KiB).
 
+`inspect-contract-fragment` measures `returnedBytes` from the original UTF-8 JSON fragment, including its internal whitespace and escapes. It rejects a fragment over the byte, array item, object property or depth limit and names the violated limit. The selected value is at depth zero. A contract read never returns a truncated value as a success.
+
 Successful `compile` prints a compact JSON reference with the absolute `workflow_json_file` path, `workflow_json_bytes`, and `compile_audit_path`. The complete workflow remains in the readable audit `workflow.json` backup and is not printed inline.
 
 ## File Inputs
@@ -67,6 +71,8 @@ On Unix, run the same module commands with `./loom agent`.
 ## Workflow Script Modes
 
 `--mode export` reads an eligible draft or unstarted workflow JSON from `--input-file` and writes an `Edit(WorkflowInstance, WorkflowScriptInput)` C# starter to `--output-file`; it does not use `--script-file`. `--mode build` runs a disk-backed script with `Build(WorkflowScriptInput)` to create a workflow. `--mode edit` runs a disk-backed script with `Edit(WorkflowInstance, WorkflowScriptInput)` and reads the external base JSON from `--base-workflow-file`. Build and edit require `--script-file` and the workflow-script input file; edit also requires `--base-workflow-file`. Prepare every input on disk before invoking the apphost.
+
+Rust `--mode export` writes a Lua `Edit(workflow, input)` starter. Use `Build(input)` for new Lua drafts. The C# signatures above apply to the .NET route. The beta .NET runtime also supports explicit Lua 5.4. Keep the selected implementation and binding during authoring and execution.
 
 The package's `workflow-instance-builder.csx.md` is Markdown reference text, not an executable file. New workflows use `Build`; revisions use `Edit`. Keep scripts and candidate JSON outside the skill bundle. Scripts must not embed complete workflow JSON or perform file I/O: the apphost reads/deserializes the external base JSON and writes the canonical candidate. Use the same exact apphost/version to author and compile. See the [complete bilingual authoring route](skill-usage.md).
 ## File Editing
@@ -147,7 +153,7 @@ On Unix, use `./loom --guide` for the shared guide and prefix AO commands with `
 
 ## Output Shape And Execution State
 
-AO control state is emitted as `<ao_property>{json}</ao_property>` using snake_case field names. In repo terminology, `loom.exe agent run` / `loom agent run` may weave out and `loom.exe agent resume` / `loom agent resume` is the weave-back entry point. The canonical `--workflow-file` run, resume, status, and prompt-replan paths are sessionless: the workflow JSON and its `.events.jsonl` sidecar carry durable state, while the MCP/CLI process is disposable. Plan result envelopes must include a non-empty `result_id`; duplicate Plan results are no-ops. The legacy session form remains available for compatibility. When AO workflow JSON is needed, the calling agent authors it first and uses `loom.exe agent compile` / `loom agent compile` as the validation step. Compile fails instead of overwriting existing audit artifact files. Legacy AO snapshots may be compiled for display only when their `context` is empty; snapshots with context values must be migrated to a `WorkflowInstance` with `contractBinding` to the owning `contract.json`.
+AO control state is emitted as `<ao_property>{json}</ao_property>` using snake_case field names. Its outer frame has `type`, `timestampUtc`, and `payload`; both AO and SO use PascalCase `current_step_kind` values such as `WaitResume`. `status` returns exit code 0 even when waiting; `run` and `resume` return 3 at an external wait boundary; failed operations return 2. Error frames include `diagnostic` details `code`, `field`, `expected`, and `actual`. In repo terminology, `loom.exe agent run` / `loom agent run` may weave out and `loom.exe agent resume` / `loom agent resume` is the weave-back entry point. The canonical `--workflow-file` run, resume, status, and prompt-replan paths are sessionless: the workflow JSON and its `.events.jsonl` sidecar carry durable state, while the MCP/CLI process is disposable. Plan result envelopes must include a non-empty `result_id`; duplicate Plan results are no-ops. The legacy session form remains available for compatibility. When AO workflow JSON is needed, the calling agent authors it first and uses `loom.exe agent compile` / `loom agent compile` as the validation step. Compile fails instead of overwriting existing audit artifact files. Legacy AO snapshots may be compiled for display only when their `context` is empty; snapshots with context values must be migrated to a `WorkflowInstance` with `contractBinding` to the owning `contract.json`.
 
 `loom agent resume --result-file` reads a JSON envelope with `transition_id`, optional `correlation_key`, and `payload`. Plan results require a non-empty `result_id`; each fan-out result also requires the active entry's persisted `wait_id`. On external execution failure, send non-empty `execution_error` without a non-empty result payload.
 

@@ -1,0 +1,22 @@
+{
+  "case_id": "X04",
+  "apphost_sha256": "6757912ceb9fbb97c38556ed7b9de43fe260dfcbaf5e5e8df1be319a5de2ab27",
+  "platform": "linux",
+  "operations": [
+    {
+      "argv": [
+        "{apphost}",
+        "skill",
+        "mcp",
+        "stdio"
+      ],
+      "exit_code": 0,
+      "state_before": {},
+      "state_after": {},
+      "stdout_file": "operation-01.stdout",
+      "stderr_file": "operation-01.stderr",
+      "expected_match": true,
+      "mismatches": []
+    }
+  ]
+}

@@ -8,6 +8,8 @@
 
 ![Same Skill. Stronger Boundaries.](../../assets/images/skill-unchanged-rules-gated-en.png)
 
+> **Version note.** The compile snapshot below is from `0.3.326`. Its counts describe that run. For current commands, version matching and output framing, see the [CLI guide](../guides/loom-guide.md). Recompile a new copy and test both branches before drawing conclusions about a different package.
+
 ## Opening: Rules Are Written. What Happens Next?
 
 A client gives the creative team three words: “premium, warm, cinematic.” Those words shape the direction the team will discuss and the work it will fund. Starting production before the direction is aligned can trigger a costly round of rework. Moodboard Alignment turns those abstract impressions into a direction the team can discuss, approve, and deliver.

@@ -176,7 +176,8 @@ jobs:
           test -f "$executable_path"
           test -d "$smoke_root/tools/${{ matrix.rid }}/docs/en"
           chmod +x "$executable_path"
-          guide_json="$("$executable_path" --guide)"
+          python3 tests/rust/compat_hint_smoke.py "$executable_path" "$PACKAGE_VERSION" dotnet
+          guide_json="$(LOOM_NO_COMPAT_HINT=1 "$executable_path" --guide)"
           printf '%s' "$guide_json" | grep -F "\"version\":\"$PACKAGE_VERSION\"" >/dev/null
           printf '%s' "$guide_json" | grep -Eq '"guide_path":"/.+"'
 
@@ -384,8 +385,20 @@ jobs:
       - name: Build
         run: dotnet build Techne.Loom.sln -c Release --no-restore /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION
 
+      - name: Build the shared Lua engine for managed integration tests
+        working-directory: src/rust
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          cargo +1.90.0 build --release --locked --lib
+          test -s target/release/libtechne_loom_script_engine.so
+
       - name: Test
-        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo --logger trx --results-directory "$RUNNER_TEMP/loom-results"
+
+      - name: Check the complete .NET case inventory
+        run: python3 scripts/CheckRustTestParity.py --trx "$RUNNER_TEMP/loom-results"
 
       - name: Download self-contained runtime packages
         uses: actions/download-artifact@v4
@@ -582,6 +595,8 @@ jobs:
                   "",
                   f"## 🚀 Release Notes · `v{version}` · {month_en}",
                   "",
+                  f"> [What’s New](CHANGELOG.md) · Skills + Designer `{version}` · JSON via `loom --no-compat-hint --version`",
+                  "",
                   f"> **{channel_label} release — synced by publish actions.**",
                   "> Install the single Loom runtime package matching the host RID; verify its `.sha512` sidecar before extraction.",
                   f"> Full package list → [`packages.{channel_label}.md`](packages.{channel_label}.md)",
@@ -596,7 +611,6 @@ jobs:
                   "",
                   "### 🔭 Coming Next",
                   "",
-                  "- Loom Flow Weaver: create, convert, and modify workflows, including incremental C# script validation, freezing, and export",
                   "- `loom-target-profile` and host capability profiles for paths, tools, hooks, permissions, and context mode",
                   "- Read-only host adapters with machine-readable semantic loss reports: `preserved`, `approximated`, `dropped`, and `unsafe`",
                   "- Activation, script, MCP, permission, runtime, and resume probes with a fixed cross-host conformance corpus",
@@ -613,6 +627,8 @@ jobs:
                   "",
                   f"## 🚀 发布说明 · `v{version}` · {month_zh}",
                   "",
+                  f"> [更新日志](CHANGELOG.zh-CN.md) · 技能与 Designer `{version}` · 获取 JSON 请用 `loom --no-compat-hint --version`",
+                  "",
                   f"> **{channel_label} 发布版本 — 由发布工作流自动同步。**",
                   "> 请选择与主机 RID 匹配的统一 Loom runtime package，并在解压前校验 `.sha512` sidecar。",
                   f"> 完整包列表 → [`packages.{channel_label}.zh-CN.md`](packages.{channel_label}.zh-CN.md)",
@@ -627,7 +643,6 @@ jobs:
                   "",
                   "### 🔭 即将推出",
                   "",
-                  "- Loom Flow Weaver：新建、转换和修改 workflow，并逐步验证、冻结和导出 C# script 资产",
                   "- `loom-target-profile` 与覆盖 paths、tools、hooks、permissions、context mode 的 host capability profile",
                   "- 带机器可读 semantic loss report 的只读 host adapter：`preserved`、`approximated`、`dropped`、`unsafe`",
                   "- activation、script、MCP、permission、runtime 与 resume probes，以及固定的跨宿主 conformance corpus",
@@ -754,7 +769,7 @@ jobs:
               ])
               apphost_route_block = "\n".join([
                   apphost_start_marker,
-                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom {module_route}`.",
+                  f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom {module_route}`. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output.",
                   apphost_end_marker,
               ])
               text = path.read_text(encoding="utf-8")
@@ -799,7 +814,8 @@ jobs:
                   if stripped.startswith("- bad:") or stripped.startswith("bad:"):
                       lines.append(line)
                   else:
-                      lines.append(re.sub(pattern, version, line))
+                      # Consume the entire numeric token so a four-part version cannot match by its suffix.
+                      lines.append(re.sub(pattern, lambda m: version if m[0].count(".") == 2 else m[0], line))
               return "".join(lines)
 
           released_index_paths = [
@@ -808,7 +824,7 @@ jobs:
               Path(".agents/skills/loom-plan-execution/reference/packages.released.md"),
               Path(".agents/skills/loom-skill-enhancement/reference/packages.released.md"),
           ]
-          released_version_pattern = r"(?<![0-9A-Za-z])\d+\.\d+\.\d+(?![0-9A-Za-z.-])"
+          released_version_pattern = r"(?<![0-9A-Za-z])(?:\d+\.){2,}\d+(?=\.nupkg\b|[^0-9A-Za-z.-]|$)"
           for path in released_index_paths:
               text = path.read_text(encoding="utf-8")
               path.write_text(replace_active_version_literals(text, released_version_pattern, version), encoding="utf-8")
@@ -936,7 +952,7 @@ jobs:
               if end == -1:
                   raise RuntimeError(f"Guide {path} has an invalid guide-version marker order.")
               end += len(guide_version_end_marker)
-              return text[:start] + block + text[end:]
+              return text[:start] + block.rstrip("\r\n") + text[end:]
 
           for english_path in sorted(Path("docs/en/guides").glob("*-guide*.md")):
               chinese_path = Path("docs/zh-cn/guides") / english_path.name
@@ -1145,6 +1161,22 @@ jobs:
               if lock_data != previous_lock:
                   lock_data.setdefault("enhancement", {})["resolved_at_utc"] = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
               lock_path.write_text(json.dumps(lock_data, indent=2) + "\n", encoding="utf-8")
+
+          # Keep the C# template and its Lua sibling bound to this same published stable.
+          for skill_root, slug in (
+              (Path(".agents/skills/loom-plan-execution"), "loom-plan-execution"),
+              (Path(".agents/skills/loom-skill-enhancement"), "loom-skill-enhancement"),
+          ):
+              template_root = skill_root / "assets/so-workflow"
+              for suffix in ("--so-template.json", "--so-template.lua.json"):
+                  template_path = template_root / f"{slug}{suffix}"
+                  if not template_path.is_file():
+                      raise RuntimeError(f"Published workflow template is missing: {template_path}")
+                  template = json.loads(template_path.read_text(encoding="utf-8"))
+                  if not isinstance(template, dict) or not isinstance(template.get("runtimeVersion"), str):
+                      raise RuntimeError(f"Workflow template has no runtimeVersion: {template_path}")
+                  template["runtimeVersion"] = version
+                  template_path.write_text(json.dumps(template, indent=2) + "\n", encoding="utf-8")
           PY
 
       - name: Validate release set after surface refresh
@@ -1178,6 +1210,8 @@ jobs:
             .agents/skills/loom-plan-execution/assets/so-workflow/reference/document-copy-manifest.json \
             .agents/skills/loom-plan-execution/assets/so-workflow/node-to-file-map.md \
             .agents/skills/loom-plan-execution/assets/so-workflow/so-package-lock.json \
+            .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.json \
+            .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.lua.json \
             .agents/skills/loom-skill-enhancement/reference/packages.beta.md \
             .agents/skills/loom-skill-enhancement/reference/packages.released.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/reference/so \
@@ -1185,6 +1219,8 @@ jobs:
             .agents/skills/loom-skill-enhancement/assets/so-workflow/node-to-file-map.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/governance-notes.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/so-package-lock.json \
+            .agents/skills/loom-skill-enhancement/assets/so-workflow/loom-skill-enhancement--so-template.json \
+            .agents/skills/loom-skill-enhancement/assets/so-workflow/loom-skill-enhancement--so-template.lua.json \
             docs/en/guides docs/zh-cn/guides
           if git diff --cached --quiet; then
             echo "Release note, package index, target-local references, maps, locks, and skill version docs already up to date."

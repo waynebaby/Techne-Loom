@@ -1718,7 +1718,7 @@
   "caseId": "loom-plan-execution",
   "runId": "template:loom-plan-execution",
   "runtimeBinding": "dotnet-so",
-  "runtimeVersion": "0.5.8-beta",
+  "runtimeVersion": "0.5.25-beta",
   "expressionBinding": {
     "language": "csharp",
     "languageVersion": "12",
@@ -1844,14 +1844,14 @@
           "evidenceReferences": [
             {
               "path": "SKILL.md",
-              "startLine": 112,
-              "endLine": 112,
+              "startLine": 128,
+              "endLine": 128,
               "quote": "7. Run Loom Agent Plan-Execution Orchestrator with that same external WorkflowInstance copy; every later `resume` must reuse its persisted runtime state."
             },
             {
               "path": "SKILL.md",
-              "startLine": 114,
-              "endLine": 114,
+              "startLine": 130,
+              "endLine": 130,
               "quote": "9. When the current route is confirmed blocked, persist the current workflow state, blocker report, all attempted remedies and their outcomes, and the relevant event/audit references before asking the AO planner to replan."
             }
           ]
@@ -1935,8 +1935,8 @@
           "evidenceReferences": [
             {
               "path": "SKILL.md",
-              "startLine": 346,
-              "endLine": 346,
+              "startLine": 130,
+              "endLine": 130,
               "quote": "9. When the current route is confirmed blocked, persist the current workflow state, blocker report, all attempted remedies and their outcomes, and the relevant event/audit references before asking the AO planner to replan."
             }
           ]

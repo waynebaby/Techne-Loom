@@ -558,7 +558,27 @@ function finish(main) {
   }
 }
 
+// Older .NET guides do not declare implementation. Rust guides must name it explicitly.
+function runtimeImplementation(validation) {
+  if (!isRecord(validation) || !/^[a-z0-9-]+$/.test(validation.rid ?? '')) return null;
+  const name = validation.package_id;
+  const implementation = name === `Techne.Loom.Runtime.Rust.${validation.rid}` ? 'rust'
+    : name === `Techne.Loom.Runtime.${validation.rid}` ? 'dotnet' : null;
+  return validation.implementation === undefined || validation.implementation === implementation
+    ? implementation : null;
+}
+
+function matchesRuntimeGuide(validation, guide) {
+  const implementation = runtimeImplementation(validation);
+  return implementation !== null && isRecord(guide)
+    && guide.version === validation.version
+    && (guide.implementation === implementation
+      || (implementation === 'dotnet' && guide.implementation === undefined));
+}
+
 module.exports = {
+  runtimeImplementation,
+  matchesRuntimeGuide,
   MigrationError,
   assertDistinctPaths,
   assertKnownArgs,

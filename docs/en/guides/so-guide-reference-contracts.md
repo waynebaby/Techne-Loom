@@ -3,10 +3,9 @@
 [中文](../../zh-cn/guides/so-guide-reference-contracts.md) | [Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.20
-Build: published package 0.5.20
+Version: 0.5.25-beta
+Build: published package 0.5.25-beta
 <!-- guide-version:end -->
-
 
 
 
@@ -117,7 +116,7 @@ SO runtime may consume a target contract through the shared bounded provider. Th
 
 `compile` validates only workflow binding and reference syntax. `run` and `resume` read the current contract before the referenced transition, use one byte snapshot for parse and fragment projection, and inject bounded fragments into the transition's `contract_context`. Successful read metadata includes the path, optional SHA-256, cache state, returned bytes, and refs. A fragment that exceeds any configured bound fails closed before prior contract context is replaced. Manual contract edits are allowed; a changed hash refreshes the path-plus-hash cache and does not by itself block execution.
 
-SO uses the same B+ provider and semantics. The runtime does not interpret domain meaning; the business step does. See [Contract Context Reference](../../architecture/contract-context-reference.md) and [Contract Consistency Rules](../../architecture/contract-consistency-rules.md).
+SO uses the same B+ provider and semantics. The runtime does not interpret domain meaning; the business step does. See [Contract Context Reference](../architecture/contract-context-reference.md) and [Contract Consistency Rules](../architecture/contract-consistency-rules.md).
 
 ## Contracts
 

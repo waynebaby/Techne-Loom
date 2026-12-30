@@ -2,6 +2,8 @@
 
 [English](../../en/guides/ao-cli-usage.md) | [根目录](../README.md)
 
+> 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
+
 本文说明 Loom Agent Plan-Execution Orchestrator 的 `loom agent` 命令入口，涵盖命令、文件输入、输出和审计行为。Loom Skill Orchestrator 命令见 [Loom Skill CLI 用法](so-cli-usage.md)。Agent 和 Skill 是同一公开 CLI 与 runtime package 系列下的独立模块。
 
 统一 Loom runtime package 为每个受支持 RID 提供一个 `loom` apphost。Windows 和 Unix 都通过 `loom agent` 调用本模块。package 选择和完整性校验见[平台检测步骤](../reference/runtime/platform-detection.md)；CLI 不提供 runtime resolve 命令或 DLL 启动模式。
@@ -38,6 +40,8 @@
 
 有界片段读取的大小参数为 `--max-bytes`、`--max-array-items`、`--max-object-properties` 和 `--max-depth`。不指定 `--json-pointer` 时，workflow 检查返回摘要；指定后返回选定的有界片段。`--max-bytes` 默认上限为 262,144 字节（256 KiB），适用于 `inspect-workflow-fragment` 和 `inspect-contract-fragment`；单次读取需要更大上限时，可传入 `--max-bytes 524288`（512 KiB）。
 
+`inspect-contract-fragment` 按原始 JSON 片段的 UTF-8 字节数计算 `returnedBytes`，计入内部空白和转义。所选值深度为零。超出字节数、数组项数、对象属性数或深度限制时会拒绝读取并指出具体限制。合同片段不会截断后按成功返回。
+
 成功的 `compile` 会输出精简 JSON 引用，其中包含绝对路径 `workflow_json_file`、`workflow_json_bytes` 和 `compile_audit_path`。完整 workflow 保存在可读取的审计 `workflow.json` 备份中，不会内联到 stdout。
 
 ## 文件输入
@@ -67,6 +71,8 @@ Unix 通过 `./loom agent` 执行本模块命令。
 ## Workflow Script 模式
 
 `--mode export` 从 `--input-file` 读取符合条件的 draft 或未启动 workflow JSON，并通过 `--output-file` 写出 `Edit(WorkflowInstance, WorkflowScriptInput)` C# 起始脚本；该模式不使用 `--script-file`。`--mode build` 执行包含 `Build(WorkflowScriptInput)` 的磁盘脚本以新建 workflow。`--mode edit` 执行包含 `Edit(WorkflowInstance, WorkflowScriptInput)` 的磁盘脚本，并从 `--base-workflow-file` 读取外部 base JSON。Build 和 edit 需要 `--script-file` 与 workflow-script 输入文件；edit 还需要 `--base-workflow-file`。调用 apphost 前，先把所有输入文件完整写入磁盘。
+
+Rust 的 `--mode export` 生成 Lua `Edit(workflow, input)` 起始脚本。新建 Lua 草稿使用 `Build(input)`。上述 C# 签名用于 .NET 路线。beta 的 .NET 运行时也支持显式选择 Lua 5.4。编写和执行期间保持所选实现与绑定一致。
 
 Package 中的 `workflow-instance-builder.csx.md` 是 Markdown 参考文本，不是可执行文件。新建 workflow 必须使用 `Build`，修订必须使用 `Edit`。脚本和候选 JSON 应放在 skill bundle 之外。脚本不得嵌入完整 workflow JSON 或执行文件 I/O：apphost 会读取并反序列化外部 base JSON，并写出规范候选。Authoring 和 compile 必须使用同一个精确版本的 apphost。完整的中英 authoring route 见[使用指南](skill-usage.md)。
 ## 文件编辑
@@ -147,7 +153,7 @@ Unix 使用 `./loom --guide` 查看共享指南，并通过 `./loom agent` 前�
 
 ## 输出形状与执行状态
 
-AO 控制状态以 `<ao_property>{json}</ao_property>` 的形式输出，使用 snake_case 字段名。按 repo 术语，`loom.exe agent run` / `loom agent run` 可能会 weave out，而 `loom.exe agent resume` / `loom agent resume` 是 weave-back 入口。canonical 的 `--workflow-file` run、resume、status 和 prompt-replan 路径都是 sessionless 的：workflow JSON 及其 `.events.jsonl` sidecar 负责保存状态，MCP/CLI 进程可以随时结束。Plan 结果 envelope 必须带非空 `result_id`；重复提交同一个 Plan 结果不会产生副作用。旧 session 形式仍作为兼容路径保留。当 AO 需要 workflow JSON 时，由调用 agent 先编写该文件，再使用 `loom.exe agent compile` / `loom agent compile` 做校验。Compile 不会覆盖已有 audit artifact 文件，而是直接失败。旧版 AO snapshot 仅在 `context` 为空时可用于只读编译渲染；带 context 值的 snapshot 必须迁移为通过 `contractBinding` 指向所属 `contract.json` 的 `WorkflowInstance`。
+AO 控制状态以 `<ao_property>{json}</ao_property>` 的形式输出，payload 使用 snake_case 字段。外层 frame 使用 `type`、`timestampUtc` 和 `payload`；AO 与 SO 的 `current_step_kind` 都使用 PascalCase，例如 `WaitResume`。即使 workflow 正在等待，`status` 也返回退出码 0；`run` 和 `resume` 到达外部等待边界时返回 3；操作失败时返回 2。错误 frame 包含 `code`、`field`、`expected` 和 `actual` 诊断信息。按 repo 术语，`loom.exe agent run` / `loom agent run` 可能会 weave out，而 `loom.exe agent resume` / `loom agent resume` 是 weave-back 入口。canonical 的 `--workflow-file` run、resume、status 和 prompt-replan 路径都是 sessionless 的：workflow JSON 及其 `.events.jsonl` sidecar 负责保存状态，MCP/CLI 进程可以随时结束。Plan 结果 envelope 必须带非空 `result_id`；重复提交同一个 Plan 结果不会产生副作用。旧 session 形式仍作为兼容路径保留。当 AO 需要 workflow JSON 时，由调用 agent 先编写该文件，再使用 `loom.exe agent compile` / `loom agent compile` 做校验。Compile 不会覆盖已有 audit artifact 文件，而是直接失败。旧版 AO snapshot 仅在 `context` 为空时可用于只读编译渲染；带 context 值的 snapshot 必须迁移为通过 `contractBinding` 指向所属 `contract.json` 的 `WorkflowInstance`。
 
 `loom agent resume --result-file` 读取包含 `transition_id`、可选 `correlation_key` 和 `payload` 的 JSON envelope。Plan 结果必须携带非空 `result_id`；每个 fan-out 结果还必须携带持久化 workflow 中当前条目的 `wait_id`。外部执行失败时，提供非空 `execution_error`，且不要提供非空结果 payload。
 

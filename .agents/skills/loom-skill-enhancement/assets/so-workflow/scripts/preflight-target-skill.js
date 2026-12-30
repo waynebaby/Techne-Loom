@@ -413,7 +413,8 @@ function validateBusinessContract(contract, blockers) {
 
 function validateAssetInventory(declarations, snapshot, sourceFiles, selectedRoute, blockers) {
   if (!Array.isArray(declarations)) fail('asset_inventory must be an array.');
-  const actualByPath = new Map(snapshot.target_inventory.map(item => [item.path.toLowerCase(), item]));
+  const assetKey = value => process.platform === 'win32' ? value.toLowerCase() : value;
+  const actualByPath = new Map(snapshot.target_inventory.map(item => [assetKey(item.path), item]));
   const declarationByPath = new Map();
   const entries = [];
   const declaredDerivations = new Set();
@@ -430,7 +431,7 @@ function validateAssetInventory(declarations, snapshot, sourceFiles, selectedRou
       addBlocker(blockers, 'asset_inventory_path_invalid', error.message, { path: declaration.path ?? null });
       continue;
     }
-    const key = process.platform === 'win32' ? assetPath.toLowerCase() : assetPath;
+    const key = assetKey(assetPath);
     if (declarationByPath.has(key)) {
       addBlocker(blockers, 'asset_inventory_duplicate_path', `Asset '${assetPath}' is classified more than once.`, { path: assetPath });
       continue;
@@ -506,7 +507,7 @@ function validateAssetInventory(declarations, snapshot, sourceFiles, selectedRou
   }
 
   for (const actual of snapshot.target_inventory) {
-    const key = process.platform === 'win32' ? actual.path.toLowerCase() : actual.path;
+    const key = assetKey(actual.path);
     if (!declarationByPath.has(key)) {
       addBlocker(blockers, 'asset_inventory_unclassified_file', `Existing target asset '${actual.path}' has no route-specific classification.`, { path: actual.path, actual_sha256: actual.sha256 });
     }
@@ -519,10 +520,10 @@ function validateAssetInventory(declarations, snapshot, sourceFiles, selectedRou
     }
   }
 
-  for (const key of ['business_contract', 'workflow', 'node_to_file_map', 'document_copy_manifest']) {
+  for (const key of ['business_contract', 'workflow', 'node_to_file_map', 'document_copy_manifest', 'owning_context_catalog']) {
     const source = sourceFiles[key];
     if (!source || source.base !== 'target_skill') continue;
-    const declaration = declarationByPath.get(process.platform === 'win32' ? source.relative_path.toLowerCase() : source.relative_path);
+    const declaration = declarationByPath.get(assetKey(source.relative_path));
     if (!declaration || declaration.classification !== 'required') {
       addBlocker(blockers, 'source_asset_not_required', `Current source '${key}' must be listed as a required target asset.`, {
         source: key,
@@ -1306,7 +1307,7 @@ function validateRuntimeCatalogProbe(resolvedSources, targetRoot, blockers) {
     && packageValidation.documentation_extraction_and_hash_validation === 'passed'
     && typeof packageValidation.version === 'string'
     && typeof packageValidation.rid === 'string'
-    && packageValidation.package_id === `Techne.Loom.Runtime.${packageValidation.rid}`;
+    && common.runtimeImplementation(packageValidation) !== null;
   if (!validationPassed
     || runtime.package_id !== packageValidation.package_id
     || runtime.version !== packageValidation.version
@@ -1428,7 +1429,7 @@ function validateRuntimeCatalogProbe(resolvedSources, targetRoot, blockers) {
   const guideResult = invocationPayloads.get('runtime-guide');
   if (!guideResult
     || guideResult.invocation.exit_code !== 0
-    || guideResult.payload?.version !== runtime.version
+    || !common.matchesRuntimeGuide(packageValidation, guideResult.payload)
     || !samePath(guideResult.payload?.guide_path ?? '', resolvedSources.runtime_guide.path)) {
     addBlocker(blockers, 'runtime_guide_invocation_mismatch', 'Exact apphost --guide output does not match the published runtime version and guide.');
   }
@@ -1542,8 +1543,31 @@ function validateRuntimeCatalogProbe(resolvedSources, targetRoot, blockers) {
   };
 }
 
+function validateWorkflowOwner(workflow, roots, sources, blockers) {
+  const binding = workflow?.contractBinding;
+  if (workflow?.ownerSkillSlug !== path.basename(roots.targetRoot)) {
+    addBlocker(blockers, 'workflow_owner_mismatch', 'Workflow ownerSkillSlug must identify the target directory.');
+  }
+  const root = binding?.assetRootPath;
+  if (root !== undefined && root !== '.' && (typeof root !== 'string' || !path.isAbsolute(root)
+      || !fs.existsSync(root) || !samePath(fs.realpathSync(root), roots.targetRoot))) {
+    addBlocker(blockers, 'workflow_root_mismatch', 'Workflow assetRootPath must identify the target root.');
+  }
+  const input = binding?.assetRootInput;
+  const value = input && workflow?.context?.[input];
+  if (value && value !== '.' && (typeof value !== 'string' || !path.isAbsolute(value)
+      || !fs.existsSync(value) || !samePath(fs.realpathSync(value), roots.targetRoot))) {
+    addBlocker(blockers, 'workflow_root_mismatch', 'Workflow assetRootInput points outside the target.');
+  }
+  const catalog = sources.owning_context_catalog;
+  if (!common.isRecord(binding) || typeof binding.path !== 'string'
+      || binding.path.replace(/\\/g, '/') !== catalog.relative_path) {
+    addBlocker(blockers, 'workflow_catalog_mismatch', 'The inspected catalog must match the target workflow contractBinding.path.');
+  }
+}
+
 function buildDesignReport(input, snapshot, baselineReference, blockers) {
-  const roots = { repositoryRoot: path.resolve(input.repository_root), targetRoot: path.resolve(input.target_skill_root) };
+  const roots = { repositoryRoot: fs.realpathSync(input.repository_root), targetRoot: fs.realpathSync(input.target_skill_root) };
   const sourceSpecs = input.source_files;
   if (!common.isRecord(sourceSpecs)) fail('design phase requires source_files.');
   for (const key of Object.keys(sourceSpecs)) {
@@ -1560,6 +1584,11 @@ function buildDesignReport(input, snapshot, baselineReference, blockers) {
     resolvedSources[key] = resolveSourceFile(spec, roots, `source_files.${key}`);
   }
 
+  for (const key of ['business_contract', 'workflow', 'node_to_file_map', 'document_copy_manifest', 'owning_context_catalog']) {
+    if (resolvedSources[key].base !== 'target_skill') {
+      addBlocker(blockers, 'foreign_target_source', 'Checked-in design sources must use the target_skill base.', { source: key });
+    }
+  }
   if (samePath(resolvedSources.business_contract.path, resolvedSources.owning_context_catalog.path)) {
     addBlocker(blockers, 'business_and_owning_contract_same_file', 'Target business contract and owning context_fields catalog must be separate files.');
   }
@@ -1577,6 +1606,7 @@ function buildDesignReport(input, snapshot, baselineReference, blockers) {
   const businessContract = readSourceJson(resolvedSources.business_contract, 'Target business contract');
   const businessContractInfo = validateBusinessContract(businessContract, blockers);
   const workflow = readSourceJson(resolvedSources.workflow, 'Workflow source');
+  validateWorkflowOwner(workflow, roots, resolvedSources, blockers);
   if (!common.isRecord(workflow) || !common.isRecord(workflow.nodes)) {
     addBlocker(blockers, 'workflow_source_invalid', 'Workflow source must contain a nodes object.');
   }

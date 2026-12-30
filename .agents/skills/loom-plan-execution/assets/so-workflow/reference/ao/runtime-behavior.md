@@ -6,11 +6,11 @@
 - source_package_id: `Techne.Loom.Runtime.linux-x64`
 - source_package_rid: `linux-x64`
 - source_product: `ao`
-- source_channel: `released`
-- source_version: `0.5.20`
-- source_sha256: `498cd4ea85f3304a26e9f66c86c2f44c725bdb77b933f6323932143f7b068554`
-- source_package_sha512: `3Ss5Obo3Z7KLZgWXPWww8Ny8kwlTr3X+ZXAPSyXE3+Ed0YGSw7ndmsHcvSEI7RY2iANlGq6PUDWuWwDdf/EEAQ==`
-- target_bound_version: `0.5.20`
+- source_channel: `beta`
+- source_version: `0.5.25-beta`
+- source_sha256: `6d34e8941f4ead586758f2f107dc1d20579475dbf6bac86e7c567581e8b2e749`
+- source_package_sha512: `7wOiHon7msdEcjcI6uv4GIH7Aef7ttN7yXJZfYNvyPI6D8GQk6TgYxm+B5Bv4MWI4VqXVDIfvNDj46eHLjgnig==`
+- target_bound_version: `0.5.25-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete AO behavior page extracted from the exact
 
 # Loom Agent Plan-Execution Orchestrator Guide: Behavior And Responsibilities
 
-[Hub](ao-guide.md) | [Flow](ao-guide-flow.md) | [Index](ao-guide-reference.md) | [Root](../README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/ao-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/ao-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/ao-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.20
-Build: published package 0.5.20
+Version: 0.5.25-beta
+Build: published package 0.5.25-beta
 <!-- guide-version:end -->
 
 
@@ -107,7 +107,7 @@ AO should not:
 ### Caller
 
 - Provide the objective and current known context.
-- When a local runtime is needed, follow [Platform Detection Steps](../reference/runtime/platform-detection.md) and acquire one exact self-contained AO product/RID package. Verify the registration hash or same-version release sidecar, package identity, archive safety, apphost, and guide before first use.
+- When a local runtime is needed, follow [Platform Detection Steps](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/reference/runtime/platform-detection.md) and acquire one exact self-contained AO product/RID package. Verify the registration hash or same-version release sidecar, package identity, archive safety, apphost, and guide before first use.
 - Execute external actions requested by AO.
 - Resume AO with structured results.
 - AO fan-out results use the workflow-file resume route; the session-based route rejects `wait_id` and `execution_error`.
@@ -140,7 +140,7 @@ Use the exact runtime to write the current workflow schema contract and a compil
 .\loom.exe agent --schema-demo-output outputs\schema-demo
 ```
 
-The command writes the complete set `workflow.schema.json`, `workflow.demo.json`, `workflow.model.cs`, `workflow.demo.cs`, and `workflow.demo.verify.cs`. The two executable examples are ordinary `.cs` files: pass their paths to `--script-file` and `--verify-script`; no project file or external C# script runtime is required. Use the same runtime to validate the generated demo with `compile --workflow-file <path>`. Keep these generated files outside skill folders unless they are explicitly requested deliverables.
+The .NET C# export is described below. Rust exports `workflow.schema.json`, `workflow.demo.json`, `workflow.input.json`, `contract.json`, `workflow.model.lua`, `workflow.demo.lua` and `workflow.demo.verify.lua`. Use the matching apphost to compile `workflow.demo.json`. The command writes the complete set `workflow.schema.json`, `workflow.demo.json`, `workflow.model.cs`, `workflow.demo.cs`, and `workflow.demo.verify.cs`. The two executable examples are ordinary `.cs` files: pass their paths to `--script-file` and `--verify-script`; no project file or external C# script runtime is required. Use the same runtime to validate the generated demo with `compile --workflow-file <path>`. Keep these generated files outside skill folders unless they are explicitly requested deliverables.
 
 ```guide-template
 .\loom.exe agent compile \

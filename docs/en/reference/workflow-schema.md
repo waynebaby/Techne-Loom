@@ -2,6 +2,8 @@
 
 This page intentionally does not include a hand-written workflow JSON example. Get the current accepted shape from the exact self-contained runtime package for the detected host RID.
 
+> Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.
+
 Run the extracted apphost directly from its package directory:
 
 ```powershell
@@ -25,6 +27,8 @@ Generate a current schema contract and compile-ready demo from one runtime invoc
 .\loom.exe skill --schema-demo-output <external-output-directory>
 .\loom.exe skill compile --workflow-file <external-output-directory>\workflow.demo.json --audit-output <external-audit-root>
 ```
+
+The .NET C# export is described below. Rust exports `workflow.schema.json`, `workflow.demo.json`, `workflow.input.json`, `contract.json`, `workflow.model.lua`, `workflow.demo.lua` and `workflow.demo.verify.lua`. Use the matching apphost to compile `workflow.demo.json`.
 
 On Unix, invoke `./loom skill` with the same arguments. The export writes `workflow.schema.json`, `workflow.demo.json`, `workflow.model.cs`, `workflow.demo.cs`, and `workflow.demo.verify.cs`. The generated C# files use the built-in Roslyn host; no separate project or script runtime is required. Keep generated files outside skill folders unless explicitly requested. Use the schema and successful same-version demo compile as the source of truth when updating this document.
 

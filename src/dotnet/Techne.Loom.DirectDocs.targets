@@ -35,6 +35,12 @@
 
         Directory.CreateDirectory(StagingRoot);
         var sourceRootFullPath = Path.GetFullPath(SourceRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var revision = Environment.GetEnvironmentVariable("GITHUB_SHA");
+        if (!Regex.IsMatch(revision ?? "", "^[a-fA-F0-9]{40}$"))
+        {
+            revision = Version.Contains("-") ? "development" : "main";
+        }
+        var repo = "https://github.com/waynebaby/Techne-Loom/";
         foreach (var sourceFile in Directory.EnumerateFiles(SourceRoot, "*", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
         {
             if ((File.GetAttributes(sourceFile) & FileAttributes.ReparsePoint) != 0)
@@ -63,7 +69,7 @@
             {
                 var content = File.ReadAllText(sourceFile);
                 // Version substitution for unified Loom and module guide pages in the docs bundle.
-                if (Regex.IsMatch(relativePath, @"^guides/(?:loom|ao|so)-guide(?:-[a-z0-9-]+)?\.md$", RegexOptions.IgnoreCase))
+                if (Regex.IsMatch(relativePath, @"^guides/[a-z0-9-]+-guide(?:-[a-z0-9-]+)?\.md$", RegexOptions.IgnoreCase))
                 {
                     content = Regex.Replace(content, @"(?m)^Version: (?:draft|\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?=\r?$)", "Version: " + Version);
                     content = Regex.Replace(content, @"(?m)^Build: (?:(?:draft )?repository source|published package \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?=\r?$)", "Build: published package " + Version);
@@ -71,6 +77,26 @@
 
                 content = Regex.Replace(content, @"\[中文\]\(\.\.[^)]*\) \| ", string.Empty, RegexOptions.IgnoreCase);
                 content = Regex.Replace(content, @"\[[^\]]+\]\(\.\.[^)]*(?:/zh-cn/|\.zh-CN\.md)[^)]*\)", string.Empty, RegexOptions.IgnoreCase);
+                // The English bundle omits repository sources and article assets. Four pages
+                // also travel independently as exact copies in the two workflow skills.
+                var standalone = Regex.IsMatch(relativePath, @"^guides/(?:ao-guide-reference-(?:contracts|behavior)|so-guide-reference-(?:contracts|governance))\.md$");
+                var page = new Uri(repo + "blob/" + revision + "/docs/en/" + relativePath);
+                content = Regex.Replace(content, @"\]\(([^)\r\n]+)\)", match =>
+                {
+                    var target = match.Groups[1].Value;
+                    if (target.StartsWith("#") || Uri.IsWellFormedUriString(target, UriKind.Absolute))
+                        return match.Value;
+                    var link = new Uri(page, target).AbsoluteUri;
+                    if (!standalone && link.StartsWith(repo + "blob/" + revision + "/docs/en/", StringComparison.Ordinal))
+                        return match.Value;
+                    if (link.EndsWith("/packages.released.md"))
+                        link = repo + "blob/main/packages.released.md";
+                    else if (link.EndsWith("/packages.beta.md"))
+                        link = repo + "blob/development/packages.beta.md";
+                    else if (link.Contains("/docs/assets/"))
+                        link = link.Replace("/blob/", "/raw/");
+                    return "](" + link + ")";
+                });
                 File.WriteAllText(destinationPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             }
             else

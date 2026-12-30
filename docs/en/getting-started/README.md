@@ -2,6 +2,8 @@
 
 [中文](../../zh-cn/getting-started/README.md) | [Root](../README.md)
 
+Stable ships eight .NET runtimes and one Abstractions SDK. Beta adds eight `Techne.Loom.Runtime.Rust.<rid>` packages at the same beta version. Beta auto-selection prefers Rust. New `/loom-skill-enhancement` beta sessions require Rust and Lua 5.4 throughout. Keep existing sessions on their original implementation and version.
+
 Start here if you want the shortest path from repository clone to a first runnable workflow.
 
 ## Read In Order

@@ -60,6 +60,20 @@ public sealed class UnifiedLoomCliTests
     }
 
     [Fact]
+    public async Task VersionDoesNotRequireAnInstalledGuideOrLoadingNativeCode()
+    {
+        var result = await RunCliAsync("--no-compat-hint", "--version");
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.StandardError);
+        using var doc = System.Text.Json.JsonDocument.Parse(result.StandardOutput);
+        var data = doc.RootElement;
+        Assert.Equal("dotnet", data.GetProperty("implementation").GetString());
+        Assert.False(string.IsNullOrEmpty(data.GetProperty("version").GetString()));
+        Assert.Equal(1, data.GetProperty("abi").GetInt32());
+        Assert.Equal("5.4", data.GetProperty("lua").GetString());
+    }
+
+    [Fact]
     public async Task UnknownAskCommandReportsUnifiedUsage()
     {
         var result = await RunCliAsync("ask", "unknown");
@@ -93,7 +107,7 @@ public sealed class UnifiedLoomCliTests
             await File.WriteAllTextAsync(entryPath, entry, new UTF8Encoding(false));
             await File.WriteAllTextAsync(targetPath, "Previous bytes.", new UTF8Encoding(false));
 
-            var result = await RunCliAsync("progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
+            var result = await RunCliAsync("--no-compat-hint", "progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal("Previous bytes.\n" + entry, await File.ReadAllTextAsync(targetPath));
@@ -139,7 +153,7 @@ public sealed class UnifiedLoomCliTests
             var outputRoot = Path.Combine(temporaryRoot.FullName, "missing");
             await File.WriteAllTextAsync(entryPath, "entry\n", new UTF8Encoding(false));
 
-            var result = await RunCliAsync("progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
+            var result = await RunCliAsync("--no-compat-hint", "progress", "append", "--entry-file", entryPath, "--output-root", outputRoot);
 
             Assert.Equal(1, result.ExitCode);
             Assert.False(Directory.Exists(outputRoot));

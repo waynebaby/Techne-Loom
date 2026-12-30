@@ -4,7 +4,7 @@ Before execution, progress reporting, recovery, or completion, read this complet
 
 ## Plain-Language Feedback For Every Language
 
-All user-facing progress, blocked, error, and completion updates from this skill must be understandable to a high-school reader with no workflow background, in the language requested by the user. English is not automatically plain language, and the rule applies equally to every supported language.
+All user-facing progress, blocked, error, and completion updates from this skill must be understandable to a high-school reader with no workflow background. Use the language the user explicitly requested; if they did not specify one, use the language they are using in the current conversation. English is not automatically plain language, and the rule applies equally to every supported language.
 
 Use short sentences, familiar words, and direct verbs. Say four things in order: what happened, whether the user's work or data is still safe or what result remains valid, why it happened, and exactly what will happen next.
 
@@ -60,7 +60,7 @@ Apply these defaults during Loom Agent Plan-Execution Orchestrator-based plan ex
 
 - Loom Agent Plan-Execution Orchestrator is the only official execution authority for this skill; official runs use direct `loom.exe agent run`/`loom.exe agent resume` on Windows or `loom agent run`/`loom agent resume` on Unix.
 - Business-outcome-first is mandatory when plan content clearly targets business deliverables; runtime/meta-only mode requires explicit user intent.
-- Official execution uses the exact unified Loom runtime version bound by this skill and the single published `Techne.Loom.Runtime.<rid>` package selected by the host. No host probe, DLL closure, second runtime mode, or cross-mode fallback is supported.
+- Official execution uses the exact unified Loom runtime version bound by this skill and one implementation package selected under the Rust-first beta policy: Rust first for supported beta CLI/MCP work, with same-version .NET fallback only after confirmed Rust-package absence. No host probe, DLL closure, second runtime mode, or cross-mode fallback is supported.
 - In Windows PowerShell 5.1 package-channel mode, treat `.nupkg` as ZIP content and do not use `Expand-Archive` directly on the `.nupkg`; use ZIP APIs or an equivalent ZIP-based extraction path.
 - Apply the [L0-L6 acquisition policy](./runtime-and-dispatch.md#dependency-acquisition-fallback-policy) to generic network CLIs. PowerShell web commands, `curl`, `gh`, `wget`, BITS and equivalent downloaders are L6 and require explicit per-operation approval after L0-L5. A failed request must not automatically trigger a same-source transport switch; a nonblocked source may be retried only through explicit L6 approval after managed options are exhausted. A blocked or denied source is a stop across every transport.
 - If package identity, version, hash, manifest, archive, or bundled guide validation fails, discard that artifact and continue same-version acquisition/retry under the Exact NuGet Acquisition Completion Rule; if no approved source remains, preserve the run and pause resumably. If extraction, apphost startup, or `--guide` execution fails after package verification, preserve failed evidence and stop. Never record success from stderr; keep only the successful JSON result and readable `guide_path` returned by the direct apphost.

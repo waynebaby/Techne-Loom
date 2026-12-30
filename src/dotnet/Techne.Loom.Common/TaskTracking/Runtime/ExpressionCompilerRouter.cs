@@ -10,10 +10,18 @@ public interface IExpressionCompiler
 public sealed class ExpressionCompilerRouter : IExpressionCompiler
 {
     private readonly CSharpExpressionCompiler _csharpCompiler;
+    private readonly LuaExpressionCompiler _luaCompiler;
 
-    public ExpressionCompilerRouter(CSharpExpressionCompiler? csharpCompiler = null)
+    // A runtime evaluator owns one verified catalog and one cache. Never reuse
+    // a compiled predicate (which closes over its catalog) across workflows.
+    internal ContextFieldCatalog? RuntimeCatalog { get; init; }
+
+    public ExpressionCompilerRouter(
+        CSharpExpressionCompiler? csharpCompiler = null,
+        LuaExpressionCompiler? luaCompiler = null)
     {
         _csharpCompiler = csharpCompiler ?? new CSharpExpressionCompiler();
+        _luaCompiler = luaCompiler ?? new LuaExpressionCompiler();
     }
 
     public ExpressionCompileResult CompileWithContextFieldCatalog(
@@ -27,6 +35,11 @@ public sealed class ExpressionCompilerRouter : IExpressionCompiler
             return _csharpCompiler.CompileWithContextFieldCatalog(binding, definition, catalog, field);
         }
 
+        if (string.Equals(binding.Language, LuaExpressionCompiler.Language, StringComparison.Ordinal))
+        {
+            return _luaCompiler.CompileWithContextFieldCatalog(binding, definition, catalog, field);
+        }
+
         return Compile(binding, definition, field);
     }
 
@@ -35,6 +48,13 @@ public sealed class ExpressionCompilerRouter : IExpressionCompiler
         if (string.Equals(binding.Language, ExpressionContract.CurrentLanguage, StringComparison.Ordinal))
         {
             return _csharpCompiler.Compile(binding, definition, field);
+        }
+
+        if (string.Equals(binding.Language, LuaExpressionCompiler.Language, StringComparison.Ordinal))
+        {
+            return RuntimeCatalog is { } catalog
+                ? _luaCompiler.CompileWithContextFieldCatalog(binding, definition, catalog, field)
+                : _luaCompiler.Compile(binding, definition, field);
         }
 
         var feedback = new ExpressionCompileFeedback

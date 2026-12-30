@@ -10,7 +10,9 @@
 
 | Demo | 关注点 | 可检查内容 |
 | --- | --- | --- |
-| [loom-enhanced-research](loom-enhanced-research/README.zh-CN.md) | `/loom-enhanced-research` 的当前 released 快照 | released 0.3.282 治理 workflow、语义参考与迁移工具 |
+| [loom-enhanced-research](loom-enhanced-research/README.zh-CN.md) | `/loom-enhanced-research` 的历史发布快照 | released 0.3.282 治理 workflow、语义参考与迁移工具 |
+
+0.3.282 快照保留了原版包的目录结构引用，部分链接需要配合当时的包才能打开。当前合同请查阅 [Skill 指南](../docs/zh-cn/guides/so-guide.md)。
 
 ## 范围与规范
 

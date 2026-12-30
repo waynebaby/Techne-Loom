@@ -374,7 +374,9 @@ Legend: 📝 target Skill; 🔎 invocation or delegated work; ❓ question or st
 
 The slash-command route is usually simpler for a Skill author. Use the `loom skill` CLI when integrating the Loom Skill Orchestrator directly or inspecting its lower-level workflow contract.
 
-These commands target the unified `loom` runtime, published as eight self-contained `Techne.Loom.Runtime.<rid>` packages plus the same-version no-RID `Techne.Loom.Abstractions` SDK. Select the exact published beta version from the [beta package index](../../../packages.beta.md). Run `loom --guide` and read that version's guide; do not infer workflow JSON from article diagrams.
+Stable ships eight .NET runtimes and one Abstractions SDK. Beta adds eight `Techne.Loom.Runtime.Rust.<rid>` packages at the same beta version. Beta auto-selection prefers Rust. New `/loom-skill-enhancement` beta sessions require Rust and Lua 5.4 throughout. Keep existing sessions on their original implementation and version. Choose the exact release from the [beta package index](../../../packages.beta.md) and read the guide returned by `loom --guide`. The diagrams illustrate the design. Use the matching schema export for executable files.
+
+> Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.
 
 The commands below outline the lifecycle; the file names are placeholders, so this is not a paste-and-run script. The schema/demo export supplies the runtime contract and demo, not a task-specific workflow instance. Follow the matching guide to author the template and prepare the external workflow instance, context, and any resume-result files before their respective commands:
 

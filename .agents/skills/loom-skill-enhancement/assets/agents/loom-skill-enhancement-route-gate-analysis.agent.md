@@ -12,7 +12,7 @@ You analyze workflow route structure, branch/loop structure, seam ownership, and
 Read these relative references first:
 
 - [../../SKILL.md](../../SKILL.md)
-- [../so-workflow/contract.json](../so-workflow/contract.json)
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent's bounded reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -34,3 +34,5 @@ Return explicit findings for:
 - Do not analyze package-lock field policy here.
 - Do not analyze node-to-file evidence mapping here.
 - Do not hide multiple route problems in one vague sentence.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Trace producers and branches on the target graph. Keep outer approval and completion gates on the enhancement graph. Keep `target_skill_path` distinct from the enhancer root.

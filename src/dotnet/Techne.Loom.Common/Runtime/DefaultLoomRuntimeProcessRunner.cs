@@ -38,6 +38,8 @@ internal sealed class DefaultLoomRuntimeProcessRunner : ILoomRuntimeProcessRunne
             }
         }
 
+        // Also works with pinned hosts that predate the global switch.
+        startInfo.Environment["LOOM_NO_COMPAT_HINT"] = "1";
         foreach (var argument in arguments)
         {
             startInfo.ArgumentList.Add(argument);

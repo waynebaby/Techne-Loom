@@ -54,7 +54,7 @@ Design around these SO-specific facts:
 - SO official execution surfaces are `loom.exe skill run`/`loom.exe skill resume` on Windows and `loom skill run`/`loom skill resume` on Unix.
 - `compile`, `--guide`, `status`, `inspect-workflow`, and `inspect-events` are supporting surfaces, not official run modes.
 - After exact package verification and safe extraction, run the direct apphost `--guide` before planning, authoring, validation, compile, run, resume, or downstream input collection. MCP is optional only for later steps; do not add a pre-guide transport or fragment-inspection gate.
-- Author new workflows as complete C# scripts with `Build(WorkflowScriptInput input)` and run them with the unified `loom` apphost via `loom skill`'s `--mode build`. Revise drafts with `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`; `--mode export` reads an eligible external draft and emits an `Edit` starter, then `--mode edit --base-workflow-file` lets the same apphost read and deserialize that external JSON before invoking the script. Scripts must not embed full JSON or perform file I/O. Compile the apphost-generated candidate with this same `loom skill` apphost/version; keep the resulting JSON canonical.
+- Author new workflows as complete Build/Edit scripts with `Build(WorkflowScriptInput input)` and run them with the unified `loom` apphost via `loom skill`'s `--mode build`. New beta enhancement requires Rust and Lua 5.4. Retain C# for an existing .NET binding. Revise drafts with `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`; `--mode export` reads an eligible external draft and emits an `Edit` starter, then `--mode edit --base-workflow-file` lets the same apphost read and deserialize that external JSON before invoking the script. Scripts must not embed full JSON or perform file I/O. Compile the apphost-generated candidate with this same `loom skill` apphost/version; keep the resulting JSON canonical.
 - Templates for the skill being enhanced that use root `templateKind: so-governed-target-skill` must carry `validation.gates`, `validation.routes`, `validation.declaredUserOwnedFields`, and `validation.reservedRuntimeOwnedFields`.
 - `AskUser` seams may request only user-owned inputs or decisions.
 - `WaitResume` and other runtime-owned seams must hold runtime facts, provenance, and artifact paths.
@@ -98,3 +98,9 @@ The caller must create the complete set of input files in one preparation step b
 Never send script source, JSON, or replacement text as an inline option. Never let a later node fill in a missing file or patch a partial file. Confirm every required input path exists and is readable before the command starts; output paths are destinations written by the CLI.
 
 Legacy wire value `all` is migration-only: migrate it at input boundaries and never author it.
+
+## Reading CLI output
+
+For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Record the running enhancer version separately from the old target lock and proposed target version. Validate a migrated candidate on the selected exact apphost. Keep `target_skill_path` distinct from the enhancer root.

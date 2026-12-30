@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Techne.Loom.Abstractions.TaskTracking.Model;
 
 namespace Techne.Loom.Common.TaskTracking.Runtime;
@@ -15,6 +16,11 @@ public static class ContextFieldRuntimeValidator
     {
         ArgumentNullException.ThrowIfNull(instance);
         ArgumentNullException.ThrowIfNull(catalog);
+
+        foreach (var field in catalog.Fields.Values)
+        {
+            EnsureTypeAdmitted(field.Type);
+        }
 
         var projectionDiagnostics = ContextFieldProjectionValidator.Validate(instance, catalog, sourcePath);
         if (projectionDiagnostics.Count > 0)
@@ -76,13 +82,18 @@ public static class ContextFieldRuntimeValidator
                 throw new InvalidOperationException($"Context update '{key}' is not declared by context_fields.");
             }
 
-            foreach (var field in catalog.Fields.Values.Where(static field => field.Owner == "runtime"))
+            foreach (var field in catalog.Fields.Values)
             {
+                EnsureTypeAdmitted(field.Type);
                 if (string.Equals(key, field.Path, StringComparison.Ordinal)
                     || key.StartsWith(field.Path + ".", StringComparison.Ordinal)
                     || field.Path.StartsWith(key + ".", StringComparison.Ordinal))
                 {
-                    throw new InvalidOperationException($"Context update '{key}' attempts to write runtime-owned field '{field.Path}'.");
+                    if (!IsAdmissionAllowed(field.Owner, "context_delta"))
+                    {
+                        throw new InvalidOperationException($"Context update '{key}' attempts to write {field.Owner}-owned field '{field.Path}'.")
+                            .RuntimeOwned(field.Path);
+                    }
                 }
             }
         }
@@ -94,6 +105,36 @@ public static class ContextFieldRuntimeValidator
         }
 
         catalog.ValidateContextValues(candidateContext, sourcePath);
+    }
+
+    private static bool IsAdmissionAllowed(string owner, string boundary)
+    {
+        var catalog = WorkflowPolicy.Section("admission");
+        if (catalog.ValueKind != JsonValueKind.Object
+            || !catalog.TryGetProperty("owners", out var owners)
+            || owners.ValueKind != JsonValueKind.Object
+            || !owners.TryGetProperty(owner, out var ownerPolicy)
+            || ownerPolicy.ValueKind != JsonValueKind.Object
+            || !ownerPolicy.TryGetProperty(boundary, out var decision)
+            || decision.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            throw new InvalidOperationException($"Shared admission policy is missing ownership decision '{owner}.{boundary}'.");
+        }
+
+        return decision.GetBoolean();
+    }
+
+    private static void EnsureTypeAdmitted(string type)
+    {
+        var catalog = WorkflowPolicy.Section("admission");
+        if (catalog.ValueKind != JsonValueKind.Object
+            || !catalog.TryGetProperty("types", out var types)
+            || types.ValueKind != JsonValueKind.Object
+            || !types.TryGetProperty(type, out var policy)
+            || policy.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidOperationException($"Shared admission policy does not support context field type '{type}'.");
+        }
     }
 
     private static bool IsDeclaredContextPathOrContainer(ContextFieldCatalog catalog, string path)
@@ -138,9 +179,13 @@ public static class ContextFieldRuntimeValidator
         CommandTransition? pendingTransition = instance.Nodes.TryGetValue(transitionId, out var pendingNode)
             ? pendingNode as CommandTransition
             : null;
-        var outputKey = pendingTransition?.Command.Parameters?.TryGetValue("resumeOutputKey", out var outputKeyValue) == true
-            ? Convert.ToString(outputKeyValue)
-            : null;
+        object? outputKeyValue = null;
+        var hasResumeOutputKey = pendingTransition?.Command.Parameters?.TryGetValue("resumeOutputKey", out outputKeyValue) == true;
+        var outputKey = hasResumeOutputKey ? outputKeyValue as string : null;
+        if (hasResumeOutputKey && string.IsNullOrWhiteSpace(outputKey))
+        {
+            throw new InvalidOperationException("Declared resumeOutputKey must be a non-empty string.");
+        }
         if (!string.IsNullOrWhiteSpace(outputKey))
         {
             allowedRoots.Add(GetRootPath(outputKey));
@@ -196,8 +241,7 @@ public static class ContextFieldRuntimeValidator
                             && source.StartsWith("$context:", StringComparison.Ordinal)
                             ? source[9..]
                             : null;
-                        var isTrustedContextPassThrough = contextSourcePath is not null
-                            && !IsContextPathFromExternalResult(pendingTransition, contextSourcePath);
+                        var isTrustedContextPassThrough = string.Equals(contextSourcePath, outputBinding.Key, StringComparison.Ordinal);
                         if (!allowsRuntimeOwnedOutputs && !isTrustedContextPassThrough)
                         {
                             ValidateRuntimeOwnedOutputPath(catalog, outputBinding.Key, transitionId);
@@ -207,18 +251,19 @@ public static class ContextFieldRuntimeValidator
             }
             foreach (var pair in admittedPayload)
             {
-                foreach (var field in catalog.Fields.Values.Where(static field => field.Owner == "runtime"))
+                foreach (var field in catalog.Fields.Values)
                 {
-                    if (allowsRuntimeOwnedOutputs && declaredTransitionOutputs.Any(outputPath =>
-                            string.Equals(pair.Key, outputPath, StringComparison.Ordinal)
-                            || pair.Key.StartsWith(outputPath + ".", StringComparison.Ordinal)))
+                    EnsureTypeAdmitted(field.Type);
+                    var isDeclaredWaitOutput = allowsRuntimeOwnedOutputs
+                        && declaredTransitionOutputs.Any(outputPath =>
+                            string.Equals(field.Path, outputPath, StringComparison.Ordinal)
+                            || field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal));
+                    var boundary = isDeclaredWaitOutput ? "wait_resume_output" : "resume_payload";
+                    if (PayloadContainsContextPath(pair.Key, pair.Value, field.Path)
+                        && !IsAdmissionAllowed(field.Owner, boundary))
                     {
-                        continue;
-                    }
-
-                    if (PayloadContainsContextPath(pair.Key, pair.Value, field.Path))
-                    {
-                        throw new InvalidOperationException($"Resume payload cannot write runtime-owned context field '{field.Path}'.");
+                        throw new InvalidOperationException($"Resume payload cannot write {field.Owner}-owned context field '{field.Path}'.")
+                            .RuntimeOwned(field.Path);
                     }
                 }
 
@@ -239,12 +284,18 @@ public static class ContextFieldRuntimeValidator
         {
             if (admittedPayload is null || !PathValueAccessor.TryGetValue(admittedPayload, outputKey, out output))
             {
-                throw new InvalidOperationException($"Resume payload is missing declared resumeOutputKey '{outputKey}'.");
+                throw new InvalidOperationException($"Resume payload is missing declared resumeOutputKey '{outputKey}'.")
+                    .MissingInput(outputKey);
             }
         }
+        var projectedContext = instance.Context.ToDictionary(
+            static pair => pair.Key,
+            static pair => DeepValueCloner.Clone(pair.Value),
+            StringComparer.Ordinal);
         if (!string.IsNullOrWhiteSpace(pendingTransition.OutputPath))
         {
             catalog.ValidateFieldValue(pendingTransition.OutputPath, output, sourcePath);
+            PathValueAccessor.SetValue(projectedContext, pendingTransition.OutputPath, DeepValueCloner.Clone(output));
         }
 
         if (pendingTransition.Command.Parameters?.TryGetValue("outputBindings", out var bindingsValue) == true
@@ -255,7 +306,7 @@ public static class ContextFieldRuntimeValidator
                 object? value = binding.Value switch
                 {
                     string text when string.Equals(text, "$result", StringComparison.Ordinal) => output,
-                    string text when text.StartsWith("$context:", StringComparison.Ordinal) => GetResumeProjectionValue(instance, pendingTransition, output, text[9..]),
+                    string text when text.StartsWith("$context:", StringComparison.Ordinal) => GetResumeProjectionValue(projectedContext, text[9..]),
                     string text when text.StartsWith("$payload:", StringComparison.Ordinal) => GetResumePayloadValue(admittedPayload, text[9..]),
                     _ => binding.Value,
                 };
@@ -297,77 +348,26 @@ public static class ContextFieldRuntimeValidator
         return value;
     }
 
-    private static bool IsContextPathFromExternalResult(CommandTransition transition, string contextPath)
+    private static object? GetResumeProjectionValue(IReadOnlyDictionary<string, object?> projectedContext, string contextPath)
     {
-        var outputPath = transition.OutputPath;
-        return !string.IsNullOrWhiteSpace(outputPath)
-            && (string.Equals(contextPath, outputPath, StringComparison.Ordinal)
-                || contextPath.StartsWith(outputPath + ".", StringComparison.Ordinal));
-    }
-
-    private static object? GetResumeProjectionValue(
-        WorkflowInstance instance,
-        CommandTransition transition,
-        object? output,
-        string contextPath)
-    {
-        var outputPath = transition.OutputPath;
-        if (!string.IsNullOrWhiteSpace(outputPath))
-        {
-            if (string.Equals(contextPath, outputPath, StringComparison.Ordinal))
-            {
-                return output;
-            }
-
-            var outputPrefix = outputPath + ".";
-            if (contextPath.StartsWith(outputPrefix, StringComparison.Ordinal))
-            {
-                var outputContext = new Dictionary<string, object?>(StringComparer.Ordinal) { ["output"] = output };
-                if (!PathValueAccessor.TryGetValue(outputContext, "output." + contextPath[outputPrefix.Length..], out var nestedValue))
-                {
-                    throw new InvalidOperationException($"Resume projection source '{contextPath}' is missing from the submitted result.");
-                }
-
-                return nestedValue;
-            }
-        }
-
-        if (!PathValueAccessor.TryGetValue(instance.Context, contextPath, out var contextValue))
+        if (string.IsNullOrWhiteSpace(contextPath) || !PathValueAccessor.TryGetValue(projectedContext, contextPath, out var contextValue))
         {
             throw new InvalidOperationException($"Resume projection source '{contextPath}' is missing from the existing workflow context.");
         }
 
         return contextValue;
     }
+
     private static void ValidateRuntimeOwnedOutputPath(ContextFieldCatalog catalog, string outputPath, string transitionId)
     {
-        if (catalog.TryGetField(outputPath, out var targetField))
+        if (catalog.FindRuntimeOwnedOutput(outputPath) is { } field)
         {
-            if (targetField.Owner == "runtime"
-                || catalog.Fields.Values.Any(field => field.Owner == "runtime"
-                    && field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal)))
-            {
-                var runtimeFieldPath = targetField.Owner == "runtime"
-                    ? targetField.Path
-                    : catalog.Fields.Values.First(field => field.Owner == "runtime"
-                        && field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal)).Path;
-                throw new InvalidOperationException(
-                    $"External transition '{transitionId}' cannot project runtime-owned context field '{runtimeFieldPath}' outside a WaitResume boundary.");
-            }
-
-            return;
-        }
-
-        foreach (var field in catalog.Fields.Values.Where(static field => field.Owner == "runtime"))
-        {
-            if (outputPath.StartsWith(field.Path + ".", StringComparison.Ordinal)
-                || field.Path.StartsWith(outputPath + ".", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException(
-                    $"External transition '{transitionId}' cannot project runtime-owned context field '{field.Path}' outside a WaitResume boundary.");
-            }
+            throw new InvalidOperationException(
+                $"External transition '{transitionId}' cannot project runtime-owned context field '{field.Path}' outside a WaitResume boundary.")
+                .RuntimeOwned(field.Path);
         }
     }
+
     private static string GetRootPath(string path)
     {
         var separator = path.IndexOf('.', StringComparison.Ordinal);

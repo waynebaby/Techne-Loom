@@ -4,17 +4,13 @@ using Techne.Loom.AgentOrchestrator.Cli;
 using Techne.Loom.Common.Documentation;
 using Techne.Loom.Common.TaskTracking.Runtime;
 
-if (args.Length == 1 && string.Equals(args[0], "--ask-user-worker", StringComparison.Ordinal))
-{
-    return await AskScopedWorkerCommand.RunFromStandardInputAsync().ConfigureAwait(false);
-}
-
 return await LoomCli.RunAsync(args).ConfigureAwait(false);
 
 public static class LoomCli
 {
     private const string UsageText = """
         Usage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]
+               loom --capabilities
                loom agent <Agent Orchestrator command> [options]
                loom skill <Skill Orchestrator command> [options]
 
@@ -37,9 +33,57 @@ public static class LoomCli
     public static async Task<int> RunAsync(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
+        var suppressHint = args is ["--no-compat-hint", ..];
+        if (suppressHint)
+        {
+            args = args[1..];
+        }
+
+        if (args is ["--ask-user-worker"])
+        {
+            return await AskScopedWorkerCommand.RunFromStandardInputAsync().ConfigureAwait(false);
+        }
+
+        if (!suppressHint && args is not ["agent" or "skill", "mcp" or "--mcp", "stdio", ..]
+            && Environment.GetEnvironmentVariable("LOOM_NO_COMPAT_HINT") != "1")
+        {
+            var version = DocumentationBundleInstaller.ResolveVersion(Assembly.GetExecutingAssembly());
+            var branch = version.Contains('-') ? "development" : "main";
+            Console.WriteLine($"Skills + Designer {version} | Missing or mismatched? Update full skill: https://github.com/waynebaby/Techne-Loom/tree/{branch}/.agents/skills");
+        }
+
         if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
         {
             Console.WriteLine(UsageText);
+            Console.WriteLine("Use loom --version to identify the runtime and Lua ABI.");
+            Console.WriteLine("Scripts: loom --no-compat-hint <command> or LOOM_NO_COMPAT_HINT=1 for raw stdout.");
+            return 0;
+        }
+
+        if (args[0] == "--capabilities")
+        {
+            if (args.Length != 1) return 2;
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("loom-capabilities.json")!;
+            using var doc = JsonDocument.Parse(stream);
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                implementation = "dotnet",
+                version = DocumentationBundleInstaller.ResolveVersion(Assembly.GetExecutingAssembly()),
+                capabilities = doc.RootElement
+            }));
+            return 0;
+        }
+
+        if (args[0] == "--version")
+        {
+            if (args.Length != 1)
+            {
+                await Console.Error.WriteLineAsync("The --version command accepts no additional arguments.").ConfigureAwait(false);
+                return 2;
+            }
+
+            var version = DocumentationBundleInstaller.ResolveVersion(Assembly.GetExecutingAssembly());
+            Console.WriteLine(JsonSerializer.Serialize(new { abi = 1, implementation = "dotnet", lua = "5.4", version }));
             return 0;
         }
 
@@ -275,7 +319,34 @@ public static class LoomCli
             return 0;
         }
 
-        return await runModule(args).ConfigureAwait(false);
+        var modelView = args.Any(static argument => string.Equals(argument, "--model-view", StringComparison.Ordinal));
+        if (!modelView)
+        {
+            return await runModule(args).ConfigureAwait(false);
+        }
+
+        var moduleArgs = args.Where(static argument => !string.Equals(argument, "--model-view", StringComparison.Ordinal)).ToArray();
+        if (moduleArgs.FirstOrDefault() is "mcp" or "--mcp")
+        {
+            await Console.Error.WriteLineAsync("The '--model-view' option is not available for MCP stdio.").ConfigureAwait(false);
+            return 2;
+        }
+
+        var modelOutput = Console.Out;
+        using var capturedModel = new StringWriter();
+        int moduleExit;
+        try
+        {
+            Console.SetOut(capturedModel);
+            moduleExit = await runModule(moduleArgs).ConfigureAwait(false);
+        }
+        finally
+        {
+            Console.SetOut(modelOutput);
+        }
+
+        await Console.Out.WriteAsync(CliModelViewOutput.Compact(capturedModel.ToString())).ConfigureAwait(false);
+        return moduleExit;
     }
 
     private static async Task<int> HandleGuideAsync(IReadOnlyList<string> args)
@@ -302,6 +373,7 @@ public static class LoomCli
             ["contract_docs_root"] = result.ContractsRoot,
             ["contract_index_path"] = result.ContractsIndexPath,
             ["builder_template_path"] = result.BuilderTemplatePath,
+            ["implementation"] = "dotnet",
         }));
         return 0;
     }

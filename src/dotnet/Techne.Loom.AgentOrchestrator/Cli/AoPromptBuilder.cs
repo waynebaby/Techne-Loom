@@ -240,7 +240,7 @@ When required blocks include durable runtime facts or domain decision reports, c
 Use `block_id` as the stable machine-ingestible lookup key.
 When the current guide controls a decision, cite the actual `guide_path` returned by the latest successful `loom.exe --guide` (Windows) or `loom --guide` (Unix) JSON result. Convert that absolute runtime path to a workspace-relative or runtime-output-relative `path` before placing it in `evidence_references`; include verified output line numbers. Do not invent a synthetic guide filename or cite only guide source prose; do not list the full context pack.
 When the input contains `replan_history`, preserve the blocker, ordered attempted actions and outcomes, event/audit references, terminal business objective, and prior route decisions. Select exactly one explicit replan strategy: `continue_from_current`, `rollback_to_unconfirmed`, `redesign_from_current`, `full_redesign`, or `reversible_workaround`. Return a viable path from the selected anchor to the terminal business outcome; a workaround must include a one-step rollback plan. A completion flag alone is never terminal evidence; require a non-empty `terminal_evidence` object or reference before claiming completion.
-Strongly prefer `{{SerializeJson(CommandInvocationKind.PythonScript).Trim('"')}}` for multi-step calculations, text shaping, regex work, or batch data transformation.
+Use native workflow operations or the declared tool for calculations, text shaping, and batch transformations. Do not require a separate script interpreter.
 
 {{FanoutPlanningGuidance}}
 
@@ -273,7 +273,7 @@ When required blocks include durable runtime facts or domain decision reports, c
 Use `block_id` as the stable machine-ingestible lookup key.
 When the current guide controls a decision, cite the actual `guide_path` returned by the latest successful `loom.exe --guide` (Windows) or `loom --guide` (Unix) JSON result. Convert that absolute runtime path to a workspace-relative or runtime-output-relative `path` before placing it in `evidence_references`; include verified output line numbers. Do not invent a synthetic guide filename or cite only guide source prose; do not list the full context pack.
 When the input contains `replan_history`, preserve the blocker, ordered attempted actions and outcomes, event/audit references, terminal business objective, and prior route decisions. Select exactly one explicit replan strategy: `continue_from_current`, `rollback_to_unconfirmed`, `redesign_from_current`, `full_redesign`, or `reversible_workaround`. Return a viable path from the selected anchor to the terminal business outcome; a workaround must include a one-step rollback plan. A completion flag alone is never terminal evidence; require a non-empty `terminal_evidence` object or reference before claiming completion.
-Strongly prefer `{{SerializeJson(CommandInvocationKind.PythonScript).Trim('"')}}` for multi-step calculations, text shaping, regex work, or batch data transformation.
+Use native workflow operations or the declared tool for calculations, text shaping, and batch transformations. Do not require a separate script interpreter.
 
 {{FanoutPlanningGuidance}}
 
@@ -648,18 +648,14 @@ Return ONLY the complete C# workflow script source.
             StepKind = WorkflowStepKind.ToolCall,
             Command = new CommandInvocation
             {
-                Kind = CommandInvocationKind.PythonScript,
+                Kind = CommandInvocationKind.Tool,
                 Name = "RunLocalAnalysis",
                 Parameters = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["script"] = "topic = vars.get('topic', '')\nresult = {'summary': topic, 'ok': True}",
-                    ["variables"] = new Dictionary<string, object?>(StringComparer.Ordinal)
-                    {
-                        ["topic"] = "sample",
-                    },
+                    ["topic"] = "sample",
                 },
             },
-            PassExpression = "ctx.get('transition.local_analysis_result') is not None",
+            PassExpression = "true",
         };
 
         var fastAnswerTbr = new ToBeRefinedTransition

@@ -2,6 +2,8 @@
 
 本页刻意不提供手写 workflow JSON 示例。请使用与当前 host RID 对应的精确自包含 runtime package 获取运行时认可的 JSON 形状。
 
+> 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
+
 从解压后的 package 目录直接运行 apphost：
 
 ```powershell
@@ -25,6 +27,8 @@ Mermaid Markdown 在 fenced block 中保留完整图，然后按状态的 `workf
 .\loom.exe skill --schema-demo-output <external-output-directory>
 .\loom.exe skill compile --workflow-file <external-output-directory>\workflow.demo.json --audit-output <external-audit-root>
 ```
+
+下文的 C# 文件用于 .NET 导出。Rust 导出 `workflow.schema.json`、`workflow.demo.json`、`workflow.input.json`、`contract.json`、`workflow.model.lua`、`workflow.demo.lua` 和 `workflow.demo.verify.lua`。使用对应实现编译 `workflow.demo.json`。
 
 Unix 使用相同参数调用 `./loom skill`。导出会生成 `workflow.schema.json`、`workflow.demo.json`、`workflow.model.cs`、`workflow.demo.cs` 和 `workflow.demo.verify.cs`。生成的 C# 文件由内置 Roslyn host 执行，不需要单独的 project 或脚本 runtime。除非用户明确要求，否则生成文件放在 skill 目录之外。更新本页时，以当前 schema 和同版本 demo 编译结果为准。
 

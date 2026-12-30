@@ -3,10 +3,9 @@
 [Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [English](../../en/guides/so-guide-reference-governance.md) | [根目录](../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.20
-构建：已发布的 0.5.20 包
+版本：0.5.25-beta
+构建：已发布的 0.5.25-beta 包
 <!-- guide-version:end -->
-
 
 
 
@@ -121,11 +120,11 @@ MCP 是 guide 成功捕获后的可选集成，不是 apphost 执行的前置 ga
 
 ### 表达式契约
 
-当前 .NET 表达式语言是 **C#**，由 Roslyn 在进程内编译。workflow 根部声明 `runtimeBinding` 与 `expressionBinding`；不得添加 per-node language override。binding 包含 `language`、`languageVersion`、`contractId`、`contractVersion`、`requiredExpressionCapabilities` 与 `compileFeedbackContract: "detailedCompileFeedbackV1"`。
+.NET 默认使用 Roslyn 编译 **C#**，beta 也支持显式选择 Lua 5.4。Rust 使用 Lua 5.4。workflow 根部声明 `runtimeBinding` 与 `expressionBinding`；不得添加 per-node language override。binding 包含 `language`、`languageVersion`、`contractId`、`contractVersion`、`requiredExpressionCapabilities` 与 `compileFeedbackContract: "detailedCompileFeedbackV1"`。
 
-`guardExpression` 与 `passExpression` 使用包含 `kind`、`source`、`entryPoint` 和 `resultType` 的结构化 `ExpressionDefinition`。只有显式 C# binding 才允许字符串 shorthand，且序列化时始终写成对象。旧字段 `succeedExpression` 会被拒绝，必须显式改名为 `passExpression`。表达式必须是同步 predicate；异步构造和旧非 C# 语法都会 fail closed。应使用 `context.Get<T>("path")` 等只读 context contract API，不得使用隐式裸字段。
+`guardExpression` 与 `passExpression` 使用包含 `kind`、`source`、`entryPoint` 和 `resultType` 的结构化 `ExpressionDefinition`。现有字符串 shorthand 仅在显式 C# binding 下接受，且序列化时始终写成对象；Lua source 必须使用结构化形式。旧字段 `succeedExpression` 会被拒绝，必须显式改名为 `passExpression`。表达式必须是同步 predicate；不支持的 binding 必须 fail closed。应使用所选语言文档定义的只读 typed context API，不得使用隐式裸字段。
 
-每次 compile 都必须按 `detailedCompileFeedbackV1` 输出 `ExpressionCompileFeedback`，包含位置、source span、稳定 code/category、severity、可行动 message、suggested fix、referenced symbols、compiler identity、解析后的 form、result type、capabilities 与 warnings。仅透传 compiler 原文不合格。Rust+CEL 是未来第四条 runtime 路线，复用同一 schema 与 feedback contract，但不是执行 Rust 代码；Node.js 与 Python 在实现同一合同前仍是 adapter 路线。
+每次 compile 都必须按 `detailedCompileFeedbackV1` 输出 `ExpressionCompileFeedback`，包含位置、source span、稳定 code/category、severity、可行动 message、suggested fix、referenced symbols、compiler identity、解析后的 form、result type、capabilities 与 warnings。仅透传 compiler 原文不合格。beta 的 Rust 通过 Rust API 使用共享 Lua engine，.NET adapter 通过版本化 C ABI 使用同一引擎；这不表示执行 Rust source。Node.js 与 Python 在实现同一合同前仍是 adapter 路线。
 ### 确定性 Gate 契约
 
 为该 skill author 或 review 的每个 gate 都必须声明：
@@ -168,6 +167,8 @@ MCP 是 guide 成功捕获后的可选集成，不是 apphost 执行的前置 ga
 .\loom.exe skill --schema-demo-output outputs\schema-demo
 # Unix: loom skill --schema-demo-output outputs/schema-demo
 ```
+
+下文的 C# 文件用于 .NET 导出。Rust 导出 `workflow.schema.json`、`workflow.demo.json`、`workflow.input.json`、`contract.json`、`workflow.model.lua`、`workflow.demo.lua` 和 `workflow.demo.verify.lua`。使用对应实现编译 `workflow.demo.json`。
 
 这个命令会一次性写出完整文件集：`workflow.schema.json`、`workflow.demo.json`、`workflow.model.cs`、`workflow.demo.cs` 与 `workflow.demo.verify.cs`。其中两个可执行示例是普通 `.cs` 文件；把它们的路径传给 `--script-file` 和 `--verify-script`，不需要 project 文件，也不需要额外安装 C# script runtime。请使用同一份 runtime 通过 `compile --workflow-file <path>` 校验生成的 demo。除非明确要求作为交付物，否则生成文件必须放在 skill 目录之外。
 

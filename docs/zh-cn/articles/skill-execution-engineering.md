@@ -373,7 +373,9 @@ flowchart TD
 
 对于 Skill 作者，斜杠命令通常更简单。若要直接集成 Loom Skill Orchestrator 或检查其底层 Workflow 合同，请使用 `loom skill` CLI。
 
-这些命令使用统一的 `loom` runtime；它以八个自包含 `Techne.Loom.Runtime.<rid>` package 和同版本、无 RID 的 `Techne.Loom.Abstractions` SDK 发布。请从[beta package 索引](../../../packages.beta.md)选择精确的已发布版本。运行 `loom --guide` 并阅读匹配版本的指南；不要从本文的流程示意图推导真实 workflow JSON。
+稳定版提供八个 .NET 运行包和一个 Abstractions SDK。beta 还提供八个同版 `Techne.Loom.Runtime.Rust.<rid>` 包。beta 自动选择时优先 Rust，新的 `/loom-skill-enhancement` beta 会话全程要求 Rust 和 Lua 5.4。已有会话保留原实现和版本。 从 [beta 包索引](../../../packages.beta.zh-CN.md)选择精确版本，阅读 `loom --guide` 返回的指南。图示讲解设计，实际工作流以同版导出的架构为准。
+
+> 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
 
 以下命令展示生命周期，文件名是占位符，不是可直接复制运行的脚本。schema/demo 导出提供 Runtime 合同与演示文件，不会替你生成特定业务的 Workflow 实例。请按匹配版本的 guide 编写模板，并在运行相应命令前准备好外部 Workflow 实例、context 和需要恢复时的结果文件：
 

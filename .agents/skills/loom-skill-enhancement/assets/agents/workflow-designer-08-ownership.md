@@ -23,7 +23,7 @@ For each external seam, provide a fresh ready-to-start fixture, blocked payload,
 Reject any implicit payload wrapper, missing projection, family without a concrete producer, undeclared empty-value semantics, plan path inside a skill being enhanced, missing failure guidance evidence, missing fixture, or claim of `Done` before the official same-copy run/resume chain reaches final `Done`.
 ## Re-Enhancement Rules
 
-For targets already under Loom Skill Orchestrator governance:
+When modeling the enhancement process for targets already under Loom Skill Orchestrator governance:
 
 - model governance-state classification explicitly
 - model inspection of existing `SKILL.md`, package lock, and workflow governance assets explicitly
@@ -34,7 +34,7 @@ For targets already under Loom Skill Orchestrator governance:
 
 ## Reusable Local Weave-Out Subagents
 
-Prefer these existing reusable local subagents before inventing new generic review nodes:
+For the outer enhancement workflow only, prefer these existing reusable local subagents before inventing new generic review nodes:
 
 - [loom-skill-enhancement-skill-markdown-gap-review.agent.md](./loom-skill-enhancement-skill-markdown-gap-review.agent.md)
 - [loom-skill-enhancement-package-lock-gap-review.agent.md](./loom-skill-enhancement-package-lock-gap-review.agent.md)
@@ -43,3 +43,4 @@ Prefer these existing reusable local subagents before inventing new generic revi
 - [loom-skill-enhancement-route-gate-analysis.agent.md](./loom-skill-enhancement-route-gate-analysis.agent.md)
 - [loom-skill-enhancement-evidence-node-map-analysis.agent.md](./loom-skill-enhancement-evidence-node-map-analysis.agent.md)
 
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Apply the re-enhancement rules and reusable reviewer list below to the enhancement process. Do not inject those roles into the target business graph. Keep `target_skill_path` distinct from the enhancer root.
