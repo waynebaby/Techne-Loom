@@ -243,34 +243,56 @@ fn governed_run_rechecks_routes_before_writing_any_state() {
 
 fn guide_package(label: &str) -> Fixture {
     let f = Fixture::new(label);
-    let contracts = f.0.join("docs/en/contracts");
+    write_guide_bundle(&f.0);
+    f
+}
+
+fn write_guide_bundle(root: &Path) {
+    let docs = root.join("docs").join("en");
+    let contracts = docs.join("contracts");
     fs::create_dir_all(&contracts).unwrap();
     for file in [
-        "loom-guide.md",
-        "contracts/index.md",
-        "contracts/workflow-builder.lua",
+        docs.join("loom-guide.md"),
+        contracts.join("index.md"),
+        contracts.join("workflow-builder.lua"),
     ] {
-        fs::write(f.0.join("docs/en").join(file), "direct").unwrap();
+        fs::write(file, "direct").unwrap();
     }
-    f
 }
 
 #[test]
 fn guide_verifies_normalized_paths_but_returns_the_original_package_paths() {
     let f = guide_package("ordinary");
+    let nested = f.0.join("cache").join("hosts").join("rust");
+    for dir in [f.0.join("with spaces"), f.0.join("安装目录"), nested] {
+        write_guide_bundle(&dir);
+        check_guide_paths(&dir);
+    }
     for root in [
         f.0.clone(),
         f.0.canonicalize().unwrap(),
-        f.0.join("docs/.."),
+        f.0.join("docs").join(".."),
     ] {
-        let g = installed_guide(&root).unwrap();
-        for (key, relative) in [
-            ("guide_path", "loom-guide.md"),
-            ("contract_index_path", "contracts/index.md"),
-            ("builder_template_path", "contracts/workflow-builder.lua"),
-        ] {
-            assert_eq!(g[key], json!(root.join("docs/en").join(relative)));
-        }
+        check_guide_paths(&root);
+    }
+}
+
+fn check_guide_paths(root: &Path) {
+    let g = installed_guide(root).unwrap();
+    let docs = root.join("docs").join("en");
+    let contracts = docs.join("contracts");
+    assert_eq!(g["docs_root"], json!(docs));
+    assert_eq!(g["contract_docs_root"], json!(contracts));
+    for (key, file) in [
+        ("guide_path", docs.join("loom-guide.md")),
+        ("contract_index_path", contracts.join("index.md")),
+        (
+            "builder_template_path",
+            contracts.join("workflow-builder.lua"),
+        ),
+    ] {
+        assert_eq!(g[key], json!(file));
+        assert_eq!(fs::read(file).unwrap(), b"direct");
     }
 }
 
