@@ -1,6 +1,6 @@
 # Loom Skill Enhancement Self-Bootstrap Governance Notes
 
-- Bound SO package runtime version: `0.5.19-beta`.
+- Bound SO package runtime version: `0.5.21-beta`.
 
 - New beta enhancements use Rust only. Resume existing workflows on the recorded binding and version.
 - This skill is self-bootstrapped through a checked-in workflow template under Loom Skill Orchestrator governance.

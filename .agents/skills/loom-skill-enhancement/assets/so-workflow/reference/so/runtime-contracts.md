@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `so`
 - source_channel: `beta`
-- source_version: `0.5.19-beta`
-- source_sha256: `0429d79d16ead3f277ff01202f7b84c708a7920a9f384b34c5e295f38a01d9eb`
-- source_package_sha512: `qy2ldLJfLoSDWXoonPrK2KQd2rkAMyo1KFNEcMHX+HEk0MBF+HJYRy+hbWjpjgah//fFtLGW7d3PXeppbQZYfw==`
-- target_bound_version: `0.5.19-beta`
+- source_version: `0.5.21-beta`
+- source_sha256: `99c09a307b3f44a4a0430a87ad8429977cbdf76ede61007e253637c633c489c6`
+- source_package_sha512: `TOqIVHj/ozXABnQwh6DxrCcxJWLdcAS9lcpEyx9OEhdEbROAXRgt2ES9EqrkUaspTyvi6kj0GqAy6Z4cKY4UAg==`
+- target_bound_version: `0.5.21-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -25,8 +25,8 @@ This target-local file is the complete Skill-module contracts page extracted fro
 [Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.19-beta
-Build: published package 0.5.19-beta
+Version: 0.5.21-beta
+Build: published package 0.5.21-beta
 <!-- guide-version:end -->
 
 

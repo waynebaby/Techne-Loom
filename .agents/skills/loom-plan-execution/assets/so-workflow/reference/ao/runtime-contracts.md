@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `ao`
 - source_channel: `beta`
-- source_version: `0.5.19-beta`
-- source_sha256: `83bab6fca5c0e716226062b76dbbb1ad66a42b7afb4cea0c5928b96edf913439`
-- source_package_sha512: `qy2ldLJfLoSDWXoonPrK2KQd2rkAMyo1KFNEcMHX+HEk0MBF+HJYRy+hbWjpjgah//fFtLGW7d3PXeppbQZYfw==`
-- target_bound_version: `0.5.19-beta`
+- source_version: `0.5.21-beta`
+- source_sha256: `388db3718bd98794e71314228f040e6920fdf24d7f9999785c8f7e1bcb68bc74`
+- source_package_sha512: `TOqIVHj/ozXABnQwh6DxrCcxJWLdcAS9lcpEyx9OEhdEbROAXRgt2ES9EqrkUaspTyvi6kj0GqAy6Z4cKY4UAg==`
+- target_bound_version: `0.5.21-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -25,8 +25,8 @@ This target-local file is the complete Agent-module contracts page extracted fro
 [Hub](ao-guide.md) | [Flow](ao-guide-flow.md) | [Index](ao-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.19-beta
-Build: published package 0.5.19-beta
+Version: 0.5.21-beta
+Build: published package 0.5.21-beta
 <!-- guide-version:end -->
 
 
