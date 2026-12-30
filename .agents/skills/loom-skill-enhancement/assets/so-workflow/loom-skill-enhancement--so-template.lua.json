@@ -2626,7 +2626,7 @@
   "caseId": "loom-skill-enhancement-self-bootstrap",
   "runId": "template:loom-skill-enhancement-self-bootstrap",
   "runtimeBinding": "rust-so",
-  "runtimeVersion": "0.5.17-beta",
+  "runtimeVersion": "0.5.18-beta",
   "expressionBinding": {
     "language": "lua",
     "languageVersion": "5.4",
