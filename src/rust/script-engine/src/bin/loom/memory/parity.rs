@@ -329,3 +329,110 @@ fn document_copy_requires_complete_targets_lock_and_map() {
         f.failure(&["does not match package lock"]);
     }
 }
+
+// Exercise the real maps as installed. The managed reader requires the same
+// ownership declaration even if every path in the table happens to exist.
+fn installed_map(slug: &str) -> (PathBuf, Vec<V>) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../.agents/skills")
+        .join(slug)
+        .canonicalize()
+        .unwrap();
+    let manifest: V = serde_json::from_slice(&fs::read(root.join(MANIFEST)).unwrap()).unwrap();
+    let targets = manifest["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["target_path"].clone())
+        .collect();
+    (root, targets)
+}
+
+#[test]
+fn shipped_enhancer_map_declares_its_root_and_covers_its_manifest() {
+    let (root, targets) = installed_map("loom-skill-enhancement");
+    let result = validate_node_map(&root, &root.join(MAP), &targets).unwrap();
+    assert_eq!(result["pathPolicy"], "target-root-relative");
+    assert!(
+        result["checkedInPaths"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("SKILL.md"))
+    );
+}
+
+#[test]
+fn shipped_target_map_is_read_independently_of_its_enhancer() {
+    let (root, targets) = installed_map("loom-plan-execution");
+    let result = validate_node_map(&root, &root.join(MAP), &targets).unwrap();
+    assert_eq!(result["pathPolicy"], "target-root-relative");
+    assert!(
+        !result["checkedInPaths"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(DOCUMENT))
+    );
+}
+
+#[test]
+fn maps_from_other_skills_cannot_satisfy_the_local_manifest() {
+    let (owner, a) = installed_map("loom-skill-enhancement");
+    let (target, b) = installed_map("loom-plan-execution");
+    for (root, foreign) in [(&owner, &b), (&target, &a)] {
+        let error = validate_node_map(root, &root.join(MAP), foreign).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("does not list manifest document path")
+        );
+    }
+}
+
+#[test]
+fn descriptive_headings_cannot_replace_the_required_root_declaration() {
+    let fixture = Fixture::new();
+    for heading in [
+        "relative to the enhancer root",
+        "relative to the root of the skill being enhanced",
+        "relative to a different skill",
+        "",
+    ] {
+        fixture.write(MAP, &format!("{heading}\n| node | `{DOCUMENT}` |\n"));
+        let err = validate_node_map(&fixture.root, &fixture.root.join(MAP), &[json!(DOCUMENT)])
+            .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("must declare target-root-relative paths")
+        );
+    }
+}
+
+#[test]
+fn shipped_manifest_coverage_requires_each_document_in_a_table_row() {
+    let (root, targets) = installed_map("loom-skill-enhancement");
+    assert!(targets.len() >= 2);
+    let f = Fixture::new();
+    for target in &targets {
+        f.write(target.as_str().unwrap(), "reference");
+    }
+    let a = targets[0].as_str().unwrap();
+    let b = targets[1].as_str().unwrap();
+    let declaration = "Paths are relative to the target skill root.";
+    for table in [
+        format!("| n | `{a}` |"),
+        format!("| n | `{b}` |"),
+        format!("`{a}` and `{b}`"),
+        format!("| n | `{a}` and `{a}` |"),
+    ] {
+        f.write(MAP, &format!("{declaration}\n{table}\n"));
+        let error = validate_node_map(&f.root, &f.root.join(MAP), &targets).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("does not list manifest document path")
+        );
+    }
+    f.write(MAP, &format!("{declaration}\n| n | `{a}` and `{b}` |\n"));
+    validate_node_map(&f.root, &f.root.join(MAP), &targets).unwrap();
+    validate_node_map(&root, &root.join(MAP), &[]).unwrap();
+}
