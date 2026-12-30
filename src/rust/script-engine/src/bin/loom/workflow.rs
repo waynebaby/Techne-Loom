@@ -784,6 +784,22 @@ fn validate_inputs(tr: &V, context: &V, payload: &V) -> Result<()> {
             ),
         ));
     }
+    // Check identity echoes against the pre-projection snapshot. outputPath
+    // could otherwise overwrite the value that a $context binding reuses.
+    for input in list(params, "mustMatchContextInputs")? {
+        let key = input
+            .as_str()
+            .filter(|path| path.split('.').all(|s| !s.trim().is_empty()))
+            .ok_or("invalid mustMatchContextInputs path")?;
+        let expected = lookup(context, key).ok_or("missing context identity")?;
+        if lookup(payload, key) != Some(expected) {
+            return Err(cli::problem(
+                "CONTEXT_INPUT_MISMATCH",
+                key,
+                format!("Resume must preserve the existing value of '{key}'."),
+            ));
+        }
+    }
     Ok(())
 }
 fn validate_external_outputs(
@@ -1414,6 +1430,32 @@ fn advance_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resume_cannot_replace_the_runtime_copy_before_projection() {
+        let tr = json!({"command":{"parameters":{
+            "resumeOutputKey":"workflow_runtime_copy_json",
+            "mustMatchContextInputs":["workflow_runtime_copy_json"]
+        }}});
+        let ctx = json!({"workflow_runtime_copy_json":"owner--same.json"});
+        validate_inputs(&tr, &ctx, &ctx).unwrap();
+        for wrong in [json!("other.json"), json!(null), json!(false), json!(42)] {
+            let payload = json!({"workflow_runtime_copy_json":wrong});
+            assert!(validate_inputs(&tr, &ctx, &payload).is_err());
+        }
+        assert!(validate_inputs(&tr, &ctx, &json!({})).is_err());
+        assert!(validate_inputs(&tr, &json!({}), &ctx).is_err());
+    }
+
+    #[test]
+    fn identity_checks_respect_nested_paths_and_json_types() {
+        let tr = json!({"command":{"parameters":{"mustMatchContextInputs":["run.id"]}}});
+        let ctx = json!({"run":{"id":"1"}});
+        validate_inputs(&tr, &ctx, &json!({"run.id":"1"})).unwrap();
+        assert!(validate_inputs(&tr, &ctx, &json!({"run":{"id":1}})).is_err());
+        assert!(validate_inputs(&tr, &ctx, &json!({"run.id":"2"})).is_err());
+        assert!(validate_inputs(&json!({}), &ctx, &json!({})).is_ok());
+    }
 
     fn projection_catalog() -> ContextCatalog {
         ContextCatalog::from_json(

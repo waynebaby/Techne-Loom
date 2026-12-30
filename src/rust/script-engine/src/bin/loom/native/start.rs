@@ -27,6 +27,27 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
         return Err("template outside owning skill".into());
     }
     let mut w: V = serde_json::from_slice(&fs::read(template)?)?;
+    // Optional pins keep existing locks readable. New Rust-only skills pin the
+    // catalog and language as well as the executable and template.
+    let selection = &lock["runtime_implementation_selection"];
+    let strict = selection["beta_new_cli_and_mcp"] == "rust-only";
+    if strict && selection["rust_absence_fallback"] != "disabled" {
+        return Err("Rust-only lock cannot enable a managed fallback".into());
+    }
+    for (key, actual) in [
+        ("contract", &w["contractBinding"]["path"]),
+        ("expression_language", &w["expressionBinding"]["language"]),
+        (
+            "expression_language_version",
+            &w["expressionBinding"]["languageVersion"],
+        ),
+    ] {
+        if let Some(expected) = policy.get(key)
+            && (expected.as_str().is_none_or(str::is_empty) || expected != actual)
+        {
+            return Err(format!("skill lock and template disagree on {key}").into());
+        }
+    }
     let path = std::path::absolute(o.get("--workflow-file")?)?;
     outside(&path)?;
     let owner = field(&w, "ownerSkillSlug")?.to_owned();

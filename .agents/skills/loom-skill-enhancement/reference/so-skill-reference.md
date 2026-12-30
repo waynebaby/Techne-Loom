@@ -24,6 +24,7 @@ Current reusable local weave-out subagents owned by `/loom-skill-enhancement` ar
 - [../assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md](../assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md)
 - [../assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md](../assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md)
 - [../assets/agents/loom-skill-enhancement-weave-out-subagent-fit-review.agent.md](../assets/agents/loom-skill-enhancement-weave-out-subagent-fit-review.agent.md)
+- [Review Findings Aggregator](../assets/agents/loom-skill-enhancement-review-findings-aggregator.agent.md)
 - [../assets/agents/loom-skill-enhancement-review-fix-loop.agent.md](../assets/agents/loom-skill-enhancement-review-fix-loop.agent.md)
 - [../assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md](../assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md)
 - [../assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md](../assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md)
@@ -42,20 +43,20 @@ The exact-runtime guide/schema/demo/demo-audit set is authoritative. Current req
 
 The designer writes three runtime-owned records under `<execution-output-root>/workflow-design/`: `reference-manifest.json` (`workflow-designer.reference-manifest.v1`), `static-contract-review.json` (`workflow-designer.static-contract-review.v1`), and `semantic-probe-report.json` (`workflow-designer.semantic-probe-report.v1`). Return descriptors containing normalized path, schemaVersion, verdict, and exact runtime version; `sha256` is optional generated metadata and is not a consumer freshness or validity gate. Do not write these records into the skill bundle or treat them as a second workflow state.
 
-### Version-Matched Abstractions And C# Builder
+### Version-Matched Workflow Builders
 
-The selected published SO package is the authority for its workflow/task contracts and current C# builder route. After a successful direct `loom --guide`, require and validate the absolute `contract_docs_root`, `contract_index_path`, and `builder_template_path` returned by that same apphost. They must be readable, remain inside the package's contract-docs root, and match the exact runtime version. Record the index, template, and every selected `.cs.md` reference page as `authority` entries in `referencePackManifest`. If the locked apphost does not expose these paths, stop with a runtime-version compatibility blocker; do not substitute repository source or a skill-local copy.
+The selected published SO package is the authority for its workflow/task contracts and selected builder route. After a successful direct `loom --guide`, require and validate the absolute `contract_docs_root`, `contract_index_path`, and `builder_template_path` returned by that same apphost. They must be readable, remain inside the package's contract-docs root, and match the exact runtime version. Record the index, template, and every selected `.cs.md` reference page as `authority` entries in `referencePackManifest`. If the locked apphost does not expose these paths, stop with a runtime-version compatibility blocker; do not substitute repository source or a skill-local copy.
 
-Read `index.md` first and follow its relative links only within `contract_docs_root`. For C# bindings, use version-matched `.cs.md` pages and `workflow-instance-builder.csx.md` as fenced, non-executable source references; never execute Markdown fences directly. Lua bindings require the exact package's Lua template and source references, emitted by its guide after R03. Runtime packages contain Markdown references rather than standalone source samples. The compiled runtime owns the exporter, engine adapter, and restricted host.
+Read `index.md` first and follow only links within `contract_docs_root`. New beta designs require the Rust guide's `workflow-builder.lua` and a `rust-so` schema demo from the same absolute apphost. For existing C# bindings only, use the version-matched `.cs.md` and `workflow-instance-builder.csx.md` as fenced source references. Never execute Markdown fences directly.
 
-Use builder source as the only model-authored workflow representation. New workflows use `Build(WorkflowScriptInput input)`; revisions use `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`. C# remains the default source for existing .NET bindings. Lua is allowed only when the root runtime and expression bindings select the verified shared Lua engine. The apphost—not the script—reads external workflow JSON and writes the canonical candidate. Never embed complete JSON or perform file I/O in a script.
+Author new beta workflows in Lua 5.4 using `local function Build(input)` or `local function Edit(workflow, input)`. Preserve the selected root binding and version. The apphost reads the base and writes the canonical candidate. Never embed a complete workflow or perform file I/O in a script. Keep the C# Build/Edit signatures for existing .NET workflows.
 
 For a new workflow or a revision, keep all inputs and outputs in an external run directory and use the same unified `loom` apphost/version through the `loom skill` route:
 
 ```text
-loom skill --workflow-script --mode build --script-file <external-build.csx> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
-loom skill --workflow-script --mode export --input-file <draft-workflow.json> --output-file <external-edit.csx>
-loom skill --workflow-script --mode edit --base-workflow-file <draft-workflow.json> --script-file <external-edit.csx> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
+loom skill --workflow-script --mode build --script-file <external-build.lua> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
+loom skill --workflow-script --mode export --input-file <draft-workflow.json> --output-file <external-edit.lua>
+loom skill --workflow-script --mode edit --base-workflow-file <draft-workflow.json> --script-file <external-edit.lua> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
 loom skill compile --workflow-file <external-workflow.json> --audit-output <external-audit-root>
 ```
 
@@ -101,7 +102,7 @@ A failed workflow instance can recover to its previous state and resume when the
 ## Enhancement Scope
 
 - Enhancement business outcome is skill-being-enhanced creation or modification; runtime-only checks are supporting evidence, never the final deliverable.
-- Bind the exact published version from the checked-in lock and current version block. For supported beta CLI/MCP and new beta `rust-so` workflows, prefer `Techne.Loom.Runtime.Rust.<rid>`; use the same-version `Techne.Loom.Runtime.<rid>` package only after authoritative Rust-package absence is confirmed. Derive the channel from the locked version. C#/legacy workflows remain bound to their recorded .NET runtime.
+- Require `Techne.Loom.Runtime.Rust.<rid>` at the exact lock version for every new beta enhancement, including local MCP. Preserve the recorded apphost and version on resume. Follow [runtime selection](runtime-and-dispatch.md#beta-runtime-implementation-selection).
 - The host agent detects the current OS, architecture, and Linux libc and selects exactly one supported RID. Already-available shell/runtime capabilities may perform local checks and safe extraction; network acquisition must follow the ordered L0-L6 policy below, and shell availability alone does not authorize a network request. Do not add a fixed bootstrap script, require an installed `dotnet` host, or create a resolver-owned descriptor.
 - Before extraction, verify exact package ID/version/RID, nuspec, fixed `runtime.json` manifest, archive size, duplicate entries, safe paths, apphost, and English guide tree. NuGet.org package bytes must match only the exact registration `catalogEntry.packageHash`; a separate NuGet `.nupkg.sha512` sidecar is not required. The exact same-version GitHub Release fallback must use the `.nupkg.sha512` link in the selected package index and match it to GitHub package bytes. Keep checksum authorities source-specific; retrieving the fallback through `gh` CLI remains L6. Fail closed when a required check cannot be performed.
 - Prefer a fully validated immutable generation from the shared current-user OS-temp Loom runtime cache when exact package ID/version/RID and full `.nupkg` SHA-512 match; only then check the standard NuGet global-packages cache. On a complete miss, acquire only the exact locked package through the L0-L6 policy in `reference/execution-contract.md`; for NuGet, verify only against exact registration `catalogEntry.packageHash` (no separate NuGet sidecar); for GitHub fallback, verify the exact `.nupkg.sha512` link in the selected package index. Keep checksum authorities separate; safe extraction and apphost/guide checks remain mandatory.
@@ -167,7 +168,7 @@ The source must contain `workflow.mermaid.md`, `workflow.html`, and `workflow.js
 
 Every re-enhancement pass records whether the template change is `local_patch`, `structural_refactor`, or `full_regeneration`. Use the old template as a comparison input only; current requirements, governance rules, and the fresh direct-apphost guide control the new candidate.
 
-Optional MCP support for later workflow operations lives in `../assets/agents/loom-skill-enhancement-mcp-startup.agent.md`; it cannot acquire the runtime, capture the guide, or gate startup.
+Optional MCP support for later workflow operations lives in [the MCP startup helper](../assets/agents/loom-skill-enhancement-mcp-startup.agent.md); it cannot acquire the runtime, capture the guide, or gate startup.
 
 ## Workflow Template Governance Baseline
 

@@ -2627,7 +2627,256 @@
         "owner": "agent",
         "itemType": "string",
         "description": "Post-fix evidence and node map findings."
+      },
+      {
+        "path": "existing_skill_markdown_review.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "existing_package_lock_review.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "resolved_guide_surface.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "reference_pack_manifest.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "workflow_design_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "gate_failure_guidance_review.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "reference_authority_decision.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "layered_static_validation.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "expression_audit.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "projection_matrix.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "gate_producer_route_matrix.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "previous_runnable_reference_disposition.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "weave_out_subagent_review.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "workflow_compile_feedback.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "batch_migration_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "serial_validation_evidence.batch_migration_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "decision_evidence_manifest.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "serial_validation_evidence.decision_evidence_manifest.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "runtime_semantic_probe_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "serial_validation_evidence.runtime_semantic_probe_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "review_fix_loop_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "serial_validation_evidence.review_fix_loop_evidence.path",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Path to the complete evidence in the external run directory."
+      },
+      {
+        "path": "serial_validation_evidence.commit_report_ready.status",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Agent-produced"
+      },
+      {
+        "path": "aggregated_plan_findings.scope_analysis.internal_document_evidence",
+        "type": "object",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Agent-produced"
+      },
+      {
+        "path": "aggregated_plan_findings.scope_analysis.package_index_links_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent",
+        "description": "Agent-produced"
+      },
+      {
+        "path": "aggregated_plan_findings.scope_analysis.resolved_guide_surface_ref",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent",
+        "description": "Agent-produced"
+      },
+      {
+        "path": "aggregated_plan_findings.scope_analysis.review_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent",
+        "description": "Agent-produced"
+      },
+      {
+        "path": "aggregated_plan_findings.scope_analysis.skill_plan_md",
+        "type": "string",
+        "nullable": true,
+        "owner": "agent",
+        "description": "Agent-produced"
+      },
+      {
+        "path": "aggregated_plan_findings.scope_analysis.summary",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Copied: summary."
+      },
+      {
+        "path": "serial_validation_evidence.commit_report_ready.summary",
+        "type": "string",
+        "nullable": false,
+        "owner": "agent",
+        "description": "Copied: summary."
       }
     ]
+  },
+  "name": "loom-skill-enhancement",
+  "inputs": {
+    "target_skill_path": "Required root of the skill being enhanced path. It must point at the skill directory that directly contains SKILL.md and assets/so-workflow/.",
+    "goal": "Required deterministic skill creation or upgrade goal.",
+    "requested_target_skill_changes": "Required description of skill being enhanced files/contracts/assets to create or modify. This is the primary business-outcome contract.",
+    "target_skill_contract_path": "Read the target template's contractBinding.path under its owning root. For this Rust enhancement workflow use assets/so-workflow/contract.lua.json.",
+    "expression_binding": "Lua 5.4 predicates under loom.expression.lua, contract version 1.",
+    "gate_failure_guidance_contract": "Hard workflow-generation contract: every validation gate must include failureGuidance with a concrete nextAction and evidenceReferences. Each evidence reference must use a target-relative path, verified 1-based startLine/endLine, and an exact source quote that tells the next agent how to repair the failed gate. The workflow designer must self-review every gate before returning success.",
+    "channel": "Derived package channel for the enhancement pass. Infer released versus beta from the checked-in unified Loom runtime package lock used by the Skill module and the bound skill package version when needed; do not ask the user to choose a channel during normal Loom Skill Orchestrator enhancement runs.",
+    "context_file": "Optional path to a JSON context file.",
+    "audit_output": "Optional audit output root.",
+    "workspace_root": "Optional existing workspace directory outside the root of the skill being enhanced. When supplied, verified Mermaid and HTML artifacts are mirrored below the workspace for clickable links.",
+    "reference_pack_manifest": "Required bounded manifest for workflow design. It uses schemaVersion workflow-designer.reference-manifest.v1; each entry requires path, runtimeVersion, authorityRole, readStatus, and validationResult. SHA-256 is optional development-support metadata, not a freshness or re-attestation gate. The selected-runtime guide/schema/demo/demo-audit entries share a generationSetId for grouping only.",
+    "schema_demo_input": "Require runtime=so, runtimeBinding=rust-so, matching runtimeVersion, generationSetId, schemaFile, demoFile and successful demoCompileAudit from the same Rust apphost.",
+    "previous_runnable_reference": "Optional previous workflow reference, readable only as previous_runnable_reference evidence. If supplied, its disposition includes source_version, source_path, copy_time, reusable_shapes, schema/requirements differences, and rejected/deprecated items; source_hash is optional support metadata and never a freshness gate.",
+    "workflow_design_output_root": "Runtime-owned output root for workflow-design/reference-manifest.json, static-contract-review.json, and semantic-probe-report.json. It must remain outside the static skill bundle."
+  },
+  "outputs": {
+    "checked_in_skill_markdown_asset": "Checked-in SKILL.md path for the skill being enhanced that remains the authoritative source deliverable for the enhancement slice.",
+    "checked_in_package_lock_asset": "Checked-in unified Loom runtime package lock asset path that remains the authoritative source deliverable for the enhancement slice.",
+    "node_to_file_map": "Machine-readable or Markdown evidence map from workflow node ids to target-root-relative checked-in files, target-internal SO/AO reference copies, generated artifacts, or audit records. The map must not use absolute paths, .. traversal, repository-global docs/ paths, or another skill root for checked-in document references.",
+    "workflow_template": "Deterministic workflow JSON template path. The template becomes execution authority after guide alignment, governance review, and successful direct-apphost compile.",
+    "workflow_design_evidence": "Descriptor set returned by the designer for the three runtime-owned workflow-design JSON records. Require normalized paths, fixed schemaVersion values, verdicts, selected runtime version/provenance, and generationSetId as grouping metadata. Development-support SHA-256 values are optional and do not attest freshness.",
+    "batch_repair_evidence": "Evidence that one coordinated repair consumed the complete aggregate and updated all affected skill being enhanced and workflow deliverables together.",
+    "aggregated_post_fix_validation": "One complete aggregate of all post-fix validation results, unresolved blockers, and preserved strengths.",
+    "serial_validation_evidence": "Final ordered validation evidence covering structured JSON, graph/dataflow, compile, and runtime checks after all parallel validation results arrived.",
+    "workflow_file": "Single external runtime workflow file path used for compile, run, and every resume in the same official execution chain; it must not be replaced by an independent compile-only input.",
+    "event_log_file": "SO event log path.",
+    "mermaid_delivery": "Machine-readable Mermaid delivery evidence emitted by the runtime for generated, reused, or failed artifacts, with status, generation_status, artifact_generated, link_resolvable, workspace-relative Mermaid/HTML paths, visual_preview_rendered, card_display_available, SHA-256 values, and failure details. When a current call returns no mermaid_delivery object, the host may derive not_emitted for presentation continuity; that host state is not runtime evidence.",
+    "completion_manifest_reference": "Runtime-owned completion-manifest path that references checked-in source deliverables without overwriting them and anchors the fixed governance verdict and evidence checklist surface for final completion handoff.",
+    "commit_report_ready": "Completion-time report evidence that the skill being enhanced is ready for commit and reporting handoff after the required review-fix loop."
+  },
+  "default_assumptions": {
+    "runtime_selection": "Use the locked Rust package and Lua 5.4 for every new beta CLI, designer and MCP operation. An unavailable package blocks startup. Preserve the original apphost, binding and version on resume.",
+    "workflow_json_edit_policy": "Use the selected Rust apphost with Lua Build(input) or Edit(workflow, input) and external files. Only the apphost serializes and compiles the workflow.",
+    "target_specific_contract_policy": "Read the target-owned contract before planning. Require name, inputs, outputs, default_assumptions and a versioned context_fields catalog. Reject missing, malformed or out-of-root files.",
+    "reenhancement_template_strategy_policy": "After the three re-enhancement gap reviews, explicitly classify the change as local_patch, structural_refactor, or full_regeneration. For structural_refactor or full_regeneration, use the old checked-in template as a baseline input together with current requirements, concept documents, assets of the skill being enhanced, and the fresh guide to generate a new candidate template. Apply the same policy to /loom-skill-enhancement self-bootstrap without recursively starting another enhancement run.",
+    "boundary_check_fail_closed": "Missing predicates, ownership violations, route gaps, invalid package/hash/manifest/archive/extraction evidence, an unreadable guide, or missing explicit continuation fail closed. Do not fabricate success, switch workflow copies, claim completion from a blocked payload, or substitute a repository build."
   }
 }

@@ -1,6 +1,6 @@
 # Loom Rust beta runtime
 
-Start with `loom --guide` and use its exact version and absolute English guide path. This package owns Rust CLI and stdio MCP operations for one RID. In an unbound beta session select the matching Rust package first. Use the same-version .NET package only for C# or when the selected feed confirms the Rust package is absent. Never switch on an integrity error, command error or a pending session.
+Start with `loom --guide` and use its exact version and absolute English guide path. This package owns Rust CLI and stdio MCP operations for one RID. New beta `loom-skill-enhancement` sessions require the exact Rust package and Lua 5.4 for all stages. Its workflow designer, schema demo and SO MCP must use the same apphost and `rust-so` binding. Stop if Rust is unavailable. Other skills follow their own selection policy. Resume every existing workflow using the original implementation and version, including legacy .NET sessions.
 
 The apphost runs CLI, stdio MCP, and locked target skills without Python. Use native commands for startup, validation, and resume. Development test drivers are separate from the runtime package.
 

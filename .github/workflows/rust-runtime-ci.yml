@@ -287,6 +287,9 @@ jobs:
           python tests/rust/subtitle_smoke.py "$app"
           python tests/rust/enhancement_handoff_smoke.py "$app"
           python tests/rust/enhancement_strategy_resume_smoke.py "$app"
+      - name: Complete isolated enhancement with all Rust handoffs
+        if: matrix.rid == 'linux-x64'
+        run: python tests/rust/enhancement_full_smoke.py extracted/tools/linux-x64/loom
       - name: Verify standalone loopback Ask
         if: matrix.install_musl != true
         timeout-minutes: 3

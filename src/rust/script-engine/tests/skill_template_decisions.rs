@@ -28,7 +28,7 @@ fn template(owner: &str) -> (Value, ContextCatalog) {
 }
 
 #[test]
-fn enhancement_catalogs_agree_except_for_four_legacy_asset_paths() {
+fn enhancement_catalogs_preserve_shared_fields_and_check_rust_projections() {
     let assets = skill_root("loom-skill-enhancement").join("assets/so-workflow");
     let fields = |name| {
         let contract: Value =
@@ -54,15 +54,36 @@ fn enhancement_catalogs_agree_except_for_four_legacy_asset_paths() {
         let error = ContextCatalog::from_json(&json!([legacy]).to_string()).unwrap_err();
         assert!(error.to_string().contains("LOOM.LUA.CONTEXT.INVALID_PATH"));
     }
-    assert_eq!(
-        lua.keys().collect::<Vec<_>>(),
-        csharp.keys().collect::<Vec<_>>()
-    );
-    for (path, field) in &lua {
+    for (path, field) in &csharp {
         for key in ["type", "nullable", "owner", "item_type"] {
-            assert_eq!(field[key], csharp[path][key], "{path} {key}");
+            assert_eq!(field[key], lua[path][key], "{path} {key}");
         }
     }
+    // Rust admits only declared object children. Check both ends of each
+    // newly typed aggregate projection without changing a legacy catalog.
+    let mut extras = lua.keys().filter(|p| !csharp.contains_key(*p)).count();
+    for (parent, projected) in [
+        ("aggregated_plan_findings", "scope_analysis"),
+        ("serial_validation_evidence", "commit_report_ready"),
+    ] {
+        let prefix = format!("{projected}.");
+        for (path, field) in lua.iter().filter(|(k, _)| k.starts_with(&prefix)) {
+            let source = &lua[&format!("{parent}.{path}")];
+            for key in ["type", "nullable", "owner"] {
+                assert_eq!(source[key], field[key], "{path} {key}");
+            }
+            extras -= 1;
+        }
+    }
+    for (path, field) in &lua {
+        if !csharp.contains_key(path) && path.ends_with(".path") {
+            assert_eq!(field["type"], "string");
+            assert_eq!(field["owner"], "agent");
+            assert_eq!(lua[path.strip_suffix(".path").unwrap()]["type"], "object");
+            extras -= 1;
+        }
+    }
+    assert_eq!(extras, 0);
 }
 
 #[test]
@@ -197,7 +218,12 @@ fn draft_template() -> (Value, ContextCatalog, Value) {
             "verdict":"passed","runtimeVersion":graph["runtimeVersion"],"path":format!("{kind}.json")
         })
     };
-    let context = json!({
+    let mut context = json!({
+        "governance_state":"already_so_enhanced",
+        "reenhancement_template_strategy_review":{"strategy":"structural_refactor"},
+        "reenhancement_template_change_strategy":"structural_refactor",
+        "reenhancement_template_change_evidence":{"strategy":"structural_refactor"},
+        "resolved_so_runtime":{"resolved_runtime_version":graph["runtimeVersion"]},
         "workflow_template_json":"template.json", "workflow_designer_dispatch_record":"dispatch.json",
         "gate_failure_guidance_review":{}, "workflow_design_evidence":{}, "layered_static_validation":{},
         "expression_audit":{}, "projection_matrix":{}, "gate_producer_route_matrix":{},
@@ -213,6 +239,9 @@ fn draft_template() -> (Value, ContextCatalog, Value) {
             "record_path":"static-contract-review.json"
         }
     });
+    for field in ["schema_demo_input", "reference_manifest"] {
+        context[field]["generationSetId"] = json!("generation");
+    }
     (expr.clone(), catalog, context)
 }
 
@@ -267,10 +296,41 @@ fn enhancement_draft_rejects_non_integer_counts_before_ordering() {
 }
 
 #[test]
-fn enhancement_generation_set_ids_must_match_as_text_or_both_be_absent() {
+fn enhancement_draft_rejects_wrong_binding_and_each_stale_runtime() {
     let (expr, catalog, mut context) = draft_template();
     context["phase_design_evidence"]["authored_state_node_count"] = json!(1);
     assert!(decision(&expr, &catalog, &context));
+    for binding in ["dotnet-so", "rust-ao", "Rust-so", ""] {
+        let mut wrong = context.clone();
+        wrong["schema_demo_input"]["runtimeBinding"] = json!(binding);
+        assert!(!decision(&expr, &catalog, &wrong), "{binding}");
+    }
+    for key in [
+        "reference_manifest",
+        "static_contract_review",
+        "semantic_probe_report",
+        "schema_demo_input",
+    ] {
+        let mut wrong = context.clone();
+        wrong[key]["runtimeVersion"] = json!("stale");
+        assert!(!decision(&expr, &catalog, &wrong), "{key}");
+    }
+    context["resolved_so_runtime"]["resolved_runtime_version"] = json!("another");
+    assert!(!decision(&expr, &catalog, &context));
+}
+
+#[test]
+fn enhancement_generation_set_ids_must_be_present_nonblank_and_match_as_text() {
+    let (expr, catalog, mut context) = draft_template();
+    context["phase_design_evidence"]["authored_state_node_count"] = json!(1);
+    assert!(decision(&expr, &catalog, &context));
+    for side in ["reference_manifest", "schema_demo_input"] {
+        context[side]
+            .as_object_mut()
+            .unwrap()
+            .remove("generationSetId");
+    }
+    assert!(!decision(&expr, &catalog, &context));
     for side in ["reference_manifest", "schema_demo_input"] {
         let mut one = context.clone();
         one[side]["generationSetId"] = json!("set-a");
@@ -280,6 +340,8 @@ fn enhancement_generation_set_ids_must_match_as_text_or_both_be_absent() {
         );
     }
     for (a, b, accepted) in [
+        ("", "", false),
+        (" ", " ", false),
         ("set-a", "set-a", true),
         ("set-a", "SET-A", false),
         ("01", "1", false),

@@ -593,6 +593,26 @@ fn locked_skill_start_and_preflight_do_not_require_an_interpreter() {
     assert_eq!(run(app, &start).status.code(), Some(2));
     assert!(!file.exists());
     manifest["resolved_version"] = version;
+    for (key, value) in [
+        ("contract", json!("assets/so-workflow/other.json")),
+        ("expression_language", json!("csharp")),
+        ("expression_language_version", json!("5.3")),
+        ("expression_language", json!(null)),
+    ] {
+        let mut invalid = manifest.clone();
+        invalid["runtime_implementation_selection"]["new_beta_so_workflow"][key] = value;
+        fs::write(&lock, invalid.to_string()).unwrap();
+        assert_eq!(run(app, &start).status.code(), Some(2), "{key}");
+        assert!(!file.exists());
+    }
+    let mut invalid = manifest.clone();
+    let selection = &mut invalid["runtime_implementation_selection"];
+    selection["beta_new_cli_and_mcp"] = json!("rust-only");
+    selection["rust_absence_fallback"] = json!("dotnet");
+    fs::write(&lock, invalid.to_string()).unwrap();
+    assert_eq!(run(app, &start).status.code(), Some(2));
+    assert!(!file.exists());
+    // Older locks without the optional pins still start on their own host.
     fs::write(lock, manifest.to_string()).unwrap();
     let result = run(app, &start);
     assert_eq!(

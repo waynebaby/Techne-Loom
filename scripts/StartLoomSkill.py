@@ -34,7 +34,28 @@ def main():
     assets = root / "assets/so-workflow"
     lock = json.loads((assets / "so-package-lock.json").read_text(encoding="utf-8-sig"))
     version = args.version or lock["resolved_version"]
+    # A new enhancement cannot use the generic Rust-first / managed fallback policy.
+    enhancement = args.skill == "loom-skill-enhancement" and lock["resolved_version"].endswith("-beta")
+    if enhancement and not version.endswith("-beta"):
+        parser.error("a beta enhancement requires a beta candidate")
+    selection = lock["runtime_implementation_selection"]
     command = [sys.executable, Path(__file__).with_name("ResolveLoomRuntime.py"), "--version", version]
+    if enhancement:
+        pins = {
+            "template": f"assets/so-workflow/{args.skill}--so-template.lua.json",
+            "runtime_binding": "rust-so",
+            "contract": "assets/so-workflow/contract.lua.json",
+            "expression_language": "lua",
+            "expression_language_version": "5.4",
+        }
+        policy = selection.get("new_beta_so_workflow")
+        if (selection.get("beta_new_cli_and_mcp") != "rust-only"
+                or selection.get("rust_package_id_template") != "Techne.Loom.Runtime.Rust.{rid}"
+                or selection.get("rust_absence_fallback") != "disabled"
+                or not isinstance(policy, dict)
+                or any(policy.get(key) != value for key, value in pins.items())):
+            parser.error("the enhancement lock must select Rust only for new beta workflows")
+        command.extend(["--implementation", "rust"])
     if args.feed:
         command.extend(["--feed", args.feed])
     if args.cache:
@@ -44,14 +65,31 @@ def main():
     app = Path(subprocess.check_output(command, text=True).strip())
     manifest = json.loads((app.parent / "runtime.json").read_text(encoding="utf-8-sig"))
     rust = manifest.get("implementation") == "rust"
-    selection = lock["runtime_implementation_selection"]
-    policy = selection["new_beta_so_workflow" if rust else "legacy_and_dotnet_fallback_so_workflow"]
+    if enhancement and (not rust or manifest.get("version") != version):
+        parser.error("expected the exact Rust enhancement apphost")
+    policy = selection["new_beta_so_workflow" if rust else (
+        "legacy_dotnet_resume_only" if "legacy_dotnet_resume_only" in selection
+        else "legacy_and_dotnet_fallback_so_workflow")]
     template = (root / policy["template"]).resolve()
     if not template.is_relative_to(assets.resolve()):
         parser.error("template outside owning skill")
     workflow = json.loads(template.read_text(encoding="utf-8-sig"))
     if workflow["runtimeBinding"] != policy["runtime_binding"] or workflow["status"] != "readyToStart":
         parser.error("unexpected workflow owner or initial state")
+    if enhancement:
+        expression = workflow.get("expressionBinding", {})
+        if (workflow.get("ownerSkillSlug") != args.skill
+                or template.name != args.skill + "--so-template.lua.json"
+                or workflow.get("contractBinding", {}).get("path") != policy["contract"]
+                or not (root / policy["contract"]).is_file()
+                or (expression.get("language"), expression.get("languageVersion")) != ("lua", "5.4")
+                or (not args.version and workflow.get("runtimeVersion") != version)):
+            parser.error("expected the locked Rust/Lua enhancement template and contract")
+        if not args.version:
+            start = [app, "skill", "start", "--skill-root", root, "--workflow-file", output]
+            if args.context_file is not None:
+                start.extend(["--context-file", args.context_file.resolve()])
+            return subprocess.call(start)
     workflow["runtimeVersion"] = version
     workflow["instanceId"] = f"{args.skill}-{uuid.uuid4().hex}"
     workflow["contractBinding"]["assetRootPath"] = str(root)

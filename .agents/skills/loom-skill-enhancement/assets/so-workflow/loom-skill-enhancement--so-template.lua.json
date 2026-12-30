@@ -627,8 +627,6 @@
         "parameters": {
           "assetRootInput": "target_skill_path",
           "checkedInAssets": [
-            "assets/so-workflow/loom-skill-enhancement--so-template.json",
-            "assets/so-workflow/contract.json",
             "assets/so-workflow/node-to-file-map.md",
             "assets/so-workflow/governance-notes.md",
             "reference/execution-contract.md",
@@ -638,11 +636,22 @@
             "assets/agents/workflow-designer-02-runtime.md",
             "assets/agents/workflow-designer-05-validation.md",
             "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
-            "assets/so-workflow/contract.lua.json"
+            "assets/so-workflow/contract.lua.json",
+            "reference/runtime-and-dispatch.md",
+            "reference/planning-and-validation.md",
+            "reference/producer-output-evidence-contract.md",
+            "assets/agents/loom-skill-enhancement-workflow-designer.agent.md",
+            "assets/agents/workflow-designer-03-wording.md",
+            "assets/agents/workflow-designer-04-structure.md",
+            "assets/agents/workflow-designer-06-transitions.md",
+            "assets/agents/workflow-designer-07-weave-out.md",
+            "assets/agents/workflow-designer-08-ownership.md",
+            "assets/agents/workflow-designer-09-delivery.md",
+            "assets/so-workflow/reference/document-copy-manifest.json"
           ],
-          "documentCopyManifestPath": "",
+          "documentCopyManifestPath": "assets/so-workflow/reference/document-copy-manifest.json",
           "nodeToFileMapPath": "assets/so-workflow/node-to-file-map.md",
-          "targetContractPath": "assets/so-workflow/contract.json",
+          "targetContractPath": "assets/so-workflow/contract.lua.json",
           "hostStepKind": "memoryRead",
           "resumeOutputKey": "internal_document_evidence"
         },
@@ -652,7 +661,7 @@
       "maxRetries": 10,
       "id": "transition.inspect_existing_workflow_assets",
       "name": "Inspect existing workflow assets",
-      "description": "Inspect the current checked-in workflow template and governance assets from real checked-in file snapshots under the declared skill being enhanced root before bound-version runtime reacquisition.",
+      "description": "Inspect the current checked-in workflow template and governance assets from real checked-in file snapshots under the declared skill being enhanced root before bound-version runtime reacquisition. Treat the document-copy manifest and its historical sources as supplemental provenance. Only the selected Rust apphost's fresh English guide and version-matched contract govern this session.",
       "targetNodeId": "state.refresh_runtime",
       "outputPath": "internal_document_evidence",
       "priority": 100,
@@ -701,7 +710,7 @@
       "maxRetries": 10,
       "id": "transition.reacquire_runtime",
       "name": "Acquire exact locked Rust SO RID package",
-      "description": "This workflow is already bound to `rust-so`; reacquire only the exact `Techne.Loom.Runtime.Rust.<rid>` package at the locked version and detected RID. Runtime implementation selection, including any same-version .NET fallback after confirmed Rust absence, happens before this workflow is created. Never switch an active workflow to .NET or another version. Treat source errors, timeouts, blocked requests, integrity or validation failures as resumable blockers, not evidence that Rust is absent. Follow the L0-L6 source and approval rules for the bound exact package in reference/execution-contract.md. Return package/apphost evidence before the first runtime call, and set runtime_preflight_result to ready only after exact Rust package identity/version/RID, SHA-512, manifest/archive, safe extraction, and apphost checks pass; failures cannot reach guide capture.",
+      "description": "Use only the locked Techne.Loom.Runtime.Rust.<rid> for this rust-so session. Preserve its exact apphost and version across guide, designer, Lua 5.4 authoring, compile, CLI, MCP and resume. Keep this step pending if Rust is unavailable or validation fails. Never substitute another implementation.",
       "targetNodeId": "state.capture_guide",
       "outputPath": "resolved_so_runtime",
       "priority": 100,
@@ -823,7 +832,7 @@
           "resumeOutputKey": "summary",
           "projectionMode": "canonical",
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md and compare the checked-in SKILL.md against the current guide_path returned by the latest successful `loom --guide` JSON result from the unified `loom` apphost. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
+          "skillHint": "Dispatch [loom-skill-enhancement Skill Markdown Gap Review](assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run the subagent at assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md and compare the checked-in SKILL.md against the current guide_path returned by the latest successful `loom --guide` JSON result from the unified `loom` apphost. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
           "requiredInputs": [
             "summary",
             "existing_skill_markdown_review",
@@ -863,7 +872,7 @@
           "resumeOutputKey": "summary",
           "projectionMode": "canonical",
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md and compare the checked-in so-package-lock.json against the latest guide and channel package rules. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
+          "skillHint": "Dispatch [loom-skill-enhancement Package Lock Gap Review](assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run the subagent at assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md and compare the checked-in so-package-lock.json against the latest guide and channel package rules. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
           "requiredInputs": [
             "summary",
             "existing_package_lock_review",
@@ -903,7 +912,7 @@
           "resumeOutputKey": "summary",
           "projectionMode": "canonical",
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md and compare the checked-in workflow governance assets against the latest guide. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
+          "skillHint": "Dispatch [loom-skill-enhancement Workflow Governance Gap Review](assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run the subagent at assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md and compare the checked-in workflow governance assets against the latest guide. If this pattern is copied to a skill being enhanced, reference that local .agent.md by relative path from both the SKILL.md for the skill being enhanced and the workflow-template weave-out hint.",
           "requiredInputs": [
             "summary",
             "internal_document_evidence",
@@ -941,17 +950,17 @@
         "environmentKey": "",
         "parameters": {
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-reenhancement-conflict-judgment.agent.md",
-          "skillHint": "Run the dedicated re-enhancement strategy reviewer. Compare the old checked-in template with the current requirements, concept documents, assets of the skill being enhanced, and the latest successful guide. Choose exactly one strategy: local_patch, structural_refactor, or full_regeneration. For structural_refactor or full_regeneration, describe the old-to-new node and evidence mapping that the workflow designer must use. Return relative evidence references with verified line numbers.",
+          "skillHint": "Dispatch [loom-skill-enhancement re-enhancement conflict judgment](assets/agents/loom-skill-enhancement-reenhancement-conflict-judgment.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run the dedicated re-enhancement strategy reviewer. Compare the old checked-in template with the current requirements, concept documents, assets of the skill being enhanced, and the latest successful guide. Choose exactly one strategy: local_patch, structural_refactor, or full_regeneration. For structural_refactor or full_regeneration, describe the old-to-new node and evidence mapping that the workflow designer must use. Return relative evidence references with verified line numbers.",
           "resumeOutputKey": "result",
           "projectionMode": "canonical",
           "source_documents": [
             "SKILL.md",
-            "assets/so-workflow/contract.json",
             "reference/so-skill-reference.md",
-            "assets/so-workflow/loom-skill-enhancement--so-template.json",
             "assets/so-workflow/so-package-lock.json",
             "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
-            "assets/so-workflow/contract.lua.json"
+            "assets/so-workflow/contract.lua.json",
+            "reference/runtime-and-dispatch.md",
+            "assets/agents/loom-skill-enhancement-reenhancement-conflict-judgment.agent.md"
           ],
           "requiredInputs": [
             "result",
@@ -1009,7 +1018,7 @@
         "environmentKey": "",
         "parameters": {
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md and analyze skill being enhanced inputs, outputs, and required business deliverables before the route/gate analysis stage.",
+          "skillHint": "Dispatch [loom-skill-enhancement Scope Input Output Analysis](assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run the subagent at assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md and analyze skill being enhanced inputs, outputs, and required business deliverables before the route/gate analysis stage.",
           "source_documents": [
             "SKILL.md",
             "reference/so-skill-reference.md"
@@ -1074,7 +1083,7 @@
           "resumeOutputKey": "summary",
           "projectionMode": "canonical",
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md and analyze workflow branches, loops, seams, route structure, and gate contracts before the evidence review stage.",
+          "skillHint": "Dispatch [loom-skill-enhancement Route Gate Analysis](assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run the subagent at assets/agents/loom-skill-enhancement-route-gate-analysis.agent.md and analyze workflow branches, loops, seams, route structure, and gate contracts before the evidence review stage.",
           "requiredInputs": [
             "summary",
             "shared_review_context",
@@ -1114,7 +1123,7 @@
           "resumeOutputKey": "summary",
           "projectionMode": "canonical",
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md",
-          "skillHint": "Run the subagent at assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md and analyze output evidence, node-to-file mapping, and reviewable artifact coverage before drafting the workflow template. Return the skill being enhanced's root SKILL.md as Priority 1 and the first node-to-document map row, with exact path, owner node(s), requested changes, and validation evidence; map supporting files afterward.",
+          "skillHint": "Dispatch [loom-skill-enhancement Evidence Node Map Analysis](assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run the subagent at assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md and analyze output evidence, node-to-file mapping, and reviewable artifact coverage before drafting the workflow template. Return the skill being enhanced's root SKILL.md as Priority 1 and the first node-to-document map row, with exact path, owner node(s), requested changes, and validation evidence; map supporting files afterward.",
           "requiredInputs": [
             "summary",
             "shared_review_context",
@@ -1158,7 +1167,10 @@
             "languageVersion": "5.4",
             "contractId": "loom.expression.lua",
             "contractVersion": "1",
-            "requiredExpressionCapabilities": [],
+            "requiredExpressionCapabilities": [
+              "loom.expression.context.get",
+              "loom.expression.context.has"
+            ],
             "compileFeedbackContract": "detailedCompileFeedbackV1"
           },
           "allowedExpressionForms": [
@@ -1191,7 +1203,7 @@
               "firstDataRow": "true"
             },
             "contextFieldTypePolicy": {
-              "catalogReadCommand": "loom skill inspect-contract-fragment --contract-file <owning-contract> --json-pointer /context_fields",
+              "catalogReadCommand": "loom skill inspect-contract-fragment --contract-file <owning-contract> --json-pointer /context_fields --max-array-items 512",
               "evidenceKey": "contextFieldTypeComparisons",
               "evidenceFile": "static-contract-review.json",
               "producerTypeSource": "actual producer output or authoritative producer schema",
@@ -1208,9 +1220,17 @@
               "referenceManifest": "$context:reference_manifest",
               "staticContractReview": "$context:static_contract_review",
               "semanticProbeReport": "$context:semantic_probe_report"
+            },
+            "reenhancementPolicy": {
+              "requiredContextFields": [
+                "reenhancement_template_strategy_review",
+                "reenhancement_template_change_strategy",
+                "reenhancement_template_change_evidence"
+              ],
+              "whenGovernanceState": "already_so_enhanced"
             }
           },
-          "skillHint": "Run the local workflow designer at assets/agents/loom-skill-enhancement-workflow-designer.agent.md. Consume the bounded referencePackManifest, schemaDemoInput, and phaseDesignPolicy before authoring. Count authored states only; at 40 or more, freeze and check a typed skeleton, then author isolated phases capped at 25 states as a soft limit. Use the same selected unified `loom` apphost through the `loom skill` route for `skeleton-check`, `phase-compile`, `impact`, `merge`, and `loom skill compile`. Phase compilation is static only. Aggregate interface changes, revalidate affected phases, merge into a new candidate, and fully compile that exact candidate; never migrate a live workflow. Cap repairs at three attempts per phase and two after-merge compile rounds. Return phase_design_evidence linked to phaseDesignEvidence inside the existing static-contract-review.json; do not create a fourth report. Return the checked-in template, dispatch record, gate review, and the three runtime-owned workflow-design records. Save those records outside the skill bundle and use verified relative evidence references. Consume evidenceNodeMapAnalysis and map the skill being enhanced's SKILL.md first as Priority 1. For each new or changed context_fields entry, compare its JSON/container type with an independent actual SO producer output or authoritative producer schema. Run `loom skill inspect-contract-fragment --contract-file <owning-contract> --json-pointer /context_fields` and a minimal same-apphost probe before broad tests; the catalog echo alone does not prove business types. Record contextFieldTypeComparisons in static-contract-review.json; unknown type evidence blocks readiness. Development-support reference, schema/demo, candidate, plan, and context hashes are optional generated metadata; do not calculate, compare, re-attest, freshness-check, or gate on them while consuming. Exact package SHA-512 and target-business artifact hashes explicitly required by the contract remain mandatory. Also require the skill being enhanced's own SKILL.md and any applicable local workflow-authoring agent prompts or template hints to use this same apphost-owned Build(WorkflowScriptInput) and Edit(WorkflowInstance, WorkflowScriptInput) route for its own workflow and future revisions: keep complete workflow JSON in external files, let the selected unified `loom` apphost use its `loom skill` route to read and deserialize it and write the canonical workflow JSON, and keep file I/O and JSON parsing out of scripts. Do not add this workflow-maintenance rule to unrelated domain-business prompts.\n\n[enhancement-continuation-v1]\nBy default, continue a bounded enhancement request through routine planning, edits, repair, validation, and completion without asking for facts already available from the source pack or ordinary reversible choices. Ask only for a necessary user-owned value or decision that cannot be inferred, genuine human approval explicitly required by the route, or a policy or security stop. Never present agent-generated content as human approval. For synthetic-scenario validation, record each scenario's isolated inputs, expected result, pass condition, observed evidence, and separate verdict; label synthetic evidence and never claim it is human approval or a live external result. Parallelize only independent isolated cases after checking shared resource limits; serialize or batch dependent or shared-state cases. Aggregate only after all expected results arrive, coordinate one repair pass, then rerun only checks affected by changes. Do not add scenario templates or nodes unless the graph contract requires them.\n\n[Treat review_plan_md as the fixed design scope. Change only selected workflow behavior and proven direct dependencies; preserve mandatory ownership, genuine approval, public run/resume, and terminal gates.]",
+          "skillHint": "Dispatch [loom-skill-enhancement Workflow Designer](assets/agents/loom-skill-enhancement-workflow-designer.agent.md) using the verified rust-so apphost, active Lua contract and exact version. For an existing enhanced skill, require all three strategy fields from the completed strategy review. For a new skill, do not invent old-template evidence. Run the local workflow designer at assets/agents/loom-skill-enhancement-workflow-designer.agent.md. Consume the bounded referencePackManifest, schemaDemoInput, and phaseDesignPolicy before authoring. Count authored states only; at 40 or more, freeze and check a typed skeleton, then author isolated phases capped at 25 states as a soft limit. Use the same selected unified `loom` apphost through the `loom skill` route for `skeleton-check`, `phase-compile`, `impact`, `merge`, and `loom skill compile`. Phase compilation is static only. Aggregate interface changes, revalidate affected phases, merge into a new candidate, and fully compile that exact candidate; never migrate a live workflow. Cap repairs at three attempts per phase and two after-merge compile rounds. Return phase_design_evidence linked to phaseDesignEvidence inside the existing static-contract-review.json; do not create a fourth report. Return the checked-in template, dispatch record, gate review, and the three runtime-owned workflow-design records. Save those records outside the skill bundle and use verified relative evidence references. Consume evidenceNodeMapAnalysis and map the skill being enhanced's SKILL.md first as Priority 1. For each new or changed context_fields entry, compare its JSON/container type with an independent actual SO producer output or authoritative producer schema. Run `loom skill inspect-contract-fragment --contract-file <owning-contract> --json-pointer /context_fields --max-array-items 512` and a minimal same-apphost probe before broad tests; the catalog echo alone does not prove business types. Record contextFieldTypeComparisons in static-contract-review.json; unknown type evidence blocks readiness. Development-support reference, schema/demo, candidate, plan, and context hashes are optional generated metadata; do not calculate, compare, re-attest, freshness-check, or gate on them while consuming. Exact package SHA-512 and target-business artifact hashes explicitly required by the contract remain mandatory. Also require the skill being enhanced's own SKILL.md and any applicable local workflow-authoring agent prompts or template hints to use this same apphost-owned Build(WorkflowScriptInput) and Edit(WorkflowInstance, WorkflowScriptInput) route for its own workflow and future revisions: keep complete workflow JSON in external files, let the selected unified `loom` apphost use its `loom skill` route to read and deserialize it and write the canonical workflow JSON, and keep file I/O and JSON parsing out of scripts. Do not add this workflow-maintenance rule to unrelated domain-business prompts.\n\n[enhancement-continuation-v1]\nBy default, continue a bounded enhancement request through routine planning, edits, repair, validation, and completion without asking for facts already available from the source pack or ordinary reversible choices. Ask only for a necessary user-owned value or decision that cannot be inferred, genuine human approval explicitly required by the route, or a policy or security stop. Never present agent-generated content as human approval. For synthetic-scenario validation, record each scenario's isolated inputs, expected result, pass condition, observed evidence, and separate verdict; label synthetic evidence and never claim it is human approval or a live external result. Parallelize only independent isolated cases after checking shared resource limits; serialize or batch dependent or shared-state cases. Aggregate only after all expected results arrive, coordinate one repair pass, then rerun only checks affected by changes. Do not add scenario templates or nodes unless the graph contract requires them.\n\n[Treat review_plan_md as the fixed design scope. Change only selected workflow behavior and proven direct dependencies; preserve mandatory ownership, genuine approval, public run/resume, and terminal gates.]",
           "resumeOutputKey": "workflow_template_json",
           "projectionMode": "canonical",
           "requiredInputs": [
@@ -1231,9 +1251,6 @@
             "projection_matrix",
             "gate_producer_route_matrix",
             "previous_runnable_reference_disposition",
-            "reenhancement_template_strategy_review",
-            "reenhancement_template_change_strategy",
-            "reenhancement_template_change_evidence",
             "requested_target_skill_changes",
             "internal_document_evidence",
             "shared_review_context",
@@ -1269,7 +1286,7 @@
       "priority": 100,
       "passExpression": {
         "kind": "predicate",
-        "source": "return ((ctx:has(\"workflow_template_json\") and ctx:get(\"workflow_template_json\") ~= nil) and (ctx:has(\"workflow_designer_dispatch_record\") and ctx:get(\"workflow_designer_dispatch_record\") ~= nil) and (ctx:has(\"gate_failure_guidance_review\") and ctx:get(\"gate_failure_guidance_review\") ~= nil) and (ctx:has(\"workflow_design_evidence\") and ctx:get(\"workflow_design_evidence\") ~= nil) and (ctx:has(\"layered_static_validation\") and ctx:get(\"layered_static_validation\") ~= nil) and (ctx:has(\"expression_audit\") and ctx:get(\"expression_audit\") ~= nil) and (ctx:has(\"projection_matrix\") and ctx:get(\"projection_matrix\") ~= nil) and (ctx:has(\"gate_producer_route_matrix\") and ctx:get(\"gate_producer_route_matrix\") ~= nil) and (ctx:has(\"reference_manifest.schemaVersion\") and ctx:get(\"reference_manifest.schemaVersion\") == \"workflow-designer.reference-manifest.v1\") and (ctx:has(\"static_contract_review.schemaVersion\") and ctx:get(\"static_contract_review.schemaVersion\") == \"workflow-designer.static-contract-review.v1\") and (ctx:has(\"semantic_probe_report.schemaVersion\") and ctx:get(\"semantic_probe_report.schemaVersion\") == \"workflow-designer.semantic-probe-report.v1\") and (ctx:has(\"reference_manifest.verdict\") and ctx:get(\"reference_manifest.verdict\") == \"passed\") and (ctx:has(\"static_contract_review.verdict\") and ctx:get(\"static_contract_review.verdict\") == \"passed\") and (ctx:has(\"semantic_probe_report.verdict\") and ctx:get(\"semantic_probe_report.verdict\") == \"passed\") and (ctx:has(\"reference_manifest.path\") and ctx:get(\"reference_manifest.path\") ~= nil) and (ctx:has(\"reference_manifest.runtimeVersion\") and ctx:get(\"reference_manifest.runtimeVersion\") ~= nil) and (ctx:has(\"static_contract_review.path\") and ctx:get(\"static_contract_review.path\") ~= nil) and (ctx:has(\"static_contract_review.runtimeVersion\") and ctx:get(\"static_contract_review.runtimeVersion\") ~= nil) and (ctx:has(\"semantic_probe_report.path\") and ctx:get(\"semantic_probe_report.path\") ~= nil) and (ctx:has(\"semantic_probe_report.runtimeVersion\") and ctx:get(\"semantic_probe_report.runtimeVersion\") ~= nil) and (ctx:has(\"schema_demo_input.runtime\") and ctx:get(\"schema_demo_input.runtime\") == \"so\") and (ctx:has(\"schema_demo_input.runtimeBinding\") and ctx:get(\"schema_demo_input.runtimeBinding\") == \"rust-so\") and (ctx:has(\"schema_demo_input.runtimeVersion\") and (ctx:get(\"schema_demo_input.runtimeVersion\") .. \"\") == (ctx:get(\"reference_manifest.runtimeVersion\") .. \"\")) and ((not ctx:has(\"schema_demo_input.generationSetId\") and not ctx:has(\"reference_manifest.generationSetId\")) or (ctx:has(\"schema_demo_input.generationSetId\") and ctx:has(\"reference_manifest.generationSetId\") and (ctx:get(\"schema_demo_input.generationSetId\") .. \"\") == (ctx:get(\"reference_manifest.generationSetId\") .. \"\"))) and (ctx:has(\"schema_demo_input.schemaFile\") and ctx:get(\"schema_demo_input.schemaFile\") ~= nil) and (ctx:has(\"schema_demo_input.demoFile\") and ctx:get(\"schema_demo_input.demoFile\") ~= nil) and (ctx:has(\"schema_demo_input.demoCompileAudit\") and ctx:get(\"schema_demo_input.demoCompileAudit\") ~= nil) and (ctx:has(\"phase_design_evidence\") and ctx:get(\"phase_design_evidence\") ~= nil) and (ctx:has(\"phase_design_evidence.mode\") and ctx:get(\"phase_design_evidence.mode\") ~= nil) and (ctx:has(\"phase_design_evidence.authored_state_node_count\") and ctx:get(\"phase_design_evidence.authored_state_node_count\") >= 0) and (ctx:has(\"phase_design_evidence.verdict\") and ctx:get(\"phase_design_evidence.verdict\") == \"passed\") and (ctx:has(\"phase_design_evidence.record_key\") and ctx:get(\"phase_design_evidence.record_key\") == \"phaseDesignEvidence\") and (ctx:has(\"phase_design_evidence.record_path\") and (ctx:get(\"phase_design_evidence.record_path\") .. \"\") == (ctx:get(\"static_contract_review.path\") .. \"\"))) == true",
+        "source": "return ((ctx:has(\"workflow_template_json\") and ctx:get(\"workflow_template_json\") ~= nil) and (ctx:has(\"workflow_designer_dispatch_record\") and ctx:get(\"workflow_designer_dispatch_record\") ~= nil) and (ctx:has(\"gate_failure_guidance_review\") and ctx:get(\"gate_failure_guidance_review\") ~= nil) and (ctx:has(\"workflow_design_evidence\") and ctx:get(\"workflow_design_evidence\") ~= nil) and (ctx:has(\"layered_static_validation\") and ctx:get(\"layered_static_validation\") ~= nil) and (ctx:has(\"expression_audit\") and ctx:get(\"expression_audit\") ~= nil) and (ctx:has(\"projection_matrix\") and ctx:get(\"projection_matrix\") ~= nil) and (ctx:has(\"gate_producer_route_matrix\") and ctx:get(\"gate_producer_route_matrix\") ~= nil) and (ctx:has(\"reference_manifest.schemaVersion\") and ctx:get(\"reference_manifest.schemaVersion\") == \"workflow-designer.reference-manifest.v1\") and (ctx:has(\"static_contract_review.schemaVersion\") and ctx:get(\"static_contract_review.schemaVersion\") == \"workflow-designer.static-contract-review.v1\") and (ctx:has(\"semantic_probe_report.schemaVersion\") and ctx:get(\"semantic_probe_report.schemaVersion\") == \"workflow-designer.semantic-probe-report.v1\") and (ctx:has(\"reference_manifest.verdict\") and ctx:get(\"reference_manifest.verdict\") == \"passed\") and (ctx:has(\"static_contract_review.verdict\") and ctx:get(\"static_contract_review.verdict\") == \"passed\") and (ctx:has(\"semantic_probe_report.verdict\") and ctx:get(\"semantic_probe_report.verdict\") == \"passed\") and (ctx:has(\"reference_manifest.path\") and ctx:get(\"reference_manifest.path\") ~= nil) and (ctx:has(\"reference_manifest.runtimeVersion\") and ctx:get(\"reference_manifest.runtimeVersion\") ~= nil) and (ctx:has(\"static_contract_review.path\") and ctx:get(\"static_contract_review.path\") ~= nil) and (ctx:has(\"static_contract_review.runtimeVersion\") and ctx:get(\"static_contract_review.runtimeVersion\") ~= nil) and (ctx:has(\"semantic_probe_report.path\") and ctx:get(\"semantic_probe_report.path\") ~= nil) and (ctx:has(\"semantic_probe_report.runtimeVersion\") and ctx:get(\"semantic_probe_report.runtimeVersion\") ~= nil) and (ctx:has(\"schema_demo_input.runtime\") and ctx:get(\"schema_demo_input.runtime\") == \"so\") and (ctx:has(\"schema_demo_input.runtimeBinding\") and ctx:get(\"schema_demo_input.runtimeBinding\") == \"rust-so\") and (ctx:has(\"resolved_so_runtime.resolved_runtime_version\") and ctx:nonblank(\"resolved_so_runtime.resolved_runtime_version\") and ctx:has(\"schema_demo_input.runtimeVersion\") and ctx:nonblank(\"schema_demo_input.runtimeVersion\") and ctx:text(\"schema_demo_input.runtimeVersion\") == ctx:text(\"resolved_so_runtime.resolved_runtime_version\") and ctx:has(\"reference_manifest.runtimeVersion\") and ctx:nonblank(\"reference_manifest.runtimeVersion\") and ctx:text(\"reference_manifest.runtimeVersion\") == ctx:text(\"resolved_so_runtime.resolved_runtime_version\") and ctx:has(\"static_contract_review.runtimeVersion\") and ctx:nonblank(\"static_contract_review.runtimeVersion\") and ctx:text(\"static_contract_review.runtimeVersion\") == ctx:text(\"resolved_so_runtime.resolved_runtime_version\") and ctx:has(\"semantic_probe_report.runtimeVersion\") and ctx:nonblank(\"semantic_probe_report.runtimeVersion\") and ctx:text(\"semantic_probe_report.runtimeVersion\") == ctx:text(\"resolved_so_runtime.resolved_runtime_version\") and ctx:has(\"schema_demo_input.generationSetId\") and ctx:nonblank(\"schema_demo_input.generationSetId\") and ctx:has(\"reference_manifest.generationSetId\") and ctx:nonblank(\"reference_manifest.generationSetId\") and ctx:text(\"reference_manifest.generationSetId\") == ctx:text(\"schema_demo_input.generationSetId\") and (not ctx:has(\"governance_state\") or ctx:get(\"governance_state\") ~= \"already_so_enhanced\" or (ctx:has(\"reenhancement_template_strategy_review\") and ctx:get(\"reenhancement_template_strategy_review\") ~= nil and ctx:has(\"reenhancement_template_change_strategy\") and ctx:get(\"reenhancement_template_change_strategy\") ~= nil and ctx:has(\"reenhancement_template_change_evidence\") and ctx:get(\"reenhancement_template_change_evidence\") ~= nil))) and (ctx:has(\"schema_demo_input.schemaFile\") and ctx:nonblank(\"schema_demo_input.schemaFile\")) and (ctx:has(\"schema_demo_input.demoFile\") and ctx:nonblank(\"schema_demo_input.demoFile\")) and (ctx:has(\"schema_demo_input.demoCompileAudit\") and ctx:nonblank(\"schema_demo_input.demoCompileAudit\")) and (ctx:has(\"phase_design_evidence\") and ctx:get(\"phase_design_evidence\") ~= nil) and (ctx:has(\"phase_design_evidence.mode\") and ctx:get(\"phase_design_evidence.mode\") ~= nil) and (ctx:has(\"phase_design_evidence.authored_state_node_count\") and ctx:integer(\"phase_design_evidence.authored_state_node_count\") >= 0) and (ctx:has(\"phase_design_evidence.verdict\") and ctx:get(\"phase_design_evidence.verdict\") == \"passed\") and (ctx:has(\"phase_design_evidence.record_key\") and ctx:get(\"phase_design_evidence.record_key\") == \"phaseDesignEvidence\") and (ctx:has(\"phase_design_evidence.record_path\") and ctx:nonblank(\"phase_design_evidence.record_path\") and ctx:text(\"phase_design_evidence.record_path\") == ctx:text(\"static_contract_review.path\"))) == true",
         "resultType": "bool"
       },
       "guardExpression": {
@@ -1375,24 +1392,30 @@
         "environmentKey": "",
         "parameters": {
           "subagentRelativePath": "assets/agents/loom-skill-enhancement-weave-out-subagent-fit-review.agent.md",
-          "skillHint": "Run the dedicated weave-out subagent fit review at assets/agents/loom-skill-enhancement-weave-out-subagent-fit-review.agent.md and return an explicit machine-readable weave_out_subagent_review plus target_skill_subagent_assets and target_skill_subagent_link_updates lists.\n\n[Read review_plan_md first; inspect only selected changed or invalidated weave-out areas and mandatory contract checks. Return performed, reused, or not_applicable with a reason; do not inspect unrelated weave-outs.]",
+          "skillHint": "Dispatch [loom-skill-enhancement Weave-Out Subagent Fit Review](assets/agents/loom-skill-enhancement-weave-out-subagent-fit-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Read the selected target assets and candidate identified by workflow_template_json. Source filenames are references, not resume payload keys. Run the dedicated weave-out subagent fit review at assets/agents/loom-skill-enhancement-weave-out-subagent-fit-review.agent.md and return an explicit machine-readable weave_out_subagent_review plus target_skill_subagent_assets and target_skill_subagent_link_updates lists.\n\n[Read review_plan_md first; inspect only selected changed or invalidated weave-out areas and mandatory contract checks. Return performed, reused, or not_applicable with a reason; do not inspect unrelated weave-outs.]",
           "resumeOutputKey": "weave_out_subagent_review",
           "projectionMode": "canonical",
           "requiredInputs": [
             "weave_out_subagent_review",
             "target_skill_subagent_assets",
             "target_skill_subagent_link_updates",
-            "SKILL.md",
-            "assets/so-workflow/node-to-file-map.md",
             "resolved_guide_surface",
             "plan.evidence_review",
-            "assets/so-workflow/so-template.json",
-            "review_plan_md"
+            "review_plan_md",
+            "internal_document_evidence",
+            "workflow_template_json",
+            "shared_review_context"
           ],
           "outputBindings": {
             "target_skill_subagent_assets": "$payload:target_skill_subagent_assets",
             "target_skill_subagent_link_updates": "$payload:target_skill_subagent_link_updates"
-          }
+          },
+          "source_documents": [
+            "SKILL.md",
+            "assets/so-workflow/node-to-file-map.md",
+            "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
+            "assets/so-workflow/contract.lua.json"
+          ]
         },
         "currentRetryCount": 0
       },
@@ -1517,7 +1540,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md against the baseline shared_review_context. Return structured selective_json_policy, runtime_doc_resolution_policy, and autopilot_ask_policy results with verdict, missing requirements/count and exact SKILL.md evidence. A pre-repair fail is an actionable finding; do not repair files.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Skill Markdown Gap Review](assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md against the baseline shared_review_context. Return structured selective_json_policy, runtime_doc_resolution_policy, and autopilot_ask_policy results with verdict, missing requirements/count and exact SKILL.md evidence. A pre-repair fail is an actionable finding; do not repair files.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
         },
         "currentRetryCount": 0
       },
@@ -1709,7 +1732,7 @@
             "completion_manifest_reference": "$result",
             "mermaid_delivery": "$context:mermaid_delivery"
           },
-          "content": "# Governance Verdict\r\n- Verdict rule: this manifest summarizes governed completion only when the mapped runtime-owned evidence families below already exist on the official runnable route; it does not create replacement route-proof evidence inside this terminal step.\r\n- Current status: completed on the terminal official runnable route that emitted this manifest.\r\n- Current node: state.done\r\n- Final Done reached: yes on the route that emitted this manifest.\r\n- Missing evidence rule: any null or missing mapped evidence family below must be reported as missing evidence and blocks a compliant interpretation outside this manifest.\r\n- Next action: use commit_report_ready and this runtime-owned completion manifest for final handoff.\r\n\r\n# Evidence Checklist\r\n- workflow_runtime_copy_json: runtime-owned workflow copy for the official run chain.\r\n- event_log_file: runtime-owned event log for the same chain.\r\n- review_fix_loop_evidence: prerequisite review and fix lineage for this slice.\r\n- commit_report_ready: completion-time handoff readiness evidence.\r\n- checked_in_skill_markdown_asset: SKILL.md remains the authoritative checked-in source deliverable.\r\n- checked_in_package_lock_asset: assets/so-workflow/so-package-lock.json remains the authoritative checked-in runtime lock.\r\n- node_to_file_map: assets/so-workflow/node-to-file-map.md remains the authoritative node-to-artifact map.\r\n- internal_document_evidence: target-local document snapshots and manifest provenance were inspected under the declared root of the skill being enhanced.\r\n- requested_checked_in_deliverables (planned/in-scope only; current authoritative scope-plan list): SKILL.md, reference/planning-and-validation.md, reference/review-and-evidence-contract.md, assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md, assets/so-workflow/contract.json, assets/so-workflow/loom-skill-enhancement--so-template.lua.json, assets/so-workflow/node-to-file-map.md, and assets/so-workflow/governance-notes.md. These paths identify planned scope only; they do not prove that any file changed.\r\n- actual_changed_files_evidence: list only checked-in paths supported by batch_repair_evidence, completion_by_target_skill_changes, or concrete diff evidence, and cite the evidence for each path. If none are confirmed, state that none are verified. Never treat scope-plan paths, node_to_file_map, or this manifest as proof that a file changed.\r\n- completion_manifest_reference: this runtime-owned manifest reference anchors the final verdict surface.\r\n- completion_manifest_md: this human-reviewable manifest is the fixed governance verdict and evidence checklist surface.\r\n- workflow_dataflow_json: runtime-owned dataflow report for the same official run or resume.\r\n- skill_plan_md: runtime-owned per-run plan at <execution-output-root>/plan/skill-plan.md.\r\n- governance_notes_md: checked-in governance-notes.md source reference in node_to_file_map.\r\n- mermaid_delivery: verified Mermaid, HTML, Analysis, and Dataflow delivery evidence.\r\n- batch_repair_evidence: the single coordinated pre-validation repair record.\r\n- aggregated_post_fix_validation: the complete aggregate of every post-fix validator result.\r\n- serial_validation_evidence: the final ordered serial validation result.\r\n\r\nThis manifest summarizes governed completion from the existing runtime-owned evidence families. It does not replace those evidence families, it does not claim to recreate checked-in source deliverables, and it does not self-certify route-proof evidence that was absent before the terminal step.",
+          "content": "# Governance Verdict\r\n- Verdict rule: this manifest summarizes governed completion only when the mapped runtime-owned evidence families below already exist on the official runnable route; it does not create replacement route-proof evidence inside this terminal step.\r\n- Current status: completed on the terminal official runnable route that emitted this manifest.\r\n- Current node: state.done\r\n- Final Done reached: yes on the route that emitted this manifest.\r\n- Missing evidence rule: any null or missing mapped evidence family below must be reported as missing evidence and blocks a compliant interpretation outside this manifest.\r\n- Next action: use commit_report_ready and this runtime-owned completion manifest for final handoff.\r\n\r\n# Evidence Checklist\r\n- workflow_runtime_copy_json: runtime-owned workflow copy for the official run chain.\r\n- event_log_file: runtime-owned event log for the same chain.\r\n- review_fix_loop_evidence: prerequisite review and fix lineage for this slice.\r\n- commit_report_ready: completion-time handoff readiness evidence.\r\n- checked_in_skill_markdown_asset: SKILL.md remains the authoritative checked-in source deliverable.\r\n- checked_in_package_lock_asset: assets/so-workflow/so-package-lock.json remains the authoritative checked-in runtime lock.\r\n- node_to_file_map: assets/so-workflow/node-to-file-map.md remains the authoritative node-to-artifact map.\r\n- internal_document_evidence: target-local document snapshots and manifest provenance were inspected under the declared root of the skill being enhanced.\r\n- requested_checked_in_deliverables (planned/in-scope only; current authoritative scope-plan list): SKILL.md, reference/planning-and-validation.md, reference/review-and-evidence-contract.md, assets/agents/loom-skill-enhancement-scope-input-output-analysis.agent.md, assets/so-workflow/contract.lua.json, assets/so-workflow/loom-skill-enhancement--so-template.lua.json, assets/so-workflow/node-to-file-map.md, and assets/so-workflow/governance-notes.md. These paths identify planned scope only; they do not prove that any file changed.\r\n- actual_changed_files_evidence: list only checked-in paths supported by batch_repair_evidence, completion_by_target_skill_changes, or concrete diff evidence, and cite the evidence for each path. If none are confirmed, state that none are verified. Never treat scope-plan paths, node_to_file_map, or this manifest as proof that a file changed.\r\n- completion_manifest_reference: this runtime-owned manifest reference anchors the final verdict surface.\r\n- completion_manifest_md: this human-reviewable manifest is the fixed governance verdict and evidence checklist surface.\r\n- workflow_dataflow_json: runtime-owned dataflow report for the same official run or resume.\r\n- skill_plan_md: runtime-owned per-run plan at <execution-output-root>/plan/skill-plan.md.\r\n- governance_notes_md: checked-in governance-notes.md source reference in node_to_file_map.\r\n- mermaid_delivery: verified Mermaid, HTML, Analysis, and Dataflow delivery evidence.\r\n- batch_repair_evidence: the single coordinated pre-validation repair record.\r\n- aggregated_post_fix_validation: the complete aggregate of every post-fix validator result.\r\n- serial_validation_evidence: the final ordered serial validation result.\r\n\r\nThis manifest summarizes governed completion from the existing runtime-owned evidence families. It does not replace those evidence families, it does not claim to recreate checked-in source deliverables, and it does not self-certify route-proof evidence that was absent before the terminal step.",
           "hostStepKind": "toolCall",
           "resumeOutputKey": "completion_manifest_reference"
         },
@@ -1790,8 +1813,6 @@
           "checkedInAssets": [
             "SKILL.md",
             "assets/so-workflow/so-package-lock.json",
-            "assets/so-workflow/loom-skill-enhancement--so-template.json",
-            "assets/so-workflow/contract.json",
             "assets/so-workflow/governance-notes.md",
             "assets/so-workflow/node-to-file-map.md",
             "assets/so-workflow/reference/document-copy-manifest.json",
@@ -1804,7 +1825,17 @@
             "assets/agents/workflow-designer-02-runtime.md",
             "assets/agents/workflow-designer-05-validation.md",
             "assets/so-workflow/loom-skill-enhancement--so-template.lua.json",
-            "assets/so-workflow/contract.lua.json"
+            "assets/so-workflow/contract.lua.json",
+            "reference/runtime-and-dispatch.md",
+            "reference/planning-and-validation.md",
+            "reference/producer-output-evidence-contract.md",
+            "assets/agents/loom-skill-enhancement-workflow-designer.agent.md",
+            "assets/agents/workflow-designer-03-wording.md",
+            "assets/agents/workflow-designer-04-structure.md",
+            "assets/agents/workflow-designer-06-transitions.md",
+            "assets/agents/workflow-designer-07-weave-out.md",
+            "assets/agents/workflow-designer-08-ownership.md",
+            "assets/agents/workflow-designer-09-delivery.md"
           ],
           "keys": [
             "target_skill_path",
@@ -1870,7 +1901,7 @@
             "reenhancement_workflow_gap_review",
             "result"
           ],
-          "skillHint": "Aggregate every expected result against the same bounded shared context. Preserve every finding and disposition. Do not repair files in this step.",
+          "skillHint": "Dispatch [loom-skill-enhancement Review Findings Aggregator](assets/agents/loom-skill-enhancement-review-findings-aggregator.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Aggregate every expected result against the same bounded shared context. Preserve every finding and disposition. Do not repair files in this step.",
           "outputBindings": {
             "reenhancement_skill_markdown_gap_review": "$context:aggregated_reenhancement_findings.reenhancement_skill_markdown_gap_review",
             "reenhancement_package_lock_gap_review": "$context:aggregated_reenhancement_findings.reenhancement_package_lock_gap_review",
@@ -1927,7 +1958,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Aggregate every expected result against the same bounded shared context. Preserve every finding and disposition. Do not repair files in this step.\n\n[Freeze the minimal review_plan_md from the scoped evidence before broad review; justify each selected check, reused evidence, invalidation, and excluded work.]",
+          "skillHint": "Dispatch [loom-skill-enhancement Review Findings Aggregator](assets/agents/loom-skill-enhancement-review-findings-aggregator.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Aggregate every expected result against the same bounded shared context. Preserve every finding and disposition. Do not repair files in this step.\n\n[Freeze the minimal review_plan_md from the scoped evidence before broad review; justify each selected check, reused evidence, invalidation, and excluded work.]",
           "outputBindings": {
             "scope_analysis": "$context:aggregated_plan_findings.scope_analysis",
             "plan.route_gate_review": "$context:aggregated_plan_findings.plan.route_gate_review",
@@ -2085,7 +2116,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md against the bounded shared_review_context and return one structured review result. Do not repair files in this review step.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Package Lock Gap Review](assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md against the bounded shared_review_context and return one structured review result. Do not repair files in this review step.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
         },
         "currentRetryCount": 0
       },
@@ -2130,7 +2161,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md against the baseline and authorized target root. Enumerate every target-local .agent.md Ask caller and every governed workflow AskUser caller-facing hint; read each agent role contract in full. Return only verdict, applicableSurfaceCount, reviewedSurfaceCount, missingRequirementCount, surfaceEvidenceFile and noApplicableSurfacesReason inside autopilot_ask_surfaces. Write a complete caller report under the external run output root: schemaVersion loom.autopilot.ask-surfaces.v1, the absolute targetRoot, surfaceEvidence objects with path/kind/positive inclusive lines/exact quote, and all missingRequirements. Return its nonempty absolute file path even for zero callers; provide a nonempty reason for zero. Keep unbounded per-caller arrays and details out of workflow context. Pre-repair failures are findings; do not repair files.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Workflow Governance Gap Review](assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md against the baseline and authorized target root. Enumerate every target-local .agent.md Ask caller and every governed workflow AskUser caller-facing hint; read each agent role contract in full. Return only verdict, applicableSurfaceCount, reviewedSurfaceCount, missingRequirementCount, surfaceEvidenceFile and noApplicableSurfacesReason inside autopilot_ask_surfaces. Write a complete caller report under the external run output root: schemaVersion loom.autopilot.ask-surfaces.v1, the absolute targetRoot, surfaceEvidence objects with path/kind/positive inclusive lines/exact quote, and all missingRequirements. Return its nonempty absolute file path even for zero callers; provide a nonempty reason for zero. Keep unbounded per-caller arrays and details out of workflow context. Pre-repair failures are findings; do not repair files.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
         },
         "currentRetryCount": 0
       },
@@ -2175,7 +2206,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md against the bounded shared_review_context and return one structured review result. Do not repair files in this review step.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Evidence Node Map Analysis](assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md against the bounded shared_review_context and return one structured review result. Do not repair files in this review step.\n\n[Use review_plan_md to review selected changed or risk-affected areas plus mandatory contract checks only. Return exact actionable findings and performed, reused, or not_applicable disposition; do not widen scope.]"
         },
         "currentRetryCount": 0
       },
@@ -2223,7 +2254,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Aggregate every expected pre-repair result once against the same workflow identity. Preserve selective_json_policy, runtime_doc_resolution_policy and autopilot_ask_policy findings. Read the external autopilot_ask_surfaces report, verify its targetRoot and count consistency, and preserve its file reference and bounded clause-level summary without copying unbounded per-caller evidence or missing details into context. A well-formed fail is repair input, not a missing result. Do not repair files.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case's inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case's inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[Deduplicate the declared batch once against review_plan_md. Separate confirmed blocking defects from non-blocking recommendations; preserve exact evidence and do not widen scope.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Review Findings Aggregator](assets/agents/loom-skill-enhancement-review-findings-aggregator.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Aggregate every expected pre-repair result once against the same workflow identity. Preserve selective_json_policy, runtime_doc_resolution_policy and autopilot_ask_policy findings. Read the external autopilot_ask_surfaces report, verify its targetRoot and count consistency, and preserve its file reference and bounded clause-level summary without copying unbounded per-caller evidence or missing details into context. A well-formed fail is repair input, not a missing result. Do not repair files.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case's inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[scenario-result-aggregation-v1]\nWhen synthetic scenarios are part of the validation batch, keep each case's inputs, expected result, pass condition, evidence, and verdict distinct. Aggregate only after every expected case result is present; missing, duplicate, or incomplete results cannot pass.\n\n[Deduplicate the declared batch once against review_plan_md. Separate confirmed blocking defects from non-blocking recommendations; preserve exact evidence and do not widen scope.]"
         },
         "currentRetryCount": 0
       },
@@ -2275,7 +2306,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Consume the complete findings and apply one coordinated repair. Write and close a complete JSON source manifest under the external run output root with schemaVersion loom.autopilot.review-sources.v1, the absolute targetRoot, a nonempty sources array of safe target-root-relative current files, including SKILL.md and every relevant target-local agent and workflow even if unchanged, and complete changedFiles, findingToChangeMapping, preservedStrengths and residualBlockers arrays. Preserve the existing legacy changed_files, finding_to_change_mapping, preserved_strengths and residual_blockers arrays for non-expression consumers with complete values; never truncate them. The fields remain optional, and the external manifest carries the full details whether or not they are present. Return its nonempty absolute path as batch_repair_evidence.post_fix_review_sources_file; do not put the source inventory array in context. The manifest authorizes independent validators and the trusted aggregator to read current files after root and containment checks. Record aggregate and shared-context references as aggregated_review_findings_ref and shared_review_context_ref. Earlier snapshots are baseline only; no support hash, freshness, or re-attestation gate is required. Do not fabricate receipts, bypass approval, or change normal interactive behavior.\n\n[bounded-continuation-and-repair-v1]\nContinue routine, bounded, reversible repairs without asking the user to confirm ordinary choices or provide facts already in the source pack. Preserve genuine user-owned decisions, required human approvals, and policy or security stops; do not bypass them or fabricate approvals or live external results. After the one coordinated repair pass, rerun only checks affected by changed files or inputs.\n\n[bounded-continuation-and-repair-v1]\nContinue routine, bounded, reversible repairs without asking the user to confirm ordinary choices or provide facts already in the source pack. Preserve genuine user-owned decisions, required human approvals, and policy or security stops; do not bypass them or fabricate approvals or live external results. After the one coordinated repair pass, rerun only checks affected by changed files or inputs.\n\n[Repair only confirmed in-scope blocking defects in one coordinated batch. Keep out-of-scope recommendations non-blocking and map changed files to invalidated checks and proven direct dependents.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Review Fix Loop](assets/agents/loom-skill-enhancement-review-fix-loop.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Consume the complete findings and apply one coordinated repair. Write and close a complete JSON source manifest under the external run output root with schemaVersion loom.autopilot.review-sources.v1, the absolute targetRoot, a nonempty sources array of safe target-root-relative current files, including SKILL.md and every relevant target-local agent and workflow even if unchanged, and complete changedFiles, findingToChangeMapping, preservedStrengths and residualBlockers arrays. Preserve the existing legacy changed_files, finding_to_change_mapping, preserved_strengths and residual_blockers arrays for non-expression consumers with complete values; never truncate them. The fields remain optional, and the external manifest carries the full details whether or not they are present. Return its nonempty absolute path as batch_repair_evidence.post_fix_review_sources_file; do not put the source inventory array in context. The manifest authorizes independent validators and the trusted aggregator to read current files after root and containment checks. Record aggregate and shared-context references as aggregated_review_findings_ref and shared_review_context_ref. Earlier snapshots are baseline only; no support hash, freshness, or re-attestation gate is required. Do not fabricate receipts, bypass approval, or change normal interactive behavior.\n\n[bounded-continuation-and-repair-v1]\nContinue routine, bounded, reversible repairs without asking the user to confirm ordinary choices or provide facts already in the source pack. Preserve genuine user-owned decisions, required human approvals, and policy or security stops; do not bypass them or fabricate approvals or live external results. After the one coordinated repair pass, rerun only checks affected by changed files or inputs.\n\n[bounded-continuation-and-repair-v1]\nContinue routine, bounded, reversible repairs without asking the user to confirm ordinary choices or provide facts already in the source pack. Preserve genuine user-owned decisions, required human approvals, and policy or security stops; do not bypass them or fabricate approvals or live external results. After the one coordinated repair pass, rerun only checks affected by changed files or inputs.\n\n[Repair only confirmed in-scope blocking defects in one coordinated batch. Keep out-of-scope recommendations non-blocking and map changed files to invalidated checks and proven direct dependents.]"
         },
         "currentRetryCount": 0
       },
@@ -2319,7 +2350,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md on the current repaired SKILL.md named by the complete batch_repair_evidence.post_fix_review_sources_file. Read the external manifest, verify its targetRoot and source containment, and read a bounded current snapshot; shared_review_context is pre-repair baseline only. Return selective_json_policy, runtime_doc_resolution_policy and autopilot_ask_policy with accurate verdicts, matching missing arrays/counts and exact target-relative positive inclusive line/quote evidence. Missing, malformed or failing policies block post-fix completion.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Skill Markdown Gap Review](assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-skill-markdown-gap-review.agent.md on the current repaired SKILL.md named by the complete batch_repair_evidence.post_fix_review_sources_file. Read the external manifest, verify its targetRoot and source containment, and read a bounded current snapshot; shared_review_context is pre-repair baseline only. Return selective_json_policy, runtime_doc_resolution_policy and autopilot_ask_policy with accurate verdicts, matching missing arrays/counts and exact target-relative positive inclusive line/quote evidence. Missing, malformed or failing policies block post-fix completion.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
         },
         "currentRetryCount": 0
       },
@@ -2363,7 +2394,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md after batch repair. Check only the repaired deliverable against shared_review_context and return a structured validation result.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Package Lock Gap Review](assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-package-lock-gap-review.agent.md after batch repair. Check only the repaired deliverable against shared_review_context and return a structured validation result.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
         },
         "currentRetryCount": 0
       },
@@ -2407,7 +2438,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md on current repaired sources named by batch_repair_evidence.post_fix_review_sources_file. Verify the manifest targetRoot and path containment, independently enumerate all target-local .agent.md Ask callers and governed workflow AskUser caller-facing hints, fully read role contracts, and compare bounded current snapshots rather than pre-repair shared_review_context. Return only verdict, applicableSurfaceCount, reviewedSurfaceCount, missingRequirementCount, surfaceEvidenceFile and noApplicableSurfacesReason inside autopilot_ask_surfaces. Write a complete external run-output JSON report with schemaVersion loom.autopilot.ask-surfaces.v1, the same absolute targetRoot, surfaceEvidence entries with path/kind/positive inclusive lines/exact quote, and all missingRequirements. Return a nonempty absolute report path even for zero callers and a nonempty reason for zero; do not put unbounded per-caller arrays in context. Failures or incomplete inventories block completion.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Workflow Governance Gap Review](assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-workflow-governance-gap-review.agent.md on current repaired sources named by batch_repair_evidence.post_fix_review_sources_file. Verify the manifest targetRoot and path containment, independently enumerate all target-local .agent.md Ask callers and governed workflow AskUser caller-facing hints, fully read role contracts, and compare bounded current snapshots rather than pre-repair shared_review_context. Return only verdict, applicableSurfaceCount, reviewedSurfaceCount, missingRequirementCount, surfaceEvidenceFile and noApplicableSurfacesReason inside autopilot_ask_surfaces. Write a complete external run-output JSON report with schemaVersion loom.autopilot.ask-surfaces.v1, the same absolute targetRoot, surfaceEvidence entries with path/kind/positive inclusive lines/exact quote, and all missingRequirements. Return a nonempty absolute report path even for zero callers and a nonempty reason for zero; do not put unbounded per-caller arrays in context. Failures or incomplete inventories block completion.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
         },
         "currentRetryCount": 0
       },
@@ -2451,7 +2482,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Run assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md after batch repair. Check only the repaired deliverable against shared_review_context and return a structured validation result.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Evidence Node Map Analysis](assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Run assets/agents/loom-skill-enhancement-evidence-node-map-analysis.agent.md after batch repair. Check only the repaired deliverable against shared_review_context and return a structured validation result.\n\n[Validate only repaired areas and proven direct dependents selected by review_plan_md. Reuse unchanged evidence only with matching snapshots, inputs, runtime/version where relevant, and dependencies.]"
         },
         "currentRetryCount": 0
       },
@@ -2499,7 +2530,7 @@
             "result",
             "review_plan_md"
           ],
-          "skillHint": "Aggregate every expected post-fix result for the same workflow copy. Treat shared_review_context as pre-repair baseline only. Read the complete external batch_repair_evidence.post_fix_review_sources_file and autopilot_ask_surfaces.surfaceEvidenceFile; require their schema versions loom.autopilot.review-sources.v1 and loom.autopilot.ask-surfaces.v1 and matching absolute targetRoot. Verify both report paths are readable files under the external run output root. Validate the nonempty source list, SKILL.md and exhaustive relevant target-local agents and workflows; inspect the complete changedFiles, findingToChangeMapping, preservedStrengths and residualBlockers arrays in the manifest and require no residual blockers before completion. Reject escaping paths, fully read .agent.md contracts, and compare each exact caller quote against bounded CURRENT source and positive inclusive lines, normalizing only line endings. Require report surfaceEvidence cardinality to equal both nonnegative applicable/reviewed counts and report missingRequirements length to equal the zero scalar count; for zero callers require empty evidence and a nonempty reason. Keep the unbounded source inventory and per-caller evidence and missing details in external files; complete legacy repair arrays may remain available to non-expression consumers. Require all three SKILL.md policies to pass and verify their exact current quotes. Set evidenceQuoteVerified, runtimeDocResolutionPolicyVerified, autopilotAskPolicyVerified and autopilotAskSurfacesVerified true only after their respective checks; otherwise set status blocked. Set status complete only when every expected result appears exactly once, all checks and attestations pass, and no blockers or regressions remain. The runtime validates declared path strings, scalars and attestations; it does not read or compare reports, prove inventory, or prevent forged resumes. If that trust boundary is insufficient, block for independent verification.\n\n[post-fix-scenario-aggregation-v1]\nIf synthetic scenarios are used, retain a separate verdict and exact evidence for each case, and aggregate only when all expected results have returned. Confirm that repaired inputs and files identify which checks changed; require reruns only for affected checks, while keeping dependent or shared-state checks serial or in batches.\n\n[post-fix-scenario-aggregation-v1]\nIf synthetic scenarios are used, retain a separate verdict and exact evidence for each case, and aggregate only when all expected results have returned. Confirm that repaired inputs and files identify which checks changed; require reruns only for affected checks, while keeping dependent or shared-state checks serial or in batches.\n\n[Aggregate only selected post-fix checks and their proven direct dependents. Deduplicate evidence; report unaffected work as reused or not_applicable with a reason, never as newly validated.]"
+          "skillHint": "Dispatch [loom-skill-enhancement Review Findings Aggregator](assets/agents/loom-skill-enhancement-review-findings-aggregator.agent.md) using the verified rust-so apphost, active Lua contract and exact version. Aggregate every expected post-fix result for the same workflow copy. Treat shared_review_context as pre-repair baseline only. Read the complete external batch_repair_evidence.post_fix_review_sources_file and autopilot_ask_surfaces.surfaceEvidenceFile; require their schema versions loom.autopilot.review-sources.v1 and loom.autopilot.ask-surfaces.v1 and matching absolute targetRoot. Verify both report paths are readable files under the external run output root. Validate the nonempty source list, SKILL.md and exhaustive relevant target-local agents and workflows; inspect the complete changedFiles, findingToChangeMapping, preservedStrengths and residualBlockers arrays in the manifest and require no residual blockers before completion. Reject escaping paths, fully read .agent.md contracts, and compare each exact caller quote against bounded CURRENT source and positive inclusive lines, normalizing only line endings. Require report surfaceEvidence cardinality to equal both nonnegative applicable/reviewed counts and report missingRequirements length to equal the zero scalar count; for zero callers require empty evidence and a nonempty reason. Keep the unbounded source inventory and per-caller evidence and missing details in external files; complete legacy repair arrays may remain available to non-expression consumers. Require all three SKILL.md policies to pass and verify their exact current quotes. Set evidenceQuoteVerified, runtimeDocResolutionPolicyVerified, autopilotAskPolicyVerified and autopilotAskSurfacesVerified true only after their respective checks; otherwise set status blocked. Set status complete only when every expected result appears exactly once, all checks and attestations pass, and no blockers or regressions remain. The runtime validates declared path strings, scalars and attestations; it does not read or compare reports, prove inventory, or prevent forged resumes. If that trust boundary is insufficient, block for independent verification.\n\n[post-fix-scenario-aggregation-v1]\nIf synthetic scenarios are used, retain a separate verdict and exact evidence for each case, and aggregate only when all expected results have returned. Confirm that repaired inputs and files identify which checks changed; require reruns only for affected checks, while keeping dependent or shared-state checks serial or in batches.\n\n[post-fix-scenario-aggregation-v1]\nIf synthetic scenarios are used, retain a separate verdict and exact evidence for each case, and aggregate only when all expected results have returned. Confirm that repaired inputs and files identify which checks changed; require reruns only for affected checks, while keeping dependent or shared-state checks serial or in batches.\n\n[Aggregate only selected post-fix checks and their proven direct dependents. Deduplicate evidence; report unaffected work as reused or not_applicable with a reason, never as newly validated.]"
         },
         "currentRetryCount": 0
       },
@@ -2654,9 +2685,9 @@
               "quote": "Enter plan mode before editing deliverables of the skill being enhanced."
             },
             {
-              "path": "assets/so-workflow/contract.json",
-              "startLine": 4,
-              "endLine": 4,
+              "path": "assets/so-workflow/contract.lua.json",
+              "startLine": 2845,
+              "endLine": 2845,
               "quote": "\"target_skill_path\": \"Required root of the skill being enhanced path. It must point at the skill directory that directly contains SKILL.md and assets/so-workflow/.\","
             }
           ]
@@ -2694,31 +2725,25 @@
         "instanceBinding": "current_workflow_instance",
         "failureGuidance": {
           "summary": "Exact package acquisition is blocked or lacks complete package identity, integrity, archive, extraction, or apphost evidence.",
-          "nextAction": "Start with L0 local artifacts and caches: reuse the fully validated shared SO cache, then the standard NuGet cache. On a complete miss, follow the ordered L0-L6 policy in reference/execution-contract.md and its Exact NuGet Acquisition Completion Rule: a missing exact package is downloaded, never a reason to end; when L0-L2 miss, write and run a run-scoped download program on an already-installed runtime's in-process HTTP API outside source and skill folders instead of calling a shell/CLI downloader directly. For exact NuGet packages, that rule overrides the generic retry and stop wording below: retries re-run the same runtime program, an approved L6 CLI is allowed only when no installed runtime offers an in-process HTTP API, and every stop or blocker outcome keeps this step in a resumable acquisition-pending pause that asks the user for an approved way forward and then resumes acquiring the same exact version; it never ends the run, marks it complete, or records a terminal failure. After any failed request, do not automatically switch transports to repeat the same artifact/source. A nonblocked source may be retried only as an explicit L6 operation after L0-L5 are exhausted and the user approves that exact CLI action. If the source or request is explicitly blocked or denied by network/security policy, stop all attempts to that source through every transport; continue only with an independently configured and approved fallback source, otherwise stop and report the blocker. If the user denies CLI approval, stop and do not switch tools or sources to evade that decision. L6 includes PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`, `curl`, `gh`, `wget`, BITS, and other shell/network CLIs; a direct in-process .NET `HttpClient` call from PowerShell is L3; `nuget.exe` is the sole earlier CLI exception. Never install a runtime or downloader. OS/network security controls remain authoritative. Preserve failed evidence, and set runtime_preflight_result to ready only after the locked package ID/version/detected RID and source-specific integrity checks pass: NuGet-origin .nupkg bytes match only `packageHash` from the exact version registration `catalogEntry`, with no separate NuGet .nupkg.sha512 sidecar; GitHub fallback follows the exact-version .nupkg.sha512 link in the selected package index, verifies the link resolves, and compares its checksum only with the downloaded GitHub package bytes. Do not require cross-source hash equality. Archive safety, safe extraction, and apphost checks must also pass; any denial, block, failure, or incomplete result must not reach guide capture.",
+          "nextAction": "Restore only the locked Techne.Loom.Runtime.Rust.<rid>. Check the validated cache first. For a known NuGet version request the exact .nupkg before querying an index. Follow the acquisition and approval rules in reference/runtime-and-dispatch.md. Verify ID, version, RID, source-specific SHA-512, archive, manifest and executable before guide capture. Keep missing or invalid packages pending on this same binding.",
           "evidenceReferences": [
             {
-              "path": "reference/execution-contract.md",
-              "startLine": 69,
+              "endLine": 2876,
+              "path": "assets/so-workflow/contract.lua.json",
+              "quote": "\"runtime_selection\": \"Use the locked Rust package and Lua 5.4 for every new beta CLI, designer and MCP operation. An unavailable package blocks startup. Preserve the original apphost, binding and version on resume.\",",
+              "startLine": 2876
+            },
+            {
+              "endLine": 7,
+              "path": "reference/runtime-and-dispatch.md",
+              "quote": "New beta enhancement sessions require `Techne.Loom.Runtime.Rust.<rid>` at the exact lock version. Use the same verified absolute Rust apphost for all CLI, design, review and optional SO MCP operations. Stop on absence, access failure or a verification error. A different approved source can supply only the same Rust package. Never switch implementations.",
+              "startLine": 7
+            },
+            {
               "endLine": 69,
-              "quote": "- For NuGet, compare downloaded `.nupkg` bytes only with `packageHash` from the exact locked version registration `catalogEntry`; do not require or fetch a separate NuGet `.nupkg.sha512` sidecar. For GitHub fallback, use the exact-version `.nupkg.sha512` link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through `gh` CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
-            },
-            {
               "path": "reference/execution-contract.md",
-              "startLine": 85,
-              "endLine": 85,
-              "quote": "- **L6 \u2014 general-purpose network CLI; explicit approval required.** Only after L0-L5 are exhausted, obtain user approval for this single operation. PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`, `curl`, `gh`, `wget`, BITS, and all other first- or third-party shell/network CLIs are L6; `nuget.exe` is the sole earlier CLI exception. A direct in-process .NET `HttpClient` call from PowerShell is L3; its web cmdlets are L6. Approval must name the exact tool, source/host, artifact and version, destination, and purpose; it is not reusable for another operation. If approved PowerShell 5.1 web cmdlets are used, add `-UseBasicParsing`; this does not change the L6 approval requirement."
-            },
-            {
-              "path": "reference/execution-contract.md",
-              "startLine": 87,
-              "endLine": 87,
-              "quote": "After any failed request, do not automatically switch transports to repeat the same artifact/source. A nonblocked source may be retried only as an explicit L6 operation after L0-L5 are exhausted and the user approves that exact CLI action. If the source or request is explicitly blocked or denied by network/security policy, stop all attempts to that source through every transport; continue only with an independently configured and approved fallback source, otherwise stop and report the blocker. If the user denies CLI approval, stop and do not switch tools or sources to evade that decision. Never install a runtime or downloader solely to acquire a dependency. These instructions do not replace or override operating-system, endpoint, proxy, network, or EDR/SOC controls and cannot guarantee that security alerts will stop. A security block is a stop condition, not permission to probe another transport."
-            },
-            {
-              "path": "reference/execution-contract.md",
-              "startLine": 69,
-              "endLine": 69,
-              "quote": "- For NuGet, compare downloaded `.nupkg` bytes only with `packageHash` from the exact locked version registration `catalogEntry`; do not require or fetch a separate NuGet `.nupkg.sha512` sidecar. For GitHub fallback, use the exact-version `.nupkg.sha512` link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through `gh` CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias."
+              "quote": "- For NuGet, compare downloaded `.nupkg` bytes only with `packageHash` from the exact locked version registration `catalogEntry`; do not require or fetch a separate NuGet `.nupkg.sha512` sidecar. For GitHub fallback, use the exact-version `.nupkg.sha512` link in the selected package index, verify that it resolves, and compare its value with the downloaded GitHub package bytes. Keep checksum authorities source-specific; fetching through `gh` CLI remains L6 and requires one-operation approval. Never use a floating version or latest alias.",
+              "startLine": 69
             }
           ]
         }
@@ -2789,9 +2814,9 @@
             },
             {
               "path": "assets/agents/loom-skill-enhancement-reenhancement-conflict-judgment.agent.md",
-              "startLine": 14,
-              "endLine": 14,
-              "quote": "Read the current re-enhancement strategy policy from `assets/so-workflow/contract.json`, `reference/so-skill-reference.md`, and the workflow context. Use the exact machine-readable strategy values required by those authorities and do not invent another value."
+              "startLine": 28,
+              "endLine": 28,
+              "quote": "the [Lua contract](../so-workflow/contract.lua.json) for new beta and existing `rust-so` sessions"
             }
           ]
         }
@@ -2902,10 +2927,10 @@
               "quote": "- If `run` returns a runtime-owned block, pass its boundary check and continue with direct apphost `resume` against that same copy. Preserve recoverable failure history and evidence; continue until final `Done`. A blocked payload alone is never completion."
             },
             {
-              "path": "assets/so-workflow/contract.json",
-              "startLine": 45,
-              "endLine": 45,
-              "quote": "Missing predicates, ownership violations, route gaps, invalid package/hash/manifest/archive/extraction evidence, an unreadable guide, or missing explicit continuation fail closed."
+              "path": "assets/so-workflow/contract.lua.json",
+              "startLine": 2880,
+              "endLine": 2880,
+              "quote": "\"boundary_check_fail_closed\": \"Missing predicates, ownership violations, route gaps, invalid package/hash/manifest/archive/extraction evidence, an unreadable guide, or missing explicit continuation fail closed. Do not fabricate success, switch workflow copies, claim completion from a blocked payload, or substitute a repository build.\""
             }
           ]
         }

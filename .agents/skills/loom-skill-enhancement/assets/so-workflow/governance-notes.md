@@ -2,7 +2,7 @@
 
 - Bound SO package runtime version: `0.5.17-beta`.
 
-- Bound unified Loom runtime package version: `0.5.8-beta`.
+- New beta enhancements use Rust only. Resume existing workflows on the recorded binding and version.
 - This skill is self-bootstrapped through a checked-in workflow template under Loom Skill Orchestrator governance.
 - This self-bootstrap pass uses `/loom-skill-enhancement` as the current skill being enhanced; it does not change the generic mission of rewriting any skill being enhanced.
 - The template authority is selected by the workflow binding: `assets/so-workflow/loom-skill-enhancement--so-template.json` for `dotnet-so`, or `assets/so-workflow/loom-skill-enhancement--so-template.lua.json` for a new beta `rust-so` workflow.
