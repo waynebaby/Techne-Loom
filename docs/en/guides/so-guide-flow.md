@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/so-guide-flow.md) | [Hub](so-guide.md) | [Reference](so-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.25
-Build: published package 0.5.25
+Version: 0.5.26
+Build: published package 0.5.26
 <!-- guide-version:end -->
 
 

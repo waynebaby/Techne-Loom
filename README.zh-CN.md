@@ -5,9 +5,9 @@
 <!-- release-notes:start -->
 ---
 
-## 🚀 发布说明 · `v0.5.25` · 2026 年 12 月
+## 🚀 发布说明 · `v0.5.26` · 2026 年 12 月
 
-> [更新日志](CHANGELOG.zh-CN.md) · 技能与 Designer `0.5.25` · 获取 JSON 请用 `loom --no-compat-hint --version`
+> [更新日志](CHANGELOG.zh-CN.md) · 技能与 Designer `0.5.26` · 获取 JSON 请用 `loom --no-compat-hint --version`
 
 > **released 发布版本 — 由发布工作流自动同步。**
 > 请选择与主机 RID 匹配的统一 Loom runtime package，并在解压前校验 `.sha512` sidecar。
@@ -16,15 +16,15 @@
 ### 📦 本次发布的包
 
 ```text
-Techne.Loom.Runtime.win-x64 0.5.25
-Techne.Loom.Runtime.win-arm64 0.5.25
-Techne.Loom.Runtime.linux-x64 0.5.25
-Techne.Loom.Runtime.linux-arm64 0.5.25
-Techne.Loom.Runtime.linux-musl-x64 0.5.25
-Techne.Loom.Runtime.linux-musl-arm64 0.5.25
-Techne.Loom.Runtime.osx-x64 0.5.25
-Techne.Loom.Runtime.osx-arm64 0.5.25
-Techne.Loom.Abstractions 0.5.25
+Techne.Loom.Runtime.win-x64 0.5.26
+Techne.Loom.Runtime.win-arm64 0.5.26
+Techne.Loom.Runtime.linux-x64 0.5.26
+Techne.Loom.Runtime.linux-arm64 0.5.26
+Techne.Loom.Runtime.linux-musl-x64 0.5.26
+Techne.Loom.Runtime.linux-musl-arm64 0.5.26
+Techne.Loom.Runtime.osx-x64 0.5.26
+Techne.Loom.Runtime.osx-arm64 0.5.26
+Techne.Loom.Abstractions 0.5.26
 ```
 
 > 本清单会在每次对应通道发布后自动更新，不再发布浮动包别名。

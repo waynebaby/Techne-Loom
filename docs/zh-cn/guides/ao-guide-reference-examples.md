@@ -3,8 +3,8 @@
 [Hub](ao-guide.md) | [Flow](ao-guide-flow.md) | [Index](ao-guide-reference.md) | [English](../../en/guides/ao-guide-reference-examples.md) | [根目录](../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.25
-构建：已发布的 0.5.25 包
+版本：0.5.26
+构建：已发布的 0.5.26 包
 <!-- guide-version:end -->
 
 

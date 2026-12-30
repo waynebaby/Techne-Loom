@@ -5,9 +5,9 @@
 <!-- release-notes:start -->
 ---
 
-## 🚀 Release Notes · `v0.5.25` · December 2026
+## 🚀 Release Notes · `v0.5.26` · December 2026
 
-> [What’s New](CHANGELOG.md) · Skills + Designer `0.5.25` · JSON via `loom --no-compat-hint --version`
+> [What’s New](CHANGELOG.md) · Skills + Designer `0.5.26` · JSON via `loom --no-compat-hint --version`
 
 > **released release — synced by publish actions.**
 > Install the single Loom runtime package matching the host RID; verify its `.sha512` sidecar before extraction.
@@ -16,15 +16,15 @@
 ### 📦 Packages In This Release
 
 ```text
-Techne.Loom.Runtime.win-x64 0.5.25
-Techne.Loom.Runtime.win-arm64 0.5.25
-Techne.Loom.Runtime.linux-x64 0.5.25
-Techne.Loom.Runtime.linux-arm64 0.5.25
-Techne.Loom.Runtime.linux-musl-x64 0.5.25
-Techne.Loom.Runtime.linux-musl-arm64 0.5.25
-Techne.Loom.Runtime.osx-x64 0.5.25
-Techne.Loom.Runtime.osx-arm64 0.5.25
-Techne.Loom.Abstractions 0.5.25
+Techne.Loom.Runtime.win-x64 0.5.26
+Techne.Loom.Runtime.win-arm64 0.5.26
+Techne.Loom.Runtime.linux-x64 0.5.26
+Techne.Loom.Runtime.linux-arm64 0.5.26
+Techne.Loom.Runtime.linux-musl-x64 0.5.26
+Techne.Loom.Runtime.linux-musl-arm64 0.5.26
+Techne.Loom.Runtime.osx-x64 0.5.26
+Techne.Loom.Runtime.osx-arm64 0.5.26
+Techne.Loom.Abstractions 0.5.26
 ```
 
 > The list is updated automatically after each channel publish. No floating package aliases are published.

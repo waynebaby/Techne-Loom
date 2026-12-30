@@ -2660,7 +2660,7 @@
   "caseId": "loom-skill-enhancement-self-bootstrap",
   "runId": "template:loom-skill-enhancement-self-bootstrap",
   "runtimeBinding": "dotnet-so",
-  "runtimeVersion": "0.5.25",
+  "runtimeVersion": "0.5.26",
   "expressionBinding": {
     "language": "csharp",
     "languageVersion": "12",
