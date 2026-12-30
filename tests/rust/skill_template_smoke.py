@@ -56,6 +56,48 @@ def guide_version(apphost: Path) -> str:
     return version
 
 
+def validate_lua_fields(source_fields: list[dict[str, Any]], projected_fields: list[dict[str, Any]]) -> None:
+    # Legacy sessions retain their catalog. Compare every shared field, then
+    # account for the Rust evidence paths and typed projection destinations.
+    allowed = {"path", "type", "itemType", "nullable", "owner", "description"}
+    shared = [
+        {key: value for key, value in field.items() if key in allowed}
+        for field in source_fields if "/" not in field["path"]
+    ]
+    expected = {f["path"]: f for f in shared}
+    evidence = [
+        "existing_skill_markdown_review", "existing_package_lock_review", "resolved_guide_surface",
+        "reference_pack_manifest", "workflow_design_evidence", "gate_failure_guidance_review",
+        "reference_authority_decision", "layered_static_validation", "expression_audit", "projection_matrix",
+        "gate_producer_route_matrix", "previous_runnable_reference_disposition", "weave_out_subagent_review",
+        "workflow_compile_feedback",
+    ]
+    for name in ("batch_migration_evidence", "decision_evidence_manifest", "runtime_semantic_probe_evidence",
+                 "review_fix_loop_evidence"):
+        evidence.extend((name, "serial_validation_evidence." + name))
+    for parent in evidence:
+        if expected[parent]["type"] != "object":
+            raise AssertionError(f"Evidence parent must accept an object: {parent}")
+        path = parent + ".path"
+        expected[path] = dict(path=path, type="string", nullable=False, owner="agent",
+                              description="Path to the complete evidence in the external run directory.")
+    for field in shared:
+        path = field["path"]
+        if path.startswith("scope_analysis."):
+            dest = "aggregated_plan_findings." + path
+        elif path.startswith("commit_report_ready."):
+            dest = "serial_validation_evidence." + path
+        else:
+            continue
+        expected[dest] = dict(field, path=dest)
+    actual = {f["path"]: f for f in projected_fields}
+    if len(actual) != len(projected_fields):
+        raise AssertionError("Duplicate Lua field path")
+    if actual != expected:
+        drift = sorted(k for k in expected.keys() | actual.keys() if expected.get(k) != actual.get(k))
+        raise AssertionError(f"Unexpected Lua field or projection drift: {drift}")
+
+
 def verify_lua_contract_projection() -> dict[str, Any]:
     canonical_path = ROOT / ".agents/skills/loom-skill-enhancement/assets/so-workflow/contract.json"
     lua_path = ROOT / ".agents/skills/loom-skill-enhancement/assets/so-workflow/contract.lua.json"
@@ -65,19 +107,7 @@ def verify_lua_contract_projection() -> dict[str, Any]:
     projected_fields = lua_contract.get("context_fields", {}).get("fields")
     if not isinstance(source_fields, list) or not isinstance(projected_fields, list):
         raise AssertionError("Canonical and Lua contracts must both contain context_fields.fields arrays")
-    allowed = {"path", "type", "itemType", "nullable", "owner", "description"}
-    expected = [
-        {key: value for key, value in field.items() if key in allowed}
-        for field in source_fields
-        if isinstance(field, dict) and isinstance(field.get("path"), str) and "/" not in field["path"]
-    ]
-    if projected_fields != expected:
-        raise AssertionError("contract.lua.json is not the filtered canonical context_fields projection")
-    for field in projected_fields:
-        if set(field) - allowed:
-            raise AssertionError(f"Lua context field contains non-projection properties: {field!r}")
-        if not isinstance(field.get("path"), str) or "/" in field["path"]:
-            raise AssertionError(f"Lua context projection contains a slash path: {field!r}")
+    validate_lua_fields(source_fields, projected_fields)
     return {
         "canonical_field_count": len(source_fields),
         "slash_path_count_filtered": sum(

@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import StartLoomSkill as start
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/rust"))
+from skill_template_smoke import validate_lua_fields
 
 OWNER = "loom-skill-enhancement"
 ROOT = start.SKILLS / OWNER
@@ -85,6 +87,25 @@ class Contracts(unittest.TestCase):
         self.assertIn("require `rust-so`", text)
         self.assertIn("--max-array-items 512", text)
         self.assertLessEqual(len(self.contract["context_fields"]["fields"]), 512)
+
+    def test_shared_fields_and_rust_extensions_are_checked_offline(self):
+        shared = read(ASSETS / "contract.json")["context_fields"]["fields"]
+        fields = self.contract["context_fields"]["fields"]
+        validate_lua_fields(shared, fields)
+        for path in ("resolved_guide_surface.path", "serial_validation_evidence.commit_report_ready.summary",
+                     "aggregated_plan_findings.scope_analysis.summary", "scope_analysis.summary"):
+            field = next(f for f in fields if f["path"] == path)
+            remaining = [f for f in fields if f["path"] != path]
+            for problem, invalid in (
+                ("missing", remaining),
+                ("duplicate", fields + [field]),
+                ("wrong type", remaining + [dict(field, type="boolean")]),
+                ("unknown", fields + [dict(field, path="unknown.path")]),
+                ("owner", remaining + [dict(field, owner="runtime")]),
+                ("slash", fields + [dict(field, path="bad/path")]),
+            ):
+                with self.subTest(path=path, problem=problem), self.assertRaises(AssertionError):
+                    validate_lua_fields(shared, invalid)
 
     def test_host_reports_project_the_declared_array_items(self):
         fields = {f["path"]: f["itemType"] for f in self.contract["context_fields"]["fields"] if f["type"] == "array"}
