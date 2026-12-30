@@ -12,7 +12,7 @@ Before editing or compiling a workflow, classify the first failure and stop at t
 2. **JSON**: parse the complete candidate as one JSON value with a UTF-8-aware structured parser and reject duplicate keys, malformed escapes, truncated output, and encoding artifacts.
 3. **Graph**: verify unique node and transition ids, state groups, source and target references, start/end reachability, and referenced gates.
 4. **Enum**: read node `$kind`, `stepKind`, status, command kind, and other allowed values from the supplied schema. Never promote a display name, old value, or report example into a permanent enum.
-5. **Expression**: verify the root C# binding, complete `ExpressionDefinition`, boolean result type for guards/success/gates, synchronous source, and approved context reads.
+5. **Expression**: verify the explicit root runtime/language binding, complete `ExpressionDefinition`, boolean result type for guards/success/gates, synchronous source, and selected-language context reads. Apply Roslyn capability rules only to C#; require the verified shared-engine contract for Lua.
 6. **Projection**: verify external `resumeOutputKey`, `requiredInputs`, `outputPath`, explicit `outputBindings`, value types, and the absence of implicit or duplicate payload wrappers.
 7. **Dataflow**: prove that every required output family has a reachable concrete producer through `outputPath` or explicit `outputBindings`; declarations alone are not producers.
 8. **Gate**: prove that each gate predicate reads its required families, has value semantics, route coverage, and actionable evidence. A condition branch is routing, not a producer.
@@ -34,7 +34,7 @@ Before the next loom agent compile, run these checks in order against the exact 
 - Parse the whole workflow and reject duplicate JSON keys, node ids, and transition ids.
 - Verify every `state.groups[].transitionIds` entry resolves to a transition, every `sourceNodeId` resolves to its owning state, every `targetNodeId` resolves to a state, and every referenced gate exists.
 - Read every enum from the supplied schema and record the schema path that supplied it.
-- Audit every expression as a complete synchronous C# predicate and record its field location, source, result type, and compile feedback reference.
+- Audit every expression as a complete synchronous predicate for the root binding and record its field location, source, result type, and compile feedback reference.
 - Build a projection matrix for every external transition and a producer matrix for every required output family and gate. Each row must contain the concrete output path or binding, value semantics, route, and owning seam.
 - Treat a transition that only selects the next state as a route, not a producer. A family with no reachable concrete producer fails closed.
 - For canonical external projection, resolve `resumeOutputKey` relative to the returned payload, write the value to `outputPath`, and declare explicit bindings for every additional family. Reject implicit wrappers and a single result object being reused as unrelated status, path, hash, provenance, and evidence without explicit projection.

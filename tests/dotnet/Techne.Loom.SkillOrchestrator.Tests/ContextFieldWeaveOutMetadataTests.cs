@@ -6,6 +6,93 @@ namespace Techne.Loom.SkillOrchestrator.Tests;
 
 public sealed class ContextFieldWeaveOutMetadataTests
 {
+    [Theory]
+    [InlineData("ctx:get('quantity') > 0", "quantity", "long")]
+    [InlineData("ctx:get('enabled') == true", "enabled", "bool")]
+    [InlineData("ctx:integer('label') > 0", "label", "long")]
+    [InlineData("ctx:nonblank('label')", "label", "nonblank")]
+    public void Build_DistinguishesDeclaredFieldTypeFromTypedLuaRead(string condition, string path, string readAs)
+    {
+        using var document = JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[
+              {"path":"quantity","type":"integer","nullable":false,"owner":"caller","description":"Quantity"},
+              {"path":"enabled","type":"boolean","nullable":false,"owner":"caller","description":"Enabled"},
+              {"path":"label","type":"string","nullable":false,"owner":"caller","description":"Label"}
+            ]}}
+            """);
+        var catalog = ContextFieldCatalog.Parse(document.RootElement, "test");
+        var pending = new CommandTransition
+        {
+            Id = "decision",
+            StepKind = WorkflowStepKind.WaitResume,
+            Command = new CommandInvocation { Name = "wait", Kind = CommandInvocationKind.NativeCode },
+            GuardExpression = "return (true) == true",
+            PassExpression = $"return ({condition}) == true",
+        };
+        var instance = new WorkflowInstance
+        {
+            ExpressionBinding = new ExpressionBinding
+            {
+                Language = ExpressionContract.LuaLanguage,
+                LanguageVersion = ExpressionContract.LuaLanguageVersion,
+                ContractId = ExpressionContract.LuaContractId,
+                ContractVersion = ExpressionContract.LuaContractVersion,
+                RequiredExpressionCapabilities = [ExpressionCapabilityIds.ContextGet],
+            },
+            Nodes = new Dictionary<string, ITaskNode>(StringComparer.Ordinal) { [pending.Id] = pending },
+        };
+
+        var field = Assert.Single(ContextFieldWeaveOutMetadataBuilder.Build(instance, catalog, pending));
+        Assert.Equal(path, field.Path);
+        Assert.Equal(catalog.Fields[path].Type, field.Type);
+        var consumer = Assert.Single(field.ConsumerExpressions);
+        Assert.Equal(readAs, consumer.ReadAs);
+        Assert.Equal(pending.PassExpression.Source, consumer.Source);
+        Assert.Equal("transition:decision/succeedExpression", consumer.Location);
+    }
+
+    [Fact]
+    public void Build_PreservesTypedLuaConsumersWithoutCountingCommentsOrStringLiterals()
+    {
+        using var document = JsonDocument.Parse("""
+            {"context_fields":{"schemaVersion":"loom.context-fields.v1","fields":[
+              {"path":"approved","type":"string","nullable":false,"owner":"caller","description":"Decision"},
+              {"path":"items","type":"array","itemType":"string","nullable":false,"owner":"caller","description":"Items"}
+            ]}}
+            """);
+        var catalog = ContextFieldCatalog.Parse(document.RootElement, "test");
+        var pending = new CommandTransition
+        {
+            Id = "decision",
+            StepKind = WorkflowStepKind.WaitResume,
+            Command = new CommandInvocation { Name = "wait", Kind = CommandInvocationKind.NativeCode },
+            GuardExpression = """
+                local note = "ctx:text('approved')"
+                -- ctx:get('approved')
+                return (ctx:has('approved') and ctx:bool('approved')) == true
+                """,
+            PassExpression = "return (ctx:list('items') ~= nil) == true",
+        };
+        var instance = new WorkflowInstance
+        {
+            ExpressionBinding = new ExpressionBinding
+            {
+                Language = ExpressionContract.LuaLanguage,
+                LanguageVersion = ExpressionContract.LuaLanguageVersion,
+                ContractId = ExpressionContract.LuaContractId,
+                ContractVersion = ExpressionContract.LuaContractVersion,
+                RequiredExpressionCapabilities = [ExpressionCapabilityIds.ContextGet, ExpressionCapabilityIds.ContextHas],
+            },
+            Nodes = new Dictionary<string, ITaskNode>(StringComparer.Ordinal) { [pending.Id] = pending },
+        };
+
+        var fields = ContextFieldWeaveOutMetadataBuilder.Build(instance, catalog, pending).ToDictionary(field => field.Path);
+        Assert.Equal(new[] { "presence", "bool" }, fields["approved"].ConsumerExpressions.Select(read => read.ReadAs));
+        var list = Assert.Single(fields["items"].ConsumerExpressions);
+        Assert.Equal("IReadOnlyList<string>", list.ReadAs);
+        Assert.Equal("transition:decision/succeedExpression", list.Location);
+    }
+
     [Fact]
     public void Build_IncludesTypedSuggestionsConsumersAndUserDecisionGuidance()
     {

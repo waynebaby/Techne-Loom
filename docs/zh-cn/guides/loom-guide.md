@@ -58,6 +58,8 @@ loom ask start --contract-file ./question-contract.json
 
 ## 模块指南
 
+- [Lua 条件表达式类型、放行规则与回归测试](rust-native-runtime-guide.md#lua-条件表达式的类型)
+
 - [Loom Agent Plan-Execution Orchestrator](ao-guide.md)
 - [Loom Skill Orchestrator](so-guide.md)
 - [独立提问 Ask](ask-user-guide.md)

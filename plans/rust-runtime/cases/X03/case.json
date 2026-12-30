@@ -1,0 +1,72 @@
+{
+  "schema_version": "loom-conformance-case.v1",
+  "id": "X03",
+  "status": "executable",
+  "summary": "Unified CLI AO and SO help routing on a real Linux x64 .NET apphost",
+  "baseline": {
+    "runtime": "dotnet",
+    "status": "passed",
+    "reference_root": "src/dotnet/Techne.Loom",
+    "expected_result": "Two direct Linux x64 apphost operations matched the pinned unified CLI AO and SO help output; evidence is baselines/X03/evidence.json.",
+    "test_paths": [
+      "tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/UnifiedLoomCliTests.cs",
+      "tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/SkillOrchestratorCliBehaviorTests.cs"
+    ]
+  },
+  "rust": {
+    "status": "partial-regression-coverage",
+    "evidence_paths": [
+      "plans/rust-runtime/run_matrix.py",
+      "src/rust/script-engine/src/bin/loom/main.rs",
+      "src/rust/script-engine/src/bin/loom/progress.rs",
+      "tests/rust/cli_smoke.py"
+    ],
+    "coverage": [
+      "Native CLI smoke covers unified help routing and progress append behavior.",
+      "Shared module help commands, flags, error channel and exit status are checked against the pinned .NET help."
+    ],
+    "limitations": [
+      "C# export and other .NET-specific commands are absent from native help."
+    ],
+    "parity_claim": false
+  },
+  "artifacts_required": [
+    "inputs",
+    "operations",
+    "expected",
+    "stdout",
+    "stderr",
+    "exit_code",
+    "state_before",
+    "state_after"
+  ],
+  "execution": {
+    "observe_paths": [],
+    "operations": [
+      {
+        "argv": [
+          "{apphost}",
+          "agent",
+          "--help"
+        ],
+        "expected": {
+          "exit_code": 0,
+          "stdout": "Usage: loom agent --help | mcp stdio | --patch --patch-content-file <path> --patch-target <path> --from-line <n> --to-line <n> | --schema-demo-output <directory> | --workflow-script --mode build|edit|export --input-file <path> --output-file <path> [--script-file <path>] [--base-workflow-file <path>] [--verify-script <path> --reference-workflow-file <path> --verification-output-file <path>] [--audit-output <path>] [--workspace-root <path>] | compile --workflow-file <path> [--audit-output <path>] [--workspace-root <path>] | prompt-plan --objective-file <path> [--context-file <path>] | prompt-replan --workflow-file <path> --tbr-id <id> [--objective-file <path>] | run --workflow-file <path> [--context-file <path>] [--operation-id <id>] [--audit-output <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--wait-for-ask [--wait-timeout-seconds <seconds>]] [--operation-id <id>] [--audit-output <path>] | status --workflow-file <path> | inspect-workflow-fragment --workflow-file <path> [--json-pointer <pointer>] [--max-bytes <n>] [--max-array-items <n>] [--max-object-properties <n>] [--max-depth <n>]\nCompatibility session forms remain available: prompt-replan --session-dir <path> --session-id <id>, run --objective-file <path> --session-dir <path> [--instance-file <path>], and resume --session-dir <path> --session-id <id>. Prefer the canonical --workflow-file forms.\ninspect-workflow-fragment returns summary metadata without --json-pointer; an explicit JSON Pointer returns a bounded fragment, and truncation metadata explains exceeded limits.\ncompile writes the full workflow JSON to the audit workflow.json file and returns its path instead of printing the contents inline.\nBoth fragment inspection commands accept --max-bytes <n>; the default is 262,144 bytes (256 KiB). Use --max-bytes 524288 to raise the limit.\n--workflow-script accepts file paths only. Prepare the complete script, input, optional base/reference workflow, and verifier before one call. Build uses Build(WorkflowScriptInput input); edit uses Edit(WorkflowInstance workflow, WorkflowScriptInput input). Verification checks the actual and reference WorkflowInstance. Export reads a draft or unstarted workflow JSON from --input-file and writes an Edit C# starter to --output-file; the apphost handles JSON parsing and serialization; it does not use --script-file. The script host permits the workflow model facade and synchronous pure computation only; arbitrary file, network, process, reflection, assembly-loading, async, and Task APIs are rejected.\nB+ diagnostic: inspect-contract-fragment --workflow-file <path> or --contract-file <path> --json-pointer <pointer> [--max-bytes <n>] [--max-array-items <n>] [--max-object-properties <n>] [--max-depth <n>]\nPhase authoring: skeleton-check --workflow-file <path> --skeleton-file <path>\nFragment design: fragment-design start|status|edit|compose. Run fragment-design --help for inputs.\nphase-compile --workflow-file <path> --skeleton-file <path> --fragment-file <path> --phase-id <id> --output-file <path>\nmerge --workflow-file <path> --skeleton-file <path> --result-file <path>... --output-file <path>\nimpact --previous-workflow-file <path> --previous-skeleton-file <path> --candidate-workflow-file <path> --candidate-skeleton-file <path> --output-file <path>\n",
+          "stderr": ""
+        }
+      },
+      {
+        "argv": [
+          "{apphost}",
+          "skill",
+          "--help"
+        ],
+        "expected": {
+          "exit_code": 0,
+          "stdout": "Usage: loom skill --help | mcp stdio | mcp generate-config --output-file <path> [--format vscode|claude] [--server-name <name>] [--force] | --patch --patch-content-file <path> --patch-target <path> --from-line <n> --to-line <n> | --schema-demo-output <directory> | --workflow-script --mode build|edit|export --input-file <path> --output-file <path> [--script-file <path>] [--base-workflow-file <path>] [--audit-output <path>] | compile --workflow-file <path> [--audit-output <path>] | run --workflow-file <path> [--context-file <path>] [--operation-id <id>] [--audit-output <path>] | resume --workflow-file <path> (--result-file <path> | --ask-id <id> | --offline-submission-file <path>) [--operation-id <id>] [--audit-output <path>] | status --workflow-file <path> | inspect-workflow --workflow-file <path> | inspect-workflow-fragment --workflow-file <path> [--json-pointer <pointer>] | inspect-events --workflow-file <path> | ls <path>\ninspect-workflow-fragment returns summary metadata without --json-pointer; an explicit pointer returns a bounded fragment.\nWorkflow-script export reads a draft or unstarted workflow JSON from --input-file and writes an Edit C# starter to --output-file; the apphost handles JSON parsing and serialization; build/edit use --script-file and workflow-script inputs.\ninspect-workflow-fragment and inspect-contract-fragment accept --max-bytes <n>; default: 262,144 bytes (256 KiB). Raise it with --max-bytes 524288.\ncompile and inspect-workflow return a saved workflow JSON file path and size instead of full JSON contents.\nB+ diagnostic: inspect-contract-fragment --workflow-file <path> or --contract-file <path> --json-pointer <pointer> [--max-bytes <n>] [--max-array-items <n>] [--max-object-properties <n>] [--max-depth <n>]\nWorkflow AskUser wait: resume --workflow-file <path> --ask-id <id> --wait-for-ask [--wait-timeout-seconds <seconds>]\nPhase authoring: skeleton-check --workflow-file <path> --skeleton-file <path>\nphase-compile --workflow-file <path> --skeleton-file <path> --fragment-file <path> --phase-id <id> --output-file <path>\nmerge --workflow-file <path> --skeleton-file <path> --result-file <path>... --output-file <path>\nExperimental SO fragment design: fragment-design start|status|edit|compose. Run fragment-design --help for inputs.\nimpact --previous-workflow-file <path> --previous-skeleton-file <path> --candidate-workflow-file <path> --candidate-skeleton-file <path> --output-file <path>\n",
+          "stderr": ""
+        }
+      }
+    ]
+  }
+}

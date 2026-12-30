@@ -450,3 +450,8 @@ demos/**/assets/so-workflow/*.lock
 
 # Repository-root generated execution output
 /output/
+# Rust build output
+/src/rust/target/
+
+!src/rust/script-engine/src/bin/loom/
+!src/rust/script-engine/src/bin/loom/*.rs

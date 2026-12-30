@@ -58,6 +58,8 @@ Verify the exact package identity, version, RID, checksum, manifest, and archive
 
 ## Module Guides
 
+- [Lua predicate types, approval gates and regression tests](rust-native-runtime-guide.md#lua-predicate-types)
+
 - [Loom Agent Plan-Execution Orchestrator](ao-guide.md)
 - [Loom Skill Orchestrator](so-guide.md)
 - [Workflow-independent Ask](ask-user-guide.md)

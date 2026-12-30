@@ -111,6 +111,8 @@ Each content change advances the generation and replaces the lock for the revise
 
 `--mode export` reads an eligible draft or unstarted workflow JSON from `--input-file` and writes an `Edit(WorkflowInstance, WorkflowScriptInput)` C# starter to `--output-file`; it does not use `--script-file`. `--mode build` runs a disk-backed script with `Build(WorkflowScriptInput)` to create a workflow. `--mode edit` runs a disk-backed script with `Edit(WorkflowInstance, WorkflowScriptInput)` and reads the external base JSON from `--base-workflow-file`. Build and edit require `--script-file` and the workflow-script input file; edit also requires `--base-workflow-file`. Prepare every input on disk before invoking the apphost.
 
+The current SO package guide uses C# builder source and the existing .NET apphost. The branch migration target adds explicit Lua 5.4 through a shared engine; the current apphost does not claim Lua execution until its R03 gate and matching package guide are available.
+
 The package's `workflow-instance-builder.csx.md` is Markdown reference text, not an executable file. New workflows use `Build`; revisions use `Edit`. Keep scripts and candidate JSON outside the skill bundle. Scripts must not embed complete workflow JSON or perform file I/O: the apphost reads/deserializes the external base JSON and writes the canonical candidate. Use the same exact apphost/version to author and compile. See the [complete bilingual authoring route](skill-usage.md).
 ## File Editing
 
@@ -189,7 +191,7 @@ On Unix, use `./loom --guide` for the shared guide and prefix Skill Orchestrator
 
 ## Output Shape And Execution State
 
-`so` keeps wrapped execution output and SO-owned control data separate.
+`so` keeps wrapped execution output and SO-owned control data separate. Both AO and SO property envelopes use outer fields `type`, `timestampUtc`, and `payload`; `current_step_kind` uses PascalCase values such as `WaitResume`. `status` returns exit code 0 even when waiting; `run` and `resume` return 3 at an external wait boundary; failed operations return 2. Error frames include `diagnostic` details `code`, `field`, `expected`, and `actual`.
 
 - Wrapped external command output is emitted as line-by-line XML-like fragments on stdout:
   `<wrapped_exec>`

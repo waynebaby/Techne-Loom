@@ -186,7 +186,12 @@ public static class WorkflowSchemaDemoExporter
                     ["path"] = field.Path,
                     ["type"] = field.Type,
                     ["nullable"] = false,
-                    ["owner"] = field.Path == "request" ? "caller" : "runtime",
+                    ["owner"] = field.Path switch
+                    {
+                        "request" => "caller",
+                        "model.result" or "model_summary" => "agent",
+                        _ => "runtime",
+                    },
                     ["description"] = field.Description,
                 }).ToArray(),
             },

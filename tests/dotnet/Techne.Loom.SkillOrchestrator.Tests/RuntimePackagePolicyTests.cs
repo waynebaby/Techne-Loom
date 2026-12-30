@@ -90,10 +90,22 @@ public sealed class RuntimePackagePolicyTests
             Assert.All(LoomRuntimeCatalog.SupportedRuntimeIdentifiers, rid =>
                 Assert.Contains($"- {rid}", runtimeJob, StringComparison.Ordinal));
 
-            Assert.Contains("needs: version", abstractionsJob, StringComparison.Ordinal);
+            var beta = workflowName == "publish-development.yml";
+            if (beta)
+            {
+                Assert.Contains("needs: [version, rust-candidate]", runtimeJob, StringComparison.Ordinal);
+                Assert.Contains("name: candidate-pair-${{ matrix.rid }}", runtimeJob, StringComparison.Ordinal);
+                Assert.Contains("needs: [version, rust-candidate]", abstractionsJob, StringComparison.Ordinal);
+                Assert.Contains("name: candidate-pair-linux-x64", abstractionsJob, StringComparison.Ordinal);
+                Assert.DoesNotContain("dotnet pack ", runtimeJob + abstractionsJob, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("needs: version", abstractionsJob, StringComparison.Ordinal);
+                Assert.Contains("dotnet pack src/dotnet/Techne.Loom.Abstractions/Techne.Loom.Abstractions.csproj", abstractionsJob, StringComparison.Ordinal);
+                Assert.Equal(1, abstractionsJob.Split('\n').Count(line => line.Contains("dotnet pack ", StringComparison.Ordinal)));
+            }
             Assert.Contains("PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}", abstractionsJob, StringComparison.Ordinal);
-            Assert.Contains("dotnet pack src/dotnet/Techne.Loom.Abstractions/Techne.Loom.Abstractions.csproj", abstractionsJob, StringComparison.Ordinal);
-            Assert.Equal(1, abstractionsJob.Split('\n').Count(line => line.Contains("dotnet pack ", StringComparison.Ordinal)));
             Assert.DoesNotContain("RuntimeIdentifier", abstractionsJob, StringComparison.Ordinal);
             Assert.Contains("Techne.Loom.Abstractions.$PACKAGE_VERSION.nupkg", abstractionsJob, StringComparison.Ordinal);
             Assert.Contains("test -f \"$package_path.sha512\"", abstractionsJob, StringComparison.Ordinal);
@@ -103,7 +115,8 @@ public sealed class RuntimePackagePolicyTests
             Assert.Contains("implementation dependencies", abstractionsJob, StringComparison.Ordinal);
             Assert.Contains("child(dependencies, \"dependency\") is not None", abstractionsJob, StringComparison.Ordinal);
             Assert.DoesNotContain("list(dependencies)", abstractionsJob, StringComparison.Ordinal);
-            Assert.Contains("name: abstractions-package", abstractionsJob, StringComparison.Ordinal);
+            if (!beta)
+                Assert.Contains("name: abstractions-package", abstractionsJob, StringComparison.Ordinal);
             Assert.Contains("Prepare external Abstractions SDK consumer project", abstractionsJob, StringComparison.Ordinal);
             Assert.Contains("Build external consumer against the local Abstractions package", abstractionsJob, StringComparison.Ordinal);
             Assert.Contains("--source artifacts/nuget /p:AbstractionsPackageVersion=\"$PACKAGE_VERSION\"", abstractionsJob, StringComparison.Ordinal);
@@ -115,19 +128,55 @@ public sealed class RuntimePackagePolicyTests
             Assert.DoesNotContain("PackageReference Include=\"Techne.Loom.Common\"", abstractionsJob, StringComparison.Ordinal);
             Assert.DoesNotContain("PackageReference Include=\"Techne.Loom.Runtime.", abstractionsJob, StringComparison.Ordinal);
 
-            Assert.Contains("needs: [version, runtime-packages, abstractions-package]", workflow, StringComparison.Ordinal);
-            Assert.Contains("pattern: runtime-packages-*", workflow, StringComparison.Ordinal);
-            Assert.Contains("pattern: abstractions-package", workflow, StringComparison.Ordinal);
             Assert.Contains("merge-multiple: true", workflow, StringComparison.Ordinal);
-            Assert.Contains("Verify exact 9-package release artifact closure", workflow, StringComparison.Ordinal);
-            Assert.Contains("Expected exactly 9 package files", workflow, StringComparison.Ordinal);
-            Assert.Contains("expected.add(\"Techne.Loom.Abstractions\")", workflow, StringComparison.Ordinal);
-            Assert.Contains("for package_path in artifacts/nuget/*.nupkg; do", workflow, StringComparison.Ordinal);
+            if (beta)
+            {
+                Assert.Contains("needs: [version, rust-candidate, managed-tests, runtime-packages, abstractions-package]", workflow, StringComparison.Ordinal);
+                Assert.Contains("uses: ./.github/workflows/rust-runtime-ci.yml", workflow, StringComparison.Ordinal);
+                Assert.Contains("package_version: ${{ needs.version.outputs.package_version }}", workflow, StringComparison.Ordinal);
+                Assert.Contains("pattern: candidate-pair-*", workflow, StringComparison.Ordinal);
+                Assert.Contains("scripts/RustCandidate.py validate \"$PACKAGE_VERSION\" artifacts/nuget", workflow, StringComparison.Ordinal);
+                Assert.Contains("--require-complete --wait-seconds 3600", workflow, StringComparison.Ordinal);
+                Assert.DoesNotContain("python scripts/VerifyNuGetPackagePublication.py --include-rust-candidate", workflow, StringComparison.Ordinal);
+                Assert.Contains("Techne.Loom.Runtime.Rust.{rid}", workflow, StringComparison.Ordinal);
+                Assert.Contains("Verify generated 17-package beta indexes", workflow, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("needs: [version, runtime-packages, abstractions-package]", workflow, StringComparison.Ordinal);
+                Assert.Contains("pattern: runtime-packages-*", workflow, StringComparison.Ordinal);
+                Assert.Contains("pattern: abstractions-package", workflow, StringComparison.Ordinal);
+                Assert.Contains("Verify exact 9-package release artifact closure", workflow, StringComparison.Ordinal);
+                Assert.Contains("Expected exactly 9 package files", workflow, StringComparison.Ordinal);
+                Assert.Contains("expected.add(\"Techne.Loom.Abstractions\")", workflow, StringComparison.Ordinal);
+            }
+            if (beta)
+            {
+                Assert.Contains("scripts/PublicationGate.py", workflow, StringComparison.Ordinal);
+                Assert.Contains("done < artifacts/publication/preflight/missing.txt", workflow, StringComparison.Ordinal);
+                Assert.Contains("if: steps.preflight.outputs.required == 'true'", workflow, StringComparison.Ordinal);
+                Assert.DoesNotContain("--skip-duplicate", workflow, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("for package_path in artifacts/nuget/*.nupkg; do", workflow, StringComparison.Ordinal);
+            }
             Assert.Contains("Verify all exact-version packages on NuGet.org", workflow, StringComparison.Ordinal);
             Assert.Contains("no-RID Abstractions SDK", workflow, StringComparison.Ordinal);
-            Assert.Contains("Techne.Loom.Abstractions {version}", workflow, StringComparison.Ordinal);
-            Assert.Contains("all eight Loom RID runtime packages and the no-RID Abstractions SDK", workflow, StringComparison.Ordinal);
-            Assert.Contains("table_rows_en.append(f\"| SDK |", workflow, StringComparison.Ordinal);
+            if (beta)
+            {
+                Assert.Contains("for path, block in package_version_blocks.items():", workflow, StringComparison.Ordinal);
+                Assert.Contains("eight .NET runtimes, eight Rust runtimes", workflow, StringComparison.Ordinal);
+                Assert.Contains("runtime_package_lines.append(f\"{sdk} {version}\")", workflow, StringComparison.Ordinal);
+                Assert.Contains("package_row(\"SDK\", \"—\", sdk)", workflow, StringComparison.Ordinal);
+                Assert.Contains("if channel != \"beta\" or not re.fullmatch", workflow, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("Techne.Loom.Abstractions {version}", workflow, StringComparison.Ordinal);
+                Assert.Contains("all eight Loom RID runtime packages and the no-RID Abstractions SDK", workflow, StringComparison.Ordinal);
+                Assert.Contains("table_rows_en.append(f\"| SDK |", workflow, StringComparison.Ordinal);
+            }
             Assert.Contains("abstractions-sdk-version:start", workflow, StringComparison.Ordinal);
             Assert.Contains("abstractions-sdk-version:end", workflow, StringComparison.Ordinal);
             Assert.Contains("`dotnet add package Techne.Loom.Abstractions --version {version}`", workflow, StringComparison.Ordinal);
@@ -159,7 +208,9 @@ public sealed class RuntimePackagePolicyTests
             Assert.Contains("artifacts/github-release/*.nupkg", releaseAssetCommand, StringComparison.Ordinal);
             Assert.Contains("artifacts/github-release/*.nupkg.sha512", releaseAssetCommand, StringComparison.Ordinal);
             Assert.DoesNotContain("artifacts/nuget/*.nupkg", releaseAssetCommand, StringComparison.Ordinal);
-            Assert.Contains("Scope: eight self-contained Loom RID runtime packages plus one no-RID Abstractions SDK package.", workflow, StringComparison.Ordinal);
+            Assert.Contains(beta
+                ? "Scope: eight self-contained .NET RID packages, eight Rust RID packages, and one no-RID Abstractions SDK package (17 total)."
+                : "Scope: eight self-contained Loom RID runtime packages plus one no-RID Abstractions SDK package.", workflow, StringComparison.Ordinal);
             Assert.Contains("tools/${{ matrix.rid }}/docs/en/", workflow, StringComparison.Ordinal);
             Assert.Contains("docs_root", workflow, StringComparison.Ordinal);
             Assert.Contains("guide_path", workflow, StringComparison.Ordinal);

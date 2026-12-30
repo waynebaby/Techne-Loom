@@ -1,0 +1,508 @@
+name: Rust Runtime CI
+
+on:
+  workflow_call:
+    inputs:
+      package_version:
+        required: true
+        type: string
+  push:
+    branches:
+      - feature/rust-runtime
+      - plan/loom-efficiency
+      # publish-development.yml already calls this entire workflow on development pushes.
+    paths:
+      - '.agents/skills/loom-*/**'
+      - 'src/rust/**'
+      - 'src/dotnet/**'
+      - 'tests/dotnet/**'
+      - 'tests/rust/**'
+      - 'scripts/**'
+      - 'release-set.json'
+      - 'plans/rust-runtime/**'
+      - 'plans/loom-efficiency/**'
+      - '.github/workflows/publish-development.yml'
+      - '.github/workflows/rust-runtime-ci.yml'
+  pull_request:
+    branches:
+      - development
+    paths:
+      - '.agents/skills/loom-*/**'
+      - 'src/rust/**'
+      - 'src/dotnet/**'
+      - 'tests/dotnet/**'
+      - 'tests/rust/**'
+      - 'scripts/**'
+      - 'release-set.json'
+      - 'plans/rust-runtime/**'
+      - 'plans/loom-efficiency/**'
+      - '.github/workflows/publish-development.yml'
+      - '.github/workflows/rust-runtime-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      package_version: ${{ steps.resolve.outputs.package_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated package, conformance and efficiency suites in parallel
+        run: python3 scripts/RunOfflineTests.py
+      - id: resolve
+        env:
+          SHARED_VERSION: ${{ inputs.package_version }}
+        run: |
+          version="$SHARED_VERSION"
+          if [[ -z "$version" ]]; then
+            version="$(python3 scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta --include-rust-candidate)"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta$ ]]
+          echo "package_version=$version" >> "$GITHUB_OUTPUT"
+
+  closure:
+    name: Validate 17 packages (8 .NET + 8 Rust + 1 SDK)
+    needs: [version, shared-lua-rid-build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: candidate-*
+          path: candidate
+          merge-multiple: true
+      - name: Verify all runtime and SDK packages
+        run: python3 scripts/RustCandidate.py validate "${{ needs.version.outputs.package_version }}" candidate package-evidence
+      - name: Freeze commit, version, package provenance and licenses before upload
+        run: python3 scripts/PublicationResume.py prepare --packages-dir candidate --version "${{ needs.version.outputs.package_version }}" --commit "$GITHUB_SHA" --output-file package-evidence/manifest.json
+      - name: Report verified packages by RID
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          records = json.loads(Path("package-evidence/packages.json").read_text())
+          print(f"### Verified beta packages ({len(records)})")
+          print("| RID | Runtime | Package | Version | MiB | SHA-512 | Source |")
+          print("|---|---|---|---|---:|---|---|")
+          rows = []
+          for record in records:
+              path = Path("candidate") / record["package"]
+              version = record["version"]
+              package = path.name.removesuffix(f".{version}.nupkg")
+              if package == "Techne.Loom.Abstractions":
+                  runtime, rid = "SDK", "—"
+              else:
+                  suffix = package.removeprefix("Techne.Loom.Runtime.")
+                  runtime = "Rust" if suffix.startswith("Rust.") else ".NET"
+                  rid = suffix.removeprefix("Rust.")
+              rows.append((rid, runtime, package, version, path.stat().st_size / 1048576))
+          for rid, runtime, package, version, size in sorted(rows):
+              source = "linux-x64" if runtime == "SDK" else rid
+              print(f"| {rid} | {runtime} | `{package}` | {version} | {size:.2f} | Passed | `candidate-pair-{source}` |")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-evidence
+          path: package-evidence
+          if-no-files-found: error
+          retention-days: 7
+
+  shared-lua-rid-build:
+    needs: version
+    env:
+      LOOM_PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
+
+    name: Build Rust ${{ matrix.rid }} self-contained runtime package
+    strategy:
+      fail-fast: false
+      matrix:
+        rid:
+          - win-x64
+          - win-arm64
+          - linux-x64
+          - linux-arm64
+          - linux-musl-x64
+          - linux-musl-arm64
+          - osx-x64
+          - osx-arm64
+        include:
+          - rid: win-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+          - rid: win-arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+          - rid: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - rid: linux-musl-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            install_musl: true
+          - rid: linux-musl-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            install_musl: true
+          - rid: osx-x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - rid: osx-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install musl compiler
+        if: matrix.install_musl == true
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - name: Install pinned Rust toolchain and target
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          rustup target add --toolchain 1.90.0 ${{ matrix.target }}
+      - name: Build shared Lua engine for target RID
+        working-directory: src/rust
+        env:
+          CC_x86_64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CC_aarch64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+        run: cargo +1.90.0 build --release --workspace --locked --target ${{ matrix.target }}
+
+      - name: Check native Windows guide paths and worker handle isolation
+        if: runner.os == 'Windows'
+        working-directory: src/rust
+        run: >-
+          cargo +1.90.0 test --release --locked --bin loom --target ${{ matrix.target }} --
+          guide_verifies_normalized_paths_but_returns_the_original_package_paths
+          worker_pipe_isolation_preserves_unrelated_kernel_objects
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pack and extract Rust ${{ matrix.rid }} release candidate
+        shell: bash
+        run: |
+          python scripts/RustCandidate.py pack ${{ matrix.rid }} "$LOOM_PACKAGE_VERSION" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }} candidate
+          python -m zipfile -e candidate/*.nupkg extracted
+      - name: Build dynamically linked Lua library for Alpine
+        if: matrix.install_musl == true
+        run: |
+          docker run --rm -e RUSTUP_TOOLCHAIN=1.90.0 -e RUSTFLAGS="-C target-feature=-crt-static" \
+            -v "$PWD/src/rust:/src:ro" -v "$PWD/src/rust/target/${{ matrix.target }}/release:/out" \
+            -w /src rust:1.90.0-alpine sh -ec '
+              apk add --no-cache build-base
+              cargo build --release --locked --lib --target-dir /tmp/build --target ${{ matrix.target }}
+              cp /tmp/build/${{ matrix.target }}/release/libtechne_loom_script_engine.so /out/
+            '
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Pack and extract .NET ${{ matrix.rid }} release candidate with matching Lua engine
+        shell: bash
+        env:
+          LoomLuaEngine: ${{ github.workspace }}/src/rust/target/${{ matrix.target }}/release/${{ runner.os == 'Windows' && 'techne_loom_script_engine.dll' || runner.os == 'macOS' && 'libtechne_loom_script_engine.dylib' || 'libtechne_loom_script_engine.so' }}
+        run: |
+          test -f "$LoomLuaEngine"
+          version="$LOOM_PACKAGE_VERSION"
+          dotnet pack src/dotnet/Techne.Loom.Runtime/Techne.Loom.Runtime.csproj -c Release -o candidate -p:RuntimeIdentifier=${{ matrix.rid }} -p:Version=$version -p:PackageVersion=$version -p:InformationalVersion=$version
+          if [[ '${{ matrix.rid }}' == linux-x64 ]]; then
+            dotnet pack src/dotnet/Techne.Loom.Abstractions/Techne.Loom.Abstractions.csproj -c Release -o candidate -p:Version=$version -p:PackageVersion=$version -p:InformationalVersion=$version
+          fi
+          python -m zipfile -e candidate/Techne.Loom.Runtime.${{ matrix.rid }}.*.nupkg dotnet-package
+          python - <<'PYTHON'
+          import base64, hashlib, pathlib
+          for package in pathlib.Path("candidate").glob("*.nupkg"):
+              digest = base64.b64encode(hashlib.sha512(package.read_bytes()).digest())
+              sidecar = package.with_suffix(".nupkg.sha512")
+              if sidecar.exists():
+                  assert sidecar.read_bytes().strip() == digest
+              else:
+                  sidecar.write_bytes(digest)
+          PYTHON
+      - name: Check out the previous verified Rust candidate
+        uses: actions/checkout@v4
+        with:
+          ref: 1517f1e26d3b898caea7d94f3a2c93b2dbfc70c6
+          path: prior-candidate
+          persist-credentials: false
+      - name: Build previous Rust revision with isolated rollback version
+        working-directory: prior-candidate/src/rust
+        env:
+          LOOM_PACKAGE_VERSION: '0.0.0-beta'
+          CC_x86_64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CC_aarch64_unknown_linux_musl: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-x64' && 'musl-gcc' || '' }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.rid == 'linux-musl-arm64' && 'musl-gcc' || '' }}
+        run: cargo +1.90.0 build --release --workspace --locked --target ${{ matrix.target }}
+
+      - name: Rehearse independent package selection and rollback
+        if: matrix.rid == 'linux-x64'
+        run: |
+          python scripts/RustCandidate.py pack linux-x64 0.0.0-beta prior-candidate/src/rust/target/${{ matrix.target }}/release/loom rollback-feed
+          select_package() {
+            python scripts/InstallRuntimeCandidate.py "$1" isolated-cache "$2" linux-x64 "$3" --sha512 "$(cat "$1/$4.$3.nupkg.sha512")"
+          }
+          previous="$(select_package rollback-feed rust 0.0.0-beta Techne.Loom.Runtime.Rust.linux-x64)"
+          current="$(select_package candidate rust "$LOOM_PACKAGE_VERSION" Techne.Loom.Runtime.Rust.linux-x64)"
+          managed="$(select_package candidate dotnet "$LOOM_PACKAGE_VERSION" Techne.Loom.Runtime.linux-x64)"
+          python tests/rust/rollback_smoke.py "$current" "$previous"
+          python tests/rust/dotnet_package_smoke.py "$managed"
+          test "$previous" = "$(select_package rollback-feed rust 0.0.0-beta Techne.Loom.Runtime.Rust.linux-x64)"
+          "$previous" --guide
+      - name: Reopen a published .NET workflow with the original runtime after switching candidates
+        if: matrix.rid == 'linux-x64'
+        run: |
+          chmod +x dotnet-package/tools/linux-x64/loom extracted/tools/linux-x64/loom
+          locked="$(python -c 'import json; print(json.load(open(".agents/skills/loom-skill-enhancement/assets/so-workflow/so-package-lock.json"))["resolved_version"])')"
+          host="$(python scripts/ResolveLoomRuntime.py --cache historical-cache --version "$locked" --implementation dotnet)"
+          test "$host" = "$(python scripts/ResolveLoomRuntime.py --cache historical-cache --version "$locked" --implementation dotnet --offline)"
+          id=Techne.Loom.Runtime.linux-x64
+          python tests/rust/historical_smoke.py dotnet-package/tools/linux-x64/loom extracted/tools/linux-x64/loom --evidence-file historical.json --package-file "historical-cache/packages/nuget/$id/$locked/$id.$locked.nupkg"
+      - uses: actions/upload-artifact@v4
+        if: matrix.rid == 'linux-x64'
+        with:
+          name: historical-recovery
+          path: historical.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Resolve beta CLI, SO templates and both MCP configurations from the packaged feed
+        if: matrix.install_musl != true
+        shell: bash
+        run: python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION"
+      - name: Verify packaged guides and .NET Lua hosts
+        if: matrix.install_musl != true
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          chmod +x "$app"
+          "$app" --guide
+          chmod +x dotnet-package/tools/${{ matrix.rid }}/loom*
+          python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom*
+          python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom* "$app" "$LOOM_PACKAGE_VERSION"
+      - name: Verify CLI and progress append
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          python tests/rust/cli_smoke.py "$app"
+          python tests/rust/subtitle_smoke.py "$app"
+          python tests/rust/enhancement_handoff_smoke.py "$app"
+          python tests/rust/enhancement_strategy_resume_smoke.py "$app"
+      - name: Complete isolated enhancement with all Rust handoffs
+        if: matrix.rid == 'linux-x64'
+        run: python tests/rust/enhancement_full_smoke.py extracted/tools/linux-x64/loom
+      - name: Verify standalone loopback Ask
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          python tests/rust/ask_smoke.py "$app"
+          python tests/rust/attachment_smoke.py "$app"
+      - name: Verify workflow-owned Ask
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          python tests/rust/workflow_ask_smoke.py "$app"
+      - name: Verify offline Ask
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          python tests/rust/offline_smoke.py "$app"
+      - name: Verify workflow persistence and fan-out
+        if: matrix.install_musl != true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          python tests/rust/runtime_smoke.py "$app"
+          python tests/rust/fanout_smoke.py "$app"
+          python tests/rust/mcp_smoke.py "$app"
+          python tests/rust/rollback_smoke.py "$app" prior-candidate/src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Exercise installed musl apphost on Alpine
+        if: matrix.install_musl == true
+        run: |
+          chmod +x extracted/tools/${{ matrix.rid }}/loom
+          chmod +x dotnet-package/tools/${{ matrix.rid }}/loom
+          docker run --rm -e LOOM_PACKAGE_VERSION -v "$PWD:/work:ro" -w /work python:3.12-alpine sh -ec '
+            apk add --no-cache libstdc++ libgcc icu-libs libssl3
+            python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION"
+            python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom
+            python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom extracted/tools/${{ matrix.rid }}/loom "$LOOM_PACKAGE_VERSION"
+            extracted/tools/${{ matrix.rid }}/loom --guide
+            python tests/rust/cli_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/subtitle_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/enhancement_handoff_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/enhancement_strategy_resume_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/attachment_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/workflow_ask_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/offline_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/runtime_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/fanout_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/mcp_smoke.py extracted/tools/${{ matrix.rid }}/loom
+            python tests/rust/rollback_smoke.py extracted/tools/${{ matrix.rid }}/loom prior-candidate/src/rust/target/${{ matrix.target }}/release/loom'
+      - name: Verify .NET and Rust Lua decisions and CLI output on ${{ matrix.rid }}
+        timeout-minutes: 8
+        shell: bash
+        env:
+          LOOM_RID: ${{ matrix.rid }}
+        run: |
+          if [[ "$LOOM_RID" == linux-musl-* ]]; then
+            docker run --rm -e LOOM_RID -e LOOM_PACKAGE_VERSION -v "$PWD:/work:ro" -w /work python:3.12-alpine sh -ec '
+              apk add --no-cache libstdc++ libgcc icu-libs libssl3
+              python plans/rust-runtime/test_cli_output.py
+              python tests/rust/paired_workflow_smoke.py "dotnet-package/tools/$LOOM_RID/loom" "extracted/tools/$LOOM_RID/loom" "$LOOM_PACKAGE_VERSION"
+            '
+          else
+            app="tools/$LOOM_RID/loom${{ runner.os == 'Windows' && '.exe' || '' }}"
+            python plans/rust-runtime/test_cli_output.py
+            python tests/rust/paired_workflow_smoke.py "dotnet-package/$app" "extracted/$app" "$LOOM_PACKAGE_VERSION"
+          fi
+          echo "### AO and SO Lua parity — $LOOM_RID" >> "$GITHUB_STEP_SUMMARY"
+          echo ".NET and Rust $LOOM_PACKAGE_VERSION passed predicate rejection, build, compile, run, status, resume and SO replay." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-pair-${{ matrix.rid }}
+          path: candidate/*.nupkg*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-x64-shared-lua:
+    needs: version
+    runs-on: ubuntu-24.04
+    env:
+      LOOM_PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
+      Version: ${{ needs.version.outputs.package_version }}
+      PackageVersion: ${{ needs.version.outputs.package_version }}
+      InformationalVersion: ${{ needs.version.outputs.package_version }}
+      TechneLoomDirectDocsVersion: ${{ needs.version.outputs.package_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
+      - name: Check Rust formatting
+        working-directory: src/rust
+        run: cargo +1.90.0 fmt --all -- --check
+      - name: Run Rust engine tests
+        env:
+          LOOM_VECTOR_RESULTS: ${{ github.workspace }}/rust-vectors.json
+        working-directory: src/rust
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo +1.90.0 test --workspace --locked -- --format pretty | tee "$RUNNER_TEMP/loom-rust-tests.log"
+      - name: Verify mapped native assertions passed
+        run: python3 scripts/CheckRustTestParity.py --rust-log "$RUNNER_TEMP/loom-rust-tests.log"
+      - name: Run Rust Clippy
+        working-directory: src/rust
+        run: cargo +1.90.0 clippy --workspace --all-targets --locked -- -D warnings
+      - name: Check Rust third-party notices against Cargo.lock
+        run: python3 plans/rust-runtime/validate-rust-notices.py
+      - name: Build shared Lua engine for .NET interop
+        working-directory: src/rust
+        run: cargo +1.90.0 build --release --workspace --locked
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Verify explicit .NET Lua route through the C ABI
+        env:
+          LOOM_VECTOR_RESULTS: ${{ github.workspace }}/dotnet-vectors.json
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet run --project tests/rust/LuaInteropSmoke/LuaInteropSmoke.csproj -c Release
+      - name: Compare shared Lua outcomes
+        run: |
+          mkdir -p artifacts/regression
+          python3 plans/rust-runtime/compare_lua_vectors.py --rust rust-vectors.json --dotnet dotnet-vectors.json --report artifacts/regression/vectors.json
+      - name: Run the full .NET solution before merging to development
+        if: github.event_name == 'pull_request'
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test Techne.Loom.sln -c Release --nologo --logger trx --results-directory "$RUNNER_TEMP/loom-results"
+      - name: Verify every managed test case has a parity record
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/CheckRustTestParity.py --trx "$RUNNER_TEMP/loom-results"
+      - name: Verify router binding rejection behavior
+        if: github.event_name != 'pull_request'
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test tests/dotnet/Techne.Loom.SkillOrchestrator.Tests/Techne.Loom.SkillOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~ContextFieldRuntimeAdmissionTests|FullyQualifiedName~ContextFieldWeaveOutMetadataTests|FullyQualifiedName~CliLifecycleFlagsBehaviorTests|FullyQualifiedName~ResumeAsync_ProjectsTransportValueAndGateEvidenceWithoutSyntheticContext|FullyQualifiedName~ExpressionCompilerRouterTests|FullyQualifiedName~LuaWorkflowScriptHostTests|FullyQualifiedName~WorkflowBuilderExportCliTests|FullyQualifiedName~GuideDocumentationContractTests|FullyQualifiedName~RuntimePackagePolicyTests|FullyQualifiedName~LoomRuntimePackageTests|FullyQualifiedName~SoRuntimePolicyBehaviorTests|FullyQualifiedName~RuntimeDataflowBehaviorTests|FullyQualifiedName~LoomSkillEnhancementSelfBootstrapTemplate_DeclaresGovernedBlockedRouteAndNodeMap' --nologo
+      - name: Verify AO Lua authoring route
+        if: github.event_name != 'pull_request'
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test tests/dotnet/Techne.Loom.AgentOrchestrator.Tests/Techne.Loom.AgentOrchestrator.Tests.csproj -c Release --filter 'FullyQualifiedName~UnifiedLoomCliTests|FullyQualifiedName~AoSessionlessWorkflowTests|FullyQualifiedName~WorkflowContextFieldExecutionTests|FullyQualifiedName~WorkflowBuilderExportCliTests' --nologo
+      - name: Collect paired workflow regression evidence
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: python3 plans/rust-runtime/run_matrix.py --workspace "$PWD" --apphost "$PWD/src/rust/target/release/loom" --artifacts "$PWD/artifacts/regression" --no-restore
+      - name: Build unified apphost for conformance baselines
+        env:
+          LoomLuaEngine: ${{ github.workspace }}/src/rust/target/release/libtechne_loom_script_engine.so
+        run: |
+          dotnet publish src/dotnet/Techne.Loom/Techne.Loom.csproj -c Release -r linux-x64 --self-contained true /p:UseAppHost=true -o artifacts/r02-apphost --nologo
+          guide="$(find src/dotnet/Techne.Loom/bin/Release/net9.0/linux-x64 -path '*/docs/en/guides/loom-guide.md' -print -quit)"
+          test -n "$guide"
+          grep -Fx "Version: $LOOM_PACKAGE_VERSION" "$guide"
+          staged_en="${guide%/guides/loom-guide.md}"
+          mkdir -p artifacts/r02-apphost/docs/en
+          cp -a "$staged_en/." artifacts/r02-apphost/docs/en/
+          staged_docs="${staged_en%/en}"
+          if [[ -d "$staged_docs/contracts" ]]; then
+            mkdir -p artifacts/r02-apphost/docs/contracts
+            cp -a "$staged_docs/contracts/." artifacts/r02-apphost/docs/contracts/
+          fi
+          mv artifacts/r02-apphost/Techne.Loom artifacts/r02-apphost/loom
+          chmod +x artifacts/r02-apphost/loom
+          test -f artifacts/r02-apphost/docs/en/guides/loom-guide.md
+      - name: Check AO evidence links, mixed references, line endings and legacy scope on both hosts
+        run: python3 tests/rust/paired_ao_evidence.py artifacts/r02-apphost/loom src/rust/target/release/loom
+      - name: Recheck pinned unified CLI and MCP baselines
+        run: |
+          mkdir -p artifacts/regression/baseline
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X01/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X03/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X04/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
+          python3 plans/rust-runtime/conformance_runner.py plans/rust-runtime/cases/X05/case.json --workspace "$GITHUB_WORKSPACE" --artifacts artifacts/regression/baseline --apphost artifacts/r02-apphost/loom
+      - name: Compare workflow transitions, history outcomes, wait identities and audit projections
+        run: python3 plans/rust-runtime/compare_workflows.py --dotnet-apphost artifacts/r02-apphost/loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/workflows
+      - name: Compare subtitle handoffs and rejected payloads on both executables
+        run: python3 plans/rust-runtime/compare_subtitle.py --dotnet-apphost artifacts/r02-apphost/loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/subtitle --short-model-view --staged-optional-reading
+      - name: Check native commands and persisted SO status on both hosts from Rust
+        working-directory: src/rust
+        env:
+          LOOM_DOTNET_APPHOST: ${{ github.workspace }}/artifacts/r02-apphost/loom
+          LOOM_RUST_APPHOST: ${{ github.workspace }}/src/rust/target/release/loom
+          LOOM_SUBTITLE_ARTIFACTS: ${{ github.workspace }}/artifacts/regression/subtitle
+        run: |
+          cargo +1.90.0 test --workspace --locked --test native_commands --test dispatch_parity --test plan_cli -- --test-threads=1
+          cargo +1.90.0 test --workspace --locked --test schema_roundtrip --test paired_output -- --ignored
+      - name: Compare historical skill enhancement handoffs on both executables
+        run: python3 plans/rust-runtime/compare_enhancement.py --dotnet-apphost artifacts/r02-apphost/loom --rust-apphost src/rust/target/release/loom --artifacts artifacts/regression/enhancement
+      - name: Check common MCP contracts and record parameter differences
+        run: python3 plans/rust-runtime/compare_mcp.py --dotnet artifacts/r02-apphost/loom --rust src/rust/target/release/loom --report artifacts/regression/mcp.json
+      - name: Reconnect to real AO and SO MCP workflows on both hosts
+        run: |
+          python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost artifacts/r02-apphost/loom --artifacts artifacts/regression/mcp-reconnect-dotnet
+          python3 plans/loom-efficiency/mcp_workflow_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-reconnect-rust
+          python3 plans/loom-efficiency/mcp_parallel_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-parallel-rust
+          python3 plans/loom-efficiency/mcp_scale_probe.py --apphost src/rust/target/release/loom --artifacts artifacts/regression/mcp-scale-rust --counts 2 10
+      - name: Require reports for every registered conformance case
+        run: python3 plans/rust-runtime/check_evidence.py artifacts/regression
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-regression
+          path: artifacts/regression
+          retention-days: 7

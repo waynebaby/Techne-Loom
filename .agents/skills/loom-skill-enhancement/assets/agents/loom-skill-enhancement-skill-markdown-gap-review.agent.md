@@ -14,7 +14,7 @@ You are a reusable SO weave-out subagent. Run independently from repository-glob
 Read these relative references before reviewing:
 
 - [../../SKILL.md](../../SKILL.md)
-- [../so-workflow/contract.json](../so-workflow/contract.json)
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -27,7 +27,7 @@ Read the bounded `review_plan_md` passed by the parent and the [Review and Evide
 Review these exact areas:
 
 - official workflow operations must use the published unified Loom runtime package for the selected RID as the normal execution surface
-- ordinary workflow changes use the exact published Loom apphost through `loom skill` and C# `Build(WorkflowScriptInput)`/`Edit(WorkflowInstance, WorkflowScriptInput)` scripts: Build for new workflows, Edit for revisions, with only the apphost reading external JSON and writing canonical candidates; the target SKILL.md must explicitly apply this to its own and future workflow modifications, and applicable local workflow-authoring prompts and hints must repeat it.
+- ordinary workflow changes use the exact published Loom apphost through `loom skill` and Build/Edit source under the explicit root binding: Build for new workflows, Edit for revisions, with only the apphost reading external JSON and writing canonical candidates. New beta enhancement requires Rust and Lua 5.4. Retain C# for an existing .NET binding; the target SKILL.md must explicitly apply this to its own and future workflow modifications, and applicable local workflow-authoring prompts and hints must repeat it.
 - direct workflow JSON edits follow the blocked-state workaround policy in the local skill reference
 - running external workflow `.json` copy edits follow the same policy in the local skill reference
 - local subagent for the skill being enhanced references are present with relative links when introduced
