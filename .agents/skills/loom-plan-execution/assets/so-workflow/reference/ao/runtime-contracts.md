@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `ao`
 - source_channel: `beta`
-- source_version: `0.5.23-beta`
-- source_sha256: `767064e8a62eb39e4626d55e54d3c2448b72086d69adc2298673f50acf8fa2da`
-- source_package_sha512: `QF+qT7IGJd+Qc4voqazNQA5mfFDBef+7nTDzE7PbtzHrmlu+HfH7W7wEUHHpJ5aGvcnXypbuv0K25APtn7BH1A==`
-- target_bound_version: `0.5.23-beta`
+- source_version: `0.5.24-beta`
+- source_sha256: `a8d87f0e298e7f3d6ffb6f4d90635958c00c5de89c1788e9018c8c667563d604`
+- source_package_sha512: `QMiydhUg6bsxHnWxLIOEuTOq67RNIJ/ntqFf5Evat5PW17sDzNhTzkLjrj/eaZ/6XR8FyEt+u+kj2vZOVy+omA==`
+- target_bound_version: `0.5.24-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete Agent-module contracts page extracted fro
 
 # Loom Agent Plan-Execution Orchestrator Guide: Contracts
 
-[Hub](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/docs/en/guides/ao-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/docs/en/guides/ao-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/docs/en/guides/ao-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/docs/en/README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/docs/en/guides/ao-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/docs/en/guides/ao-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/docs/en/guides/ao-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.23-beta
-Build: published package 0.5.23-beta
+Version: 0.5.24-beta
+Build: published package 0.5.24-beta
 <!-- guide-version:end -->
 
 
@@ -102,7 +102,7 @@ Loom Agent Plan-Execution Orchestrator is the top-agent-facing orchestration pro
 
 It does not try to hide uncertainty. It captures evolving workflow state, emits machine-first control data, and weaves out at major control seams, surfacing blocked payloads with explicit boundary fields when a caller must choose the next action deliberately.
 
-This guide uses the repo-wide loom vocabulary from [Workflow Terminology](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/docs/en/architecture/workflow-terminology.md). In that vocabulary, Loom Agent Plan-Execution Orchestrator weaves out at control seams, and callers weave back through direct `loom.exe agent resume` or `loom agent resume` result envelopes carrying `transition_id`, `correlation_key`, and `payload`.
+This guide uses the repo-wide loom vocabulary from [Workflow Terminology](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/docs/en/architecture/workflow-terminology.md). In that vocabulary, Loom Agent Plan-Execution Orchestrator weaves out at control seams, and callers weave back through direct `loom.exe agent resume` or `loom agent resume` result envelopes carrying `transition_id`, `correlation_key`, and `payload`.
 
 Current implementation status:
 
@@ -111,7 +111,7 @@ Current implementation status:
 - current AO control payloads emit `blocked` and `completed`; CLI/runtime failures surface as `<ao_property>` blocks with `type: error`
 - AO compile emits Mermaid Markdown, HTML, and workflow JSON backup validation artifacts for an agent-authored workflow file
 - AO prompt-plan and prompt-replan emit AO-owned planner/replanner prompt text through `<ao_property type="prompt">` blocks
-- Each `loom agent run` or `resume` emits audit artifact links for Mermaid Markdown, HTML, workflow JSON backups, and workflow analysis reports. Follow [Mermaid artifact delivery](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/.agents/skills/loom-plan-execution/reference/mermaid-artifact-delivery.md) after every Agent route call: verify the returned paths, emit Mermaid, HTML, Analysis, and Dataflow Markdown link-plus-path pairs in order, each link immediately followed by a fenced text block repeating the same complete absolute address, then print localized `## Execution confidence: x%` and `## Estimated overall progress: x%` headings, each followed by one short reason or progress sentence.
+- Each `loom agent run` or `resume` emits audit artifact links for Mermaid Markdown, HTML, workflow JSON backups, and workflow analysis reports. Follow [Mermaid artifact delivery](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/.agents/skills/loom-plan-execution/reference/mermaid-artifact-delivery.md) after every Agent route call: verify the returned paths, emit Mermaid, HTML, Analysis, and Dataflow Markdown link-plus-path pairs in order, each link immediately followed by a fenced text block repeating the same complete absolute address, then print localized `## Execution confidence: x%` and `## Estimated overall progress: x%` headings, each followed by one short reason or progress sentence.
 - `--workspace-root <directory>` optionally mirrors verified Mermaid and HTML, plus Analysis and Dataflow when generated, into a new ignored workspace `temp/exec-<timestamp>-mermaid-delivery-result/` directory. `audit_artifacts.mermaid_delivery` records available `workspace_relative_*_file` paths and per-artifact SHA-256 values, `status` (`workspace_mirror` or `runtime_path_only`), `mirror_error`, generation/link fields, preview/card state, and failure details. A mirror failure retains native runtime paths and does not claim workspace links. `must_show_to_user_files` remains an audit list rather than a link guarantee.
 - Legacy session `run --instance-file` accepts an authored generic `WorkflowInstance` for its first audit; skill-owned workflows are rejected because session commands create a separate copy. Use the canonical `--workflow-file` route for compatible copies. Preserve existing legacy sessions; this guard does not migrate or replay them.
 - `--patch` replaces an inclusive line range in an existing text file from an external patch-content file
@@ -140,7 +140,7 @@ AO runtime may consume a target contract through the shared bounded provider. Th
 
 `compile` validates only workflow binding and reference syntax. `run` and `resume` read the current contract before the referenced transition, use one byte snapshot for parse and fragment projection, and inject bounded fragments into the transition's `contract_context`. Successful read metadata includes the path, optional SHA-256, cache state, returned bytes, and refs. A fragment that exceeds any configured bound fails closed before prior contract context is replaced. Manual contract edits are allowed; a changed hash refreshes the path-plus-hash cache and does not by itself block execution.
 
-SO uses the same B+ provider and semantics. The runtime does not interpret domain meaning; the business step does. See [Contract Context Reference](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/docs/en/architecture/contract-context-reference.md) and [Contract Consistency Rules](https://github.com/waynebaby/Techne-Loom/blob/c8f71f1d7c124b9b28bbfb8cf9040d875380e0b6/docs/en/architecture/contract-consistency-rules.md).
+SO uses the same B+ provider and semantics. The runtime does not interpret domain meaning; the business step does. See [Contract Context Reference](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/docs/en/architecture/contract-context-reference.md) and [Contract Consistency Rules](https://github.com/waynebaby/Techne-Loom/blob/aba3a6be3d036464a2b19730fee9ebee59379b82/docs/en/architecture/contract-consistency-rules.md).
 
 ## Contracts
 

@@ -5,9 +5,9 @@
 <!-- release-notes:start -->
 ---
 
-## 🚀 发布说明 · `v0.5.23-beta` · 2026 年 12 月
+## 🚀 发布说明 · `v0.5.24-beta` · 2026 年 12 月
 
-> [更新日志](CHANGELOG.zh-CN.md) · 技能与 Designer `0.5.23-beta` · 获取 JSON 请用 `loom --no-compat-hint --version`
+> [更新日志](CHANGELOG.zh-CN.md) · 技能与 Designer `0.5.24-beta` · 获取 JSON 请用 `loom --no-compat-hint --version`
 
 > **beta 发布版本 — 由发布工作流自动同步。**
 > 请按 RID 选择 Rust 或 .NET 包。NuGet 下载使用注册信息中的 packageHash 校验，GitHub 下载使用配套的 `.sha512` 文件校验。
@@ -16,23 +16,23 @@
 ### 📦 本次发布的包
 
 ```text
-Techne.Loom.Runtime.win-x64 0.5.23-beta
-Techne.Loom.Runtime.win-arm64 0.5.23-beta
-Techne.Loom.Runtime.linux-x64 0.5.23-beta
-Techne.Loom.Runtime.linux-arm64 0.5.23-beta
-Techne.Loom.Runtime.linux-musl-x64 0.5.23-beta
-Techne.Loom.Runtime.linux-musl-arm64 0.5.23-beta
-Techne.Loom.Runtime.osx-x64 0.5.23-beta
-Techne.Loom.Runtime.osx-arm64 0.5.23-beta
-Techne.Loom.Runtime.Rust.win-x64 0.5.23-beta
-Techne.Loom.Runtime.Rust.win-arm64 0.5.23-beta
-Techne.Loom.Runtime.Rust.linux-x64 0.5.23-beta
-Techne.Loom.Runtime.Rust.linux-arm64 0.5.23-beta
-Techne.Loom.Runtime.Rust.linux-musl-x64 0.5.23-beta
-Techne.Loom.Runtime.Rust.linux-musl-arm64 0.5.23-beta
-Techne.Loom.Runtime.Rust.osx-x64 0.5.23-beta
-Techne.Loom.Runtime.Rust.osx-arm64 0.5.23-beta
-Techne.Loom.Abstractions 0.5.23-beta
+Techne.Loom.Runtime.win-x64 0.5.24-beta
+Techne.Loom.Runtime.win-arm64 0.5.24-beta
+Techne.Loom.Runtime.linux-x64 0.5.24-beta
+Techne.Loom.Runtime.linux-arm64 0.5.24-beta
+Techne.Loom.Runtime.linux-musl-x64 0.5.24-beta
+Techne.Loom.Runtime.linux-musl-arm64 0.5.24-beta
+Techne.Loom.Runtime.osx-x64 0.5.24-beta
+Techne.Loom.Runtime.osx-arm64 0.5.24-beta
+Techne.Loom.Runtime.Rust.win-x64 0.5.24-beta
+Techne.Loom.Runtime.Rust.win-arm64 0.5.24-beta
+Techne.Loom.Runtime.Rust.linux-x64 0.5.24-beta
+Techne.Loom.Runtime.Rust.linux-arm64 0.5.24-beta
+Techne.Loom.Runtime.Rust.linux-musl-x64 0.5.24-beta
+Techne.Loom.Runtime.Rust.linux-musl-arm64 0.5.24-beta
+Techne.Loom.Runtime.Rust.osx-x64 0.5.24-beta
+Techne.Loom.Runtime.Rust.osx-arm64 0.5.24-beta
+Techne.Loom.Abstractions 0.5.24-beta
 ```
 
 > 本清单会在每次对应通道发布后自动更新，不再发布浮动包别名。

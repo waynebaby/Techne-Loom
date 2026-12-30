@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/ao-guide-flow.md) | [Hub](ao-guide.md) | [Reference](ao-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.23-beta
-Build: published package 0.5.23-beta
+Version: 0.5.24-beta
+Build: published package 0.5.24-beta
 <!-- guide-version:end -->
 
 
