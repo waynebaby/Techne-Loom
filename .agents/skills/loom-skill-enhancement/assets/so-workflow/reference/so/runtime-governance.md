@@ -6,11 +6,11 @@
 - source_package_id: `Techne.Loom.Runtime.linux-x64`
 - source_package_rid: `linux-x64`
 - source_product: `so`
-- source_channel: `beta`
-- source_version: `0.5.25-beta`
-- source_sha256: `904e17e92ce8d3da248a78b0c73ea001dc621db7143ea956aae988e203d103b3`
-- source_package_sha512: `7wOiHon7msdEcjcI6uv4GIH7Aef7ttN7yXJZfYNvyPI6D8GQk6TgYxm+B5Bv4MWI4VqXVDIfvNDj46eHLjgnig==`
-- target_bound_version: `0.5.25-beta`
+- source_channel: `released`
+- source_version: `0.5.25`
+- source_sha256: `377aa015c1634bf3074aa1164d176dcce4b7d27f4d5e124346ff98a1725d1a76`
+- source_package_sha512: `THnybFYzUM0MhhFTArkTU/rRvMdZOELg6k6n/M4n2gqMtRBf6/njJpdIoDVGx536rhor7/ZZz7NUIIFRIQ7rFw==`
+- target_bound_version: `0.5.25`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete SO governance page extracted from the exa
 
 # SkillOrchestrator Guide: Governance
 
-[Hub](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/8f621391f19aaf78f6162351fdc34a1702e1a252/docs/en/README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/797b4ad06a9e6d9035ddf9d002c269e88b2c062a/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/797b4ad06a9e6d9035ddf9d002c269e88b2c062a/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/797b4ad06a9e6d9035ddf9d002c269e88b2c062a/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/797b4ad06a9e6d9035ddf9d002c269e88b2c062a/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.25-beta
-Build: published package 0.5.25-beta
+Version: 0.5.25
+Build: published package 0.5.25
 <!-- guide-version:end -->
 
 
