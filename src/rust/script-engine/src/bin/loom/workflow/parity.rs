@@ -879,15 +879,26 @@ fn plan_contract_checks_each_field_and_roundtrips_only_command_schema() {
 #[test]
 fn rejection_rolls_back_aggregate_and_records_only_payload_keys() {
     let mut w = graph("firstPass");
+    start(&mut w);
+    let catalog = validate(&w, "rust-so").unwrap();
     w["nodes"]["a"]["satisfiesGateIds"] = json!(["gate.review"]);
     w["validation"] = json!({"gates":{"gate.review":{"requiredOutputFamilies":["missing_family"],"valueSemantics":{"missing_family":"nonEmptyObject"}}}});
-    start(&mut w);
+    // A fresh graph is now rejected statically. Exercise the separate
+    // runtime guard on an already-waiting snapshot with the same bad gate.
+    assert!(
+        validate(&w, "rust-so")
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("missing_family")
+    );
     w["activeWaitGroups"][0]["aggregatedContext"] = json!({"prior_result":"keep-me"});
     w["activeWaitGroups"][0]["entries"].as_array_mut().unwrap().insert(0,json!({
         "transitionId":"b","waitId":"prior","completed":true,"passed":true,"payload":{"prior_result":"keep-me"}
     }));
     let snapshot = w["activeWaitGroups"].clone();
-    send(&mut w, "a", "top-secret");
+    let submitted = issue(&w, "a", "top-secret");
+    advance(&mut w, catalog, Some(submitted), false, &mut |_| Ok(())).unwrap();
     assert_eq!(w["activeWaitGroups"], snapshot);
     assert_eq!(w["status"], "waitingExternal");
     assert_eq!(w["context"], json!({}));
@@ -1137,6 +1148,7 @@ fn local_gate_uses_output_families_and_falls_back_to_command_gate_ids() {
             let mut w = graph("firstPass");
             group(&mut w)["transitionIds"] = json!(["a"]);
             w["nodes"].as_object_mut().unwrap().remove("b");
+            let catalog = validate(&w, "rust-so").unwrap();
             let t = &mut w["nodes"]["a"];
             t["stepKind"] = json!("toolCall");
             t["outputPath"] = json!("artifact");
@@ -1157,8 +1169,21 @@ fn local_gate_uses_output_families_and_falls_back_to_command_gate_ids() {
                 t["command"]["parameters"]["satisfiesGateIds"] = json!(["gate.output"]);
                 g["requiredOutputFamilies"] = json!(["artifact"]);
             }
+
             w["validation"] = json!({"gates":{"gate.output":g}});
-            tick(&mut w, None).unwrap();
+            if case == "missing" {
+                assert!(
+                    validate(&w, "rust-so")
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains("gate.output")
+                );
+                // Keep the missing-value execution regression independent of admission.
+                advance(&mut w, catalog, None, false, &mut |_| Ok(())).unwrap();
+            } else {
+                tick(&mut w, None).unwrap();
+            }
             assert_eq!(
                 w["status"],
                 if case == "published" {

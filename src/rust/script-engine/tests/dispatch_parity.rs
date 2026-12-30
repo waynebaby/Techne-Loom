@@ -6,21 +6,14 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
+mod support;
 
 struct TempRoot(PathBuf);
 
 impl TempRoot {
     fn new(label: &str) -> Self {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock")
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "loom-dispatch-{label}-{}-{nonce}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&path).expect("create isolated test directory");
+        let path = support::isolated_dir(&format!("dispatch-{label}"));
         Self(path)
     }
 
@@ -782,5 +775,35 @@ fn streamed_process_output_escapes_markup_and_keeps_errors_structured() {
             assert!(stdout.contains(item), "{item}: {stdout}");
         }
         assert!(!stdout.contains("<danger>"));
+    }
+}
+
+#[test]
+fn parallel_roots_never_share_the_same_host_directory() {
+    let roots: Vec<_> = (0..16)
+        .map(|_| thread::spawn(|| TempRoot::new("same")))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|t| t.join().unwrap())
+        .collect();
+    let paths: std::collections::HashSet<_> = roots.iter().map(TempRoot::path).collect();
+    assert_eq!(paths.len(), roots.len());
+}
+
+#[test]
+fn dropping_another_fixture_preserves_workflow_files() {
+    let root = TempRoot::new("rust");
+    let path = root.path().join("process-success.json");
+    std::fs::write(&path, b"retained").unwrap();
+    drop(TempRoot::new("rust"));
+    assert_eq!(std::fs::read(path).unwrap(), b"retained");
+}
+
+#[test]
+fn repeated_host_runs_start_with_empty_storage() {
+    for _ in 0..8 {
+        let root = TempRoot::new("rust");
+        assert!(std::fs::read_dir(root.path()).unwrap().next().is_none());
+        std::fs::write(root.path().join("state"), b"written").unwrap();
     }
 }

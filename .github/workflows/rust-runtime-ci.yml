@@ -188,7 +188,7 @@ jobs:
       - name: Pack and extract Rust ${{ matrix.rid }} release candidate
         shell: bash
         run: |
-          python scripts/RustCandidate.py pack ${{ matrix.rid }} "$LOOM_PACKAGE_VERSION" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }} candidate
+          python scripts/RustCandidate.py pack ${{ matrix.rid }} "$LOOM_PACKAGE_VERSION" src/rust/target/${{ matrix.target }}/release/loom${{ runner.os == 'Windows' && '.exe' || '' }} candidate --commit "$GITHUB_SHA"
           python -m zipfile -e candidate/*.nupkg extracted
       - name: Build dynamically linked Lua library for Alpine
         if: matrix.install_musl == true
@@ -292,6 +292,7 @@ jobs:
         run: |
           app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
           python tests/rust/cli_smoke.py "$app"
+          python tests/rust/governance_smoke.py "$app" "$LOOM_PACKAGE_VERSION"
           python tests/rust/subtitle_smoke.py "$app"
           python tests/rust/enhancement_handoff_smoke.py "$app"
           python tests/rust/enhancement_strategy_resume_smoke.py "$app"

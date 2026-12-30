@@ -1,3 +1,4 @@
+mod support;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -5,15 +6,7 @@ use std::process::{Command, Output};
 struct TempRoot(PathBuf);
 impl TempRoot {
     fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "loom-native-{label}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&path).unwrap();
+        let path = support::isolated_dir(&format!("native-{label}"));
         Self(path)
     }
     fn path(&self) -> &Path {

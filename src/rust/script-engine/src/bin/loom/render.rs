@@ -257,9 +257,15 @@ pub(super) fn failed_compile(
     let (root, step, sequence) = audit_step(audit_root, workflow_id, "compile-failed")?;
     let workflow_backup = step.join("workflow.json");
     let feedback_file = step.join("workflow.compile-feedback.json");
+    let dataflow_path = (feedback["diagnostics"][0]["phase"] == "dataflow")
+        .then(|| step.join("workflow.dataflow.json"));
     let result = (|| -> super::Result<()> {
         write_new(&workflow_backup, &fs::read(workflow_file)?)?;
         write_new(&feedback_file, &serde_json::to_vec_pretty(feedback)?)?;
+        if let Some(path) = &dataflow_path {
+            let report = super::governance::dataflow_report(w, workflow_id);
+            write_new(path, &serde_json::to_vec_pretty(&report)?)?;
+        }
         Ok(())
     })();
     if let Err(e) = result {
@@ -271,7 +277,7 @@ pub(super) fn failed_compile(
     Ok(json!({
         "audit_artifacts": {"output_root":root,"workflow_id":workflow_id,"sequence":sequence,"action":"compile-failed",
             "step_directory":step,"mermaid_file":null,"html_file":null,"workflow_backup_file":workflow_backup,
-            "summary_file":null,"analysis_file":null,"dataflow_file":null,"compile_feedback_file":feedback_file},
+            "summary_file":null,"analysis_file":null,"dataflow_file":dataflow_path,"compile_feedback_file":feedback_file},
         "must_show_to_user_files":[file_url(workflow_file)?,workflow_url, feedback_url]
     }))
 }
@@ -394,18 +400,7 @@ fn analysis(w: &Value, id: &str) -> Value {
     inputs.dedup();
     published.sort();
     published.dedup();
-    let dataflow_transitions: Vec<Value> = transitions.iter().map(|key| {
-        let node=&w["nodes"][key];
-        let input_paths=node["command"]["parameters"]["requiredInputs"].as_array().cloned().or_else(||node["inputPaths"].as_array().cloned()).unwrap_or_default();
-        let output=node["outputPath"].as_str();
-        let families=node["publishesOutputFamilies"].as_array().cloned().or_else(||node["outputFamilies"].as_array().cloned()).unwrap_or_default();
-        json!({"transitionId":key,"stepKind":node["stepKind"],"inputPaths":input_paths,"payloadPaths":input_paths.clone(),
-            "resumeOutputKey":node["command"]["parameters"]["resumeOutputKey"],"outputPath":output,"projectionMode":node["command"]["parameters"]["projectionMode"],
-            "outputBindings":node["command"]["parameters"]["outputBindings"].as_object().cloned().unwrap_or_default(),"producedContextPaths":output.map(|s|vec![s]).unwrap_or_default(),
-            "publishedOutputFamilies":families,"satisfiedGateIds":node["satisfiesGateIds"].as_array().cloned().or_else(||node["satisfiedGateIds"].as_array().cloned()).unwrap_or_default(),
-            "routeNames":node["routeNames"].as_array().cloned().unwrap_or_default(),"unresolvedOutputFamilies":[],
-            "emitterKind":if node["command"]["kind"]=="tool" {"externalResult"} else {"workflow"},"updatesKeys":node["updatesKeys"].as_array().cloned().unwrap_or_default(),"toolName":node["command"]["name"]})
-    }).collect();
+
     let mut gate_ids: Vec<String> = w["validation"]["gates"]
         .as_object()
         .map(|g| g.keys().cloned().collect())
@@ -436,7 +431,7 @@ fn analysis(w: &Value, id: &str) -> Value {
         }
     }
     let control_risk = !loops.is_empty() && !branches.is_empty();
-    let dataflow = json!({"instanceId":id,"transitions":dataflow_transitions,"gateRequiredOutputFamilies":super::governance::gate_families(w),"issues":[],"isResolved":true});
+    let dataflow = super::governance::dataflow_report(w, id);
     json!({"instanceId":id,"stateCount":states.len(),"transitionCount":transitions.len(),"stepKindCounts":counts,"requestedInputFields":inputs,
         "publishedOutputFamilies":published,"branches":branches,"loops":loops,"userSeams":user_seams,"runtimeSeams":runtime_seams,"gateIds":gate_ids,
         "declaredUserOwnedFields":w["validation"]["declaredUserOwnedFields"].as_array().cloned().unwrap_or_default(),

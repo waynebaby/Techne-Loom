@@ -134,6 +134,31 @@ class RustCandidateTests(unittest.TestCase):
             self.assertEqual(canonical, files["LICENSE"])
             self.assertEqual(canonical, files[f"tools/{rid}/LICENSE"])
 
+    def test_release_commit_is_bound_to_rust_nuspec(self):
+        binary = self.root / "loom"
+        binary.write_bytes(b"candidate apphost")
+        commit = "0123456789abcdef" * 2 + "01234567"
+        for rid in ("linux-x64", "win-arm64", "osx-x64"):
+            package = MODULE.pack(rid, self.version, binary, self.output, commit)
+            MODULE.validate_sidecar(package)
+            with zipfile.ZipFile(package) as archive:
+                spec = MODULE.ElementTree.fromstring(archive.read(f"Techne.Loom.Runtime.Rust.{rid}.nuspec"))
+            self.assertEqual(spec.find("metadata/repository").attrib, {
+                "type": "git", "url": "https://github.com/waynebaby/Techne-Loom", "commit": commit,
+            })
+
+    def test_invalid_commit_creates_no_archive(self):
+        binary = self.root / "loom"
+        binary.write_bytes(b"candidate apphost")
+        for invalid in ("", "abc1234", "0" * 41, "z" * 40):
+            with self.subTest(commit=invalid), self.assertRaisesRegex(ValueError, "source commit"):
+                MODULE.pack("linux-x64", self.version, binary, self.output, invalid)
+            self.assertFalse(list(self.output.glob("*.nupkg*")))
+
+    def test_local_and_historical_fixtures_do_not_claim_the_current_checkout(self):
+        metadata = MODULE.nuspec("Techne.Loom.Runtime.Rust.linux-x64", self.version, "local")
+        self.assertIsNone(MODULE.ElementTree.fromstring(metadata).find("metadata/repository"))
+
     def test_pack_creates_self_contained_candidate_files_and_sidecar(self) -> None:
         binary = self.root / "loom"
         binary.write_bytes(b"candidate apphost")

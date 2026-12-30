@@ -190,6 +190,16 @@ pub(super) fn compile(path: &Path, module: &str, message: &str) -> V {
                         "Choose disjoint outputPath and outputBindings paths for branches that may be merged.",
                         format!("Transition group '{group}' {conflict}"),
                     )
+                } else if message.starts_with("Dataflow validation failed:") {
+                    (
+                        "SO3000",
+                        "SO3000",
+                        "contract",
+                        "dataflow",
+                        "workflow.dataflow.json".to_owned(),
+                        "Check gate declarations and supply a concrete output on every path before the gate.",
+                        message.to_owned(),
+                    )
                 } else if message.starts_with("Workflow file '")
                     || message.contains("ownerSkillSlug")
                 {

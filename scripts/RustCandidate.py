@@ -89,7 +89,7 @@ def runtime_manifest(package_id: str, rid: str, version: str, entrypoint: str) -
     }
 
 
-def nuspec(package_id: str, version: str, title: str) -> bytes:
+def nuspec(package_id: str, version: str, title: str, commit: str | None = None) -> bytes:
     root = ElementTree.Element("package")
     metadata = ElementTree.SubElement(root, "metadata")
     for name, value in (
@@ -101,6 +101,12 @@ def nuspec(package_id: str, version: str, title: str) -> bytes:
         ("licenseUrl", "https://aka.ms/deprecateLicenseUrl"),
     ):
         ElementTree.SubElement(metadata, name).text = value
+    if commit is not None:
+        if not re.fullmatch("[0-9a-f]{40}", commit):
+            raise ValueError("Expected a full source commit SHA")
+        ElementTree.SubElement(metadata, "repository", {
+            "type": "git", "url": "https://github.com/waynebaby/Techne-Loom", "commit": commit,
+        })
     license_node = ElementTree.SubElement(metadata, "license", {"type": "file"})
     license_node.text = "LICENSE"
     return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
@@ -223,7 +229,7 @@ def license_bytes() -> bytes:
     return (REPOSITORY_ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n")
 
 
-def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
+def pack(rid: str, version: str, binary: Path, output_dir: Path, commit: str | None = None) -> Path:
     validate_version(version)
     if rid not in RIDS:
         raise ValueError(f"Unsupported RID: {rid}")
@@ -263,10 +269,11 @@ def pack(rid: str, version: str, binary: Path, output_dir: Path) -> Path:
     target = package_path(output_dir, package_id, version)
     if target.exists():
         raise FileExistsError(f"Refusing to overwrite candidate package: {target}")
+    metadata = nuspec(package_id, version, f"Techne Loom Rust runtime for {rid}", commit)
     with zipfile.ZipFile(target, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("[Content_Types].xml", content_types(package_id, entries))
         archive.writestr("_rels/.rels", root_relationships(package_id))
-        archive.writestr(f"{package_id}.nuspec", nuspec(package_id, version, f"Techne Loom Rust runtime for {rid}"))
+        archive.writestr(f"{package_id}.nuspec", metadata)
         for name, data in entries.items():
             item = zipfile.ZipInfo(name)
             item.compress_type = zipfile.ZIP_DEFLATED
@@ -562,8 +569,8 @@ def main(argv: list[str]) -> int:
         (folder / "sbom.spdx.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
         print(f"Verified {len(doc['files'])} files and {len(doc['packages'])} components for {rid}")
         return 0
-    if len(argv) == 6 and argv[1] == "pack":
-        target = pack(argv[2], argv[3], Path(argv[4]), Path(argv[5]))
+    if (len(argv) == 6 or (len(argv) == 8 and argv[6] == "--commit")) and argv[1] == "pack":
+        target = pack(argv[2], argv[3], Path(argv[4]), Path(argv[5]), argv[7] if len(argv) == 8 else None)
         print(target)
         return 0
     if len(argv) in (4, 5) and argv[1] == "validate":
@@ -574,7 +581,7 @@ def main(argv: list[str]) -> int:
         for path in packages:
             print(path.name)
         return 0
-    raise SystemExit("Usage: RustCandidate.py pack RID VERSION BINARY OUTPUTDIR | managed-sbom RID VERSION FOLDER APP | validate VERSION OUTPUTDIR [EVIDENCE_DIR]")
+    raise SystemExit("Usage: RustCandidate.py pack RID VERSION BINARY OUTPUTDIR [--commit SHA] | managed-sbom RID VERSION FOLDER APP | validate VERSION OUTPUTDIR [EVIDENCE_DIR]")
 
 
 if __name__ == "__main__":

@@ -717,9 +717,8 @@ pub(super) fn dispatch(module: &str, args: &[String]) -> Result<ExitCode> {
             let scope = read(option(&parsed, "--scope-file")?)?;
             let text = fs::read_to_string(workflow_path)?;
             let baseline = strict::parse(&text)?;
-            if workflow::validate(&baseline, binding).is_err() {
-                return Err("baseline workflow failed Rust validation".into());
-            }
+            workflow::validate(&baseline, binding)
+                .map_err(|error| format!("baseline workflow failed Rust validation: {error}"))?;
             let ids = graph_ids(&baseline);
             let scope_items = scope
                 .as_array()

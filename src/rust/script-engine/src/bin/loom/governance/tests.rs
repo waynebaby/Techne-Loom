@@ -205,7 +205,7 @@ fn real_emitters_require_a_concrete_result() {
         step["publishesOutputFamilies"] = json!(["answer", "copy"]);
         assert_eq!(validate(&w).is_ok(), produces, "{w}");
         w["templateKind"] = json!("generic");
-        validate(&w).unwrap();
+        assert_eq!(validate(&w).is_ok(), produces, "{w}");
     }
 }
 
@@ -418,8 +418,13 @@ fn ungoverned_graphs_keep_legacy_noop_behavior_without_proving_a_result() {
         json!({"kind":"tool","name":"noop","parameters":{"outputBindings":{"answer":"$result"}}});
     assert!(validate(&w).is_err());
     w.as_object_mut().unwrap().remove("templateKind");
+    assert!(validate(&w).is_err());
+    // Legacy no-ops remain valid when they promise no gate or published output.
+    w["validation"] = V::Null;
+    w["nodes"]["write"]["satisfiesGateIds"] = json!([]);
+    w["nodes"]["write"]["publishesOutputFamilies"] = json!([]);
     validate(&w).unwrap();
-    assert!(writes(&w["nodes"]["write"], &w["context"], &Facts::new()).is_empty());
+    assert!(writes(&w["nodes"]["write"], &Facts::new()).is_empty());
 }
 
 #[test]

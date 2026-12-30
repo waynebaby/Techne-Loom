@@ -3,21 +3,13 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
 };
+mod support;
 
 struct TempRoot(PathBuf);
 impl TempRoot {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "loom-schema-roundtrip-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&path).unwrap();
+        let path = support::isolated_dir("schema-roundtrip");
         Self(path)
     }
     fn path(&self) -> &Path {

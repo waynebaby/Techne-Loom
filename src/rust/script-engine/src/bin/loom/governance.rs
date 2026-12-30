@@ -77,7 +77,7 @@ fn identity(w: &V) -> Result<()> {
             return Err("Target business workflow must not invoke SO enhancement subagents".into());
         }
     }
-    check_routes(w)
+    Ok(())
 }
 
 pub(super) fn validate(w: &V) -> Result<()> {
@@ -115,7 +115,23 @@ pub(super) fn validate(w: &V) -> Result<()> {
         }
     }
     if w["templateKind"] != "so-governed-target-skill" {
-        return Ok(());
+        // Legacy graphs without obligations still have no governance prerequisites.
+        if w["validation"]["gates"].is_null()
+            && !nodes.values().any(|node| {
+                [node, &node["command"]["parameters"]].iter().any(|source| {
+                    [
+                        "publishesOutputFamilies",
+                        "publishesBlockedOutputFamilies",
+                        "satisfiesGateIds",
+                    ]
+                    .iter()
+                    .any(|&key| !source[key].is_null())
+                })
+            })
+        {
+            return Ok(());
+        }
+        return analyze(w)?.check();
     }
     identity(w)?;
     for (id, node) in nodes {
@@ -182,9 +198,14 @@ pub(super) fn validate(w: &V) -> Result<()> {
             return Err(format!("governed workflow requires validation.{key}").into());
         }
     }
-    check_routes(w)
+    let flow = analyze(w)?;
+    flow.check()?;
+    check_routes(w, &flow)
 }
 
+mod dataflow;
+pub(super) use dataflow::dataflow_report;
+use dataflow::{Flow, analyze};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 fn bound<'a>(node: &'a V, key: &str) -> impl Iterator<Item = &'a str> {
@@ -210,44 +231,108 @@ fn non_null(ctx: &V, path: &str) -> bool {
 }
 
 type Facts<'a> = BTreeSet<&'a str>;
-fn writes<'a>(node: &'a V, context: &V, prior: &Facts<'a>) -> Facts<'a> {
+fn updates(node: &V) -> Option<&serde_json::Map<String, V>> {
+    let p = &node["command"]["parameters"];
+    match node["stepKind"].as_str() {
+        Some("stateUpdate" | "memoryWrite") => p["updates"].as_object().or_else(|| p.as_object()),
+        _ => None,
+    }
+}
+
+fn emitter(node: &V) -> &'static str {
+    if node["$kind"] == "expr" {
+        return "unknown";
+    }
+    let command = &node["command"];
+    let p = &command["parameters"];
+    match node["stepKind"].as_str() {
+        Some("stateUpdate" | "memoryWrite") => "literalWriter",
+        Some("waitResume" | "subagentCall" | "modelThink" | "askUser" | "plan" | "mcpCall") => {
+            "externalResult"
+        }
+        Some("memoryRead") if p.is_object() => "realToolResult",
+        Some("artifactEmit") if field(p, "path").is_ok() => "realToolResult",
+        Some("memoryRead" | "artifactEmit") => "unknown",
+
+        _ => match command["name"].as_str() {
+            Some("noop") => "knownNull",
+            Some("echo") if !p["message"].is_null() => "realToolResult",
+            Some("write-file") if field(p, "path").is_ok() => "realToolResult",
+            Some("workflow.materializeRuntimeCopy") if field(p, "sourceTemplatePath").is_ok() => {
+                "realToolResult"
+            }
+            Some("ls" | "directory.list") => "realToolResult",
+            Some(_)
+                if matches!(command["kind"].as_str(), Some("commandLine" | "http"))
+                    || (p["runtimeCommand"] == "descriptor_owned_mcp_or_cli"
+                        && p["mcpFirst"] == true
+                        && p["mcpRequired"] != true) =>
+            {
+                "realToolResult"
+            }
+            _ => "unknown",
+        },
+    }
+}
+
+fn touched(node: &V) -> impl Iterator<Item = &str> {
+    let bindings = node["command"]["parameters"]["outputBindings"].as_object();
+    node["outputPath"].as_str().into_iter().chain(
+        [updates(node), bindings]
+            .into_iter()
+            .flatten()
+            .flat_map(|m| m.keys().map(String::as_str)),
+    )
+}
+
+// Known literals must really contain the requested subpath. A runtime
+// result can expose a subpath, which is checked again when projected.
+fn supplies(node: &V, key: &str, path: &str) -> bool {
+    if key == path {
+        return true;
+    }
+    let Some(rest) = path.strip_prefix(key).and_then(|s| s.strip_prefix('.')) else {
+        return false;
+    };
+    if let Some(value) = updates(node).and_then(|m| m.get(key)) {
+        return non_null(value, rest);
+    }
+    let p = &node["command"]["parameters"];
+    if let Some(value) = p["outputBindings"].get(key)
+        && !value.as_str().is_some_and(|s| s.starts_with('$'))
+    {
+        return non_null(value, rest);
+    }
+    if node["command"]["name"] == "echo" && node["outputPath"] == key {
+        return non_null(&p["message"], rest);
+    }
+    true
+}
+
+fn writes<'a>(node: &'a V, prior: &Facts<'a>) -> Facts<'a> {
+    // Predicate nodes only evaluate a condition. Command metadata cannot turn them into writers.
+    if node["$kind"] == "expr" {
+        return Facts::new();
+    }
     let command = &node["command"];
     let p = &command["parameters"];
     let primary = node["outputPath"]
         .as_str()
         .filter(|path| !path.trim().is_empty());
-    let mut output = Facts::new();
-    let external = matches!(
-        node["stepKind"].as_str(),
-        Some("waitResume" | "subagentCall" | "modelThink" | "askUser" | "plan" | "mcpCall")
-    );
-    let produces = match node["stepKind"].as_str() {
-        Some("stateUpdate" | "memoryWrite") => {
-            if let Some(updates) = p["updates"].as_object() {
-                output.extend(
-                    updates
-                        .iter()
-                        .filter(|(_, value)| !value.is_null())
-                        .map(|(k, _)| k.as_str()),
-                );
-            }
-            primary.is_some_and(|path| output.iter().any(|key| covers(key, path)))
+    let mut output: Facts<'a> = updates(node)
+        .into_iter()
+        .flatten()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(k, _)| k.as_str())
+        .collect();
+    let kind = emitter(node);
+    let external = kind == "externalResult";
+    let produces = match kind {
+        "literalWriter" => {
+            primary.is_some_and(|path| output.iter().any(|key| supplies(node, key, path)))
         }
-        Some("memoryRead" | "artifactEmit") => true,
-        _ if external => true,
-        _ => match command["name"].as_str() {
-            Some("noop") | None => false,
-            Some("echo") => !p["message"].is_null(),
-            Some("write-file") => field(p, "path").is_ok(),
-            Some("workflow.materializeRuntimeCopy") => field(p, "sourceTemplatePath").is_ok(),
-            Some("ls") => true,
-            _ => {
-                matches!(command["kind"].as_str(), Some("commandLine" | "http"))
-                    || (p["runtimeCommand"] == "descriptor_owned_mcp_or_cli"
-                        && p["mcpFirst"] == true
-                        && p["mcpRequired"] != true)
-            }
-        },
+        "realToolResult" | "externalResult" => true,
+        _ => false,
     };
     if produces && let Some(path) = primary {
         output.insert(path);
@@ -270,14 +355,20 @@ fn writes<'a>(node: &'a V, context: &V, prior: &Facts<'a>) -> Facts<'a> {
                 Some(s) if s.starts_with("$context:") => {
                     let path = &s[9..];
                     !path.trim().is_empty()
-                        && (payload(path)
-                            || non_null(context, path)
-                            || prior.iter().chain(&own).any(|key| covers(key, path)))
+                        && (own.iter().any(|key| supplies(node, key, path))
+                            || (prior.contains(path)
+                                && !primary.is_some_and(|key| covers(key, path))
+                                && !updates(node)
+                                    .into_iter()
+                                    .flatten()
+                                    .any(|(k, _)| covers(k, path))))
                 }
                 Some(s) => !s.trim().is_empty() && !s.starts_with('$'),
             };
             if valid {
                 output.insert(dest);
+            } else {
+                output.remove(dest.as_str());
             }
         }
     }
@@ -304,25 +395,86 @@ pub(super) fn gate_families(w: &V) -> BTreeMap<&str, Facts<'_>> {
         .collect()
 }
 
+#[derive(Default)]
+struct Evidence<'a> {
+    produced: Facts<'a>,
+    available: Facts<'a>,
+}
+
+// Only context projections may read entry values. Gate evidence represents
+// actual workflow writes and cannot be manufactured by a seeded context.
+#[derive(Clone, Default)]
+struct Snapshot<'a> {
+    writes: Facts<'a>,
+    reads: Facts<'a>,
+}
+
+impl<'a> Snapshot<'a> {
+    fn intersect(&mut self, other: &Self) -> bool {
+        let old = self.writes.len() + self.reads.len();
+        self.writes.retain(|p| other.writes.contains(p));
+        self.reads.retain(|p| other.reads.contains(p));
+        old != self.writes.len() + self.reads.len()
+    }
+    fn apply(&mut self, node: &'a V, produced: &Facts<'a>, read_paths: &Facts<'a>) {
+        if node["$kind"] == "expr" {
+            return;
+        }
+        for key in touched(node) {
+            let keep = |p: &&str| !covers(key, p) && !covers(p, key);
+            self.writes.retain(keep);
+            self.reads.retain(keep);
+        }
+        self.writes.extend(produced);
+        self.reads.extend(
+            read_paths
+                .iter()
+                .copied()
+                .filter(|path| produced.iter().any(|key| supplies(node, key, path))),
+        );
+    }
+}
+
 // Intersect guarantees at joins and retain the initial edge at the start.
-// Processing a back edge must never justify the first pass through a cycle.
-fn reachable<'a>(w: &'a V) -> Result<BTreeMap<&'a str, Facts<'a>>> {
+// A back edge must never justify the first pass through a cycle.
+fn reachable<'a>(w: &'a V) -> Result<BTreeMap<&'a str, Evidence<'a>>> {
     let nodes = &w["nodes"];
     let start = field(w, "startNodeId")?;
+    let graph = nodes.as_object().ok_or("missing nodes")?;
+    if !graph.contains_key(start) {
+        return Err("missing start state".into());
+    }
+    // Seed concrete context reads only on entry. Subsequent null writes kill them.
+    let read_paths = graph
+        .values()
+        .flat_map(|n| {
+            n["command"]["parameters"]["outputBindings"]
+                .as_object()
+                .into_iter()
+                .flatten()
+        })
+        .filter_map(|(_, v)| v.as_str()?.strip_prefix("$context:"))
+        .collect::<Facts>();
+    let initial = Snapshot {
+        writes: Facts::new(),
+        reads: read_paths
+            .iter()
+            .copied()
+            .filter(|path| non_null(&w["context"], path))
+            .collect(),
+    };
     let mut pending = VecDeque::from([start]);
-    let mut before = BTreeMap::from([(start, Facts::new())]);
+    let mut before = BTreeMap::from([(start, initial)]);
     let mut transitions = BTreeMap::new();
     while let Some(id) = pending.pop_front() {
         let incoming = before[id].clone();
-        let mut visit = |next: &str, paths: Facts<'a>| {
+        let mut visit = |next: &str, paths: Snapshot<'a>| {
             let Some((target, _)) = nodes.as_object().and_then(|n| n.get_key_value(next)) else {
                 return;
             };
             let target = target.as_str();
             if let Some(previous) = before.get_mut(target) {
-                let count = previous.len();
-                previous.retain(|p| paths.contains(p));
-                if previous.len() == count {
+                if !previous.intersect(&paths) {
                     return;
                 }
             } else {
@@ -332,31 +484,52 @@ fn reachable<'a>(w: &'a V) -> Result<BTreeMap<&'a str, Facts<'a>>> {
         };
         for group in nodes[id]["groups"].as_array().into_iter().flatten() {
             let mut joined = incoming.clone();
-            let mut common: Option<Facts<'a>> = None;
+            let mut common: Option<Snapshot<'a>> = None;
+            // whenAllPass waits for eligible branches only. A guarded writer
+            // can be skipped if a sibling has a different guard.
+            let mut guards =
+                strings(group, "transitionIds").map(|id| &nodes[id]["guardExpression"]);
+            let first = guards.next();
+            let same_guard = guards.all(|guard| Some(guard) == first);
+
             for tid in strings(group, "transitionIds") {
                 let node = &nodes[tid];
-                let result = writes(node, &w["context"], &incoming);
-                joined.extend(result.iter().copied());
+                let produced = writes(node, &incoming.reads);
+                let mut available = incoming.clone();
+                available.apply(node, &produced, &read_paths);
+                if group["strategy"] == "whenAllPass" {
+                    if same_guard || node["guardExpression"]["source"] == "return (true) == true" {
+                        joined.apply(node, &produced, &read_paths);
+                    } else {
+                        // Optional writes may invalidate old values but cannot prove new ones.
+                        joined.apply(node, &Facts::new(), &read_paths);
+                    }
+                }
                 if group["strategy"] == "whenExpression" {
                     if let Some(shared) = common.as_mut() {
-                        shared.retain(|path| result.contains(path));
+                        shared.intersect(&available);
                     } else {
-                        common = Some(result.clone());
+                        common = Some(available.clone());
                     }
                 }
                 if group["joinTargetStateId"].is_null()
                     && let Some(target) = node["targetNodeId"].as_str()
                 {
-                    visit(target, incoming.union(&result).copied().collect());
+                    visit(target, available.clone());
                 }
-                transitions.insert(tid, result);
+                transitions.insert(
+                    tid,
+                    Evidence {
+                        produced,
+                        available: available.writes,
+                    },
+                );
             }
             if let Some(target) = group["joinTargetStateId"].as_str() {
-                if let Some(shared) = common {
-                    visit(target, incoming.union(&shared).copied().collect());
-                } else {
-                    visit(target, joined);
-                }
+                visit(target, common.unwrap_or(joined));
+            }
+            if let Some(target) = group["timeoutTransition"]["targetNodeId"].as_str() {
+                visit(target, incoming.clone());
             }
             for key in [
                 "errorHandlingTargetStateId",
@@ -372,15 +545,14 @@ fn reachable<'a>(w: &'a V) -> Result<BTreeMap<&'a str, Facts<'a>>> {
     Ok(transitions)
 }
 
-fn check_routes(w: &V) -> Result<()> {
-    let live = reachable(w)?;
+fn check_routes(w: &V, flow: &Flow<'_>) -> Result<()> {
+    let live = &flow.live;
     let validation = &w["validation"];
-    let gates = gate_families(w);
-    let mut proven = BTreeMap::<&str, Facts<'_>>::new();
+    let gates = &flow.gates;
     let routes = validation["routes"]
         .as_object()
         .ok_or("missing validation.routes")?;
-    for (id, paths) in &live {
+    for id in live.keys() {
         let node = &w["nodes"][id];
         let blocked = bound(node, "blockedRoutes").next().is_some();
         let terminal = bound(node, "terminalRoutes").next().is_some();
@@ -400,19 +572,7 @@ fn check_routes(w: &V) -> Result<()> {
         if node["targetNodeId"] == w["endNodeId"] && !terminal {
             return Err(format!("{id} Done path requires a terminal route").into());
         }
-        for family in bound(node, "publishesOutputFamilies")
-            .chain(bound(node, "publishesBlockedOutputFamilies"))
-        {
-            if !paths.contains(family) {
-                return Err(format!("Dataflow validation failed for {id}: {family} has no reachable concrete producer (command {})",node["command"]["name"]).into());
-            }
-        }
-        for gate in bound(node, "satisfiesGateIds") {
-            if !gates.contains_key(gate) {
-                return Err(format!("unknown gate {gate} on {id}").into());
-            }
-            proven.entry(gate).or_default().extend(paths);
-        }
+
         for (key, required) in [
             ("terminalRoutes", "requiredTerminalGateIds"),
             ("blockedRoutes", "requiredBlockedGateIds"),
@@ -481,15 +641,7 @@ fn check_routes(w: &V) -> Result<()> {
             }
         }
     }
-    for (gate, required) in gates {
-        for family in required {
-            if !proven.get(gate).is_some_and(|p| p.contains(family)) {
-                return Err(
-                    format!("gate {gate} has no reachable concrete producer for {family}").into(),
-                );
-            }
-        }
-    }
+
     Ok(())
 }
 
@@ -514,5 +666,7 @@ pub(super) fn capabilities(binding: &V, source: &str, location: &str) -> Result<
     }
     Ok(())
 }
+#[cfg(test)]
+mod dataflow_tests;
 #[cfg(test)]
 pub(crate) mod tests;

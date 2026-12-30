@@ -34,6 +34,16 @@ The release jobs compare the managed run with the inventory. Rust Runtime CI che
 | Failure observed | Dedicated checks and neighboring boundaries |
 | --- | --- |
 | A later or conditional producer could satisfy an earlier output obligation | Unreachable sources, first iteration of a cycle, single branch producers and early joins |
+| A read-only gate lost valid predecessor evidence, or accepted an unproduced value | `governance_smoke.py` checks the installed Lua builder and direct compile on two templates. It runs valid predecessor and convergent paths through the actual gate and verifies rejection reports for a conditional back edge, a missing writer, a bypass, a late producer, a null overwrite and an unknown gate. |
+| Audit reuse could restore obsolete dataflow evidence | Exercise each JSON report with old-only, new-only, changed and matching content while both rendered views stay identical. |
+| A later overwrite hid a missing producer | State and memory updates to null, a null primary result and a null secondary projection each invalidate stale evidence. |
+| A nested source was lost when two branches wrote different levels | Parent objects with a string, false, null, a missing child and a scalar are checked against the exact child on the other branch. |
+| Fan-out could count skipped branches or ignore fallback paths | Equal, different and unconditional guards in both orders, direct timeout, nested timeout, error and no-pass exits. |
+| Non-writing predicates or unsupported tools were credited | Predicate nodes carrying state, tool, wait or artifact metadata, absent and blank artifact paths, a supported directory listing and a real artifact. |
+| A fragment baseline had a gate with no producer | Missing consumer, missing write, wrong destination and command metadata on a condition must all fail before caching the baseline. |
+| Replay fixtures carried stale publication and gate declarations | Verify that an unknown gate, ordinary and blocked phantom publications and malformed lists cannot change stored state or event logs. |
+| Parallel CLI fixtures could share the same temporary path | Exclusive allocation on simultaneous requests, drop isolation and repeated runs with a clean directory. |
+| Rust packages lacked a revision in NuGet metadata | Check repository URL and full commit on three RIDs, reject malformed SHAs before writing and omit revision claims for historical and local fixtures. |
 | Invalid resume data could replace a projected value or hide a missing key | Empty named output, nested path, unrelated payload, plain legacy payload and unchanged disk state |
 | Route or validation errors were missed on direct execution | Missing validation, gates or routes, read-only failure path and simultaneous file and catalog diagnostics |
 | A secondary Ask could suppress the primary selection | Additional guidance with the primary step retained, duplicate wait, duplicate transition, foreign owner and unknown group |

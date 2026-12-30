@@ -23,6 +23,15 @@ impl Fixture {
         ] {
             w.as_object_mut().unwrap().remove(k);
         }
+        // Replay fixtures have no validation model. Do not retain the
+        // sample gate and publication after replacing the sample writer.
+        for key in [
+            "satisfiesGateIds",
+            "publishesOutputFamilies",
+            "terminalRoutes",
+        ] {
+            w["nodes"]["write"].as_object_mut().unwrap().remove(key);
+        }
         w["history"] = json!([]);
         w["activeWaitGroups"] = json!([]);
         w["version"] = json!(0);
@@ -315,4 +324,20 @@ fn guide_rejects_a_contract_directory_redirected_to_another_package() {
     fs::rename(&contracts, f.0.join("original")).unwrap();
     std::os::unix::fs::symlink(other.0.join("docs/en/contracts"), contracts).unwrap();
     assert!(installed_guide(&f.0).is_err());
+}
+
+#[test]
+fn invalid_output_promises_are_rejected_before_journal_or_context_changes() {
+    for (key, value) in [
+        ("satisfiesGateIds", json!(["missing"])),
+        ("publishesOutputFamilies", json!(["answer"])),
+        ("publishesBlockedOutputFamilies", json!(["missing"])),
+        ("publishesOutputFamilies", json!("answer")),
+    ] {
+        let f = Fixture::new("invalid-output");
+        let mut w = f.get();
+        w["nodes"]["write"][key] = value;
+        f.store(&w);
+        assert!(f.rejected().contains("Dataflow validation failed"), "{key}");
+    }
 }

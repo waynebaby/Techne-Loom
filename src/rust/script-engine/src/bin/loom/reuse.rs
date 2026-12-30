@@ -70,10 +70,22 @@ pub(super) fn apply(args: &[String], output: &mut V) -> Result<()> {
         .iter()
         .map(|name| Ok((name.clone(), sha(&source_dir.join(name))?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
-    let renders_match = fs::read(source_dir.join("workflow.mermaid.md"))?
-        == fs::read(fresh_dir.join("workflow.mermaid.md"))?
-        && fs::read(source_dir.join("workflow.html"))?
-            == fs::read(fresh_dir.join("workflow.html"))?;
+    // Matching pictures cannot attest to producer analysis. Older snapshots
+    // may omit these reports or carry an unconditional success result.
+    let mut renders_match = true;
+    for name in [
+        "workflow.mermaid.md",
+        "workflow.html",
+        "workflow.analysis.json",
+        "workflow.dataflow.json",
+    ] {
+        let old = source_dir.join(name);
+        let new = fresh_dir.join(name);
+        if old.is_file() != new.is_file() || (old.is_file() && fs::read(old)? != fs::read(new)?) {
+            renders_match = false;
+            break;
+        }
+    }
     let origin = if renders_match {
         "verified-copy"
     } else {
@@ -367,6 +379,40 @@ mod tests {
         let output = json!({"frames":[{"payload":{"instance_id":"wf-2","audit_artifacts":{"output_root":root.join("out"),"step_directory":fresh,"sequence":1,"action":"run"}}}]});
         (args, output)
     }
+    #[test]
+    fn identical_visuals_never_reuse_outdated_governance_evidence() {
+        for name in ["workflow.analysis.json", "workflow.dataflow.json"] {
+            for (old, new) in [
+                (Some("stale"), Some("corrected")),
+                (None, Some("corrected")),
+                (Some("stale"), None),
+                (Some("corrected"), Some("corrected")),
+            ] {
+                let root = fixture();
+                let (args, mut output) = setup(&root, "same", "same");
+                if let Some(data) = old {
+                    fs::write(root.join("source/wf-old/step-0001-run").join(name), data).unwrap();
+                }
+                if let Some(data) = new {
+                    fs::write(root.join("out/wf-new/step-0001-run").join(name), data).unwrap();
+                }
+                apply(&args, &mut output).unwrap();
+                let artifact = &output["frames"][0]["payload"]["audit_artifacts"];
+                assert_eq!(
+                    artifact["artifact_origin"],
+                    if old == new {
+                        "verified-copy"
+                    } else {
+                        "fresh-runtime"
+                    }
+                );
+                let dest = Path::new(artifact["step_directory"].as_str().unwrap()).join(name);
+                assert_eq!(fs::read_to_string(dest).ok().as_deref(), new);
+                let _ = fs::remove_dir_all(root);
+            }
+        }
+    }
+
     #[test]
     fn matching_snapshot_and_renders_are_verified_copy() {
         let root = fixture();

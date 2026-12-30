@@ -1159,6 +1159,9 @@ fn fragment_reopen_rejects_source_catalog_snapshot_and_runtime_drift() {
 fn typed_edits_preserve_other_json_and_reuse_only_pinned_validation() {
     let r = Root::new();
     let mut w = export(&r, "skill");
+    // Bind the required gate to the actual writer in this edited demo.
+    w["nodes"]["transition.artifact_emit"]["outputPath"] = json!("completion_manifest");
+    w["nodes"]["transition.artifact_emit"]["satisfiesGateIds"] = json!(["gate.final"]);
     w["nodes"]["state.start"]["annotations"] = json!({"preserved":42});
     w["validation"]["gates"]["gate.final"]["requiredOutputFamilies"] =
         json!(["completion_manifest"]);
@@ -1393,5 +1396,50 @@ fn isolated_blueprint_check_cache_and_compile() {
             );
             assert_eq!(r.read(path.to_str().unwrap()), w);
         }
+    }
+}
+
+#[test]
+fn fragment_start_refuses_an_unproduced_gate_before_caching() {
+    for variant in ["orphan", "missing", "wrong-path", "expr"] {
+        let r = Root::new();
+        let mut w = export(&r, "skill");
+        w["validation"]["gates"]["gate.final"]["requiredOutputFamilies"] =
+            json!(["completion_manifest"]);
+        let tid = if variant == "expr" {
+            "transition.check"
+        } else {
+            "transition.artifact_emit"
+        };
+        if variant != "orphan" {
+            w["nodes"][tid]["satisfiesGateIds"] = json!(["gate.final"]);
+        }
+        if variant == "wrong-path" {
+            w["nodes"][tid]["outputPath"] = json!("objective");
+        }
+        if variant == "expr" {
+            w["nodes"][tid]["command"] = json!({"name":"echo","parameters":{"outputBindings":{"completion_manifest":"yes"}}});
+        }
+        r.write(TEMPLATE, &w);
+        r.write("scope.json", &json!([{"kind":"gate","owner":"gate.final"}]));
+        let out = r.run(
+            "skill",
+            &[
+                "fragment-design",
+                "start",
+                "--workflow-file",
+                TEMPLATE,
+                "--scope-file",
+                "scope.json",
+            ],
+            2,
+        );
+        let message = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            message.contains("Dataflow validation failed")
+                && message.contains("completion_manifest"),
+            "{variant}: {message}"
+        );
+        assert_eq!(r.read(TEMPLATE), w);
     }
 }

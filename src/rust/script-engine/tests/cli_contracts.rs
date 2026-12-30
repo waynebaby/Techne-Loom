@@ -1,4 +1,5 @@
 //! Direct apphost tests, independent of a managed installation and shell tools.
+mod support;
 use serde_json::{Value as V, json};
 use std::{
     fs,
@@ -9,15 +10,7 @@ const APP: &str = env!("CARGO_BIN_EXE_loom");
 struct Root(PathBuf);
 impl Root {
     fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "loom-parity-{label}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&path).unwrap();
+        let path = support::isolated_dir(&format!("parity-{label}"));
         Self(path.canonicalize().unwrap())
     }
     fn write(&self, file: &str, value: impl AsRef<[u8]>) {
