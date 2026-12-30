@@ -117,9 +117,11 @@ PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`、`curl`、`gh`、`wget`、BI
 4. runtime copy、audit output、event sidecar 和 compile artifact 放在 skill 目录之外。
 5. 新建 beta Lua workflow 时，使用 `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`，它按 lock 选择 template 并启动外部副本。若分开执行，先将 template 复制一次到 skill 目录外，再运行 `loom skill compile --workflow-file <path>` 和 `loom skill run --workflow-file <path>`。`compile` 只校验；只有 `run` 和 `resume` 执行 workflow。 跨技能增强时，`--skill-root` 指向已安装的 `loom-skill-enhancement` 目录。上下文文件的 `target_skill_path` 填写另一个技能的绝对目录，该目录直接包含 `SKILL.md`。只有增强器自我增强时才省略此字段。工作流副本须存放在两个技能目录之外。
 
+跨技能增强使用 `target_skill_enhancement`。评审角色说明和运行会话归增强器所有。Designer 按目标技能的模板和契约生成独立候选，编译时只提交该候选。`workflow_file`、`workflow_runtime_copy_json` 和事件日志始终对应原增强会话。完成增强不会自动授权执行目标业务。
+
 ## 版本匹配的 Workflow Builder 与契约参考
 
-Workflow JSON 仍是持久化 `WorkflowInstance` 的规范形式，但 C# builder 脚本是 AO 和 SO workflow 设计的默认 authoring surface。新 workflow 使用 `Build(WorkflowScriptInput input)`；修订现有 workflow 使用 `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`。Designer 编写 C# source，而不是 workflow JSON。选定的 apphost 在需要时读取外部 JSON，为脚本提供类型化对象，并写出候选 JSON。不要让模型直接生成完整 workflow JSON、在 C# 中嵌入完整 JSON 文档，或在脚本中读写文件、反序列化 JSON。
+新建 beta Rust 工作流使用同版本 apphost 和 Lua 5.4 的 `Build(input)` 或 `Edit(workflow, input)`。以下 C# 构建说明只适用于 .NET 会话。Workflow JSON 仍是持久化 `WorkflowInstance` 的规范形式。新 workflow 使用 `Build(WorkflowScriptInput input)`；修订现有 workflow 使用 `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`。Designer 编写 C# source，而不是 workflow JSON。选定的 apphost 在需要时读取外部 JSON，为脚本提供类型化对象，并写出候选 JSON。不要让模型直接生成完整 workflow JSON、在 C# 中嵌入完整 JSON 文档，或在脚本中读写文件、反序列化 JSON。
 
 Exporter 和受限 Roslyn host 编译在 runtime 中。每个已发布 runtime package 都携带版本匹配的 `docs/contracts/index.md`、fenced Abstractions 参考（`.cs.md`）以及 builder 模板（`workflow-instance-builder.csx.md`）。Package 不得包含独立 `.cs` 或 `.csx` 示例文件。
 

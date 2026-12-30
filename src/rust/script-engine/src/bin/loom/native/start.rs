@@ -147,6 +147,10 @@ fn bind_skill_roots(w: &mut V, owner: &Path, target: Option<&V>) -> Result<()> {
             );
         }
     }
+    if w["taskType"] == "skill_enhancement" {
+        let subject = Path::new(target.as_str().ok_or("invalid target_skill_path")?);
+        workflow::enhancement::identify(w, subject.canonicalize()? != owner)?;
+    }
     w["context"]["target_skill_path"] = target.clone();
     w["contractBinding"]["assetRootPath"] = root;
     Ok(())
@@ -182,6 +186,34 @@ mod tests {
             workflow::contract_path(&w).unwrap(),
             owner.join("assets/so-workflow/contract.lua.json")
         );
+    }
+
+    #[test]
+    fn outer_enhancement_has_its_own_case_without_replacing_the_owner_or_run() {
+        let (mut w, owner, target) = enhancement();
+        let old = w.clone();
+        bind_skill_roots(&mut w, &owner, Some(&json!(target))).unwrap();
+        assert_eq!(w["workflowKind"], "target_skill_enhancement");
+        assert_ne!(w["caseId"], old["caseId"]);
+        for key in ["taskType", "ownerSkillSlug", "instanceId", "runId"] {
+            assert_eq!(w[key], old[key]);
+        }
+    }
+
+    #[test]
+    fn self_aliases_and_explicit_outer_cases_keep_their_identity() {
+        let (w, owner, target) = enhancement();
+        for path in [owner.clone(), owner.join("assets/.."), owner.join(".")] {
+            let mut copy = w.clone();
+            bind_skill_roots(&mut copy, &owner, Some(&json!(path))).unwrap();
+            assert_eq!(copy["workflowKind"], "so_self_bootstrap");
+            assert_eq!(copy["caseId"], w["caseId"]);
+        }
+        let mut outer = w;
+        outer["workflowKind"] = json!("target_skill_enhancement");
+        outer["caseId"] = json!("requested-case");
+        bind_skill_roots(&mut outer, &owner, Some(&json!(target))).unwrap();
+        assert_eq!(outer["caseId"], "requested-case");
     }
 
     #[test]

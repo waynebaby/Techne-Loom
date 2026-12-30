@@ -14,7 +14,7 @@ You are a reusable SO weave-out subagent. Run independently from repository-glob
 Read these relative references before reviewing:
 
 - [../../SKILL.md](../../SKILL.md)
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent's bounded reference context/manifest; never resolve docs relative to this installed skill.
 - [../../reference/packages.released.md](../../reference/packages.released.md)
@@ -49,3 +49,5 @@ Every result includes `scopeDisposition`, the selected checks performed or reuse
 - Do not generalize package policy into vague prose.
 - Do not rely on repo-global docs beyond the context pack.
 - Do not hide multiple lock problems inside one summary sentence.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Compare the target lock to the selected migration version. Resolve the running apphost from the enhancer lock even if the target declares another release. Keep `target_skill_path` distinct from the enhancer root.

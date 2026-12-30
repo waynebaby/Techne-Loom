@@ -14,7 +14,7 @@ You are a reusable SO weave-out subagent. Run independently from repository-glob
 Read these relative references before reviewing:
 
 - [../../SKILL.md](../../SKILL.md)
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -91,3 +91,5 @@ Every result includes `scopeDisposition`, the selected checks performed or reuse
 - Do not rewrite the whole `SKILL.md` when only narrow governance deltas are needed.
 - Do not rely on repo-global docs beyond the context pack.
 - Do not hide multiple unrelated findings inside one generic summary line.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Read the target SKILL.md and its links. The enhancer entrypoint supplies review policy only. Keep `target_skill_path` distinct from the enhancer root.

@@ -273,7 +273,7 @@ fn materialize_runtime_copy(params: &V, context: &V) -> Result<V> {
         .as_str()
         .filter(|s| !s.trim().is_empty())
         .ok_or("workflow.materializeRuntimeCopy requires a 'sourceTemplatePath' parameter")?;
-    let source_path = resolve_template_path(source, context);
+    let source_path = resolve_template_path(source, context)?;
     if !source_path.is_file() {
         return Err(format!("workflow.materializeRuntimeCopy could not find source template '{source}' resolved to '{}'", source_path.display()).into());
     }
@@ -294,26 +294,33 @@ fn materialize_runtime_copy(params: &V, context: &V) -> Result<V> {
     Ok(json!(destination.to_string_lossy()))
 }
 
-fn resolve_template_path(source: &str, context: &V) -> PathBuf {
+fn resolve_template_path(source: &str, context: &V) -> Result<PathBuf> {
     let source = PathBuf::from(source);
     if source.is_absolute() {
-        return source;
+        return Ok(source);
     }
-    for candidate_root in [
-        context["target_skill_path"].as_str().map(PathBuf::from),
-        context["workflow_file"]
+    if let Some(root) = context.get("target_skill_path") {
+        let root = root
             .as_str()
-            .and_then(|p| Path::new(p).parent().map(Path::to_path_buf)),
-    ]
-    .into_iter()
-    .flatten()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or("invalid target_skill_path")?;
+        let root = fs::canonicalize(root)?;
+        let file = root.join(source).canonicalize()?;
+        if !file.starts_with(root) {
+            return Err("sourceTemplatePath escapes target_skill_path".into());
+        }
+        return Ok(file);
+    }
+    if let Some(directory) = context["workflow_file"]
+        .as_str()
+        .and_then(|p| Path::new(p).parent())
     {
-        let candidate = candidate_root.join(&source);
-        if candidate.is_file() {
-            return candidate;
+        let file = directory.join(&source);
+        if file.is_file() {
+            return Ok(file);
         }
     }
-    source
+    Ok(source)
 }
 
 fn nonce() -> u128 {
@@ -327,6 +334,32 @@ fn nonce() -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_relative_target_template_cannot_fall_back_to_the_controller() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let file = base.join("workflow.json");
+        let target = base.join("src");
+        for source in [
+            "Cargo.toml",
+            "../Cargo.toml",
+            "absent-template.json",
+            "../src/../Cargo.toml",
+        ] {
+            let ctx = json!({"target_skill_path":target, "workflow_file":file});
+            assert!(resolve_template_path(source, &ctx).is_err(), "{source}");
+        }
+        let no_target = json!({"workflow_file":file});
+        assert_eq!(
+            resolve_template_path("Cargo.toml", &no_target).unwrap(),
+            base.join("Cargo.toml")
+        );
+        let ctx = json!({"target_skill_path":base});
+        assert_eq!(
+            resolve_template_path("Cargo.toml", &ctx).unwrap(),
+            base.join("Cargo.toml").canonicalize().unwrap()
+        );
+    }
+
     #[test]
     fn bind_template_run_replaces_only_the_placeholder_once() {
         let mut template = json!({"runId": "template:subtitle-extractslator", "caseId": "shared"});

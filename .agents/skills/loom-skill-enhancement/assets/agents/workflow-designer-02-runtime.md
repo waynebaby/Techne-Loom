@@ -102,3 +102,5 @@ Legacy wire value `all` is migration-only: migrate it at input boundaries and ne
 ## Reading CLI output
 
 For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Record the running enhancer version separately from the old target lock and proposed target version. Validate a migrated candidate on the selected exact apphost. Keep `target_skill_path` distinct from the enhancer root.

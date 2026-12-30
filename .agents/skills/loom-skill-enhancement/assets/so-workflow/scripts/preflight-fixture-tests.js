@@ -54,7 +54,7 @@ function metadata(pathValue, type, owner, nullable = false, extra = {}) {
   return { path: pathValue, type, nullable, owner, description: `Fixture declaration for ${pathValue}.`, ...extra };
 }
 
-function makeFixture() {
+function makeFixture(changeWorkflow = () => {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'loom-preflight-fixture-'));
   const repository = path.join(root, 'repo');
   const target = path.join(repository, 'skills', 'fixture-skill');
@@ -72,6 +72,8 @@ function makeFixture() {
   ];
   const workflow = {
     instanceId: 'fixture-template',
+    ownerSkillSlug: 'fixture-skill',
+    contractBinding: { assetRootPath: '.', path: 'assets/so-workflow/owning-context-catalog.json' },
     templateKind: 'so-governed-target-skill',
     taskType: 'skill_enhancement',
     workflowKind: 'target_skill_enhancement',
@@ -133,6 +135,7 @@ function makeFixture() {
     default_assumptions: {},
     context_fields: { schemaVersion: 'loom.context-fields.v1', fields },
   };
+  changeWorkflow(workflow);
   const files = {
     'SKILL.md': '# Fixture skill\n',
     'assets/so-workflow/contract.json': `${JSON.stringify(contract, null, 2)}\n`,
@@ -500,6 +503,39 @@ function runTests() {
       const captured = captureBaseline(fixture);
       if (expected) expectBlocked(fixture, captured, 'identity.json', () => {}, expected);
       else run(designInput(fixture, captured), path.join(fixture.evidence, 'rust.json'), 0);
+    }
+
+    // Same bytes and basenames from another installation cannot establish ownership.
+    for (const key of ['workflow', 'business_contract', 'node_to_file_map', 'document_copy_manifest', 'owning_context_catalog']) {
+      expectBlocked(clean, baseline, 'foreign-' + key + '.json', input => {
+        const source = input.source_files[key];
+        const copy = path.join(clean.evidence, path.basename(source.path));
+        fs.copyFileSync(path.join(clean.target, source.path), copy);
+        input.source_files[key] = { base: 'external', path: copy };
+      }, 'foreign_target_source');
+    }
+
+    for (const [name, change, expected] of [
+      ['owner', w => { w.ownerSkillSlug = 'loom-skill-enhancement'; }, 'workflow_owner_mismatch'],
+      ['binding', w => { w.contractBinding.path = 'assets/so-workflow/contract.json'; }, 'workflow_catalog_mismatch'],
+      ['missing', w => { delete w.contractBinding; }, 'workflow_catalog_mismatch'],
+      ['root', w => { w.contractBinding.assetRootPath = clean.target; }, 'workflow_root_mismatch'],
+      ['input', w => { w.contractBinding.assetRootInput = 'target_skill_path'; w.context = { target_skill_path: clean.target }; }, 'workflow_root_mismatch'],
+    ]) {
+      const fixture = makeFixture(change);
+      fixtures.push(fixture);
+      const captured = captureBaseline(fixture);
+      expectBlocked(fixture, captured, name + '-mismatch.json', () => {}, expected);
+    }
+
+    for (const [i, file] of [clean.runtimeGuide, clean.contextFile, clean.runtimePackageValidationPath,
+      path.join(clean.evidence, 'owning-context-catalog.json')].entries()) {
+      const report = path.join(clean.evidence, 'foreign-probe-' + i + '.json');
+      const result = spawnSync(process.execPath, [clean.runtimeProbeToolPath, '--runtime-apphost', process.execPath,
+        '--package-validation-file', clean.runtimePackageValidationPath, '--target-skill-root', clean.target,
+        '--contract-file', file, '--report-file', report], { encoding: 'utf8', windowsHide: true });
+      check(result.status !== 0 && result.stderr.includes('inside the target skill root') && !fs.existsSync(report),
+        'probe rejects a foreign catalog before starting the runtime');
     }
 
     const missingInputFixture = makeFixture();

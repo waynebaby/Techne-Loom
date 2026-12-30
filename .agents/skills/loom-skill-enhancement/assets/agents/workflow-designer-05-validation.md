@@ -102,3 +102,4 @@ Every design dispatch and result must create or reference three runtime-owned JS
 
 Each result must return a `designEvidence` descriptor for all three records. Every descriptor contains `path`, `schemaVersion`, `verdict`, and exact `runtimeVersion`; `sha256` may be recorded only as optional generated metadata and is not required or compared as a freshness/validity gate. A required probe that is `failed` or `unknown` prevents a `ready` result. Optional behavior that is not used by the candidate may remain `unknown`, but it cannot be cited as proof for the candidate.
 
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Compile the external target candidate. Verify its owner, target catalog and backup before citing any analysis or diagram. Keep `target_skill_path` distinct from the enhancer root.

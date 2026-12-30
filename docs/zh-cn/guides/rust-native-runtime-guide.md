@@ -25,6 +25,8 @@ stable package 使用 .NET。beta package 优先匹配的 Rust package；只有�
 
 跨技能增强时，`--skill-root` 指向已安装的 `loom-skill-enhancement` 目录。上下文文件的 `target_skill_path` 填写另一个技能的绝对目录，该目录直接包含 `SKILL.md`。只有增强器自我增强时才省略此字段。工作流副本须存放在两个技能目录之外。 Rust 增强器模板用 `.` 作为 `contractBinding.assetRootPath` 的可移植占位符。启动时该字段固定为增强器绝对目录，契约绑定不设 `assetRootInput`。目标检查步骤仍通过 `target_skill_path` 读取目标，根据目标自己的锁选择模板，再按该模板的 `contractBinding.path` 定位目标契约。仍以 `assetRootInput` 绑定契约的模板继续要求两个根一致。
 
+跨技能增强使用 `target_skill_enhancement`。评审角色说明和运行会话归增强器所有。Designer 按目标技能的模板和契约生成独立候选，编译时只提交该候选。`workflow_file`、`workflow_runtime_copy_json` 和事件日志始终对应原增强会话。完成增强不会自动授权执行目标业务。
+
 模板的运行编号以 `template:` 开头时，每次执行 `skill start` 都会为运行副本分配新 `runId`。本次运行使用响应和事件日志中的 `run_id`，恢复时保持不变。参见[连续两次启动的包测试](../../../tests/rust/consumer_smoke.py)和[编号绑定与保留测试](../../../src/rust/script-engine/src/bin/loom/local.rs)。
 
 运行 `/loom-plan-execution` 前，先在 `caller.json` 中保存一个 JSON 对象。在它的 `plan` 子对象中，将 `requested_business_outcome` 字符串设为用户已确认的业务目标。收集治理范围时，运行时会把该值写入 `terminal_business_objective`。缺少目标时，运行时会拒绝这次提交并保留原等待点。

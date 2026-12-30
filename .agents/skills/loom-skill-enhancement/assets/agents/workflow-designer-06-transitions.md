@@ -75,3 +75,5 @@ Every gate must define:
 - `failureGuidance` satisfying the Gate Failure Guidance Hard Gate above
 
 Reject gate definitions that only state generic outcomes like "approved", "validated", or "complete" without predicates and evidence.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). For target transitions inspect the target catalog. For an actual enhancement resume inspect the enhancer catalog and the active wait on the original external copy. Keep `target_skill_path` distinct from the enhancer root.

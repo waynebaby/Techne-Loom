@@ -30,3 +30,5 @@ Return a structured result with `status` (`not_requested`, `ready`, `unavailable
 ## Failure Rule
 
 A missing or invalid apphost identity, mismatched version, changed workflow copy, unsupported host capability, or failed dispatched MCP operation must remain visible as unavailable or failed evidence. Never substitute a repository build, DLL command, fabricated success, or a different workflow copy.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Start the enhancement service with the enhancer lock, apphost and workflow file. A target lock, worker or operation ID cannot identify that service. Keep `target_skill_path` distinct from the enhancer root.

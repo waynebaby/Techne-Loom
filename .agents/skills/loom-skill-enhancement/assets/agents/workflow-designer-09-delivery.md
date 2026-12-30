@@ -55,3 +55,5 @@ When proposing a workflow template, also supply guidance for:
 - Do not rely on repository-global docs outside the context pack.
 - Do not create nodes whose descriptions imply that the agent should improvise a hidden internal workflow.
 - Do not normalize a policy-approved manual edit to the running external workflow `.json` copy into an ordinary operation. Refer to the local skill reference for its classification and evidence requirements.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Deliver the target candidate, map and verified target-relative paths separately from the enhancer session, event log and external completion manifest. Keep `target_skill_path` distinct from the enhancer root.

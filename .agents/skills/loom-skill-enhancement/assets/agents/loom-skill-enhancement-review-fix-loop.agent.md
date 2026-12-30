@@ -27,7 +27,7 @@ Read these relative references first:
 
 - [../../SKILL.md](../../SKILL.md)
 
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 
@@ -94,3 +94,5 @@ Return structured results that the parent workflow can weave back as:
 Preflight the complete role contract before every reviewer/subagent call: exact non-empty frontmatter `name`, all required inputs and types, linked contract documents, and the declared output shape. A filename is never role identity. Resolve missing documents through the documented matching-skill-copy fallback; a driver may replace unavailable host registration, not missing contract content. When the name, inputs, or contract remain incomplete, preserve the diagnostic and block only dependent work; never guess a near-match role or silently skip a required review.
 
 For large workflows and review results, return an existing readable file path plus a bounded status/summary, needed JSON Pointer fragments, and evidence locations. Do not dump the complete workflow JSON into the conversation. Whole-document parsing or validation stays file-backed; full conversational output requires an explicit request and applicable size limits.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Scope edits and retests to the target and approved output area. Keep the installed enhancement package and running copy unchanged. Keep `target_skill_path` distinct from the enhancer root.

@@ -58,7 +58,7 @@ Before designing or revising workflow nodes, consume the current node-to-file ma
 
 ## Context Field Type Evidence Gate (Required)
 
-Before adding or changing any field in the owning contract's `context_fields`:
+Before adding or changing any field in the target workflow's owning contract's `context_fields`:
 
 - Compare its declared JSON type, nullability, and container item/value types with an independent actual producer output from the selected exact Skill-route apphost or an authoritative producer output schema. The schema/demo bundle describes the workflow envelope, not custom business field values. Do not infer types from path names or use the contract being edited as the type source.
 - Run the same `loom` apphost's `loom skill inspect-contract-fragment --contract-file <owning-contract> --json-pointer /context_fields --max-array-items 512` to confirm it reads the exact catalog. This echo is a catalog parse/shape check only; it does not independently prove a business output type.
@@ -66,3 +66,4 @@ Before adding or changing any field in the owning contract's `context_fields`:
 - Before comparing evidence or asking the user, follow [Producer Output Evidence Discovery](../../reference/producer-output-evidence-contract.md). The target-skill driver must inspect the target `SKILL.md`, exact target-local agent/tool/command contracts, scripts, schemas, fixtures, and available run/probe outputs, then trace the producer-to-context projection. The driver decides whether existing evidence is sufficient. `context_fields` describes expected context; runtime schema/demo describes the workflow envelope only.
 - Run the smallest same-apphost producer-output or projection/compile probe before broad tests when safe and needed. Missing evidence, type mismatches, or unresolved nullability/container shape block a passing verdict. unknown type evidence blocks readiness. Record unresolved required evidence as `unknown`; ask the user for a specific producer schema or sanitized result only after the discovery above and only when the needed fact cannot be safely probed. If no changed field depends on it, do not block readiness.
 
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Resolve the current source, priority map and <owning-contract> under the target. Inspect the target catalog even when its filename matches the enhancer catalog. Keep `target_skill_path` distinct from the enhancer root.

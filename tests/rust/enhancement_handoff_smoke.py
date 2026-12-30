@@ -163,6 +163,9 @@ class EnhancementHandoffSmoke(unittest.TestCase):
             projected: dict[str, Any] = {}
             operation_ids = [run_id]
             for index, (expected_transition, payload) in enumerate(HISTORICAL_HANDOFFS, start=1):
+                if "internal_document_evidence" in payload:
+                    payload = {"internal_document_evidence": {
+                        **payload["internal_document_evidence"], "checkedInAssetRoot": str(target_root)}}
                 current = json.loads(workflow_file.read_text(encoding="utf-8"))
                 actual_transition, wait_id = pending_transition(current)
                 self.assertEqual(actual_transition, expected_transition)
@@ -200,7 +203,7 @@ class EnhancementHandoffSmoke(unittest.TestCase):
             self.assertEqual(state["runtimeBinding"], "rust-so")
             self.assertEqual(state["templateKind"], "so-governed-target-skill")
             self.assertEqual(state["taskType"], "skill_enhancement")
-            self.assertEqual(state["workflowKind"], "so_self_bootstrap")
+            self.assertEqual(state["workflowKind"], "target_skill_enhancement")
             self.assertEqual(state["ownerSkillSlug"], "loom-skill-enhancement")
             self.assertEqual(state["caseId"], "case.enhancement-handoff-smoke")
             self.assertEqual(state["runId"], "run.enhancement-handoff-smoke")

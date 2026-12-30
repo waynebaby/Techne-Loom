@@ -12,7 +12,7 @@ You analyze the the declared inputs, outputs, and required business deliverables
 Read these relative references first:
 
 - [../../SKILL.md](../../SKILL.md)
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent's bounded reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -39,3 +39,5 @@ Return explicit findings for:
 - Do not analyze route gates here.
 - Do not analyze weave-out subagent reuse here.
 - Do not hide multiple different output families in one vague statement.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Derive business inputs and outputs from target documents. Track enhancement controls separately. Keep `target_skill_path` distinct from the enhancer root.

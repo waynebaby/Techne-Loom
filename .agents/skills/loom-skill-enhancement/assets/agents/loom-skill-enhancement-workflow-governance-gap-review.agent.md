@@ -14,7 +14,7 @@ You are a reusable SO weave-out subagent. Run independently from repository-glob
 Read these relative references before reviewing:
 
 - [../../SKILL.md](../../SKILL.md)
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent's bounded reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -53,3 +53,5 @@ Every result includes `scopeDisposition`, the selected checks performed or reuse
 - Do not collapse unrelated governance issues into one bucket.
 - Do not rely on repo-global docs beyond the context pack.
 - Do not accept hidden multi-step planner nodes.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Inspect target routes, catalog and compile evidence. A successful compile of the enhancer cannot validate the target. Keep `target_skill_path` distinct from the enhancer root.

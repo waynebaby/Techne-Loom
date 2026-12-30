@@ -520,7 +520,7 @@ function validateAssetInventory(declarations, snapshot, sourceFiles, selectedRou
     }
   }
 
-  for (const key of ['business_contract', 'workflow', 'node_to_file_map', 'document_copy_manifest']) {
+  for (const key of ['business_contract', 'workflow', 'node_to_file_map', 'document_copy_manifest', 'owning_context_catalog']) {
     const source = sourceFiles[key];
     if (!source || source.base !== 'target_skill') continue;
     const declaration = declarationByPath.get(assetKey(source.relative_path));
@@ -1543,8 +1543,31 @@ function validateRuntimeCatalogProbe(resolvedSources, targetRoot, blockers) {
   };
 }
 
+function validateWorkflowOwner(workflow, roots, sources, blockers) {
+  const binding = workflow?.contractBinding;
+  if (workflow?.ownerSkillSlug !== path.basename(roots.targetRoot)) {
+    addBlocker(blockers, 'workflow_owner_mismatch', 'Workflow ownerSkillSlug must identify the target directory.');
+  }
+  const root = binding?.assetRootPath;
+  if (root !== undefined && root !== '.' && (typeof root !== 'string' || !path.isAbsolute(root)
+      || !fs.existsSync(root) || !samePath(fs.realpathSync(root), roots.targetRoot))) {
+    addBlocker(blockers, 'workflow_root_mismatch', 'Workflow assetRootPath must identify the target root.');
+  }
+  const input = binding?.assetRootInput;
+  const value = input && workflow?.context?.[input];
+  if (value && value !== '.' && (typeof value !== 'string' || !path.isAbsolute(value)
+      || !fs.existsSync(value) || !samePath(fs.realpathSync(value), roots.targetRoot))) {
+    addBlocker(blockers, 'workflow_root_mismatch', 'Workflow assetRootInput points outside the target.');
+  }
+  const catalog = sources.owning_context_catalog;
+  if (!common.isRecord(binding) || typeof binding.path !== 'string'
+      || binding.path.replace(/\\/g, '/') !== catalog.relative_path) {
+    addBlocker(blockers, 'workflow_catalog_mismatch', 'The inspected catalog must match the target workflow contractBinding.path.');
+  }
+}
+
 function buildDesignReport(input, snapshot, baselineReference, blockers) {
-  const roots = { repositoryRoot: path.resolve(input.repository_root), targetRoot: path.resolve(input.target_skill_root) };
+  const roots = { repositoryRoot: fs.realpathSync(input.repository_root), targetRoot: fs.realpathSync(input.target_skill_root) };
   const sourceSpecs = input.source_files;
   if (!common.isRecord(sourceSpecs)) fail('design phase requires source_files.');
   for (const key of Object.keys(sourceSpecs)) {
@@ -1561,6 +1584,11 @@ function buildDesignReport(input, snapshot, baselineReference, blockers) {
     resolvedSources[key] = resolveSourceFile(spec, roots, `source_files.${key}`);
   }
 
+  for (const key of ['business_contract', 'workflow', 'node_to_file_map', 'document_copy_manifest', 'owning_context_catalog']) {
+    if (resolvedSources[key].base !== 'target_skill') {
+      addBlocker(blockers, 'foreign_target_source', 'Checked-in design sources must use the target_skill base.', { source: key });
+    }
+  }
   if (samePath(resolvedSources.business_contract.path, resolvedSources.owning_context_catalog.path)) {
     addBlocker(blockers, 'business_and_owning_contract_same_file', 'Target business contract and owning context_fields catalog must be separate files.');
   }
@@ -1578,6 +1606,7 @@ function buildDesignReport(input, snapshot, baselineReference, blockers) {
   const businessContract = readSourceJson(resolvedSources.business_contract, 'Target business contract');
   const businessContractInfo = validateBusinessContract(businessContract, blockers);
   const workflow = readSourceJson(resolvedSources.workflow, 'Workflow source');
+  validateWorkflowOwner(workflow, roots, resolvedSources, blockers);
   if (!common.isRecord(workflow) || !common.isRecord(workflow.nodes)) {
     addBlocker(blockers, 'workflow_source_invalid', 'Workflow source must contain a nodes object.');
   }

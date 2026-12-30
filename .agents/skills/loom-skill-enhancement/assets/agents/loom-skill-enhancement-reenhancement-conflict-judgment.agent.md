@@ -10,7 +10,7 @@ Review the current re-enhancement evidence and choose the smallest template-chan
 Do not modify files in this step. Return a structured judgment that the workflow designer can consume.
 
 ## Authority
-For new beta and existing Rust sessions use only the [Lua contract](../so-workflow/contract.lua.json) and [binding table](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). The next instruction applies only to an existing `dotnet-so` session.
+For enhancement policy in new beta and existing Rust sessions use only the [Lua contract](../so-workflow/contract.lua.json) and [binding table](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). The next instruction applies only to an existing `dotnet-so` session.
 Read the current re-enhancement strategy policy from `assets/so-workflow/contract.json`, `reference/so-skill-reference.md`, and the workflow context. Use the exact machine-readable strategy values required by those authorities and do not invent another value.
 ## Required Inputs
 
@@ -28,7 +28,7 @@ Read the current re-enhancement strategy policy from `assets/so-workflow/contrac
 - the [Lua contract](../so-workflow/contract.lua.json) for new beta and existing `rust-so` sessions, or the [legacy contract](../so-workflow/contract.json) only for an existing `dotnet-so` session. Resolve the target skill's own contract separately.
 - `reference/so-skill-reference.md`
 
-All checked-in file inputs must be real snapshots under the declared skill being enhanced root. Runtime workflow copies and audit artifacts are evidence only; they are never the source template.
+All checked-in target inputs must be real snapshots under target_skill_path. Resolve the strategy policy, role and local reference under the enhancer root. Runtime workflow copies and audit artifacts are evidence only; they are never the source template.
 
 ## Required Judgment
 
@@ -78,3 +78,5 @@ Return one JSON object with this shape:
 Keep the complete judgment in an external file. For the Rust resume payload, send the declared strategy, summary and impact scope. Include the report path in an object in `evidence_references`. Do not inline undeclared children of `baseline_inputs` or `template_authoring_plan` into the workflow context.
 
 Write the human-facing `summary` and any action text in the requested language. Keep machine-readable strategy values and evidence keys exact. Do not claim that a template was rewritten in this step; this step only decides how the next template-authoring step must proceed.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Base the strategy and old-to-new node map on the inspected target template. Cite enhancement policy separately. Keep `target_skill_path` distinct from the enhancer root.

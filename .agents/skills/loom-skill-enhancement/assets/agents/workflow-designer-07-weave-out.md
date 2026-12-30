@@ -65,3 +65,4 @@ When such a local agent file for the skill being enhanced is created, require bo
 
 When designing a blocked-state recovery path, use the unattended-mode contract in the linked local skill reference. Model its required evidence fields and return path without restating or changing that policy here.
 
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Resolve target agent links from the target. Keep enhancement reviewers in the outer dispatch only. Keep `target_skill_path` distinct from the enhancer root.

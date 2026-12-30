@@ -154,6 +154,77 @@ class Contracts(unittest.TestCase):
         for p in parts:
             self.assertIn(f"](./{p.name})", designer)
 
+    def parameters(self, transition):
+        return self.graph["nodes"]["transition." + transition]["command"]["parameters"]
+
+    def test_roles_and_designer_parts_keep_target_and_enhancer_distinct(self):
+        for role in ROLES.glob("*.md"):
+            with self.subTest(role=role.name):
+                source = markdown(role)
+                self.assertIn("runtime-and-dispatch.md#enhancer-and-target-roots", source)
+                self.assertIn("target_skill_path", source)
+                self.assertNotIn("for every new beta session and every", source)
+                self.assertNotIn("copy and use the checked-in Lua template", source)
+        for node in self.graph["nodes"].values():
+            p = node.get("command", {}).get("parameters", {})
+            if "subagentRelativePath" in p:
+                with self.subTest(dispatch=node["id"]):
+                    self.assertEqual(p["subagentRoot"], "contractBinding.assetRootPath")
+                    self.assertEqual(p["targetSkillPath"], "$context:target_skill_path")
+                    self.assertIn("target_skill_path", p["skillHint"])
+                    self.assertIn("contractBinding.assetRootPath", p["skillHint"])
+
+    def test_strategy_scope_and_weave_out_never_inherit_enhancer_assets(self):
+        for name in ("judge_reenhancement_template_strategy", "analyze_scope", "review_weave_out_subagent_fit"):
+            p = self.parameters(name)
+            with self.subTest(name=name):
+                self.assertEqual(p["sourceDocumentsRoot"], "contractBinding.assetRootPath")
+                self.assertTrue(all(s.startswith(("reference/", "assets/agents/")) for s in p["source_documents"]))
+                self.assertEqual(p["targetDocuments"], ["SKILL.md", LOCK])
+                self.assertEqual(p["targetWorkflowEvidence"], "$context:internal_document_evidence")
+        self.assertEqual(self.parameters("reacquire_runtime")["lockFileRoot"], "contractBinding.assetRootPath")
+
+    def test_first_draft_and_revision_have_different_sources(self):
+        inputs = self.parameters("draft_template")["designerInputs"]
+        self.assertEqual(inputs["targetSkillPath"], "$context:target_skill_path")
+        self.assertEqual(inputs["currentWorkflowSource"], "$context:internal_document_evidence.checkedInAssets")
+        self.assertEqual(inputs["previousCandidate"], "$context:workflow_template_json")
+        self.assertEqual(inputs["targetContractEvidence"], "$context:internal_document_evidence.target_skill_contract_evidence")
+        self.assertEqual(self.parameters("compile_template")["candidatePath"], inputs["previousCandidate"])
+
+    def test_governance_classification_and_delivery_are_target_specific(self):
+        self.assertNotIn("updates", self.parameters("classify_governance"))
+        self.assertEqual(self.parameters("classify_governance")["targetSkillPath"], "$context:target_skill_path")
+        for node in self.graph["nodes"].values():
+            self.assertNotIn("self-bootstrap", node.get("description", ""))
+        finalize = self.parameters("finalize_lock")
+        for key in ("governance_notes_md", "node_to_file_map", "checked_in_skill_markdown_asset", "checked_in_package_lock_asset"):
+            self.assertIn(key, finalize["requiredInputs"])
+            self.assertEqual(finalize["outputBindings"][key], "$payload:" + key)
+        for literal in ("--so-template", "contract.lua.json", ".agent.md", "governance-notes.md"):
+            self.assertNotIn(literal, finalize["content"])
+
+    def test_enhancer_map_cannot_supply_another_skills_deliverables(self):
+        source = markdown(ASSETS / "node-to-file-map.md")
+        self.assertIn("target_skill_path", source)
+        self.assertIn("For self-enhancement only", source)
+        self.assertIn("original enhancement `workflow_file`", source)
+        self.assertIn("four verified target-relative paths", source)
+        for stale in ("target-local subagent route", "target-local workflow designer route",
+                      "current self-bootstrap target", "current scope-plan deliverables"):
+            self.assertNotIn(stale, source)
+
+    def test_active_instance_and_target_candidate_are_separate(self):
+        copy = self.parameters("materialize_runtime_copy")
+        self.assertNotIn("sourceTemplatePath", copy)
+        self.assertEqual(copy["runtimeCopyPath"], "$context:workflow_file")
+        self.assertEqual(self.parameters("wait_runtime")["runtimeCopyPath"], "$context:workflow_runtime_copy_json")
+        expected = {"inspect_existing_workflow_assets": "targetAssets", "build_shared_review_context": "sharedReview",
+                    "draft_template": "targetCandidate", "compile_template": "targetCompile",
+                    "materialize_runtime_copy": "activeInstance", "wait_runtime": "activeLog", "finalize_lock": "targetFiles"}
+        for name, check in expected.items():
+            self.assertEqual(self.parameters(name)["enhancementEvidence"], check)
+
     def test_transitive_local_references_and_anchors(self):
         todo = [ROOT / "SKILL.md", *ROLES.glob("*.agent.md")]
         seen = set()
@@ -247,6 +318,35 @@ class Launcher(unittest.TestCase):
 
     def test_native_start_pins_rust(self):
         self.invoke(3)
+
+    def test_candidate_pins_target_before_compile_and_rejects_invalid_roots(self):
+        version = self.manifest["version"]
+        (self.base / "runtime.json").write_text(json.dumps(self.manifest))
+        target = self.base / "other skill"
+        target.mkdir()
+        (target / "SKILL.md").write_text("target")
+        context = self.base / "initial.json"
+        options = ["--feed", str(self.base), "--version", version, "--context-file", str(context)]
+        for i, subject in enumerate((str(target), str(self.root), ".", 7, None, str(self.base), str(target / "SKILL.md"))):
+            with self.subTest(subject=subject):
+                context.write_text(json.dumps({"target_skill_path": subject}))
+                workflow = self.base / f"{OWNER}--local-{i}.json"
+                argv = ["start", OWNER, str(workflow), *options]
+                with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", argv), \
+                        patch("subprocess.check_output", return_value=str(self.base / "loom")), \
+                        patch("subprocess.run") as compile_call, patch("subprocess.call", return_value=3), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    if i >= 2:
+                        with self.assertRaises(SystemExit):
+                            start.main()
+                        self.assertFalse(workflow.exists())
+                        compile_call.assert_not_called()
+                        continue
+                    self.assertEqual(start.main(), 3)
+                    state = read(workflow)
+                    self.assertEqual(state["context"]["target_skill_path"], subject)
+                    self.assertEqual(state["contractBinding"]["assetRootPath"], str(self.root))
+                    self.assertEqual(state["workflowKind"], "so_self_bootstrap" if i else "target_skill_enhancement")
 
     def test_stable_uses_the_managed_template_and_exact_version(self):
         stable = self.lock["resolved_version"].removesuffix("-beta")

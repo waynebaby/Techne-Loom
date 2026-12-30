@@ -4,7 +4,7 @@
 
 - New beta enhancements use Rust only. Resume existing workflows on the recorded binding and version.
 - This skill is self-bootstrapped through a checked-in workflow template under Loom Skill Orchestrator governance.
-- This self-bootstrap pass uses `/loom-skill-enhancement` as the current skill being enhanced; it does not change the generic mission of rewriting any skill being enhanced.
+- Self-bootstrap applies when the enhancer and target resolve to the same skill. Cross-skill runs use `target_skill_enhancement`. See [enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots) for the two catalogs, target candidate and single enhancement session.
 - The template authority is selected by the workflow binding: `assets/so-workflow/loom-skill-enhancement--so-template.json` for `dotnet-so`, or `assets/so-workflow/loom-skill-enhancement--so-template.lua.json` for a new beta `rust-so` workflow.
 - The planning artifact is a temporary, runtime-owned file for one enhancement run and must stay at `<execution-output-root>/plan/skill-plan.md`. Never copy, move, migrate, or include its content in the skill being enhanced's assets, package, release, or deliverables. Runtime context and evidence may retain the path; a hash is optional generated metadata only and never a consumer validity, freshness, or revision gate. Do not require or publish a checked-in `assets/so-workflow/skill-plan.md`.
 - The runtime lock is `assets/so-workflow/so-package-lock.json`.

@@ -264,3 +264,5 @@ Write every user-facing progress, blocked, error, and completion update in the u
 - Terminal completion must also include target-deliverable-change evidence (`completion_by_target_skill_changes` or file/diff evidence showing the requested checked-in deliverables were created or modified), not just their path existence.
 - Completion evidence should also distinguish three categories explicitly when they differ: checked-in source deliverables, runtime-owned temporary artifacts, and runtime-owned completion manifests that reference checked-in source deliverables.
 - Post-run workaround reporting should include decision trigger, alternatives considered, risk justification, rollback plan, and follow-up acknowledgement request. The default acknowledgement reminder is non-blocking unless the user explicitly requests blocking behavior.
+
+Follow [enhancer and target roots](./runtime-and-dispatch.md#enhancer-and-target-roots) for each nested reference, target candidate and enhancement handoff. Installation lookup applies only to enhancement instructions.

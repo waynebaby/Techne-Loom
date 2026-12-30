@@ -81,3 +81,4 @@ The hint must instruct the initiating agent to:
 
 When bilingual AskUser design navigation is useful, use the English technical page resolved under the validated runtime `docs_root` and supplied in `referencePackManifest`; use a Chinese counterpart only when supplied for localization. Never construct docs paths relative to the installed skill.
 
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Author business wording from target instructions. Keep enhancement prompts and approvals outside the business workflow. Keep `target_skill_path` distinct from the enhancer root.

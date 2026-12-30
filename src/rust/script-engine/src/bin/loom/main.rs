@@ -565,6 +565,9 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
     if let Some(delta) = &context_delta {
         workflow::validate_delta(&w, &catalog, delta, path)?;
     }
+    if matches!(cmd.as_str(), "run" | "resume") {
+        workflow::enhancement::bind_run(&mut w, &before, path)?;
+    }
     let mut endpoint = None;
     let summary = |w: &V| json!({"status":w["status"],"currentNodeId":w["currentNodeId"],"activeWaitGroups":w["activeWaitGroups"],"workflow_file":path});
     let operation = options.get("--operation-id").copied();

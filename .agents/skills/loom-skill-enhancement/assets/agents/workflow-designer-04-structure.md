@@ -32,3 +32,4 @@ merge --workflow-file <path> --skeleton-file <path> --result-file <path>... --ou
 
 `impact` may also receive repeated `--previous-result-file`, `--candidate-result-file`, and `--changed-phase-id` options. `merge` writes a new candidate; use the same `loom skill` apphost to compile that exact file.
 
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Derive ownerSkillSlug, taskType, workflowKind, case and role links from the target design. Never clone the enhancer identity for another skill. Keep `target_skill_path` distinct from the enhancer root.

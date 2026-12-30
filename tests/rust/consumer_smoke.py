@@ -89,6 +89,9 @@ def main(feed, version):
                 assert "assetRootInput" not in binding and Path(binding["assetRootPath"]).samefile(owner)
                 assert Path(state["context"]["target_skill_path"]).samefile(target)
                 assert state["caseId"] and state["runId"] and another["can_resume"]
+                assert state["workflowKind"] == "target_skill_enhancement"
+                assert state["caseId"] != initial["case_id"] and state["caseId"] == another["case_id"]
+                assert state["context"]["workflow_file"] == str(second.absolute())
                 handoff_results.append(check_template(skill, second, another))
             for path, payload in ((workflow, initial), (second, another)):
                 state = json.loads(path.read_text(encoding="utf-8"))

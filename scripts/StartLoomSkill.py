@@ -94,7 +94,23 @@ def main():
     workflow["runtimeVersion"] = version
     workflow["instanceId"] = f"{args.skill}-{uuid.uuid4().hex}"
     workflow["contractBinding"]["assetRootPath"] = str(root)
-    workflow["context"]["target_skill_path"] = str(root)
+    target = str(root)
+    # A local candidate bypasses skill start but must pin the same subject
+    # before compiling the external workflow and passing its context to run.
+    if enhancement and args.context_file is not None:
+        initial = json.loads(args.context_file.read_text(encoding="utf-8-sig"))
+        if not isinstance(initial, dict):
+            parser.error("initial context must be an object")
+        target = initial.get("target_skill_path", target)
+        if (not isinstance(target, str) or not Path(target).is_absolute()
+                or not (Path(target) / "SKILL.md").is_file()
+                or output.resolve().is_relative_to(Path(target).resolve())):
+            parser.error("expected an absolute target_skill_path and an external workflow file")
+        if Path(target).resolve() != root.resolve() and workflow["workflowKind"] == "so_self_bootstrap":
+            workflow["workflowKind"] = "target_skill_enhancement"
+            if workflow["caseId"] == args.skill + "-self-bootstrap":
+                workflow["caseId"] = "target-skill-enhancement-" + workflow["instanceId"]
+    workflow["context"]["target_skill_path"] = target
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x", encoding="utf-8") as stream:
         json.dump(workflow, stream, ensure_ascii=False, indent=2)

@@ -92,3 +92,20 @@ Every `.agent.md` named by this skill is the exact behavior contract for that ro
 ## Reading CLI output
 
 For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.
+
+## Enhancer and target roots
+
+Pass both absolute roots and the original external `workflow_file` to each role. Resolve links relative to their referring document inside the correct tree. Stop on missing or conflicting evidence. A matching basename or version cannot establish ownership.
+
+| Operation | Source |
+| --- | --- |
+| Start, resume, reacquire, select policy and dispatch reviewers | Installed enhancer at `--skill-root`. Its `contractBinding.assetRootPath` owns `source_documents`, `subagentRelativePath`, the enhancement lock and wait catalog. |
+| Inspect, compare, design, repair and verify files | `target_skill_path`. Follow the target lock to its template and that template's `contractBinding.path` to its own catalog. Keep the target business contract separate. Resolve target role links and document copies inside this root. |
+| Draft and compile | Use the target snapshot for first design, any previous candidate for revision only. Write a fresh external `<target-slug>--candidate.json` with the target owner, exact selected version and absolute target binding. Compile that file and return its own `workflow.json` backup, Mermaid, HTML, analysis and dataflow paths from the same audit directory. Supply the directory or its `workflow.compile-feedback.json` as `workflow_compile_feedback.path`. Preserve portable bindings in checked-in source. |
+| Record completion | Keep the active enhancement file from its first execution event, its adjacent `.events.jsonl` and the external manifest. At the copy wait return that file without creating a second instance. Business execution needs its own scope and authorization. |
+
+A cross-skill start uses `target_skill_enhancement`. Use `so_self_bootstrap` only when both roots resolve to the same skill. Keep each run's subject and file fixed across retries, CLI and MCP. Existing saved workflows retain their original handoff contract.
+
+For the target inspection send `checkedInAssetRoot`, `checkedInAssets` objects with actual target paths, and applicable `target_skill_contract_evidence.path`. For target preflight use `target_skill` as the base for the workflow, map, business contract, owning context catalog and document-copy manifest. Supply the catalog under that same root to the runtime probe. External guide, context and package evidence stay separate.
+
+At the completion wait send `completion_manifest_reference` and four verified target-relative paths. Use `checked_in_skill_markdown_asset` for `SKILL.md` and `checked_in_package_lock_asset` for `assets/so-workflow/so-package-lock.json`. Set `governance_notes_md` and `node_to_file_map` to the target's actual governance document and map. Never substitute an enhancer file for a missing target deliverable.

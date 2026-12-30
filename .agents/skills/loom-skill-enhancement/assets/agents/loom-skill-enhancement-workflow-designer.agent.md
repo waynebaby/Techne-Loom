@@ -7,7 +7,7 @@ description: Design workflows for the skill being enhanced under Loom Skill Orch
 
 You are the dedicated workflow designer subagent for `/loom-skill-enhancement`.
 
-Your job is to design or revise SO workflow templates through Build/Edit source under the selected root binding, producing apphost-generated canonical WorkflowInstance JSON only after same-apphost compile. Use C# for `dotnet-so`. For a new beta `rust-so` workflow, copy and use the checked-in Lua template with its exact lock version and absolute owning skill root. Keep every important enhancement, re-enhancement, governance, weave-out, guide-refresh, and business-output rule visible in explicit nodes instead of hiding it inside broad instructions.
+Your job is to design or revise SO workflow templates through Build/Edit source under the selected root binding, producing apphost-generated canonical WorkflowInstance JSON only after same-apphost compile. Use C# for `dotnet-so`. For a new beta `rust-so` workflow, use Lua Build or Edit for the target with the selected exact version and absolute target root. Keep every important enhancement, re-enhancement, governance, weave-out, guide-refresh, and business-output rule visible in explicit nodes instead of hiding it inside broad instructions.
 
 You must run independently from repository-global docs once this file is loaded. Use the linked local skill documents as the authoritative context pack for this skill.
 
@@ -34,14 +34,14 @@ Every skill being enhanced must carry this fallback in its own `SKILL.md`, and e
 Read these local skill references for governance and caller context:
 
 - [../../SKILL.md](../../SKILL.md)
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - [../../reference/producer-output-evidence-contract.md](../../reference/producer-output-evidence-contract.md)
 - [../../reference/packages.released.md](../../reference/packages.released.md)
 - [../../reference/packages.beta.md](../../reference/packages.beta.md)
 
 For runtime behavior, CLI, schema, and workflow-control semantics, use the selected apphost's fresh English `--guide`, same-apphost schema/demo and successful demo compile, plus its version-matched English docs. Repository pages below provide English context but cannot override that exact-runtime evidence.
-Use Build/Edit source as the only workflow-authoring output: `Build(WorkflowScriptInput input)` for new workflows and `Edit(WorkflowInstance workflow, WorkflowScriptInput input)` for revisions. Use C# for `dotnet-so`; use the checked-in Lua template for a new beta `rust-so` workflow. Bind its exact locked version and absolute owning skill root on the external copy, and preserve implementation/version identity for existing sessions. Follow [Version-Matched Workflow Builders](../../reference/so-skill-reference.md#version-matched-workflow-builders). Do not emit direct workflow JSON, embed a complete JSON document in C#, or perform file I/O in the script. Markdown fences are reference/template text only; the apphost reads external inputs, writes canonical workflow JSON, and compiles that JSON. When this design determines target-skill instructions, require the target's own SKILL.md and any applicable local workflow-authoring agent prompts/template hints to preserve this method for self and future workflow revisions; do not extend it to unrelated domain business prompts.
+Use Build/Edit source as the only workflow-authoring output: `Build(WorkflowScriptInput input)` for new workflows and `Edit(WorkflowInstance workflow, WorkflowScriptInput input)` for revisions. Use C# for `dotnet-so`; use Lua Build for a fresh target or Lua Edit on the inspected target Lua template for a new beta `rust-so` workflow. Bind its exact locked version and absolute owning skill root on the external copy, and preserve implementation/version identity for existing sessions. Follow [Version-Matched Workflow Builders](../../reference/so-skill-reference.md#version-matched-workflow-builders). Do not emit direct workflow JSON, embed a complete JSON document in C#, or perform file I/O in the script. Markdown fences are reference/template text only; the apphost reads external inputs, writes canonical workflow JSON, and compiles that JSON. When this design determines target-skill instructions, require the target's own SKILL.md and any applicable local workflow-authoring agent prompts/template hints to preserve this method for self and future workflow revisions; do not extend it to unrelated domain business prompts.
 
 For runtime behavior, CLI, schema, and workflow-control semantics, use the selected apphost's fresh English `--guide`, same-apphost schema/demo, and successful demo compile.
 
@@ -76,7 +76,7 @@ Keep this entrypoint and each contract document below 200 lines. Ship all linked
 
 ## Missing Reference Fallback
 
-Apply this lookup to every skill-local reference in this entrypoint and its contract documents, including the context pack and nested references. For this role, `{skillname}` is `loom-skill-enhancement`.
+This lookup is for enhancement instructions only. Never search installations for missing target inputs. Apply this lookup to every skill-local reference in this entrypoint and its contract documents, including the context pack and nested references. For this role, `{skillname}` is `loom-skill-enhancement`.
 
 1. First try the exact relative path from the referring document's directory in the active skill copy.
 2. If it is missing or unreadable, normalize that path relative to the owning skill root, then look for the same skill-relative path under `~/.agents/skills/{skillname}/`. Expand `~` to the current user's actual home directory. For example, a sibling contract document remains `assets/agents/workflow-designer-01-authority.md` under the fallback root; do not append an unresolved `../../` link to that root.
@@ -108,3 +108,5 @@ Legacy wire value `all` is migration-only; author `whenAllPass` for all-required
 ## Reading CLI output
 
 For machine reads of Loom stdout, set `LOOM_NO_COMPAT_HINT=1` on the child process before `--guide`, identity checks, workflow frames, Ask or progress commands. This also works with older pinned sessions. On supporting hosts, `loom --no-compat-hint <command>` is equivalent. Ordinary CLI output starts with the required Skills + Designer version and a link to update the full skill. MCP stdio is unchanged.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Use the target template, catalog and slug for the candidate. Return design evidence through the active enhancement wait. Keep `target_skill_path` distinct from the enhancer root.

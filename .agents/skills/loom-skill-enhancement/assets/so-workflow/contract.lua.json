@@ -2845,7 +2845,7 @@
     "target_skill_path": "Required root of the skill being enhanced path. It must point at the skill directory that directly contains SKILL.md and assets/so-workflow/.",
     "goal": "Required deterministic skill creation or upgrade goal.",
     "requested_target_skill_changes": "Required description of skill being enhanced files/contracts/assets to create or modify. This is the primary business-outcome contract.",
-    "target_skill_contract_path": "Read the target template's contractBinding.path under its owning root. For this Rust enhancement workflow use assets/so-workflow/contract.lua.json.",
+    "target_skill_contract_path": "Resolve the target template's contractBinding.path under target_skill_path. The enhancer's assets/so-workflow/contract.lua.json governs only its own Rust waits.",
     "expression_binding": "Lua 5.4 predicates under loom.expression.lua, contract version 1.",
     "gate_failure_guidance_contract": "Hard workflow-generation contract: every validation gate must include failureGuidance with a concrete nextAction and evidenceReferences. Each evidence reference must use a target-relative path, verified 1-based startLine/endLine, and an exact source quote that tells the next agent how to repair the failed gate. The workflow designer must self-review every gate before returning success.",
     "channel": "Derived package channel for the enhancement pass. Infer released versus beta from the checked-in unified Loom runtime package lock used by the Skill module and the bound skill package version when needed; do not ask the user to choose a channel during normal Loom Skill Orchestrator enhancement runs.",

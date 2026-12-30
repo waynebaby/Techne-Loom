@@ -12,7 +12,7 @@ Aggregate every result returned by one declared skill enhancement batch. Preserv
 Read these relative references first:
 
 - [../../SKILL.md](../../SKILL.md)
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for every new beta session and every `rust-so` workflow. Only an existing `dotnet-so` session uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the selected apphost's validated `guide_path` and English docs entries supplied in the bounded parent reference context/manifest; never resolve docs relative to this installed skill.
 
@@ -58,3 +58,5 @@ Return a structured aggregate containing:
 - `autopilotAskSurfacesVerified`: boolean for `post_fix_validation`; true only after exhaustive caller inventory and exact current-source evidence verification
 
 Do not modify files, run a repair, or call the next validator. The parent workflow must pass this complete aggregate to one coordinated repair step or to the final serial validation step.
+
+[Enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots). Merge only reports for the same target snapshot and enhancement run. Preserve which root each finding cites. Keep `target_skill_path` distinct from the enhancer root.

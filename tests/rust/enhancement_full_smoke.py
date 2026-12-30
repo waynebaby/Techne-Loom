@@ -14,6 +14,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from LoomMcpSession import McpSession
+from skill_template_smoke import set_runtime_identity
 
 OWNER = "loom-skill-enhancement"
 SKILL = Path(__file__).resolve().parents[2] / ".agents/skills" / OWNER
@@ -96,7 +97,11 @@ class Scenario:
         return dict(**files, mermaid_delivery=dict(artifact_generated=True, status="runtime_path_only"))
 
     def draft(self):
-        data = dict(workflow_template_json=str(self.template), workflow_designer_dispatch_record=LABEL)
+        candidate = set_runtime_identity(read(self.target_template), self.version, self.target)
+        self.candidate = write(self.root / (self.target.name + "--candidate.json"), candidate)
+        assert self.candidate != self.file and candidate["ownerSkillSlug"] == self.target.name
+        assert self.target / candidate["contractBinding"]["path"] == self.target_contract
+        data = dict(workflow_template_json=str(self.candidate), workflow_designer_dispatch_record=LABEL)
         for name in ("gate_failure_guidance_review", "workflow_design_evidence", "reference_authority_decision",
                      "layered_static_validation", "expression_audit", "projection_matrix",
                      "gate_producer_route_matrix", "previous_runnable_reference_disposition"):
@@ -106,7 +111,7 @@ class Scenario:
                               verdict="passed", runtimeVersion=self.version)
         data["reference_manifest"]["generationSetId"] = self.schema["generationSetId"]
         data["phase_design_evidence"] = dict(mode="single", authored_state_node_count=sum(
-            n["$kind"] == "state" for n in read(self.template)["nodes"].values()),
+            n["$kind"] == "state" for n in candidate["nodes"].values()),
             verdict="passed", record_key="phaseDesignEvidence", record_path=data["static_contract_review"]["path"])
         return data
 
@@ -163,7 +168,9 @@ class Scenario:
         if step == "draft_template":
             return self.draft()
         if step == "compile_template":
-            self.audit = self.compile(self.file, "candidate-audit")
+            assert Path(ctx["workflow_template_json"]) == self.candidate
+            self.audit = self.compile(self.candidate, "candidate-audit")
+            assert read(self.audit / "workflow.json") == read(self.candidate)
             return dict(**self.artifacts(), workflow_json_backup=str(self.audit / "workflow.json"),
                         workflow_compile_feedback=dict(status="succeeded", path=str(self.audit)))
         if step == "review_weave_out_subagent_fit":
@@ -191,8 +198,67 @@ class Scenario:
             return dict(**self.artifacts(), event_log_file=str(self.file) + ".events.jsonl",
                         workflow_runtime_copy_json=ctx["workflow_runtime_copy_json"])
         if step == "finalize_lock":
-            return {key: self.ref("completion")["path"]}
+            notes = "skill-plan.md" if self.target != self.skill else "governance-notes.md"
+            return {key: self.ref("completion")["path"],
+                    "checked_in_skill_markdown_asset": "SKILL.md",
+                    "checked_in_package_lock_asset": "assets/so-workflow/so-package-lock.json",
+                    "governance_notes_md": "assets/so-workflow/" + notes,
+                    "node_to_file_map": "assets/so-workflow/node-to-file-map.md"}
         raise AssertionError(step)
+
+    def reject_substitutions(self, step, data):
+        answer = data["payload"]
+        if step == "classify_governance":
+            invalid = [dict(answer, target_skill_path=v) for v in (str(self.skill), ".", "", str(self.root))]
+        elif step == "inspect_existing_workflow_assets":
+            doc = answer["internal_document_evidence"]
+            invalid = [dict(internal_document_evidence=dict(doc, **change)) for change in (
+                dict(checkedInAssetRoot=str(self.skill)), dict(checkedInAssetRoot=None),
+                dict(checkedInAssets=[dict(path=str(self.template))]),
+                dict(target_skill_contract_evidence=dict(path=str(self.contract), parsed=True)))]
+        elif step == "draft_template":
+            paths = [self.file, self.template, self.target_template]
+            for i, change in enumerate((dict(ownerSkillSlug=OWNER), dict(status="succeeded"),
+                                        dict(runtimeBinding="dotnet-so"), dict(runtimeVersion="wrong"),
+                                        dict(context=dict(target_skill_path=str(self.skill))),
+                                        dict(contractBinding=dict(assetRootPath=str(self.skill),
+                                                                  path="assets/so-workflow/contract.lua.json")))):
+                paths.append(write(self.root / f"{self.target.name}--bad-{i}.json", dict(read(self.candidate), **change)))
+            invalid = [dict(answer, workflow_template_json=str(p)) for p in paths]
+        elif step == "compile_template":
+            invalid = [dict(answer, workflow_json_backup=str(p))
+                       for p in (self.template, self.target_template, self.candidate, self.file)]
+            invalid.extend(dict(answer, **{k: str(self.file)}) for k in (
+                "workflow_mermaid_md", "workflow_html", "workflow_analysis_json", "workflow_dataflow_json"))
+            invalid.append(dict(answer, workflow_compile_feedback=dict(status="succeeded", path=str(self.file))))
+        elif step in ("materialize_runtime_copy", "wait_runtime"):
+            field = "event_log_file" if step == "wait_runtime" else "workflow_runtime_copy_json"
+            invalid = [dict(answer, **{field: str(p)}) for p in (
+                self.template, self.candidate, self.target_template, self.root / "loom-skill-enhancement--workflow.current.json")]
+            if step == "wait_runtime":
+                invalid.extend(dict(answer, **{k: str(self.file)}) for k in (
+                    "workflow_mermaid_md", "workflow_html", "workflow_analysis_json", "workflow_dataflow_json"))
+        elif step == "finalize_lock":
+            invalid = [dict(answer, **{field: path}) for field, path in (
+                ("checked_in_skill_markdown_asset", "assets/so-workflow/contract.json"),
+                ("checked_in_package_lock_asset", "SKILL.md"),
+                ("governance_notes_md", "assets/so-workflow/governance-notes.md"),
+                ("governance_notes_md", "SKILL.md"), ("node_to_file_map", "SKILL.md"),
+                ("node_to_file_map", "assets/so-workflow/skill-plan.md"),
+                ("node_to_file_map", str(self.assets / "node-to-file-map.md")))]
+            invalid.extend(dict(answer, completion_manifest_reference=str(p)) for p in (
+                self.template, self.target_template, self.target, self.root / "missing.md"))
+        else:
+            return
+        snapshot = self.file.read_bytes()
+        events = Path(str(self.file) + ".events.jsonl")
+        log = events.read_bytes()
+        for i, payload in enumerate(invalid):
+            operation = f"substitution-{step}-{i}"
+            file = write(self.root / (operation + ".json"), dict(data, payload=payload))
+            error = self.call("skill", "resume", "--workflow-file", self.file, "--result-file", file,
+                              "--operation-id", operation, codes=(2,))
+            assert error and self.file.read_bytes() == snapshot and events.read_bytes() == log, operation
 
     def check_invalid_targets(self):
         for i, invalid in enumerate((None, False, "", ".", str(self.root), str(self.root / "missing"),
@@ -221,6 +287,11 @@ class Scenario:
             assert "assetRootInput" not in binding and Path(binding["assetRootPath"]) == self.skill
             assert self.skill / binding["path"] == self.contract
             assert Path(state["context"]["target_skill_path"]) == self.target
+            if self.target != self.skill:
+                assert state["workflowKind"] == "target_skill_enhancement"
+                assert state["caseId"] != read(self.template)["caseId"]
+            else:
+                assert state["workflowKind"] == "so_self_bootstrap"
             ids = state["caseId"], state["runId"], state["instanceId"]
             if self.identity is None:
                 self.identity = ids
@@ -239,6 +310,8 @@ class Scenario:
                 assert all((self.target / path).is_file() for path in params["checkedInAssets"])
             answer = self.payload(tid.removeprefix("transition."), node, state["context"])
             data = dict(transition_id=tid, wait_id=wait["waitId"], payload=answer, result_id=LABEL + tid)
+            if self.target != self.skill:
+                self.reject_substitutions(tid.removeprefix("transition."), data)
             result = write(self.root / (tid + ".json"), data)
             args = ("skill", "resume", "--workflow-file", self.file, "--result-file", result,
                     "--operation-id", LABEL + "-" + tid)
@@ -291,6 +364,9 @@ class Scenario:
         assert read(Path(ctx["completion_manifest_reference"])) == dict(scenario=LABEL, evidence="completion")
         assert read(Path(ctx["review_fix_loop_evidence"]["path"])) == dict(scenario=LABEL, evidence="review_fix_loop_evidence")
         assert Path(ctx["workflow_runtime_copy_json"]) == self.file
+        assert read(Path(ctx["workflow_json_backup"])) == read(self.candidate)
+        for k in ("checked_in_skill_markdown_asset", "checked_in_package_lock_asset", "governance_notes_md", "node_to_file_map"):
+            assert (self.target / ctx[k]).is_file()
         assert Path(ctx["event_log_file"]).is_file()
         assert Path(ctx["workflow_dataflow_json"]).stat().st_size
         assert ctx["internal_document_evidence"]["target_skill_contract_evidence"]["parsed"] is True

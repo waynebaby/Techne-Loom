@@ -140,6 +140,9 @@ function main() {
   const contractPath = common.resolveExistingFile(common.requireOption(args, '--contract-file'), 'Owning contract');
   const targetRoot = path.resolve(common.requireOption(args, '--target-skill-root'));
   if (!fs.existsSync(targetRoot) || !fs.statSync(targetRoot).isDirectory()) common.fail(`Target skill root '${targetRoot}' does not exist as a directory.`);
+  if (!isWithin(fs.realpathSync(targetRoot), fs.realpathSync(contractPath))) {
+    common.fail('Owning contract must resolve inside the target skill root.');
+  }
   const reportPath = common.resolveDestination(common.requireOption(args, '--report-file'), 'Runtime probe report');
   const evidenceDirectory = `${reportPath.slice(0, reportPath.length - path.extname(reportPath).length)}-evidence`;
   if (fs.existsSync(evidenceDirectory)) common.fail(`Runtime probe evidence directory '${evidenceDirectory}' already exists.`);

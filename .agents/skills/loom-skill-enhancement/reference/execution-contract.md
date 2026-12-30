@@ -27,7 +27,7 @@ Every root `templateKind: so-governed-target-skill` workflow declares `taskType`
 - root of the skill being enhanced path that directly contains `SKILL.md` and `assets/so-workflow/`
 - deterministic skill goal or upgrade request
 - requested changes to the skill being enhanced
-- runtime version authority: the checked-in `assets/so-workflow/so-package-lock.json` plus the current CI/CD-managed skill package version block; derive channel from the bound version shape instead of asking the user
+- enhancement runtime version authority: the installed enhancer’s checked-in `assets/so-workflow/so-package-lock.json` plus the current CI/CD-managed skill package version block; derive channel from the bound version shape instead of asking the user
 - Guide input: directly execute the extracted unified Loom RID apphost (`loom.exe` on Windows, `loom` on Unix) with top-level `--guide`; it returns JSON with `version`, `docs_root`, and `guide_path`
 - optional JSON context file for `loom skill run`; each supplied declared, non-runtime-owned field replaces its existing value and is persisted to the same workflow instance for later resumes
 - optional audit output root
@@ -138,7 +138,7 @@ This gate applies to every skill being enhanced under Loom Skill Orchestrator go
 
 Use the active Lua catalog's `itemType` at each destination. Send objects in `checkedInAssets`, `source_manifest` and strategy `evidence_references`. For each individual pre-repair review or post-fix validation, send `findings` as strings with a clause summary and a reference to the full external record. The aggregate takes the complete finding objects. Keep the original report on disk in either case.
 
-At the final runtime wait, return the original `workflow_runtime_copy_json` path exactly as recorded. Do not select a new file, rewrite its path or omit it.
+Follow [enhancer and target roots](./runtime-and-dispatch.md#enhancer-and-target-roots) for inspection, candidate compilation and delivery. At the final runtime wait, return the original `workflow_runtime_copy_json` path exactly as recorded. Do not select a new file, rewrite its path or omit it.
 
 ### Runtime-Version Semantic Drift Gate (Compulsory)
 

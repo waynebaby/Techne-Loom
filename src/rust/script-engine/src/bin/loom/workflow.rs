@@ -2,6 +2,7 @@ use super::*;
 use std::collections::{HashMap, HashSet};
 use techne_loom_script_engine::decisions::{self, Outcome, meaningful};
 mod contracts;
+pub(super) mod enhancement;
 #[cfg(test)]
 mod parity;
 mod recovery;
@@ -1125,6 +1126,7 @@ fn resume(w: &mut V, c: &ContextCatalog, mut r: V) -> Result<()> {
         c.validate_data(&w["context"])?;
         if w["runtimeBinding"] == "rust-so" && tr["stepKind"] != "askUser" {
             validate_inputs(&tr, &original, &r["payload"])?;
+            enhancement::check(w, &tr, &original, &r["payload"])?;
         }
         let mut passed = predicate(&tr["passExpression"], c, w)?;
         if w["runtimeBinding"] == "rust-so" {

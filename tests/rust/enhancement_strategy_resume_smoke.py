@@ -78,6 +78,9 @@ class StrategyResumeSmoke(unittest.TestCase):
             invoke(APPHOST, "skill", "compile", "--workflow-file", str(workflow))
             invoke(APPHOST, "skill", "run", "--workflow-file", str(workflow), "--operation-id", "start")
             for tid, payload in HISTORICAL_HANDOFFS:
+                if "internal_document_evidence" in payload:
+                    payload = {"internal_document_evidence": {
+                        **payload["internal_document_evidence"], "checkedInAssetRoot": str(skill)}}
                 advance(tid, payload)
 
             shared = {"bounded": True, "source_manifest": manifest}
