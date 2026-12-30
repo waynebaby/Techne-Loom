@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `ao`
 - source_channel: `released`
-- source_version: `0.5.13`
-- source_sha256: `0b8f1d6b4baae0c553a32f420f153e1c4fef566e53c6300a4dc4ede176720582`
-- source_package_sha512: `bnD7U+Wo7tpXz4VV8Q++GGGn7uMRPBR4iZaqOYWMtvcryCwioolDP+njXWfOxUw2qQetP0t1RR/WwTA+y8WEEg==`
-- target_bound_version: `0.5.13`
+- source_version: `0.5.20`
+- source_sha256: `498cd4ea85f3304a26e9f66c86c2f44c725bdb77b933f6323932143f7b068554`
+- source_package_sha512: `3Ss5Obo3Z7KLZgWXPWww8Ny8kwlTr3X+ZXAPSyXE3+Ed0YGSw7ndmsHcvSEI7RY2iANlGq6PUDWuWwDdf/EEAQ==`
+- target_bound_version: `0.5.20`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -25,9 +25,10 @@ This target-local file is the complete AO behavior page extracted from the exact
 [Hub](ao-guide.md) | [Flow](ao-guide-flow.md) | [Index](ao-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.13
-Build: published package 0.5.13
+Version: 0.5.20
+Build: published package 0.5.20
 <!-- guide-version:end -->
+
 
 
 

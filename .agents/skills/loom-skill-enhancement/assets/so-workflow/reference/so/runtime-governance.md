@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `so`
 - source_channel: `released`
-- source_version: `0.5.13`
-- source_sha256: `fe24bece7cb703ec6e9c402516da42e48bf6df964e8ec543ab60f66486783fd8`
-- source_package_sha512: `bnD7U+Wo7tpXz4VV8Q++GGGn7uMRPBR4iZaqOYWMtvcryCwioolDP+njXWfOxUw2qQetP0t1RR/WwTA+y8WEEg==`
-- target_bound_version: `0.5.13`
+- source_version: `0.5.20`
+- source_sha256: `6af2ce90c073faa47b8a7f3640740c4606dd949372644d9941d11fd1d8d1ed77`
+- source_package_sha512: `3Ss5Obo3Z7KLZgWXPWww8Ny8kwlTr3X+ZXAPSyXE3+Ed0YGSw7ndmsHcvSEI7RY2iANlGq6PUDWuWwDdf/EEAQ==`
+- target_bound_version: `0.5.20`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -25,9 +25,10 @@ This target-local file is the complete SO governance page extracted from the exa
 [Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.13
-Build: published package 0.5.13
+Version: 0.5.20
+Build: published package 0.5.20
 <!-- guide-version:end -->
+
 
 
 

@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `so`
 - source_channel: `released`
-- source_version: `0.5.13`
-- source_sha256: `028779276cda2474332e4683f8e6fecfd04bb7ce21cbcdacf95d44276e93a76e`
-- source_package_sha512: `bnD7U+Wo7tpXz4VV8Q++GGGn7uMRPBR4iZaqOYWMtvcryCwioolDP+njXWfOxUw2qQetP0t1RR/WwTA+y8WEEg==`
-- target_bound_version: `0.5.13`
+- source_version: `0.5.20`
+- source_sha256: `335e2af7695ef5eb3cb5c4c2df8f8aca75cf3d36478a69aba7e1c9d1daa75341`
+- source_package_sha512: `3Ss5Obo3Z7KLZgWXPWww8Ny8kwlTr3X+ZXAPSyXE3+Ed0YGSw7ndmsHcvSEI7RY2iANlGq6PUDWuWwDdf/EEAQ==`
+- target_bound_version: `0.5.20`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -25,9 +25,10 @@ This target-local file is the complete Skill-module contracts page extracted fro
 [Hub](so-guide.md) | [Flow](so-guide-flow.md) | [Index](so-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.13
-Build: published package 0.5.13
+Version: 0.5.20
+Build: published package 0.5.20
 <!-- guide-version:end -->
+
 
 
 
