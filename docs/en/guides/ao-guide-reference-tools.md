@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/ao-guide-reference-tools.md) | [Reference index](ao-guide-reference.md) | [Flow](ao-guide-flow.md) | [Hub](ao-guide.md)
 
 <!-- guide-version:start -->
-Version: 0.5.27
-Build: published package 0.5.27
+Version: 0.5.28
+Build: published package 0.5.28
 <!-- guide-version:end -->
 
 

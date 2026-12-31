@@ -10,28 +10,28 @@ The 17 stable packages include eight .NET runtimes, eight Rust runtimes and one 
 
 | Implementation | RID | Loom runtime package | Version | Apphost |
 | --- | --- | --- | --- | --- |
-| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.27` | `loom.exe` |
-| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.27` | `loom.exe` |
-| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.27` | `loom` |
-| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.27` | `loom` |
-| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.27` | `loom` |
-| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.27` | `loom` |
-| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.27` | `loom` |
-| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.27` | `loom` |
-| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.27` | `loom.exe` |
-| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.27` | `loom.exe` |
-| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.27` | `loom` |
-| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.27` | `loom` |
-| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.27` | `loom` |
-| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.27` | `loom` |
-| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.27` | `loom` |
-| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.27` | `loom` |
+| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.28` | `loom.exe` |
+| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.28` | `loom.exe` |
+| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.28` | `loom` |
+| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.28` | `loom` |
+| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.28` | `loom` |
+| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.28` | `loom` |
+| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.28` | `loom` |
+| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.28` | `loom` |
+| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.28` | `loom.exe` |
+| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.28` | `loom.exe` |
+| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.28` | `loom` |
+| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.28` | `loom` |
+| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.28` | `loom` |
+| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.28` | `loom` |
+| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.28` | `loom` |
+| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.28` | `loom` |
 <!-- active-runtime-set:end -->
 
 ## Version
 
 <!-- package-version-block:start -->
-- Version `0.5.27` applies to all 17 stable packages, including eight .NET runtimes, eight Rust runtimes and the no-RID `Techne.Loom.Abstractions` SDK.
+- Version `0.5.28` applies to all 17 stable packages, including eight .NET runtimes, eight Rust runtimes and the no-RID `Techne.Loom.Abstractions` SDK.
 - Main promotes the newer beta patch or advances the stable version.
 <!-- package-version-block:end -->
 
@@ -44,23 +44,23 @@ Use the exact version above. Do not request `latest`, a range, or another RID.
 <!-- package-dotnet-block:start -->
 | Product | RID | Runtime package | NuGet acquisition | GitHub fallback |
 | --- | --- | --- | --- | --- |
-| Rust Runtime | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-x64.0.5.27.nupkg.sha512) |
-| Rust Runtime | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-arm64.0.5.27.nupkg.sha512) |
-| Rust Runtime | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-x64.0.5.27.nupkg.sha512) |
-| Rust Runtime | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-arm64.0.5.27.nupkg.sha512) |
-| Rust Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-x64.0.5.27.nupkg.sha512) |
-| Rust Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-arm64.0.5.27.nupkg.sha512) |
-| Rust Runtime | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-x64.0.5.27.nupkg.sha512) |
-| Rust Runtime | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `loom runtime resolve --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-arm64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `win-x64` | `Techne.Loom.Runtime.win-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-x64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-arm64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-x64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-arm64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-x64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-x64.0.5.27.nupkg.sha512) |
-| Loom Runtime | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-arm64.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-arm64.0.5.27.nupkg.sha512) |
-| SDK | `—` | `Techne.Loom.Abstractions` | `dotnet add package Techne.Loom.Abstractions --version 0.5.27` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Abstractions.0.5.27.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Abstractions.0.5.27.nupkg.sha512) |
+| Rust Runtime | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-x64.0.5.28.nupkg.sha512) |
+| Rust Runtime | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.win-arm64.0.5.28.nupkg.sha512) |
+| Rust Runtime | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-x64.0.5.28.nupkg.sha512) |
+| Rust Runtime | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-arm64.0.5.28.nupkg.sha512) |
+| Rust Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-x64.0.5.28.nupkg.sha512) |
+| Rust Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.linux-musl-arm64.0.5.28.nupkg.sha512) |
+| Rust Runtime | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-x64.0.5.28.nupkg.sha512) |
+| Rust Runtime | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `loom runtime resolve --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.Rust.osx-arm64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `win-x64` | `Techne.Loom.Runtime.win-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-x64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.win-arm64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-x64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-arm64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-x64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.linux-musl-arm64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-x64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-x64.0.5.28.nupkg.sha512) |
+| Loom Runtime | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `loom runtime resolve --workflow-file <existing> --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-arm64.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Runtime.osx-arm64.0.5.28.nupkg.sha512) |
+| SDK | `—` | `Techne.Loom.Abstractions` | `dotnet add package Techne.Loom.Abstractions --version 0.5.28` | [`.nupkg`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Abstractions.0.5.28.nupkg) + [`.sha512`](https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/Techne.Loom.Abstractions.0.5.28.nupkg.sha512) |
 <!-- package-dotnet-block:end -->
 
 
@@ -87,14 +87,14 @@ Detect one supported RID from the host OS, architecture, and Linux libc, then ac
 NuGet exact package URL:
 
 ```text
-https://api.nuget.org/v3-flatcontainer/<package-id-lowercase>/0.5.27/<package-id-lowercase>.0.5.27.nupkg
+https://api.nuget.org/v3-flatcontainer/<package-id-lowercase>/0.5.28/<package-id-lowercase>.0.5.28.nupkg
 ```
 
 GitHub exact package and checksum use the same filename under the stable release:
 
 ```text
-https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/<PackageId>.0.5.27.nupkg
-https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/<PackageId>.0.5.27.nupkg.sha512
+https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/<PackageId>.0.5.28.nupkg
+https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/<PackageId>.0.5.28.nupkg.sha512
 ```
 
 Before extraction, verify package identity, exact version, RID, nuspec, `tools/<rid>/runtime.json`, archive paths and sizes, apphost, and English guide files. Reject mismatches and unsafe ZIP entries.

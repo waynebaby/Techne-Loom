@@ -1663,7 +1663,7 @@
   "caseId": "loom-plan-execution",
   "runId": "template:loom-plan-execution",
   "runtimeBinding": "rust-so",
-  "runtimeVersion": "0.5.27",
+  "runtimeVersion": "0.5.28",
   "expressionBinding": {
     "language": "lua",
     "languageVersion": "5.4",

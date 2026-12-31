@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/loom-guide.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.27
-Build: published package 0.5.27
+Version: 0.5.28
+Build: published package 0.5.28
 <!-- guide-version:end -->
 
 ## CLI output and version matching

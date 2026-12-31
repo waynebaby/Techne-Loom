@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `so`
 - source_channel: `released`
-- source_version: `0.5.27`
-- source_sha256: `89a619249c21f64c48a1a90400d564e7071bfe67882117b7bae9a9245cd6304c`
-- source_package_sha512: `s6vR4r74tASQGX5LRe8CW5dOYM/XH78hg1u6nqYksIUh6vgfWkocbTXAyoXUPSYfUvZ22KrvpP8Uw1S2G6Upnw==`
-- target_bound_version: `0.5.27`
+- source_version: `0.5.28`
+- source_sha256: `af61efcee90290fc080be4023e301ffbb1f61f22e97ad7527f7998627987f66a`
+- source_package_sha512: `eyq2kBy/B13cANNPcil6LLZO8X9GS5eCYKlQ0X+zUuq5FkavxGHZ3ozKHo0FJSTG6yIfYl8y7DOIb8qZrWNg4A==`
+- target_bound_version: `0.5.28`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete SO governance page extracted from the exa
 
 # SkillOrchestrator Guide: Governance
 
-[Hub](https://github.com/waynebaby/Techne-Loom/blob/3080247945a0bea7124a64ef3b60f2b05916a59e/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/3080247945a0bea7124a64ef3b60f2b05916a59e/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/3080247945a0bea7124a64ef3b60f2b05916a59e/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/3080247945a0bea7124a64ef3b60f2b05916a59e/docs/en/README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.27
-Build: published package 0.5.27
+Version: 0.5.28
+Build: published package 0.5.28
 <!-- guide-version:end -->
 
 
