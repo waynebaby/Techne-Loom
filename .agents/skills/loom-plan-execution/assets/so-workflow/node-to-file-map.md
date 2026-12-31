@@ -1,7 +1,7 @@
 # AO Governance Node To File Map
 
 All checked-in document paths in this map are relative to the target skill root `.agents/skills/loom-plan-execution`. Absolute paths, `..` traversal, repository-global `docs/` paths, and another skill root are invalid map targets. Runtime-owned outputs use explicit placeholders and are not checked-in document ownership.
-- Bound AO package runtime version: `0.5.26-beta`.
+- Bound AO package runtime version: `0.5.27-beta`.
 
 ## Priority 1: Skill Being Enhanced
 

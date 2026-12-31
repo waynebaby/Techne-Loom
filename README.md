@@ -5,34 +5,34 @@
 <!-- release-notes:start -->
 ---
 
-## 🚀 Release Notes · `v0.5.26-beta` · December 2026
+## 🚀 Release Notes · `v0.5.27-beta` · December 2026
 
-> [What’s New](CHANGELOG.md) · Skills + Designer `0.5.26-beta` · JSON via `loom --no-compat-hint --version`
+> [What’s New](CHANGELOG.md) · Skills + Designer `0.5.27-beta` · JSON via `loom --no-compat-hint --version`
 
 > **beta release — synced by publish actions.**
-> New sessions require Rust. Verify the exact NuGet package against the registration packageHash and the GitHub asset against its matching `.sha512`.
+> Use Rust for all new sessions. Use .NET only to resume an existing .NET session. Verify NuGet downloads against the registration packageHash and GitHub downloads against the matching `.sha512` file.
 > Full package list → [`packages.beta.md`](packages.beta.md)
 
 ### 📦 Packages In This Release
 
 ```text
-Techne.Loom.Runtime.win-x64 0.5.26-beta
-Techne.Loom.Runtime.win-arm64 0.5.26-beta
-Techne.Loom.Runtime.linux-x64 0.5.26-beta
-Techne.Loom.Runtime.linux-arm64 0.5.26-beta
-Techne.Loom.Runtime.linux-musl-x64 0.5.26-beta
-Techne.Loom.Runtime.linux-musl-arm64 0.5.26-beta
-Techne.Loom.Runtime.osx-x64 0.5.26-beta
-Techne.Loom.Runtime.osx-arm64 0.5.26-beta
-Techne.Loom.Runtime.Rust.win-x64 0.5.26-beta
-Techne.Loom.Runtime.Rust.win-arm64 0.5.26-beta
-Techne.Loom.Runtime.Rust.linux-x64 0.5.26-beta
-Techne.Loom.Runtime.Rust.linux-arm64 0.5.26-beta
-Techne.Loom.Runtime.Rust.linux-musl-x64 0.5.26-beta
-Techne.Loom.Runtime.Rust.linux-musl-arm64 0.5.26-beta
-Techne.Loom.Runtime.Rust.osx-x64 0.5.26-beta
-Techne.Loom.Runtime.Rust.osx-arm64 0.5.26-beta
-Techne.Loom.Abstractions 0.5.26-beta
+Techne.Loom.Runtime.Rust.win-x64 0.5.27-beta
+Techne.Loom.Runtime.Rust.win-arm64 0.5.27-beta
+Techne.Loom.Runtime.Rust.linux-x64 0.5.27-beta
+Techne.Loom.Runtime.Rust.linux-arm64 0.5.27-beta
+Techne.Loom.Runtime.Rust.linux-musl-x64 0.5.27-beta
+Techne.Loom.Runtime.Rust.linux-musl-arm64 0.5.27-beta
+Techne.Loom.Runtime.Rust.osx-x64 0.5.27-beta
+Techne.Loom.Runtime.Rust.osx-arm64 0.5.27-beta
+Techne.Loom.Runtime.win-x64 0.5.27-beta
+Techne.Loom.Runtime.win-arm64 0.5.27-beta
+Techne.Loom.Runtime.linux-x64 0.5.27-beta
+Techne.Loom.Runtime.linux-arm64 0.5.27-beta
+Techne.Loom.Runtime.linux-musl-x64 0.5.27-beta
+Techne.Loom.Runtime.linux-musl-arm64 0.5.27-beta
+Techne.Loom.Runtime.osx-x64 0.5.27-beta
+Techne.Loom.Runtime.osx-arm64 0.5.27-beta
+Techne.Loom.Abstractions 0.5.27-beta
 ```
 
 > The list is updated automatically after each channel publish. No floating package aliases are published.
