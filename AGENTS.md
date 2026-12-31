@@ -9,6 +9,8 @@
 
 This workspace may use the shared virtual environment pointer from `.venv.path`.
 
+Keep local Python tools outside all skill roots. Never copy scripts, bytecode, caches, virtual environments, or links to external tools into a skill, migration candidate or published skill bundle. Check the actual directory including ignored files before delivery.
+
 - Resolve `.venv.path` with PowerShell on Windows or bash on Linux before invoking Python tooling.
 - If the configured `.venv.path` target does not exist, initialize that virtual environment before invoking Python tooling.
 

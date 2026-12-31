@@ -4,6 +4,8 @@
 
 ## Tool behavior
 
+The following commands are optional repository maintenance tools. Keep them outside skill directories. Candidate creation and verification reject Python files, bytecode, caches and links into external tooling. Move local tools out of the skill before retrying. Normal execution uses `loom skill start` on the verified Rust apphost.
+
 [scripts/LoomSkillMigration.py](../../scripts/LoomSkillMigration.py) provides four separate steps:
 
 - `inspect` reads `SKILL.md`, package locks, templates, contracts, install/bootstrap files, MCP-named files, and references. It records hashes, exact runtime and expression bindings, lock versions, module, RID policy, contract field types/owners, and paths for old entrypoints.
