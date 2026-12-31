@@ -51,9 +51,9 @@ Record the changed files and map each accepted repair to only the invalidated ch
 
 - Review every `accepted`, `rebutted`, and `needs_validation` finding together. Do not open one rewrite loop per finding.
 
-- Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release). For each proposed blocker verify the workflow, requirement or changed dependency and affected decision. Keep the original finding and link it to the fix and recheck, a reasoned no-change disposition or a residual blocker. Never erase unresolved entries to report readiness.
+- Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release). Populate `residualBlockers` from the reviewed dispositions. Retain every unresolved in-scope blocker, including unproven dependencies and regressions. Keep every original finding. For each removal, link to evidence of the repair and recheck or to a reasoned rebuttal with its scope evidence. Never clear the list to claim readiness or overwrite the original report.
 
-- Repair the gate or mapping when it is defective. Recheck affected missing-evidence and missing-approval cases in isolation. Mark unexecuted tests `not run` and keep missing required proof blocking. Never launch a live release, manufacture audit records or supply human approval to close a finding.
+- Repair defective gates or mappings and recheck the affected routes in isolation. Confirm that missing required evidence or approval still blocks release or triggers the documented wait. Record unavailable tests as `not run` with reasons and keep mandatory gaps blocking. Never weaken a target gate, launch a live release, fabricate a receipt or supply human approval to close a finding.
 
 - Apply one coordinated repair pass across the affected `SKILL.md`, package lock or reference docs, workflow template, node map, and target-local assets. Preserve strengths and governance constraints that the aggregate identifies.
 
