@@ -9,6 +9,19 @@ DOCS = ROOT / "docs"
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_packaged_guides_and_article_keep_both_channel_indexes(self):
+        for lang, suffix in (("en", ""), ("zh-cn", ".zh-CN")):
+            for page in ("guides/loom-guide", "guides/ao-guide-flow", "guides/so-guide-flow",
+                         "articles/skill-execution-engineering"):
+                path = DOCS / lang / (page + ".md")
+                text = path.read_text(encoding="utf-8-sig")
+                for channel in ("released", "beta"):
+                    with self.subTest(page=path, channel=channel):
+                        name = f"packages.{channel}{suffix}.md"
+                        self.assertIn(f"](../../../{name})", text)
+                        self.assertTrue((ROOT / name).is_file())
+                        self.assertIn("Techne.Loom.Runtime.Rust.<rid>", text)
+
     def test_native_resolution_on_both_channels(self):
         for file in [*ROOT.glob("README*.md"), ROOT / "src/rust/loom-guide.md",
                      *DOCS.glob("*/reference/runtime/platform-detection.md")]:

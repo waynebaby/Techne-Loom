@@ -373,7 +373,7 @@ flowchart TD
 
 对于 Skill 作者，斜杠命令通常更简单。若要直接集成 Loom Skill Orchestrator 或检查其底层 Workflow 合同，请使用 `loom skill` CLI。
 
-稳定版和 beta 的新会话均要求 `Techne.Loom.Runtime.Rust.<rid>`。CLI、提问、MCP、设计、审查和执行全程使用同一份已验证的 Rust 程序，新工作流使用 Lua 5.4。Rust 缺失或校验失败时停止启动。已有 Rust 和 .NET 会话继续使用各自原来的实现和精确版本。
+稳定版和 beta 的新会话均要求 `Techne.Loom.Runtime.Rust.<rid>`。CLI、提问、MCP、设计、审查和执行全程使用同一份已验证的 Rust 程序，新工作流使用 Lua 5.4。Rust 缺失或校验失败时停止启动。已有 Rust 和 .NET 会话继续使用各自原来的实现和精确版本。 请从[稳定版](../../../packages.released.zh-CN.md)或 [beta](../../../packages.beta.zh-CN.md) 索引选择对应 RID 的精确版本。
 
 > 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
 

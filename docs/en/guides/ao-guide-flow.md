@@ -116,7 +116,7 @@ flowchart TD
 
 ## Runtime Checklist
 
-> Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version.
+> Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version. See the [stable](../../../packages.released.md) and [beta](../../../packages.beta.md) indexes for exact RID packages.
 
 - Detect one supported RID from OS, architecture, and Linux libc; acquire only the exact published `Techne.Loom.Runtime.Rust.<rid>` package for that RID; route agent operations through `loom agent`.
 - Verify package identity, version, SHA-512, nuspec, manifest, ZIP safety, apphost, and English guide files before extraction.

@@ -374,7 +374,7 @@ Legend: 📝 target Skill; 🔎 invocation or delegated work; ❓ question or st
 
 The slash-command route is usually simpler for a Skill author. Use the `loom skill` CLI when integrating the Loom Skill Orchestrator directly or inspecting its lower-level workflow contract.
 
-Both stable and beta require `Techne.Loom.Runtime.Rust.<rid>` for every new session. Use one verified Rust apphost for CLI, Ask, MCP, design, review and execution. New workflows use Lua 5.4. Missing or invalid Rust blocks startup. Resume existing Rust and .NET sessions with their original implementation and exact version.
+Both stable and beta require `Techne.Loom.Runtime.Rust.<rid>` for every new session. Use one verified Rust apphost for CLI, Ask, MCP, design, review and execution. New workflows use Lua 5.4. Missing or invalid Rust blocks startup. Resume existing Rust and .NET sessions with their original implementation and exact version. See the [stable](../../../packages.released.md) and [beta](../../../packages.beta.md) indexes for exact RID packages.
 
 > Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.
 

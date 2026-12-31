@@ -47,7 +47,12 @@ def check(app, version, implementation):
                     for link in ("../loom-guide.md", "workflow-builder.lua"):
                         assert f"]({link})" in index and (contracts / link).is_file(), link
             if args == ("--capabilities",):
-                assert "--no-compat-hint" in json.loads(body)["capabilities"]["options"]
+                caps = json.loads(body)["capabilities"]
+                assert "--no-compat-hint" in caps["options"]
+                assert caps["requiresPython"] is False
+                assert ("runtime resolve" in caps["root"]) == (implementation == "rust")
+                if implementation == "rust":
+                    assert "start" in caps["skill"]
             if args != ("--guide",):
                 assert json.loads(body)["implementation"] == implementation
             for raw in [invoke("--no-compat-hint", *args), invoke(*args, suppression="1")]:

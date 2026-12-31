@@ -116,7 +116,7 @@ flowchart TD
 
 ## Runtime 检查
 
-> 两个渠道都发布 8 个 `Techne.Loom.Runtime.Rust.<rid>` 新会话包、8 个 `Techne.Loom.Runtime.<rid>` 旧会话兼容包和 1 个 `Techne.Loom.Abstractions` SDK，版本一致。
+> 两个渠道都发布 8 个 `Techne.Loom.Runtime.Rust.<rid>` 新会话包、8 个 `Techne.Loom.Runtime.<rid>` 旧会话兼容包和 1 个 `Techne.Loom.Abstractions` SDK，版本一致。 请从[稳定版](../../../packages.released.zh-CN.md)或 [beta](../../../packages.beta.zh-CN.md) 索引选择对应 RID 的精确版本。
 
 - 根据操作系统、CPU 架构和 Linux libc 检测唯一 RID，只获取该 RID 对应的精确 `Techne.Loom.Runtime.Rust.<rid>` 发布包；agent 操作通过 `loom agent` 路由。
 - 解压前校验 package identity、版本、SHA-512、nuspec、manifest、ZIP 安全、apphost 和英文 guide 文件。
