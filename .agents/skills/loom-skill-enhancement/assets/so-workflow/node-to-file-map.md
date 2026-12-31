@@ -1,7 +1,7 @@
 # Node To File Map
 
 This map describes `loom-skill-enhancement` itself. All checked-in document paths in this map are relative to the target skill root. For this map that root is the enhancer itself. In a cross-skill run resolve enhancement roles and policy here, then inspect the target’s own map under `target_skill_path`. Only self-enhancement shares both roots. Absolute paths, `..` traversal, repository-global `docs/` paths, and another skill root are invalid map targets. Runtime-owned outputs use explicit placeholders and are not checked-in document ownership.
-- Bound SO package runtime version: `0.5.27-beta`.
+- Bound SO package runtime version: `0.5.28-beta`.
 - New enhancements use Rust only. Resume existing workflows on the recorded binding and version.
 
 ## Priority 1: Skill Being Enhanced
