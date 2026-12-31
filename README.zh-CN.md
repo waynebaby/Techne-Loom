@@ -11,7 +11,7 @@
 
 > **stable 发布版本 — 由发布工作流自动同步。**
 > 新会话按 RID 选择 Rust 包。仅恢复已有 .NET 会话时使用 .NET 包。NuGet 下载使用注册信息中的 packageHash 校验，GitHub 下载使用配套的 `.sha512` 文件校验。
-> 完整包列表 → [`packages.stable.zh-CN.md`](packages.stable.zh-CN.md)
+> 完整包列表 → [`packages.released.zh-CN.md`](packages.released.zh-CN.md)
 
 ### 📦 本次发布的包
 

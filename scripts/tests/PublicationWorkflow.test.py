@@ -163,6 +163,32 @@ class RefreshFixture:
     def snapshot(self, paths):
         return {path: (self.root / path).read_bytes() for path in paths}
 
+    def test_release_note_links_resolve_in_both_languages(self):
+        self.offline_step(self.refresh)
+        for readme, suffix in zip(self.readmes, ("", ".zh-CN")):
+            with self.subTest(page=readme, channel=self.channel):
+                name = f"packages.{self.channel}{suffix}.md"
+                note = (self.root / readme).read_text(encoding="utf-8").split("<!-- release-notes:end -->")[0]
+                self.assertIn(f"[`{name}`]({name})", note)
+                self.assertTrue((self.root / name).is_file())
+
+    def test_verify_rejects_stale_cross_channel_and_wrong_language_links(self):
+        self.offline_step(self.refresh)
+        alternate = "released" if self.channel == "beta" else "beta"
+        for readme, suffix in zip(self.readmes, ("", ".zh-CN")):
+            path = self.root / readme
+            original = path.read_text(encoding="utf-8")
+            name = f"packages.{self.channel}{suffix}.md"
+            wrong_language = "" if suffix else ".zh-CN"
+            for wrong in (f"packages.stable{suffix}.md", f"packages.{alternate}{suffix}.md",
+                          f"packages.{self.channel}{wrong_language}.md"):
+                with self.subTest(page=readme, target=wrong):
+                    damaged = original.replace(f"]({name})", f"]({wrong})", 1)
+                    self.assertNotEqual(original, damaged)
+                    path.write_text(damaged, encoding="utf-8")
+                    self.offline_step(self.verify, "package index link")
+            path.write_text(original, encoding="utf-8")
+
     def check_skill_refresh(self, unchanged, channel):
         repository = WORKFLOWS.parents[1]
         for language in ("en", "zh-cn"):

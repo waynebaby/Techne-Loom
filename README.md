@@ -11,7 +11,7 @@
 
 > **stable release — synced by publish actions.**
 > Use Rust for all new sessions. Use .NET only to resume an existing .NET session. Verify NuGet downloads against the registration packageHash and GitHub downloads against the matching `.sha512` file.
-> Full package list → [`packages.stable.md`](packages.stable.md)
+> Full package list → [`packages.released.md`](packages.released.md)
 
 ### 📦 Packages In This Release
 

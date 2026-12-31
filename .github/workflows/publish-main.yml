@@ -644,7 +644,7 @@ jobs:
                   "",
                   f"> **{channel_label} release — synced by publish actions.**",
                   runtime_selection_en,
-                  f"> Full package list → [`packages.{channel_label}.md`](packages.{channel_label}.md)",
+                  f"> Full package list → [`packages.{channel}.md`](packages.{channel}.md)",
                   "",
                   "### 📦 Packages In This Release",
                   "",
@@ -676,7 +676,7 @@ jobs:
                   "",
                   f"> **{channel_label} 发布版本 — 由发布工作流自动同步。**",
                   runtime_selection_zh,
-                  f"> 完整包列表 → [`packages.{channel_label}.zh-CN.md`](packages.{channel_label}.zh-CN.md)",
+                  f"> 完整包列表 → [`packages.{channel}.zh-CN.md`](packages.{channel}.zh-CN.md)",
                   "",
                   "### 📦 本次发布的包",
                   "",
@@ -1230,6 +1230,10 @@ jobs:
               text = index.read_text(encoding="utf-8")
               if index.name.startswith("README"):
                   notes = block(text, "release-notes")
+                  target = index.name.replace("README", "packages.released")
+                  links = re.findall(r"\[`(packages\.[^`]+)`\]\(([^)]+)\)", notes)
+                  if links != [(target, target)] or not Path(target).is_file():
+                      raise SystemExit(f"{index} has an incorrect package index link, expected {target}")
                   require_rows([row for row in notes.splitlines() if row.startswith("Techne.Loom.")],
                                [f"{package} {version}" for package in expected], "release rows")
                   if f"`v{version}`" not in notes:
