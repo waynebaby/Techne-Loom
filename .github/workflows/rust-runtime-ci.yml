@@ -10,7 +10,7 @@ on:
     branches:
       - feature/rust-runtime
       - plan/loom-efficiency
-      # publish-development.yml already calls this entire workflow on development pushes.
+      # Both publishing workflows call this workflow with their exact version.
     paths:
       - '.agents/skills/loom-*/**'
       - 'src/rust/**'
@@ -22,10 +22,12 @@ on:
       - 'plans/rust-runtime/**'
       - 'plans/loom-efficiency/**'
       - '.github/workflows/publish-development.yml'
+      - '.github/workflows/publish-main.yml'
       - '.github/workflows/rust-runtime-ci.yml'
   pull_request:
     branches:
       - development
+      - main
     paths:
       - '.agents/skills/loom-*/**'
       - 'src/rust/**'
@@ -37,6 +39,7 @@ on:
       - 'plans/rust-runtime/**'
       - 'plans/loom-efficiency/**'
       - '.github/workflows/publish-development.yml'
+      - '.github/workflows/publish-main.yml'
       - '.github/workflows/rust-runtime-ci.yml'
 
 permissions:
@@ -64,7 +67,11 @@ jobs:
           if [[ -z "$version" ]]; then
             version="$(python3 scripts/ResolveSharedPackageVersion.py --release-set-file release-set.json --channel beta --include-rust-candidate)"
           fi
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta$ ]]
+          if [[ "$GITHUB_REF" == refs/heads/main && -n "$SHARED_VERSION" ]]; then
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          else
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta$ ]]
+          fi
           echo "package_version=$version" >> "$GITHUB_OUTPUT"
 
   closure:
@@ -89,7 +96,7 @@ jobs:
           from pathlib import Path
 
           records = json.loads(Path("package-evidence/packages.json").read_text())
-          print(f"### Verified beta packages ({len(records)})")
+          print(f"### Verified channel packages ({len(records)})")
           print("| RID | Runtime | Package | Version | MiB | SHA-512 | Source |")
           print("|---|---|---|---|---:|---|---|")
           rows = []
@@ -264,11 +271,7 @@ jobs:
         if: matrix.rid == 'linux-x64'
         run: |
           chmod +x dotnet-package/tools/linux-x64/loom extracted/tools/linux-x64/loom
-          locked="$(python -c 'import json; print(json.load(open(".agents/skills/loom-skill-enhancement/assets/so-workflow/so-package-lock.json"))["resolved_version"])')"
-          host="$(python scripts/ResolveLoomRuntime.py --cache historical-cache --version "$locked" --implementation dotnet)"
-          test "$host" = "$(python scripts/ResolveLoomRuntime.py --cache historical-cache --version "$locked" --implementation dotnet --offline)"
-          id=Techne.Loom.Runtime.linux-x64
-          python tests/rust/historical_smoke.py dotnet-package/tools/linux-x64/loom extracted/tools/linux-x64/loom --evidence-file historical.json --package-file "historical-cache/packages/nuget/$id/$locked/$id.$locked.nupkg"
+          python tests/rust/historical_smoke.py dotnet-package/tools/linux-x64/loom extracted/tools/linux-x64/loom --evidence-file historical.json
       - uses: actions/upload-artifact@v4
         if: matrix.rid == 'linux-x64'
         with:
@@ -276,10 +279,13 @@ jobs:
           path: historical.json
           if-no-files-found: error
           retention-days: 7
-      - name: Resolve beta CLI, SO templates and both MCP configurations from the packaged feed
+      - name: Resolve Rust CLI, SO templates and both MCP configurations from the packaged feed
         if: matrix.install_musl != true
         shell: bash
-        run: python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION"
+        run: |
+          app=extracted/tools/${{ matrix.rid }}/loom${{ runner.os == 'Windows' && '.exe' || '' }}
+          chmod +x "$app"
+          python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION" "$app"
       - name: Verify packaged guides and .NET Lua hosts
         if: matrix.install_musl != true
         shell: bash
@@ -345,7 +351,7 @@ jobs:
           chmod +x dotnet-package/tools/${{ matrix.rid }}/loom
           docker run --rm -e LOOM_PACKAGE_VERSION -v "$PWD:/work:ro" -w /work python:3.12-alpine sh -ec '
             apk add --no-cache libstdc++ libgcc icu-libs libssl3
-            python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION"
+            python tests/rust/consumer_smoke.py candidate "$LOOM_PACKAGE_VERSION" extracted/tools/${{ matrix.rid }}/loom
             python tests/rust/dotnet_package_smoke.py dotnet-package/tools/${{ matrix.rid }}/loom
             python plans/rust-runtime/compare_installed_cli.py dotnet-package/tools/${{ matrix.rid }}/loom extracted/tools/${{ matrix.rid }}/loom "$LOOM_PACKAGE_VERSION"
             extracted/tools/${{ matrix.rid }}/loom --guide

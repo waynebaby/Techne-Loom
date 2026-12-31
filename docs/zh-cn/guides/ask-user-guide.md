@@ -3,8 +3,8 @@
 [English](../../en/guides/ask-user-guide.md) | [指南索引](README.md) | [设计](../architecture/ask-user-design.md)
 
 <!-- guide-version:start -->
-版本：0.5.26
-构建：已发布的 0.5.26 包
+版本：0.5.27-beta
+构建：已发布的 0.5.27-beta 包
 <!-- guide-version:end -->
 
 > 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。

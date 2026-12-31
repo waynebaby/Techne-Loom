@@ -8,7 +8,7 @@
 
 使用 owning skill 的 checked-in lock 或版本区块中的精确版本。直接调用者从 package index 选择 channel。不要解析 `latest`、使用版本范围或替换为相邻版本。
 
-stable NuGet 发布集合包含 8 个 .NET `Techne.Loom.Runtime.<rid>` package，另有一个相同精确版本和渠道的无 RID `Techne.Loom.Abstractions` 契约 SDK。beta release 也可能包含 `Techne.Loom.Runtime.Rust.<rid>` package。AO 与 SO 仍是由 `loom agent` 和 `loom skill` 调用的独立实现模块，不是不同的 CLI 或 release version。
+两个渠道各发布同一精确版本的 17 个包，包括供新会话使用的 8 个 Rust 包、供已有会话使用的 8 个 .NET 兼容包和 1 个无 RID 的 `Techne.Loom.Abstractions` SDK。
 
 ## Implementation 选择
 
@@ -20,7 +20,7 @@ loom --capabilities
 loom --guide
 ```
 
-stable package 使用 .NET。beta package 优先匹配的 Rust package，只有权威 feed 确认宿主 RID 对应 Rust package 缺失后才使用同版本 .NET。超时、重定向、哈希不匹配、归档不安全、guide 无效或启动失败都不能证明 package 缺失。现有 workflow 继续绑定存储的 implementation 和版本。
+稳定版和 beta 的新会话均要求 `Techne.Loom.Runtime.Rust.<rid>`。CLI、提问、MCP、设计、审查和执行全程使用同一份已验证的 Rust 程序，新工作流使用 Lua 5.4。Rust 缺失或校验失败时停止启动。已有 Rust 和 .NET 会话继续使用各自原来的实现和精确版本。
 
 ## 检测唯一 RID
 
@@ -45,11 +45,13 @@ osx-arm64
 
 缓存未命中时，再检查标准 NuGet global-packages cache 中是否有通过校验的精确包。新建或修复 generation 必须先暂存并校验，再原子发布；不得覆盖其他有效或正在使用的 generation。
 
-下载的 NuGet package 必须与精确 registration catalog entry 中的 Base64 `packageHash` 匹配。同版本 GitHub Release asset 只允许作为回退，并且必须通过对应 `.nupkg.sha512` sidecar 校验。使用精确文件名，不要浮动版本。使用本 checkout resolver 作为唯一 implementation selector；不要添加第二个 resolver，也不要因为 integrity 或 startup 错误切换 implementation。
+下载的 NuGet 包必须按精确版本注册目录的 `packageHash` 验证。经明确批准后才可用同版本 GitHub 资产及其匹配的 `.nupkg.sha512`，不能切换实现。
+
+使用已验证的 Rust 程序运行 `loom --no-compat-hint runtime resolve --version <精确版本>`，或用 `loom --no-compat-hint runtime resolve --skill-root <所属技能目录>` 读取 SO 锁。命令返回程序绝对路径，加 `--mcp skill` 或 `--mcp agent` 可输出 MCP 配置。已有会话用 `--workflow-file <路径>`，早于版本锁的旧文件还需提供原始 `--version`。`--describe` 只显示选择结果。`--offline` 仅使用已验证缓存或显式指定且带 SHA-512 校验文件的可信本地 `--feed`。无需 Python 启动脚本。
 
 ### NuGet SHA-512 排查
 
-针对精确 package ID 和版本，获取 `https://api.nuget.org/v3/registration5-semver1/<lowercase-package-id>/<version>.json`，跟随所选条目的 `catalogEntry` 链接并读取其 `packageHash`。请对原始 `.nupkg` 字节计算哈希，不要对解压后的文件计算。
+针对精确 package ID 和版本，获取 `https://api.nuget.org/v3/registration5-gz-semver2/<lowercase-package-id>/<version>.json`，跟随所选条目的 `catalogEntry` 链接并读取其 `packageHash`。请对原始 `.nupkg` 字节计算哈希，不要对解压后的文件计算。
 
 ```powershell
 $expectedHex = [BitConverter]::ToString([Convert]::FromBase64String($packageHash)).Replace('-', '')

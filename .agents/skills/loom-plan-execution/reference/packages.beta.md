@@ -3,7 +3,7 @@
 [Published beta package index](https://github.com/waynebaby/Techne-Loom/blob/development/packages.beta.md)
 
 <!-- package-version-block:start -->
-- The current latest published beta runtime version is `0.5.26-beta`.
+- The current latest published beta runtime version is `0.5.27-beta`.
 <!-- package-version-block:end -->
 
 ## Choose a runtime and download source
@@ -30,32 +30,32 @@ Before extraction, validate package ID, exact version, RID, nuspec, `runtime.jso
 Use the same extracted apphost for schema/demo, compile, run, and resume. Do not probe for an installed .NET host, use DLL/FDD execution, switch RIDs, or use a floating version. The shared current-user `<OS-temp>/TechneLoom/runtime-cache/` is permitted; no resolver descriptor, fixed bootstrap script, or cache lock is required.
 
 <!-- active-runtime-set:start -->
-The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Choose the runtime for your host RID. This skill runs Agent commands through `loom agent`.
+The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Use Rust for new sessions and the original host for existing sessions. This skill runs Agent commands through `loom agent`.
 
 | Implementation | RID | Loom runtime package | Version |
 | --- | --- | --- | --- |
-| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.26-beta` |
-| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.26-beta` |
-| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.26-beta` |
-| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.26-beta` |
-| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.26-beta` |
-| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.26-beta` |
-| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.26-beta` |
-| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.26-beta` |
-| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.26-beta` |
-| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.26-beta` |
-| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.26-beta` |
-| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.26-beta` |
-| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.26-beta` |
-| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.26-beta` |
-| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.26-beta` |
-| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.26-beta` |
+| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.27-beta` |
+| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.27-beta` |
+| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.27-beta` |
+| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.27-beta` |
+| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.27-beta` |
+| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.27-beta` |
+| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.27-beta` |
+| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.27-beta` |
+| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.27-beta` |
+| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.27-beta` |
+| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.27-beta` |
+| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.27-beta` |
+| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.27-beta` |
+| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.27-beta` |
+| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.27-beta` |
+| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.27-beta` |
 <!-- active-runtime-set:end -->
 
 <!-- abstractions-sdk-version:start -->
 ## Shared Abstractions SDK (no RID)
 Install the version-matched SDK independently of runtime RID selection:
-`dotnet add package Techne.Loom.Abstractions --version 0.5.26-beta`
+`dotnet add package Techne.Loom.Abstractions --version 0.5.27-beta`
 <!-- abstractions-sdk-version:end -->
 
 

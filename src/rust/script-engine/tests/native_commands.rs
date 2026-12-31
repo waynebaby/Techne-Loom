@@ -137,6 +137,27 @@ fn native_capabilities_and_file_commands_work_without_path() {
             .next()
             .expect("capability JSON");
         assert_eq!(document["implementation"], host);
+        if host == "rust" {
+            let root_commands = document["capabilities"]["root"].as_array().unwrap();
+            assert!(root_commands.contains(&serde_json::json!("runtime resolve")));
+            let selected = run(&app, &["runtime", "resolve", "--describe"]);
+            assert!(selected.status.success());
+            let selection = json_lines(&selected).into_iter().next().unwrap();
+            assert_eq!(selection["implementation"], "rust");
+            assert_eq!(selection["version"], document["version"]);
+            let bad = run(
+                &app,
+                &[
+                    "runtime",
+                    "resolve",
+                    "--implementation",
+                    "dotnet",
+                    "--describe",
+                ],
+            );
+            assert_eq!(bad.status.code(), Some(2));
+            assert!(bad.stdout.is_empty());
+        }
         assert_eq!(document["capabilities"]["requiresPython"], false, "{host}");
         assert!(document["version"].as_str().is_some(), "{host}");
         for module in ["agent", "skill"] {

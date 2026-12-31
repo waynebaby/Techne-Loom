@@ -109,9 +109,11 @@ class BetaWorkflowTests(unittest.TestCase):
         self.assertIn("beta-attempt-${{ github.run_attempt }}", publish)
 
 
-class BetaIndexRefreshTests(unittest.TestCase):
+class RefreshFixture:
     """Run only the offline Markdown generator and its validator in a scratch tree."""
 
+    workflow = BETA
+    channel = "beta"
     # A version containing 17 must not mask an incorrect package count.
     version = "2.34.17-beta"
     refresh = "Refresh README release notes"
@@ -143,11 +145,11 @@ class BetaIndexRefreshTests(unittest.TestCase):
             (active / f"{package}.{self.version}.nupkg").touch()
 
     def offline_step(self, name, error=None, **overrides):
-        step = job(BETA, "publish").split(f"      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
+        step = job(self.workflow, "publish").split(f"      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
         body = step.split("<<'PY'\n", 1)[1].split("\n          PY\n", 1)[0]
         script = self.root / "offline.py"
         script.write_text(textwrap.dedent(body), encoding="utf-8")
-        env = dict(CHANNEL="beta", PACKAGE_VERSION=self.version, README_YEAR_ZH="2030",
+        env = dict(CHANNEL=self.channel, PACKAGE_VERSION=self.version, README_YEAR_ZH="2030",
                    README_MONTH_NUMBER_ZH="03", README_MONTH_EN="March 2030", PYTHONUTF8="1")
         env.update(overrides)
         completed = subprocess.run([sys.executable, str(script)], cwd=self.root, env=env,
@@ -161,6 +163,122 @@ class BetaIndexRefreshTests(unittest.TestCase):
     def snapshot(self, paths):
         return {path: (self.root / path).read_bytes() for path in paths}
 
+    def check_skill_refresh(self, unchanged, channel):
+        repository = WORKFLOWS.parents[1]
+        for language in ("en", "zh-cn"):
+            guides = Path("docs") / language / "guides"
+            shutil.copytree(repository / guides, self.root / guides)
+        for name in ("loom-plan-execution", "loom-skill-enhancement", "loom-ask-user"):
+            skill = Path(".agents/skills") / name
+            shutil.copytree(repository / skill, self.root / skill, dirs_exist_ok=True)
+
+        # This offline fixture supplies only the guide tree and bytes used to record provenance.
+        docs = "artifacts/published-docs"
+        shutil.copytree(repository / "docs/en/guides", self.root / docs / "loom/tools/linux-x64/docs/en/guides")
+        packages = self.root / "artifacts/nuget"
+        packages.mkdir()
+        (packages / f"Techne.Loom.Runtime.linux-x64.{self.version}.nupkg").write_bytes(b"fixture")
+
+        stable = self.snapshot(unchanged)
+        self.offline_step(self.refresh)
+        marker = "<!-- guide-version:end -->"
+        tails = {}
+        for i, tail in enumerate(("", "\n", "\n## Heading\n", "\n\n\n### Evidence\n")):
+            for language in ("en", "zh-cn"):
+                path = self.root / "docs" / language / "guides" / f"fixture-{i}-guide.md"
+                body = f"<!-- guide-version:start -->\nold\nold build\n{marker}{tail}"
+                # Windows-origin guide text must preserve the same logical line numbers.
+                path.write_bytes((body.replace("\n", "\r\n") if language == "zh-cn" else body).encode())
+                tails[path] = tail
+        self.offline_step("Refresh skill package version blocks", PUBLISHED_DOCS_ROOT=docs)
+        for path, tail in tails.items():
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(self.version, text)
+            self.assertEqual(text.split(marker)[1], tail, str(path))
+        self.offline_step(self.verify)
+        for name in ("loom-plan-execution", "loom-skill-enhancement"):
+            assets = self.root / ".agents/skills" / name / "assets/so-workflow"
+            lock = json.loads((assets / "so-package-lock.json").read_text(encoding="utf-8"))
+            self.assertEqual(lock["resolved_version"], self.version)
+            for suffix in ("--so-template.json", "--so-template.lua.json"):
+                template = json.loads((assets / (name + suffix)).read_text(encoding="utf-8"))
+                self.assertEqual(template["runtimeVersion"], self.version)
+                # Check the regenerated pages, including references that cross version blocks.
+                root = assets.parents[1]
+                references = 0
+                for gate, rule in template["validation"]["gates"].items():
+                    if "failureGuidance" not in rule:
+                        continue
+                    evidence = rule["failureGuidance"]["evidenceReferences"]
+                    self.assertTrue(evidence, (name, suffix, gate))
+                    for ref in evidence:
+                        with self.subTest(skill=name, template=suffix, gate=gate, page=ref["path"]):
+                            path = (root / ref["path"]).resolve(strict=True)
+                            self.assertTrue(path.is_relative_to(root.resolve()))
+                            lines = path.read_text(encoding="utf-8-sig").splitlines()
+                            first, last = ref["startLine"], ref["endLine"]
+                            self.assertTrue(1 <= first <= last <= len(lines))
+                            self.assertTrue(ref["quote"].strip())
+                            self.assertIn(ref["quote"], "\n".join(lines[first - 1:last]))
+                            references += 1
+                self.assertGreater(references, 0)
+            instructions = (root / f"reference/packages.{channel}.md").read_text(encoding="utf-8")
+            self.assertEqual(instructions.count("LOOM_NO_COMPAT_HINT=1"), 1)
+        before = self.snapshot(path.relative_to(self.root) for path in self.root.rglob("*.md"))
+        self.offline_step("Refresh skill package version blocks", PUBLISHED_DOCS_ROOT=docs)
+        for path, contents in before.items():
+            self.assertEqual(contents, (self.root / path).read_bytes(), str(path))
+        self.assertEqual(stable, self.snapshot(unchanged))
+
+class StableIndexRefreshTests(RefreshFixture, unittest.TestCase):
+    workflow = (WORKFLOWS / "publish-main.yml").read_text(encoding="utf-8")
+    channel = "released"
+    version = "3.27.18"
+    verify = "Verify generated 17-package stable indexes and stable release-set scope"
+
+    def test_stable_requires_shared_rust_matrix_and_verified_uploads(self):
+        publish = job(self.workflow, "publish")
+        self.assertIn("rust-candidate", publish.split("steps:")[0])
+        self.assertIn("rust-runtime-ci.yml", job(self.workflow, "rust-candidate"))
+        self.assertIn("--include-rust-candidate", job(self.workflow, "version"))
+        self.assertIn("environment: release-main", publish)
+        self.assertIn("stable-attempt-", publish)
+        self.assertLess(publish.index("PublicationGate.py"), publish.index("NuGet/login@"))
+        self.assertLess(publish.index("--require-complete"), publish.index("gh release create"))
+        self.assertNotIn("nuget-beta-latest", publish)
+
+    def test_stable_guide_refresh_keeps_template_quotes_and_locks(self):
+        self.check_skill_refresh(self.beta, "released")
+
+    def test_stable_emits_all_17_without_beta_drift(self):
+        before = self.snapshot(self.beta)
+        self.offline_step(self.refresh)
+        self.offline_step(self.verify)
+        for f in self.stable:
+            text = (self.root / f).read_text(encoding="utf-8")
+            for package in self.expected[:-1]:
+                self.assertIn(f"`{package}` | `{self.version}`", text)
+            self.assertNotIn("nuget-beta-latest/", text)
+        self.assertEqual(before, self.snapshot(self.beta))
+
+    def test_wrong_versions_fail_before_stable_write(self):
+        before = self.snapshot(self.stable + self.readmes)
+        for value in ("3.27.18-beta", "latest", "3.27.18.1"):
+            self.offline_step(self.refresh, "exact stable versions only", PACKAGE_VERSION=value)
+        self.assertEqual(before, self.snapshot(self.stable + self.readmes))
+
+    def test_stable_rejects_missing_rust_and_damaged_downloads(self):
+        self.offline_step(self.refresh)
+        path = self.root / "packages.released.md"
+        original = path.read_text(encoding="utf-8")
+        for part, error in (("Techne.Loom.Runtime.Rust.osx-arm64", "runtime rows"),
+                            ("nuget-stable-latest/", "fallback assets"),
+                            ("nupkg.sha512)", "fallback assets")):
+            path.write_text(original.replace(part, "broken"), encoding="utf-8")
+            self.offline_step(self.verify, error)
+
+
+class BetaIndexRefreshTests(RefreshFixture, unittest.TestCase):
     def test_refresh_upgrades_old_nine_package_indexes_and_is_repeatable(self):
         stable = self.snapshot(self.stable)
         targets = self.beta + self.readmes
@@ -231,71 +349,7 @@ class BetaIndexRefreshTests(unittest.TestCase):
                 self.assertEqual(path.read_text(encoding="utf-8"), damaged)
 
     def test_skill_refresh_matches_both_templates_and_preserves_guide_line_numbers(self):
-        repository = WORKFLOWS.parents[1]
-        for language in ("en", "zh-cn"):
-            guides = Path("docs") / language / "guides"
-            shutil.copytree(repository / guides, self.root / guides)
-        for name in ("loom-plan-execution", "loom-skill-enhancement", "loom-ask-user"):
-            skill = Path(".agents/skills") / name
-            shutil.copytree(repository / skill, self.root / skill, dirs_exist_ok=True)
-
-        # This offline fixture supplies only the guide tree and bytes used to record provenance.
-        docs = "artifacts/published-docs"
-        shutil.copytree(repository / "docs/en/guides", self.root / docs / "loom/tools/linux-x64/docs/en/guides")
-        packages = self.root / "artifacts/nuget"
-        packages.mkdir()
-        (packages / f"Techne.Loom.Runtime.linux-x64.{self.version}.nupkg").write_bytes(b"fixture")
-
-        stable = self.snapshot(self.stable)
-        self.offline_step(self.refresh)
-        marker = "<!-- guide-version:end -->"
-        tails = {}
-        for i, tail in enumerate(("", "\n", "\n## Heading\n", "\n\n\n### Evidence\n")):
-            for language in ("en", "zh-cn"):
-                path = self.root / "docs" / language / "guides" / f"fixture-{i}-guide.md"
-                body = f"<!-- guide-version:start -->\nold\nold build\n{marker}{tail}"
-                # Windows-origin guide text must preserve the same logical line numbers.
-                path.write_bytes((body.replace("\n", "\r\n") if language == "zh-cn" else body).encode())
-                tails[path] = tail
-        self.offline_step("Refresh skill package version blocks", PUBLISHED_DOCS_ROOT=docs)
-        for path, tail in tails.items():
-            text = path.read_text(encoding="utf-8")
-            self.assertIn(self.version, text)
-            self.assertEqual(text.split(marker)[1], tail, str(path))
-        self.offline_step(self.verify)
-        for name in ("loom-plan-execution", "loom-skill-enhancement"):
-            assets = self.root / ".agents/skills" / name / "assets/so-workflow"
-            lock = json.loads((assets / "so-package-lock.json").read_text(encoding="utf-8"))
-            self.assertEqual(lock["resolved_version"], self.version)
-            for suffix in ("--so-template.json", "--so-template.lua.json"):
-                template = json.loads((assets / (name + suffix)).read_text(encoding="utf-8"))
-                self.assertEqual(template["runtimeVersion"], self.version)
-                # Check the regenerated pages, including references that cross version blocks.
-                root = assets.parents[1]
-                references = 0
-                for gate, rule in template["validation"]["gates"].items():
-                    if "failureGuidance" not in rule:
-                        continue
-                    evidence = rule["failureGuidance"]["evidenceReferences"]
-                    self.assertTrue(evidence, (name, suffix, gate))
-                    for ref in evidence:
-                        with self.subTest(skill=name, template=suffix, gate=gate, page=ref["path"]):
-                            path = (root / ref["path"]).resolve(strict=True)
-                            self.assertTrue(path.is_relative_to(root.resolve()))
-                            lines = path.read_text(encoding="utf-8-sig").splitlines()
-                            first, last = ref["startLine"], ref["endLine"]
-                            self.assertTrue(1 <= first <= last <= len(lines))
-                            self.assertTrue(ref["quote"].strip())
-                            self.assertIn(ref["quote"], "\n".join(lines[first - 1:last]))
-                            references += 1
-                self.assertGreater(references, 0)
-            instructions = (root / "reference/packages.beta.md").read_text(encoding="utf-8")
-            self.assertEqual(instructions.count("LOOM_NO_COMPAT_HINT=1"), 1)
-        before = self.snapshot(path.relative_to(self.root) for path in self.root.rglob("*.md"))
-        self.offline_step("Refresh skill package version blocks", PUBLISHED_DOCS_ROOT=docs)
-        for path, contents in before.items():
-            self.assertEqual(contents, (self.root / path).read_bytes(), str(path))
-        self.assertEqual(stable, self.snapshot(self.stable))
+        self.check_skill_refresh(self.stable, "beta")
 
     def test_wrong_channel_or_non_beta_version_cannot_overwrite_stable_indexes(self):
         original = self.snapshot(self.stable + self.beta + self.readmes)
@@ -327,9 +381,18 @@ class BetaIndexRefreshTests(unittest.TestCase):
         self.offline_step(self.refresh)
         path = self.root / "packages.beta.md"
         original = path.read_text(encoding="utf-8")
+        self.assertLess(original.index("| Rust Runtime |"), original.index("| Loom Runtime |"))
+        self.assertNotIn("dotnet add package Techne.Loom.Runtime.", original)
         for package in self.expected:
             with self.subTest(package=package):
-                command = f"dotnet add package {package} --version "
+                if ".Runtime.Rust." in package:
+                    prefix = "loom runtime resolve"
+                elif ".Runtime." in package:
+                    prefix = "loom runtime resolve --workflow-file <existing>"
+                else:
+                    prefix = f"dotnet add package {package}"
+                command = f"`{package}` | `{prefix} --version "
+                self.assertIn(command + self.version, original)
                 path.write_text(original.replace(command + self.version, command + "1.0.0-beta"), encoding="utf-8")
                 self.offline_step(self.verify, f"incorrect installation command for {package}")
         path.write_text(original, encoding="utf-8")

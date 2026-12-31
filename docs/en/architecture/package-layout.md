@@ -2,17 +2,18 @@
 
 [中文](../../zh-cn/architecture/package-layout.md) | [Root](../README.md)
 
-Stable ships eight .NET runtimes and one Abstractions SDK. Beta adds eight `Techne.Loom.Runtime.Rust.<rid>` packages at the same beta version. Beta auto-selection prefers Rust. New `/loom-skill-enhancement` beta sessions require Rust and Lua 5.4 throughout. Keep existing sessions on their original implementation and version.
+Both stable and beta require `Techne.Loom.Runtime.Rust.<rid>` for every new session. Use one verified Rust apphost for CLI, Ask, MCP, design, review and execution. New workflows use Lua 5.4. Missing or invalid Rust blocks startup. Resume existing Rust and .NET sessions with their original implementation and exact version.
 
 Techne Loom keeps its implementation modules independent while publishing one unified runtime package family.
 
-## Active .NET Release Set
+## Release set
 
-The current .NET release set contains eight self-contained `Techne.Loom.Runtime.<rid>` packages, one for each supported RID, plus the no-RID `Techne.Loom.Abstractions` contract SDK. All nine packages share the same exact version and release channel. `Techne.Loom.AgentOrchestrator` and `Techne.Loom.SkillOrchestrator` remain separate, buildable implementation modules inside that release boundary; they are not separate runtime package families.
+Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version.
 
 | Published package | Scope |
 | --- | --- |
-| `Techne.Loom.Runtime.<rid>` | Unified `loom` apphost, Agent and Skill module commands, shared runtime, and RID-specific self-contained dependencies |
+| `Techne.Loom.Runtime.Rust.<rid>` | Unified `loom` apphost, Agent and Skill module commands, shared runtime, and RID-specific self-contained dependencies |
+| `Techne.Loom.Runtime.<rid>` | Resume existing .NET sessions at the recorded version only |
 | `Techne.Loom.Abstractions` | Public workflow/task contracts and the version-matched SDK |
 
 Supported RIDs are `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `linux-musl-arm64`, `osx-x64`, and `osx-arm64`.

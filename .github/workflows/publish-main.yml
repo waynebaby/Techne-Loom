@@ -63,7 +63,8 @@ jobs:
           fi
           PACKAGE_VERSION="$(python "$GITHUB_WORKSPACE/scripts/ResolveSharedPackageVersion.py" \
             --release-set-file "$GITHUB_WORKSPACE/release-set.json" \
-            --channel released)"
+            --channel released \
+            --include-rust-candidate)"
           if ! printf '%s' "$PACKAGE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "Shared stable package version is invalid: $PACKAGE_VERSION" >&2
             exit 1
@@ -72,9 +73,52 @@ jobs:
           echo "package_version=$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
           echo "SelectedPackageVersion=$PACKAGE_VERSION"
 
-  runtime-packages:
+      - name: Verify the 17-package publication closure
+        run: python3 scripts/tests/VerifyNuGetPackagePublication.test.py
+
+  rust-candidate:
     needs: version
-    name: Build ${{ matrix.rid }} self-contained runtime packages
+    name: Stable
+    uses: ./.github/workflows/rust-runtime-ci.yml
+    with:
+      package_version: ${{ needs.version.outputs.package_version }}
+
+  managed-tests:
+    name: Stable / Full .NET solution and native Lua tests
+    needs: version
+    permissions:
+      contents: read
+    env:
+      PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Restore
+        run: dotnet restore Techne.Loom.sln
+
+      - name: Build
+        run: dotnet build Techne.Loom.sln -c Release --no-restore /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION
+
+      - name: Build the shared Lua engine for the full .NET test suite
+        working-directory: src/rust
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal
+          cargo +1.90.0 build --release --locked --lib
+          test -s target/release/libtechne_loom_script_engine.so
+      - name: Test
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
+        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo --logger trx --results-directory "$RUNNER_TEMP/loom-results"
+      - name: Verify every managed test case has a parity record
+        run: python3 scripts/CheckRustTestParity.py --trx "$RUNNER_TEMP/loom-results"
+
+  runtime-packages:
+    needs: [version, rust-candidate]
+    name: Stable / Verify .NET ${{ matrix.rid }} self-contained runtime package
     runs-on: ubuntu-latest
     env:
       PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
@@ -105,14 +149,11 @@ jobs:
         with:
           dotnet-version: 9.0.x
 
-      - name: Pack unified self-contained Loom runtime package
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/nuget
-          dotnet pack src/dotnet/Techne.Loom.Runtime/Techne.Loom.Runtime.csproj -c Release -o artifacts/nuget /p:RuntimeIdentifier=${{ matrix.rid }} /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION --nologo
-          package_path="artifacts/nuget/Techne.Loom.Runtime.${{ matrix.rid }}.$PACKAGE_VERSION.nupkg"
-          digest="$(sha512sum "$package_path" | awk '{print $1}')"
-          printf '%s' "$digest" | xxd -r -p | base64 -w0 > "$package_path.sha512"
+      - name: Download exact .NET and Rust candidate pair
+        uses: actions/download-artifact@v4
+        with:
+          name: candidate-pair-${{ matrix.rid }}
+          path: artifacts/nuget
 
       - name: Verify unified Loom runtime package
         run: |
@@ -181,16 +222,9 @@ jobs:
           printf '%s' "$guide_json" | grep -F "\"version\":\"$PACKAGE_VERSION\"" >/dev/null
           printf '%s' "$guide_json" | grep -Eq '"guide_path":"/.+"'
 
-      - name: Upload runtime package artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: runtime-packages-${{ matrix.rid }}
-          path: artifacts/nuget/*
-          if-no-files-found: error
-
   abstractions-package:
-    needs: version
-    name: Build no-RID Abstractions SDK package
+    needs: [version, rust-candidate]
+    name: Stable / Verify no-RID Abstractions SDK package
     runs-on: ubuntu-latest
     env:
       PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
@@ -207,15 +241,17 @@ jobs:
         with:
           dotnet-version: 9.0.x
 
-      - name: Pack Abstractions SDK without a runtime identifier
+      - name: Download the exact SDK from the producing RID
+        uses: actions/download-artifact@v4
+        with:
+          name: candidate-pair-linux-x64
+          path: artifacts/nuget
+
+      - name: Check SDK and digest
         run: |
           set -euo pipefail
-          mkdir -p artifacts/nuget
-          dotnet pack src/dotnet/Techne.Loom.Abstractions/Techne.Loom.Abstractions.csproj -c Release -o artifacts/nuget /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION --nologo
           package_path="artifacts/nuget/Techne.Loom.Abstractions.$PACKAGE_VERSION.nupkg"
           test -f "$package_path"
-          digest="$(sha512sum "$package_path" | awk '{print $1}')"
-          printf '%s' "$digest" | xxd -r -p | base64 -w0 > "$package_path.sha512"
           test -f "$package_path.sha512"
 
       - name: Verify no-RID Abstractions SDK package contents
@@ -332,14 +368,8 @@ jobs:
           set -euo pipefail
           dotnet restore artifacts/abstractions-consumer/Abstractions.Consumer.csproj --source artifacts/nuget /p:AbstractionsPackageVersion="$PACKAGE_VERSION" --nologo
           dotnet build artifacts/abstractions-consumer/Abstractions.Consumer.csproj -c Release --no-restore /p:AbstractionsPackageVersion="$PACKAGE_VERSION" --nologo
-      - name: Upload Abstractions SDK package artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: abstractions-package
-          path: artifacts/nuget/Techne.Loom.Abstractions.*.nupkg*
-          if-no-files-found: error
   publish:
-    needs: [version, runtime-packages, abstractions-package]
+    needs: [version, rust-candidate, managed-tests, runtime-packages, abstractions-package]
     name: Publish stable NuGet packages
     runs-on: ubuntu-latest
     env:
@@ -351,6 +381,9 @@ jobs:
       id-token: write
 
     steps:
+      - name: Start publishing checks
+        run: echo "PREFLIGHT_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -379,83 +412,39 @@ jobs:
             --candidate-version "$PACKAGE_VERSION" \
             --report artifacts/release-set/pre-publish.json
 
-      - name: Restore
-        run: dotnet restore Techne.Loom.sln
-
-      - name: Build
-        run: dotnet build Techne.Loom.sln -c Release --no-restore /p:Version=$PACKAGE_VERSION /p:PackageVersion=$PACKAGE_VERSION /p:InformationalVersion=$PACKAGE_VERSION
-
-      - name: Build the shared Lua engine for managed integration tests
-        working-directory: src/rust
-        run: |
-          rustup toolchain install 1.90.0 --profile minimal
-          cargo +1.90.0 build --release --locked --lib
-          test -s target/release/libtechne_loom_script_engine.so
-
-      - name: Test
-        env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/src/rust/target/release
-        run: dotnet test Techne.Loom.sln -c Release --no-build --nologo --logger trx --results-directory "$RUNNER_TEMP/loom-results"
-
-      - name: Check the complete .NET case inventory
-        run: python3 scripts/CheckRustTestParity.py --trx "$RUNNER_TEMP/loom-results"
-
-      - name: Download self-contained runtime packages
+      - name: Download validated 17-package runtime candidate
         uses: actions/download-artifact@v4
         with:
-          pattern: runtime-packages-*
-          path: artifacts/nuget
-          merge-multiple: true
-      - name: Download Abstractions SDK package
-        uses: actions/download-artifact@v4
-        with:
-          pattern: abstractions-package
+          pattern: candidate-pair-*
           path: artifacts/nuget
           merge-multiple: true
 
-      - name: Verify exact 9-package release artifact closure
+      - name: Verify exact 17-package candidate closure and derive active .NET package view
         env:
           PACKAGE_VERSION: ${{ env.PACKAGE_VERSION }}
         run: |
+          set -euo pipefail
+          python scripts/RustCandidate.py validate "$PACKAGE_VERSION" artifacts/nuget
           python - <<'PY'
-          import base64
-          import hashlib
           import os
-          import xml.etree.ElementTree as ET
-          import zipfile
+          import shutil
           from pathlib import Path
-
           root = Path("artifacts/nuget")
+          active = Path("artifacts/active-nuget")
+          active.mkdir(parents=True, exist_ok=True)
           version = os.environ["PACKAGE_VERSION"]
           rids = ("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-musl-x64", "linux-musl-arm64", "osx-x64", "osx-arm64")
-          expected = {f"Techne.Loom.Runtime.{rid}" for rid in rids}
-          expected.add("Techne.Loom.Abstractions")
-          package_files = {path.name for path in root.glob("*.nupkg")}
-          expected_files = {f"{package_id}.{version}.nupkg" for package_id in expected}
-          if package_files != expected_files:
-              raise SystemExit(f"Expected exactly 9 package files; missing={sorted(expected_files - package_files)}, unexpected={sorted(package_files - expected_files)}")
-          for package_id in sorted(expected):
-              package_path = root / f"{package_id}.{version}.nupkg"
-              sidecar = Path(f"{package_path}.sha512")
-              if not sidecar.is_file():
-                  raise SystemExit(f"Missing checksum sidecar: {sidecar}")
-              actual_hash = hashlib.sha512(package_path.read_bytes()).digest()
-              if base64.b64decode(sidecar.read_text(encoding="ascii"), validate=True) != actual_hash:
-                  raise SystemExit(f"Checksum sidecar does not match {package_path.name}")
-              with zipfile.ZipFile(package_path) as package:
-                  nuspecs = [name for name in package.namelist() if name.endswith(".nuspec")]
-                  if len(nuspecs) != 1:
-                      raise SystemExit(f"Expected exactly one nuspec in {package_path.name}")
-                  nuspec = ET.fromstring(package.read(nuspecs[0]))
-                  metadata = next((element for element in nuspec.iter() if element.tag.rsplit("}", 1)[-1] == "metadata"), None)
-                  def value(name):
-                      if metadata is None:
-                          return None
-                      element = next((item for item in metadata.iter() if item.tag.rsplit("}", 1)[-1] == name), None)
-                      return element.text if element is not None else None
-                  if value("id") != package_id or value("version") != version:
-                      raise SystemExit(f"Incorrect package identity/version in {package_path.name}")
-          print("Verified exactly eight unified Loom RID packages and one no-RID Abstractions SDK package, all at the selected version.")
+          package_ids = [*(f"Techne.Loom.Runtime.{rid}" for rid in rids), "Techne.Loom.Abstractions"]
+          for package_id in package_ids:
+              name = f"{package_id}.{version}.nupkg"
+              for suffix in ("", ".sha512"):
+                  source = root / (name + suffix)
+                  if not source.is_file():
+                      raise SystemExit(f"Missing active .NET release artifact {source}")
+                  shutil.copy2(source, active / source.name)
+          if len(list(active.glob("*.nupkg"))) != 9:
+              raise SystemExit("Expected exactly nine active .NET release packages")
+          print("Validated the complete 17-package Rust candidate and prepared the nine-package .NET compatibility view.")
           PY
       - name: Create isolated release refresh workspace
         run: |
@@ -464,8 +453,9 @@ jobs:
           echo "RELEASE_REFRESH_ROOT=$refresh_root" >> "$GITHUB_ENV"
           rm -rf "$refresh_root"
           git worktree add --detach "$refresh_root" HEAD
-          mkdir -p "$refresh_root/artifacts/nuget"
+          mkdir -p "$refresh_root/artifacts/nuget" "$refresh_root/artifacts/active-nuget"
           cp -a artifacts/nuget/. "$refresh_root/artifacts/nuget/"
+          cp -a artifacts/active-nuget/. "$refresh_root/artifacts/active-nuget/"
 
       - name: Extract published guide sources for target-local refresh
         env:
@@ -497,7 +487,7 @@ jobs:
             --authority release \
             --phase pre-publish-package-closure \
             --candidate-version "$PACKAGE_VERSION" \
-            --package-root artifacts/nuget \
+            --package-root artifacts/active-nuget \
             --report artifacts/release-set/pre-publish-package-closure.json
 
       - name: Prepare exact-version GitHub runtime fallback assets
@@ -516,36 +506,78 @@ jobs:
 
           Version: $PACKAGE_VERSION
           Branch: main
-          Scope: eight self-contained Loom RID runtime packages plus one no-RID Abstractions SDK package.
+          Scope: eight self-contained .NET RID packages, eight Rust RID packages, and one no-RID Abstractions SDK package (17 total).
           Every package has a matching .sha512 checksum sidecar. No floating package aliases are published.
+
+          Stable release tag:
+          https://github.com/waynebaby/Techne-Loom/releases/tag/nuget-stable-latest
+          Download the exact package filename and its .sha512 sidecar from that release.
           EOF
 
-      - name: Validate NuGet package publication checker syntax
-        run: |
-          python - <<'PY'
-          import ast
-          from pathlib import Path
 
-          ast.parse(Path("scripts/VerifyNuGetPackagePublication.py").read_text(encoding="utf-8"))
-          PY
+      - name: Download frozen 17-package evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: package-evidence
+          path: artifacts/frozen
+
+      - name: Recover prior upload evidence in this run
+        if: github.run_attempt > 1
+        uses: actions/download-artifact@v4
+        with:
+          pattern: stable-attempt-*
+          path: artifacts/previous
+
+      - name: Verify original candidate and query exact NuGet versions
+        id: preflight
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/publication
+          touch artifacts/publication/attempted.txt
+          python scripts/PublicationGate.py --manifest artifacts/frozen/manifest.json --packages artifacts/nuget \
+            --commit "$GITHUB_SHA" --version "$PACKAGE_VERSION" --previous artifacts/previous \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" --evidence artifacts/publication/preflight
+
+          if test -s artifacts/publication/preflight/missing.txt; then
+            echo 'required=true' >> "$GITHUB_OUTPUT"
+          fi
+          echo "Stable preflight took $(( $(date +%s) - PREFLIGHT_STARTED )) seconds." >> "$GITHUB_STEP_SUMMARY"
 
       - name: NuGet login
+        if: steps.preflight.outputs.required == 'true'
         id: nuget-login
         uses: NuGet/login@v1
         with:
           user: WaynebabyWang
 
       - name: Push packages
+        if: steps.preflight.outputs.required == 'true'
         run: |
-          cd "$RELEASE_REFRESH_ROOT"
-          for package_path in artifacts/nuget/*.nupkg; do
-            dotnet nuget push "$package_path" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-          done
+          set -euo pipefail
+          trap 'echo "Push took $SECONDS seconds." >> "$GITHUB_STEP_SUMMARY"' EXIT
+          while IFS= read -r name; do
+            printf '%s\n' "$name" >> artifacts/publication/attempted.txt
+            dotnet nuget push "artifacts/nuget/$name" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+          done < artifacts/publication/preflight/missing.txt
 
       - name: Verify all exact-version packages on NuGet.org
-        env:
-          PACKAGE_VERSION: ${{ env.PACKAGE_VERSION }}
-        run: python scripts/VerifyNuGetPackagePublication.py
+        run: |
+          set -euo pipefail
+          trap 'echo "Visibility checks took $SECONDS seconds." >> "$GITHUB_STEP_SUMMARY"' EXIT
+          python scripts/PublicationGate.py --manifest artifacts/frozen/manifest.json --packages artifacts/nuget \
+            --commit "$GITHUB_SHA" --version "$PACKAGE_VERSION" --require-complete --wait-seconds 3600 \
+            --evidence artifacts/publication/visible
+          echo "REFRESH_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Retain upload attempts and signed-content decisions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-attempt-${{ github.run_attempt }}
+          path: artifacts/publication
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Publish GitHub release fallback
         env:
           GH_TOKEN: ${{ github.token }}
@@ -556,6 +588,11 @@ jobs:
           git tag -f nuget-stable-latest
           git push --force origin refs/tags/nuget-stable-latest
           gh release create nuget-stable-latest artifacts/github-release/*.nupkg artifacts/github-release/*.nupkg.sha512 --repo "$GITHUB_REPOSITORY" --title "Latest stable NuGet packages ($PACKAGE_VERSION)" --notes-file artifacts/github-release/release-notes.md --latest
+          gh release download nuget-stable-latest --repo "$GITHUB_REPOSITORY" --dir artifacts/github-mirror
+          python scripts/RustCandidate.py validate "$PACKAGE_VERSION" artifacts/github-mirror
+          for original in artifacts/github-release/*.nupkg artifacts/github-release/*.nupkg.sha512; do
+            cmp "$original" "artifacts/github-mirror/$(basename "$original")"
+          done
 
       - name: Refresh README release notes
         env:
@@ -584,10 +621,18 @@ jobs:
 
           rids = ("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-musl-x64", "linux-musl-arm64", "osx-x64", "osx-arm64")
           channel = os.environ["CHANNEL"]
-          channel_label = "beta" if channel == "beta" else "released"
-          release_tag = "nuget-beta-latest" if channel == "beta" else "nuget-stable-latest"
-          runtime_package_lines = [f"Techne.Loom.Runtime.{rid} {version}" for rid in rids]
-          runtime_package_lines.append(f"Techne.Loom.Abstractions {version}")
+          if channel != "released" or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit("The main workflow can refresh exact stable versions only")
+          channel_label = "stable"
+          release_tag = "nuget-stable-latest"
+          runtime_packages = [(implementation, rid, f"Techne.Loom.Runtime.{prefix}{rid}")
+                              for implementation, prefix in (("Rust", "Rust."), (".NET", "")) for rid in rids]
+          sdk = "Techne.Loom.Abstractions"
+          runtime_package_lines = [f"{package} {version}" for _, _, package in runtime_packages]
+          runtime_package_lines.append(f"{sdk} {version}")
+          package_count = len(runtime_package_lines)
+          runtime_selection_en = "> Use Rust for all new sessions. Use .NET only to resume an existing .NET session. Verify NuGet downloads against the registration packageHash and GitHub downloads against the matching `.sha512` file."
+          runtime_selection_zh = "> 新会话按 RID 选择 Rust 包。仅恢复已有 .NET 会话时使用 .NET 包。NuGet 下载使用注册信息中的 packageHash 校验，GitHub 下载使用配套的 `.sha512` 文件校验。"
           release_blocks = {
               Path("README.md"): "\n".join([
                   "<!-- release-notes:start -->",
@@ -598,7 +643,7 @@ jobs:
                   f"> [What’s New](CHANGELOG.md) · Skills + Designer `{version}` · JSON via `loom --no-compat-hint --version`",
                   "",
                   f"> **{channel_label} release — synced by publish actions.**",
-                  "> Install the single Loom runtime package matching the host RID; verify its `.sha512` sidecar before extraction.",
+                  runtime_selection_en,
                   f"> Full package list → [`packages.{channel_label}.md`](packages.{channel_label}.md)",
                   "",
                   "### 📦 Packages In This Release",
@@ -630,7 +675,7 @@ jobs:
                   f"> [更新日志](CHANGELOG.zh-CN.md) · 技能与 Designer `{version}` · 获取 JSON 请用 `loom --no-compat-hint --version`",
                   "",
                   f"> **{channel_label} 发布版本 — 由发布工作流自动同步。**",
-                  "> 请选择与主机 RID 匹配的统一 Loom runtime package，并在解压前校验 `.sha512` sidecar。",
+                  runtime_selection_zh,
                   f"> 完整包列表 → [`packages.{channel_label}.zh-CN.md`](packages.{channel_label}.zh-CN.md)",
                   "",
                   "### 📦 本次发布的包",
@@ -658,27 +703,33 @@ jobs:
           package_version_blocks = {
               Path(f"packages.{channel}.md"): "\n".join([
                   "<!-- package-version-block:start -->",
-                  f"- The latest published `{channel}` package version is `{version}` for all eight Loom RID runtime packages and the no-RID Abstractions SDK.",
+                  f"- Version `{version}` applies to all {package_count} stable packages, including eight .NET runtimes, eight Rust runtimes and the no-RID `Techne.Loom.Abstractions` SDK.",
+                  "- Main promotes the newer beta patch or advances the stable version.",
                   "<!-- package-version-block:end -->",
               ]),
               Path(f"packages.{channel}.zh-CN.md"): "\n".join([
                   "<!-- package-version-block:start -->",
-                  f"- 当前已发布的 `{channel}` 包版本 `{version}` 同时适用于全部八个 Loom RID runtime 包和无 RID 的 Abstractions SDK。",
+                  f"- 当前正式版本 `{version}` 适用于全部 {package_count} 个包，包括 8 个 .NET 运行时包、8 个 Rust 运行时包和 1 个不区分 RID 的 `Techne.Loom.Abstractions` SDK。",
+                  "- main 发布较新的 beta 对应的正式版，或递增正式版补丁号。",
                   "<!-- package-version-block:end -->",
               ]),
           }
 
-          table_rows_en = []
-          table_rows_zh = []
-          for rid in rids:
-              package_id = f"Techne.Loom.Runtime.{rid}"
-              fallback = f"https://github.com/waynebaby/Techne-Loom/releases/download/{release_tag}/{package_id}.{version}.nupkg"
-              table_rows_en.append(f"| Loom Runtime | `{rid}` | `{package_id}` | `dotnet add package {package_id} --version {version}` | [exact `.nupkg` + `.sha512`]({fallback}) |")
-              table_rows_zh.append(f"| Loom Runtime | `{rid}` | `{package_id}` | `dotnet add package {package_id} --version {version}` | [精确 `.nupkg` + `.sha512`]({fallback}) |")
-          sdk_package_id = "Techne.Loom.Abstractions"
-          sdk_fallback = f"https://github.com/waynebaby/Techne-Loom/releases/download/{release_tag}/{sdk_package_id}.{version}.nupkg"
-          table_rows_en.append(f"| SDK | `—` | `{sdk_package_id}` | `dotnet add package {sdk_package_id} --version {version}` | [exact `.nupkg` + `.sha512`]({sdk_fallback}) |")
-          table_rows_zh.append(f"| SDK | `无 RID` | `{sdk_package_id}` | `dotnet add package {sdk_package_id} --version {version}` | [精确 `.nupkg` + `.sha512`]({sdk_fallback}) |")
+          def package_row(product, rid, package):
+              url = f"https://github.com/waynebaby/Techne-Loom/releases/download/{release_tag}/{package}.{version}.nupkg"
+              if product == "SDK":
+                  command = f"dotnet add package {package} --version {version}"
+              elif product == "Rust Runtime":
+                  command = f"loom runtime resolve --version {version}"
+              else:
+                  command = f"loom runtime resolve --workflow-file <existing> --version {version}"
+              return (f"| {product} | `{rid}` | `{package}` | `{command}` | "
+                      f"[`.nupkg`]({url}) + [`.sha512`]({url}.sha512) |")
+
+          rows = [package_row("Loom Runtime" if implementation == ".NET" else "Rust Runtime", rid, package)
+                  for implementation, rid, package in runtime_packages]
+          table_rows_en = [*rows, package_row("SDK", "—", sdk)]
+          table_rows_zh = [*rows, package_row("SDK", "无 RID", sdk)]
           package_dotnet_blocks = {
               Path(f"packages.{channel}.md"): "\n".join([
                   "<!-- package-dotnet-block:start -->",
@@ -699,8 +750,8 @@ jobs:
           def replace_block(text: str, start_marker: str, end_marker: str, block: str, path: Path) -> str:
               start = text.find(start_marker)
               end = text.find(end_marker)
-              if start == -1 or end == -1:
-                  raise RuntimeError(f"Could not find markers {start_marker} / {end_marker} in {path}.")
+              if text.count(start_marker) != 1 or text.count(end_marker) != 1 or end < start:
+                  raise RuntimeError(f"Invalid markers {start_marker} / {end_marker} in {path}.")
               end += len(end_marker)
               return text[:start] + block + text[end:]
 
@@ -719,26 +770,28 @@ jobs:
           active_runtime_set_start_marker = "<!-- active-runtime-set:start -->"
           active_runtime_set_end_marker = "<!-- active-runtime-set:end -->"
           active_runtime_rows_en = []
-          for rid in rids:
+          for implementation, rid, package in runtime_packages:
               apphost = "loom.exe" if rid.startswith("win-") else "loom"
-              active_runtime_rows_en.append(f"| `{rid}` | `Techne.Loom.Runtime.{rid}` | `{apphost}` |")
+              active_runtime_rows_en.append(f"| {implementation} | `{rid}` | `{package}` | `{version}` | `{apphost}` |")
           active_runtime_rows_zh = active_runtime_rows_en
+          active_runtime_intro_en = f"The {package_count} stable packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Use Rust for your host RID. Reserve .NET for existing .NET sessions."
+          active_runtime_intro_zh = f"全部 {package_count} 个正式版包包括 8 个 .NET 运行时包、8 个 Rust 运行时包和 1 个 Abstractions SDK。新会话按主机 RID 选择 Rust，旧 .NET 会话沿用原运行时。"
           active_runtime_set_blocks = {
               Path(f"packages.{channel}.md"): "\n".join([
                   active_runtime_set_start_marker,
-                  "The unified Loom release set contains eight self-contained RID runtime packages plus one same-version, no-RID `Techne.Loom.Abstractions` contract SDK (9 packages total). Select one runtime package using the host OS, architecture, and Linux libc.",
+                  active_runtime_intro_en,
                   "",
-                  "| RID | Loom runtime package | Apphost |",
-                  "| --- | --- | --- |",
+                  "| Implementation | RID | Loom runtime package | Version | Apphost |",
+                  "| --- | --- | --- | --- | --- |",
                   *active_runtime_rows_en,
                   active_runtime_set_end_marker,
               ]),
               Path(f"packages.{channel}.zh-CN.md"): "\n".join([
                   active_runtime_set_start_marker,
-                  "统一后的 Loom 发布集合包含八个自包含、按 RID 区分的 runtime package，以及同版本、无 RID 的 `Techne.Loom.Abstractions` 契约 SDK（共 9 个包）。请根据操作系统、CPU 架构和 Linux libc 选择一个 runtime package。",
+                  active_runtime_intro_zh,
                   "",
-                  "| RID | Loom runtime package | Apphost |",
-                  "| --- | --- | --- |",
+                  "| 实现 | RID | Loom runtime package | 版本 | Apphost |",
+                  "| --- | --- | --- | --- | --- |",
                   *active_runtime_rows_zh,
                   active_runtime_set_end_marker,
               ]),
@@ -751,62 +804,29 @@ jobs:
               Path(f".agents/skills/loom-plan-execution/reference/packages.{channel}.md"): ("Agent", "agent"),
               Path(f".agents/skills/loom-skill-enhancement/reference/packages.{channel}.md"): ("Skill", "skill"),
           }
-          apphost_start_marker = "<!-- runtime-apphost-invocation:start -->"
-          apphost_end_marker = "<!-- runtime-apphost-invocation:end -->"
-
           for path, (module_name, module_route) in skill_runtime_specs.items():
-              intro = f"The unified release closure contains eight self-contained Loom RID runtime packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel (9 packages total). This skill routes {module_name} capability commands through `loom {module_route}`."
-              if channel == "released":
-                  intro = f"This offline snapshot is bound to stable `{version}`. " + intro
+              intro = f"The {package_count} stable packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Use Rust for new sessions and the original host for existing sessions. This skill runs {module_name} commands through `loom {module_route}`."
+              runtime_rows = [f"| {implementation} | `{rid}` | `{package}` | `{version}` |"
+                              for implementation, rid, package in runtime_packages]
               runtime_set_block = "\n".join([
                   active_runtime_set_start_marker,
                   intro,
                   "",
-                  "| RID | Loom runtime package |",
-                  "| --- | --- |",
-                  *[f"| `{rid}` | `Techne.Loom.Runtime.{rid}` |" for rid in rids],
+                  "| Implementation | RID | Loom runtime package | Version |",
+                  "| --- | --- | --- | --- |",
+                  *runtime_rows,
                   active_runtime_set_end_marker,
               ])
+              text = path.read_text(encoding="utf-8")
+              path.write_text(replace_block(text, active_runtime_set_start_marker, active_runtime_set_end_marker, runtime_set_block, path), encoding="utf-8")
               apphost_route_block = "\n".join([
-                  apphost_start_marker,
+                  "<!-- runtime-apphost-invocation:start -->",
                   f"Before extraction, validate package ID, exact version, RID, nuspec, `runtime.json`, archive paths and sizes, apphost, and English guide assets. Extract only after validation. Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. After the guide is readable, route this skill's commands through `loom {module_route}`. Set `LOOM_NO_COMPAT_HINT=1` on the child process before parsing CLI output.",
-                  apphost_end_marker,
+                  "<!-- runtime-apphost-invocation:end -->",
               ])
               text = path.read_text(encoding="utf-8")
-              active_start_count = text.count(active_runtime_set_start_marker)
-              active_end_count = text.count(active_runtime_set_end_marker)
-              if active_start_count == 1 and active_end_count == 1:
-                  text = replace_block(text, active_runtime_set_start_marker, active_runtime_set_end_marker, runtime_set_block, path)
-                  apphost_start_count = text.count(apphost_start_marker)
-                  apphost_end_count = text.count(apphost_end_marker)
-                  if apphost_start_count == 1 and apphost_end_count == 1:
-                      text = replace_block(text, apphost_start_marker, apphost_end_marker, apphost_route_block, path)
-                  elif apphost_start_count == 0 and apphost_end_count == 0:
-                      text = text.replace(active_runtime_set_end_marker, active_runtime_set_end_marker + "\n\n" + apphost_route_block, 1)
-                  else:
-                      raise RuntimeError(f"Skill-local package index {path} has incomplete apphost invocation markers.")
-              elif active_start_count == 0 and active_end_count == 0:
-                  published_index = Path(f"packages.{channel}.md").read_text(encoding="utf-8")
-                  version_heading = "## Version"
-                  if version_heading not in published_index:
-                      raise RuntimeError(f"Published package index is missing {version_heading}: packages.{channel}.md")
-                  published_tail = published_index[published_index.index(version_heading):].strip()
-                  index_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/blob/{os.environ['GITHUB_REF_NAME']}/packages.{channel}.md"
-                  title = "Released" if channel == "released" else "Beta"
-                  header = "\n".join([
-                      f"# {title} Runtime Package Reference",
-                      "",
-                      f"[Published {channel} package index]({index_url})",
-                      "",
-                      runtime_set_block,
-                      "",
-                      apphost_route_block,
-                      "",
-                  ])
-                  text = header + published_tail + "\n"
-              else:
-                  raise RuntimeError(f"Skill-local package index {path} has incomplete active-runtime-set markers.")
-              path.write_text(text, encoding="utf-8")
+              path.write_text(replace_block(text, "<!-- runtime-apphost-invocation:start -->", "<!-- runtime-apphost-invocation:end -->", apphost_route_block, path), encoding="utf-8")
+
           def replace_active_version_literals(text: str, pattern: str, version: str) -> str:
               lines = []
               for line in text.splitlines(keepends=True):
@@ -1179,6 +1199,88 @@ jobs:
                   template_path.write_text(json.dumps(template, indent=2) + "\n", encoding="utf-8")
           PY
 
+      - name: Verify generated 17-package stable indexes and stable release-set scope
+        env:
+          PACKAGE_VERSION: ${{ env.PACKAGE_VERSION }}
+        run: |
+          cd "$RELEASE_REFRESH_ROOT"
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+          version = os.environ["PACKAGE_VERSION"]
+          rids = ("win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-musl-x64", "linux-musl-arm64", "osx-x64", "osx-arm64")
+          expected = [*(f"Techne.Loom.Runtime.{rid}" for rid in rids), *(f"Techne.Loom.Runtime.Rust.{rid}" for rid in rids), "Techne.Loom.Abstractions"]
+          released_indexes = [Path("README.md"), Path("README.zh-CN.md"), Path("packages.released.md"), Path("packages.released.zh-CN.md"), Path(".agents/skills/loom-plan-execution/reference/packages.released.md"), Path(".agents/skills/loom-skill-enhancement/reference/packages.released.md")]
+
+          def block(text, name):
+              start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+              if text.count(start) != 1 or text.count(end) != 1 or text.index(end) < text.index(start):
+                  raise SystemExit(f"{index} has malformed {name} markers")
+              return text.split(start)[1].split(end)[0]
+
+          def require_rows(actual, wanted, label):
+              if sorted(actual) != sorted(wanted):
+                  raise SystemExit(f"{index} has incorrect {label} for {version}")
+
+          runtime_rows = [(implementation, rid, f"Techne.Loom.Runtime.{prefix}{rid}")
+                          for implementation, prefix in (("Rust", "Rust."), (".NET", "")) for rid in rids]
+          for index in released_indexes:
+              text = index.read_text(encoding="utf-8")
+              if index.name.startswith("README"):
+                  notes = block(text, "release-notes")
+                  require_rows([row for row in notes.splitlines() if row.startswith("Techne.Loom.")],
+                               [f"{package} {version}" for package in expected], "release rows")
+                  if f"`v{version}`" not in notes:
+                      raise SystemExit(f"{index} has an incorrect release heading")
+                  continue
+              active = block(text, "active-runtime-set")
+              rows = re.findall(r"(?m)^\| (\.NET|Rust) \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|", active)
+              require_rows(rows, [(*entry, version) for entry in runtime_rows], "runtime rows")
+              summary = block(text, "package-version-block")
+              if f"`{version}`" not in summary or not re.search(r"\b17 (?:stable packages|个正式版包)", active):
+                  raise SystemExit(f"{index} has an incorrect stable version or package count")
+              if index.parent != Path("."):
+                  if f"`dotnet add package Techne.Loom.Abstractions --version {version}`" not in block(text, "abstractions-sdk-version"):
+                      raise SystemExit(f"{index} has an incorrect SDK version")
+                  continue
+              if not re.search(r"\b17 (?:stable packages|个包)", summary) or ".NET" not in summary or "Rust" not in summary:
+                  raise SystemExit(f"{index} is missing the 17-package version description")
+              commands = block(text, "package-dotnet-block")
+              rows = [line.split("|") for line in commands.splitlines() if "Techne.Loom." in line]
+              require_rows([row[3].strip() for row in rows if len(row) == 7],
+                           [f"`{package}`" for package in expected], "package IDs")
+              labels = {package: ("Rust Runtime" if impl == "Rust" else "Loom Runtime", rid)
+                        for impl, rid, package in runtime_rows}
+              labels["Techne.Loom.Abstractions"] = ("SDK", "无 RID" if index.name.endswith(".zh-CN.md") else "—")
+              for row in rows:
+                  if len(row) != 7:
+                      raise SystemExit(f"{index} has a malformed package row")
+                  package = row[3].strip(" `")
+                  product, rid = labels[package]
+                  if row[1].strip() != product or row[2].strip() != f"`{rid}`":
+                      raise SystemExit(f"{index} has an incorrect implementation or RID for {package}")
+                  url = f"https://github.com/waynebaby/Techne-Loom/releases/download/nuget-stable-latest/{package}.{version}.nupkg"
+                  command = {"SDK": f"dotnet add package {package}",
+                             "Rust Runtime": "loom runtime resolve",
+                             "Loom Runtime": "loom runtime resolve --workflow-file <existing>"}[product]
+                  if row[4].strip() != f"`{command} --version {version}`":
+                      raise SystemExit(f"{index} has an incorrect installation command for {package}")
+                  if re.findall(r"\]\(([^)]+)\)", row[5]) != [url, url + ".sha512"]:
+                      raise SystemExit(f"{index} has incorrect fallback assets for {package}")
+          release_set = json.loads(Path("release-set.json").read_text(encoding="utf-8"))
+          active = [f"Techne.Loom.Runtime.{rid}" for rid in release_set["packages"]["runtime"]["rids"]]
+          active.extend(item["package_id"] for item in release_set["packages"]["libraries"])
+          managed = [f"Techne.Loom.Runtime.{rid}" for rid in rids] + ["Techne.Loom.Abstractions"]
+          if sorted(active) != sorted(managed):
+              raise SystemExit("The managed validator view must contain the nine .NET packages")
+          filenames = [path.name for path in Path("artifacts/active-nuget").glob("*.nupkg")]
+          if sorted(filenames) != sorted(f"{package}.{version}.nupkg" for package in managed):
+              raise SystemExit("The release-set validator must receive the exact nine .NET packages at the stable version")
+          print("Verified all 17 stable package IDs in generated indexes; the separate compatibility validator covers nine .NET packages.")
+          PY
+
       - name: Validate release set after surface refresh
         run: |
           set -euo pipefail
@@ -1190,7 +1292,7 @@ jobs:
             --authority release \
             --phase post-publish \
             --candidate-version "$PACKAGE_VERSION" \
-            --package-root artifacts/nuget \
+            --package-root artifacts/active-nuget \
             --report artifacts/release-set/post-publish.json
 
       - name: Commit release doc and skill version updates
@@ -1198,13 +1300,13 @@ jobs:
           PACKAGE_VERSION: ${{ env.PACKAGE_VERSION }}
         run: |
           set -euo pipefail
+          git -C "$RELEASE_REFRESH_ROOT" diff --exit-code HEAD -- "packages.beta*.md" ".agents/skills/*/reference/packages.beta.md"
           python "$GITHUB_WORKSPACE/scripts/SyncReleaseVersionOnly.py" --source-root "$RELEASE_REFRESH_ROOT" --target-root "$GITHUB_WORKSPACE"
           cd "$RELEASE_REFRESH_ROOT"
           git add README.md README.zh-CN.md packages.released.md packages.released.zh-CN.md \
             .agents/skills/loom-plan-execution/SKILL.md \
             .agents/skills/loom-skill-enhancement/SKILL.md \
             .agents/skills/loom-ask-user/SKILL.md \
-            .agents/skills/loom-plan-execution/reference/packages.beta.md \
             .agents/skills/loom-plan-execution/reference/packages.released.md \
             .agents/skills/loom-plan-execution/assets/so-workflow/reference/ao \
             .agents/skills/loom-plan-execution/assets/so-workflow/reference/document-copy-manifest.json \
@@ -1212,7 +1314,6 @@ jobs:
             .agents/skills/loom-plan-execution/assets/so-workflow/so-package-lock.json \
             .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.json \
             .agents/skills/loom-plan-execution/assets/so-workflow/loom-plan-execution--so-template.lua.json \
-            .agents/skills/loom-skill-enhancement/reference/packages.beta.md \
             .agents/skills/loom-skill-enhancement/reference/packages.released.md \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/reference/so \
             .agents/skills/loom-skill-enhancement/assets/so-workflow/reference/document-copy-manifest.json \
@@ -1239,3 +1340,6 @@ jobs:
           git worktree remove --force "$refresh_root" || true
           git worktree prune || true
           rm -rf "$refresh_root" || true
+          if test -n "${REFRESH_STARTED:-}"; then
+            echo "Release refresh took $(( $(date +%s) - REFRESH_STARTED )) seconds." >> "$GITHUB_STEP_SUMMARY"
+          fi

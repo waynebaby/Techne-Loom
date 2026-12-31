@@ -26,7 +26,7 @@
 在 AO、SO 以及受 Loom Skill Orchestrator 治理的 skill being enhanced 中，workflow 定义文件是规范英文信息载体。workflow 自己拥有的 schema key、node 和 transition 名称/描述、workflow phase、expression、hint、failure guidance、evidence reference 以及 control metadata 必须使用英文。用户/业务 payload 可以保留来源语言，面向用户的输出可以使用请求语言；本地化属于展示层，不能改变 workflow key 或控制语义。
 ## Runtime 选择
 
-stable release 包含八个自包含 .NET `Techne.Loom.Runtime.<rid>` package，以及一个同版本、无 RID 的 `Techne.Loom.Abstractions` SDK。beta release 也可能包含 `Techne.Loom.Runtime.Rust.<rid>`。直接使用已安装的 Loom apphost。先运行 `loom --version`、`loom --capabilities` 和 `loom --guide`；stable package 使用 .NET，beta package 优先匹配的 Rust package，只有确认宿主 RID 对应 Rust package 缺失后才使用同版本 .NET。现有 workflow 和已记录 session 保持绑定其 implementation 与版本。
+稳定版和 beta 的新会话均要求 `Techne.Loom.Runtime.Rust.<rid>`。CLI、提问、MCP、设计、审查和执行全程使用同一份已验证的 Rust 程序，新工作流使用 Lua 5.4。Rust 缺失或校验失败时停止启动。已有 Rust 和 .NET 会话继续使用各自原来的实现和精确版本。
 
 - 首先复用当前用户 OS temp 共享缓存 `<OS-temp>/TechneLoom/runtime-cache/` 中通过校验的 generation，其 key 包含精确 package ID、版本、RID 和完整 `.nupkg` SHA-512；使用前重新校验哈希和 package identity。标准 NuGet global-packages cache 是下一回退。
 - GitHub 回退只能使用同版本 Release asset，且对应 `.sha512` sidecar 必须通过校验。不要使用浮动包别名。

@@ -1718,7 +1718,7 @@
   "caseId": "loom-plan-execution",
   "runId": "template:loom-plan-execution",
   "runtimeBinding": "dotnet-so",
-  "runtimeVersion": "0.5.26",
+  "runtimeVersion": "0.5.27-beta",
   "expressionBinding": {
     "language": "csharp",
     "languageVersion": "12",

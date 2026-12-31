@@ -199,6 +199,25 @@ def classify_template(facts: dict[str, Any]) -> tuple[str, str]:
     return "manual-decision", "Binding is missing or unsupported; preserve the source until its semantics are established."
 
 
+def check_skill_files(root: Path) -> None:
+    """Inspect the actual tree, including files outside an inventory or Git index."""
+    for path in root.rglob("*"):
+        name = path.name.casefold()
+        if path.is_symlink() and not path.resolve(strict=True).is_relative_to(root.resolve(strict=True)):
+            raise ValueError(f"skill files must not link to external tooling: {path.relative_to(root)}")
+        python_file = name in {"__pycache__", "pyvenv.cfg"} or name.endswith(
+            (".py", ".pyw", ".pyc", ".pyo", ".pyd", ".pyi", ".pyz", ".pyzw", ".ipynb", ".whl", ".egg")
+        )
+        if not python_file and path.is_file():
+            with path.open("rb") as stream:
+                header = stream.readline(1024).removeprefix(b"\xef\xbb\xbf")
+            python_file = header.startswith(b"#!") and bool(re.search(
+                rb"(?:^|[/\\\s!])(?:pythonw?|pypy)(?:\d+(?:\.\d+)*)?(?:\.exe)?(?:\s|$)", header, re.I
+            ))
+        if python_file:
+            raise ValueError(f"keep Python files outside skill directories: {path.relative_to(root)}")
+
+
 def inspect_skill(skill_root: Path) -> dict[str, Any]:
     root = skill_root.resolve(strict=True)
     if not root.is_dir():
@@ -346,6 +365,7 @@ def validate_preview(root: Path, preview_path: Path) -> dict[str, Any]:
 
 def make_candidate(skill_root: Path, destination: Path, preview_path: Path | None = None) -> dict[str, Any]:
     root = skill_root.resolve(strict=True)
+    check_skill_files(root)
     inventory = inspect_skill(root)
     destination = destination.expanduser().absolute().resolve(strict=False)
     if destination == root or destination.is_relative_to(root):
@@ -483,6 +503,7 @@ def validate_manifest(root: Path, candidate: Path, manifest: dict[str, Any]) -> 
 def verify_candidate(skill_root: Path, candidate_root: Path, apphost: Path) -> dict[str, Any]:
     root = skill_root.resolve(strict=True)
     candidate = candidate_root.resolve(strict=True)
+    check_skill_files(candidate)
     manifest_path = candidate / ".loom-migration-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_manifest(root, candidate, manifest)

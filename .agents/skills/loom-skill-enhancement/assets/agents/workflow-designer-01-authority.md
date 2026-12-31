@@ -23,12 +23,12 @@ For JSON larger than 16 KiB (16,384 UTF-8 bytes), default to selective inspectio
 
 ## Mandatory Runtime Schema Input Gate (Required)
 
-Every invocation of this designer, including a revision after a compile failure, must receive a fresh schema/demo bundle produced by the unified `loom` apphost through `loom skill`. The designer must author workflow changes as Build/Edit source, not emit or edit canonical workflow JSON directly: use `Build(WorkflowScriptInput)` for new workflows and `Edit(WorkflowInstance, WorkflowScriptInput)` for revisions. New beta enhancement requires Rust and Lua 5.4. Retain C# for an existing .NET binding. The apphost generates the candidate JSON from that source. Direct `loom.exe --guide` or `loom --guide` proves the guide surface; the same apphost's schema-demo operation produces the current workflow contract.
+Every invocation of this designer, including a revision after a compile failure, must receive a fresh schema/demo bundle produced by the unified `loom` apphost through `loom skill`. The designer must author workflow changes as Build/Edit source, not emit or edit canonical workflow JSON directly: use `Build(input)` for new workflows and `Edit(workflow, input)` for revisions. New enhancement requires Rust and Lua 5.4. Retain C# for an existing .NET binding. The apphost generates the candidate JSON from that source. Direct `loom.exe --guide` or `loom --guide` proves the guide surface; the same apphost's schema-demo operation produces the current workflow contract.
 
 The dispatch payload must include a machine-readable `schemaDemoInput` object with the required fields below. `schemaSha256` and `demoSha256` are optional generated metadata and are never required, compared, re-attested, freshness-checked, or used as gates during consumption.
 
 - `runtime`: `so`
-- `runtimeBinding`: require `rust-so` for new beta sessions and existing Rust sessions. Only an existing `dotnet-so` session may supply `dotnet-so`. Require agreement with the active workflow, the selected apphost, the generated demo and the dispatch. Reject missing, mixed or unknown bindings before authoring.
+- `runtimeBinding`: require `rust-so` for new sessions and existing Rust sessions. Only an existing `dotnet-so` session may supply `dotnet-so`. Require agreement with the active workflow, the selected apphost, the generated demo and the dispatch. Reject missing, mixed or unknown bindings before authoring.
 - `runtimeVersion`: the exact runtime version that generated the files
 - `schemaFile`: a workspace-relative or runtime-output-relative path to `workflow.schema.json`
 - `demoFile`: a workspace-relative or runtime-output-relative path to `workflow.demo.json`

@@ -4,7 +4,7 @@
 
 ## 决策
 
-XO Ask 是统一自包含 Loom runtime binary 暴露的、独立于 workflow 的问答能力，由 Agent Orchestrator（AO）和 Skill Orchestrator（SO）两个独立模块共同使用。`XO` 是这两个实现模块的简称，不是第三个产品、package 家族或可执行文件。共享实现放在 `Techne.Loom.Common`，并随统一的 `Techne.Loom.Runtime.<rid>` package 家族发布。
+XO Ask 是统一自包含 Loom runtime binary 暴露的、独立于 workflow 的问答能力，由 Agent Orchestrator（AO）和 Skill Orchestrator（SO）两个独立模块共同使用。`XO` 是这两个实现模块的简称，不是第三个产品、package 家族或可执行文件。共享实现放在 `Techne.Loom.Common`，并随统一的 `Techne.Loom.Runtime.Rust.<rid>` package 家族发布。
 
 XO Ask 有两个并列消费者：
 
@@ -70,7 +70,7 @@ Workflow-node 消费者可以附加可选的 workflow 关联和映射信息。�
 
 ## Runtime 与 Package 选择
 
-`XO Ask` 随统一的自包含 Loom runtime package 系列分发，不增加 XO package。Skill 绑定已发布的 Loom runtime 精确版本和当前 host RID。`/loom-ask-user` 首先复用 `<OS-temp>/TechneLoom/runtime-cache/` 中通过校验的 generation，其 identity 包含精确 package ID、版本、RID 和完整 `.nupkg` SHA-512；标准 NuGet global-packages cache 是下一回退。两个缓存都没有有效 Loom runtime generation 时，获取为当前 host 选择的精确版本 `Techne.Loom.Runtime.<rid>` package。不得使用浮动 `latest`、跨 OS/RID/libc 或回退到本地测试 runtime。
+`XO Ask` 随统一的自包含 Loom runtime package 系列分发，不增加 XO package。Skill 绑定已发布的 Loom runtime 精确版本和当前 host RID。`/loom-ask-user` 首先复用 `<OS-temp>/TechneLoom/runtime-cache/` 中通过校验的 generation，其 identity 包含精确 package ID、版本、RID 和完整 `.nupkg` SHA-512；标准 NuGet global-packages cache 是下一回退。两个缓存都没有有效 Loom runtime generation 时，获取为当前 host 选择的精确版本 `Techne.Loom.Runtime.Rust.<rid>` package。不得使用浮动 `latest`、跨 OS/RID/libc 或回退到本地测试 runtime。
 
 使用前校验精确 package 身份/版本/RID、NuGet registration SHA-512、nuspec、runtime manifest、安全 archive 路径和 apphost。直接启动 apphost、获取 fresh `--guide`，并确认 standalone 命令确实存在。版本块记录共享 release-set 版本，不代表某项功能能力已交付。
 

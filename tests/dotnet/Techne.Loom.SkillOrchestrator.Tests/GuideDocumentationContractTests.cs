@@ -61,8 +61,12 @@ public sealed class GuideDocumentationContractTests
         }
 
         var rules = Read("AGENTS.md");
-        Assert.Contains("Stable releases default to the .NET runtime", rules, StringComparison.Ordinal);
-        Assert.Contains("beta auto-selection prefers the exact-version Rust runtime", rules, StringComparison.Ordinal);
+        Assert.Contains("On both `development` and `main`", rules, StringComparison.Ordinal);
+        Assert.Contains("require the exact Rust apphost throughout", rules, StringComparison.Ordinal);
+        Assert.Contains("Never downgrade to .NET", rules, StringComparison.Ordinal);
+        Assert.Contains("Preserve recorded Rust and .NET sessions", rules, StringComparison.Ordinal);
+        Assert.Contains("Both channels publish 17 packages", rules, StringComparison.Ordinal);
+        Assert.DoesNotContain("Stable releases default to the .NET runtime", rules, StringComparison.Ordinal);
         Assert.Contains("loom --capabilities", Read(".github/instructions/loom-runtime.instructions.md"), StringComparison.Ordinal);
     }
 

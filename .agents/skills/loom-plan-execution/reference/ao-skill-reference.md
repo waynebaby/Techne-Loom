@@ -32,20 +32,20 @@ The exact-runtime guide/schema/demo/demo-audit set is authoritative. Current req
 
 The designer writes three runtime-owned records under `<execution-output-root>/workflow-design/`: `reference-manifest.json` (`workflow-designer.reference-manifest.v1`), `static-contract-review.json` (`workflow-designer.static-contract-review.v1`), and `semantic-probe-report.json` (`workflow-designer.semantic-probe-report.v1`). Return descriptors containing normalized path, schemaVersion, verdict, and exact runtime version; optional support hashes may be recorded during generation but are not required or compared during consumption. Do not write these records into the skill bundle or treat them as a second workflow state.
 
-### Version-Matched Abstractions And C# Builder
+### Version-Matched Contracts And Lua Builder
 
-The selected published AO package is the authority for its workflow/task contracts and current C# builder route. After a successful direct `loom --guide`, require and validate the absolute `contract_docs_root`, `contract_index_path`, and `builder_template_path` returned by that same apphost. They must be readable, remain inside the package's contract-docs root, and match the exact runtime version. Record the index, template, and every selected `.cs.md` reference page as `authority` entries in `referencePackManifest`. If the locked apphost does not expose these paths, stop with a runtime-version compatibility blocker; do not substitute repository source or a skill-local copy.
+The selected published AO package is the authority for its workflow/task contracts and Rust/Lua builder route. After a successful direct `loom --guide`, require and validate the absolute `contract_docs_root`, `contract_index_path`, and `builder_template_path` returned by that same apphost. They must be readable, remain inside the package's contract-docs root, and match the exact runtime version. Record the index, template, and every selected `.cs.md` reference page as `authority` entries in `referencePackManifest`. If the locked apphost does not expose these paths, stop with a runtime-version compatibility blocker; do not substitute repository source or a skill-local copy.
 
 Read `index.md` first and follow its relative links only within `contract_docs_root`. For C# bindings, use version-matched `.cs.md` pages and `workflow-instance-builder.csx.md` as fenced, non-executable source references; never execute Markdown fences directly. Lua bindings require the exact package's Lua template and source references, emitted by its guide after R03. Runtime packages contain Markdown references rather than standalone source samples. The compiled runtime owns the exporter, engine adapter, and restricted host.
 
-Use builder source as the only model-authored workflow representation. New workflows use `Build(WorkflowScriptInput input)`; revisions use `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`. An AO `prompt-plan` result is a complete `Build` script, and `prompt-replan` is a complete `Edit` script. C# remains the .NET default; Lua requires a verified shared-engine binding. The apphost—not the script—reads external workflow JSON and writes the canonical candidate. Never embed complete JSON or perform file I/O in a script.
+Use builder source as the only model-authored workflow representation. New workflows use `Build(input)`; revisions use `Edit(workflow, input)`. An AO `prompt-plan` result is a complete `Build` script, and `prompt-replan` is a complete `Edit` script. Use Rust and Lua 5.4 for new workflows and retain C# only for existing .NET bindings. The apphost—not the script—reads external workflow JSON and writes the canonical candidate. Never embed complete JSON or perform file I/O in a script.
 
 For a new workflow, or to revise an existing draft, keep all inputs and outputs in an external run directory and use the same unified `loom` apphost/version through the `loom agent` route:
 
 ```text
-loom agent --workflow-script --mode build --script-file <external-build.csx> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
-loom agent --workflow-script --mode export --input-file <draft-workflow.json> --output-file <external-edit.csx>
-loom agent --workflow-script --mode edit --base-workflow-file <draft-workflow.json> --script-file <external-edit.csx> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
+loom agent --workflow-script --mode build --script-file <external-build.lua> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
+loom agent --workflow-script --mode export --input-file <draft-workflow.json> --output-file <external-edit.lua>
+loom agent --workflow-script --mode edit --base-workflow-file <draft-workflow.json> --script-file <external-edit.lua> --input-file <workflow-script-input.json> --output-file <external-workflow.json>
 loom agent compile --workflow-file <external-workflow.json> --audit-output <external-audit-root>
 ```
 
@@ -92,7 +92,7 @@ Every strategy must produce a candidate path that can reach the terminal busines
 
 ## Self-Contained Runtime Contract
 
-There is one exact package-channel apphost per operation. For supported beta CLI/MCP work, select `Techne.Loom.Runtime.Rust.<rid>` first and use the exact-version .NET package only after confirmed Rust-package absence; keep an existing workflow session pinned to its recorded implementation. The host selects one supported RID from OS, architecture, and Linux libc. Do not probe for an installed .NET host, assemble a DLL/Roslyn bundle, or switch runtime modes.
+There is one exact package-channel apphost per operation. Require Rust for new CLI/MCP work on both channels and retain the original host for saved sessions. The host selects one supported RID from OS, architecture, and Linux libc. Do not probe for an installed .NET host, assemble a DLL/Roslyn bundle, or switch runtime modes.
 
 An explicit `repo-src-debug` override is allowed only when the user is debugging this repository's current source. It is not the official package-channel execution path.
 

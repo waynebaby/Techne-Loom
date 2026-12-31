@@ -29,6 +29,7 @@ mod render;
 #[cfg(test)]
 mod replay_tests;
 mod reuse;
+mod runtime;
 mod session;
 mod snapshot;
 mod verification;
@@ -168,6 +169,10 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
     if args == ["--capabilities"] {
         let mut capabilities: V =
             serde_json::from_str(include_str!("../../../../../loom-capabilities.json"))?;
+        capabilities["root"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("runtime resolve"));
         capabilities["skill"]
             .as_array_mut()
             .unwrap()
@@ -809,6 +814,11 @@ fn main() -> ExitCode {
     let help = rest.is_empty() || rest.iter().any(|s| matches!(s.as_str(), "--help" | "-h"));
     let sub = rest.first().map_or("", String::as_str);
     match route {
+        "runtime" if help || sub == "help" => println!("{}", runtime::HELP),
+        "runtime" => if let Err(error) = runtime::resolve(rest) {
+            eprintln!("Runtime selection failed: {error}");
+            return ExitCode::from(2);
+        },
         "--ask-user-worker" if rest.is_empty() => {
             return match ask::serve_worker() {
                 Ok(()) => ExitCode::SUCCESS,
@@ -819,7 +829,7 @@ fn main() -> ExitCode {
             };
         }
         "help" | "--help" | "-h" => {
-            println!("{USAGE}\nUse loom --version to identify the runtime and Lua ABI.\nScripts: loom --no-compat-hint <command> or LOOM_NO_COMPAT_HINT=1 for raw stdout.")
+            println!("{USAGE}\nUse loom runtime resolve --help for native package selection.\nUse loom --version to identify the runtime and Lua ABI.\nScripts: loom --no-compat-hint <command> or LOOM_NO_COMPAT_HINT=1 for raw stdout.")
         }
         "--version" | "--guide" | "--capabilities" if !rest.is_empty() => {
             eprintln!("The {route} command accepts no additional arguments.");

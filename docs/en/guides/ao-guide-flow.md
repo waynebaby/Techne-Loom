@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/ao-guide-flow.md) | [Hub](ao-guide.md) | [Reference](ao-guide-reference.md) | [Root](../README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.26
-Build: published package 0.5.26
+Version: 0.5.27-beta
+Build: published package 0.5.27-beta
 <!-- guide-version:end -->
 
 
@@ -116,9 +116,9 @@ flowchart TD
 
 ## Runtime Checklist
 
-> **Package boundary:** This flow uses the Agent module on the unified `loom` apphost. The runtime package family contains eight self-contained `Techne.Loom.Runtime.<rid>` packages plus the same-version no-RID `Techne.Loom.Abstractions` SDK; select the exact published beta version from the [beta package index](../../../packages.beta.md).
+> Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version. See the [stable](../../../packages.released.md) and [beta](../../../packages.beta.md) indexes for exact RID packages.
 
-- Detect one supported RID from OS, architecture, and Linux libc; acquire only the exact published `Techne.Loom.Runtime.<rid>` package for that RID; route agent operations through `loom agent`.
+- Detect one supported RID from OS, architecture, and Linux libc; acquire only the exact published `Techne.Loom.Runtime.Rust.<rid>` package for that RID; route agent operations through `loom agent`.
 - Verify package identity, version, SHA-512, nuspec, manifest, ZIP safety, apphost, and English guide files before extraction.
 - Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. Verify the returned version and readable contained guide paths.
 - Use the same extracted apphost for schema/demo, compile, prompt-plan, prompt-replan, run, and resume.

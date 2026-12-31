@@ -255,8 +255,6 @@ def main() -> int:
     if not apphost.is_file():
         raise SystemExit(f"Loom apphost not found: {apphost}")
     version = guide_version(apphost)
-    if not version.endswith("-beta"):
-        raise AssertionError(f"Native SO template smoke expects a beta Rust apphost, got {version}")
     if json.loads(invoke(apphost, "--version").stdout).get("implementation") != "rust":
         raise AssertionError("Native SO template smoke requires the Rust apphost")
     projection = verify_lua_contract_projection()

@@ -81,8 +81,12 @@ def check_document_links(root: Path) -> None:
     article = (root / "articles/skill-unchanged-rules-gated.md").read_text(encoding="utf-8")
     assert "/raw/" in article and "/docs/assets/images/" in article
     guide = (root / "guides/loom-guide.md").read_text(encoding="utf-8")
-    assert "/blob/main/packages.released.md" in guide
-    assert "/blob/development/packages.beta.md" in guide
+    for relative in ("guides/loom-guide", "guides/ao-guide-flow", "guides/so-guide-flow",
+                     "articles/skill-execution-engineering"):
+        page = (root / (relative + ".md")).read_text(encoding="utf-8-sig")
+        assert "/blob/main/packages.released.md" in page, relative
+        assert "/blob/development/packages.beta.md" in page, relative
+        assert "Techne.Loom.Runtime.Rust.<rid>" in page, relative
     assert "](ao-guide.md)" in guide and "](so-guide.md)" in guide
 
 

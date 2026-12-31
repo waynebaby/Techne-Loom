@@ -6,11 +6,11 @@
 - source_package_id: `Techne.Loom.Runtime.linux-x64`
 - source_package_rid: `linux-x64`
 - source_product: `so`
-- source_channel: `released`
-- source_version: `0.5.26`
-- source_sha256: `7c9093d94976fb9ec999ff60463bf7642699749013f1d0ae30ff1268759963cb`
-- source_package_sha512: `f3taT/W26g4n5ZWGx/EmJbFU+bj0vFLSf7JfgIX8o6QqA3uRBJLYq2m5R11djNkVy8QV/DpY9Lgbh9o1wNwy7w==`
-- target_bound_version: `0.5.26`
+- source_channel: `beta`
+- source_version: `0.5.27-beta`
+- source_sha256: `7e92c399a71365452a8f719fb8432b8d57532e46686c366c11d99c2cb2323d37`
+- source_package_sha512: `EXyE4HzNsv6875WEgudUDRJApUJ9j+n/j0UWrQC3E1ysp1x1PaqyDwp6tNuO5wZUJ6Uz7MiEOUmJltEFuP59ig==`
+- target_bound_version: `0.5.27-beta`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete SO governance page extracted from the exa
 
 # SkillOrchestrator Guide: Governance
 
-[Hub](https://github.com/waynebaby/Techne-Loom/blob/74da4e40359945c73e1bddc96f20990ce2f091f8/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/74da4e40359945c73e1bddc96f20990ce2f091f8/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/74da4e40359945c73e1bddc96f20990ce2f091f8/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/74da4e40359945c73e1bddc96f20990ce2f091f8/docs/en/README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/be7fc05dca026127e75ae3376381124749a5d65b/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/be7fc05dca026127e75ae3376381124749a5d65b/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/be7fc05dca026127e75ae3376381124749a5d65b/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/be7fc05dca026127e75ae3376381124749a5d65b/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.26
-Build: published package 0.5.26
+Version: 0.5.27-beta
+Build: published package 0.5.27-beta
 <!-- guide-version:end -->
 
 
@@ -130,11 +130,11 @@ Local MCP is optional and may be configured only after the package guide has bee
 
 ### Expression Contract
 
-The .NET default is **C#** with Roslyn. The beta .NET runtime also accepts explicit Lua 5.4. Rust uses Lua 5.4. The root workflow declares `runtimeBinding` and `expressionBinding`; do not add per-node language overrides. The binding includes `language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, and `compileFeedbackContract: "detailedCompileFeedbackV1"`.
+The .NET default is **C#** with Roslyn. The .NET compatibility runtime also accepts explicit Lua 5.4. Rust uses Lua 5.4. The root workflow declares `runtimeBinding` and `expressionBinding`; do not add per-node language overrides. The binding includes `language`, `languageVersion`, `contractId`, `contractVersion`, `requiredExpressionCapabilities`, and `compileFeedbackContract: "detailedCompileFeedbackV1"`.
 
 `guardExpression` and `passExpression` use structured `ExpressionDefinition` values with `kind`, `source`, `entryPoint`, and `resultType`. Existing string shorthand is accepted only with an explicit C# binding and is always serialized as an object; Lua source must use the structured form. Legacy `succeedExpression` is rejected and must be explicitly renamed to `passExpression`. Expressions are synchronous predicates; unsupported bindings fail closed. Use the selected language’s documented read-only typed context API rather than implicit bare identifiers.
 
-Every compile emits `ExpressionCompileFeedback` under `detailedCompileFeedbackV1`, including location, source span, stable code/category, severity, actionable message, suggested fix, referenced symbols, compiler identity, resolved form, result type, capabilities, and warnings. Raw compiler text alone is insufficient. The beta Rust runtime uses the shared Lua engine through its Rust API and the .NET adapter uses that same engine through a versioned C ABI; this does not execute Rust source. Node.js and Python remain adapter routes until they implement the same contract.
+Every compile emits `ExpressionCompileFeedback` under `detailedCompileFeedbackV1`, including location, source span, stable code/category, severity, actionable message, suggested fix, referenced symbols, compiler identity, resolved form, result type, capabilities, and warnings. Raw compiler text alone is insufficient. The Rust runtime uses the shared Lua engine through its Rust API and the .NET adapter uses that same engine through a versioned C ABI; this does not execute Rust source. Node.js and Python remain adapter routes until they implement the same contract.
 ### Deterministic Gate Contract
 
 Every gate authored or reviewed for that skill must declare all of the following:

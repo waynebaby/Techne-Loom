@@ -52,8 +52,21 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.probe(package(b"other", signed=True)), "conflict")
         self.assertEqual(self.probe(package(signed=True), wrong_hash=True), "conflict")
 
+    def test_stable_recovery_uses_only_stable_attempts(self):
+        manifest = {"version": "1.2.3", "packages": [{"candidate_file": "a"}, {"candidate_file": "b"}],
+                    "candidate_manifest_sha256": "frozen"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for channel, sent in (("beta", "a"), ("stable", "b")):
+                folder = root / f"{channel}-attempt-1"
+                (folder / "preflight").mkdir(parents=True)
+                (folder / "preflight/decision.json").write_text(json.dumps(manifest))
+                (folder / "attempted.txt").write_text(sent)
+                expected = {"a", "b"} if channel == "beta" else {"b"}
+                self.assertEqual(prior_attempts(root, 2, manifest), expected)
+
     def test_missing_attempt_evidence_blocks_uncertain_writes_and_drift(self):
-        manifest = {"packages": [{"candidate_file": n} for n in ("first", "second")],
+        manifest = {"version": "0.1.0-beta", "packages": [{"candidate_file": n} for n in ("first", "second")],
                     "candidate_manifest_sha256": "same"}
         root = self.local.parent
         self.assertEqual(prior_attempts(root, 1, manifest), set())

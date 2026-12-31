@@ -39,6 +39,54 @@ def write_skill(root: Path, template_changes: dict | None = None) -> Path:
 
 
 class LoomSkillMigrationTests(unittest.TestCase):
+    def test_published_skills_and_demo_bundles_exclude_python_files(self):
+        catalog = ROOT / ".agents/skills"
+        self.assertGreaterEqual(len(list(catalog.glob("*/SKILL.md"))), 4)
+        MIGRATION.check_skill_files(catalog)
+        for entry in (ROOT / "demos").rglob("SKILL.md"):
+            MIGRATION.check_skill_files(entry.parent)
+
+    def test_python_assets_stop_migration_before_destination_creation(self):
+        for relative in ("install.py", "reference/Helper.PYW", "scripts/init.pyc",
+                         "assets/__pycache__/cache", "reference/a.whl", "scripts/entry.pyz"):
+            with self.subTest(path=relative), tempfile.TemporaryDirectory() as tmp:
+                source = write_skill(Path(tmp) / "sample-skill")
+                asset = source / relative
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                asset.write_bytes(b"local tooling")
+                output = Path(tmp) / "candidate"
+                with self.assertRaisesRegex(ValueError, "outside skill directories"):
+                    MIGRATION.make_candidate(source, output)
+                self.assertFalse(output.exists())
+                self.assertEqual(asset.read_bytes(), b"local tooling")
+
+    def test_script_headers_in_disguised_files_are_rejected(self):
+        for line in (b"#!/usr/bin/python3", b"#!/usr/bin/env -S python3.12 -I", b"#!/usr/bin/env pypy3"):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as tmp:
+                source = write_skill(Path(tmp) / "sample-skill")
+                (source / "bootstrap").write_bytes(line + b"\n")
+                with self.assertRaisesRegex(ValueError, "outside skill directories"):
+                    MIGRATION.make_candidate(source, Path(tmp) / "candidate")
+
+    def test_symlink_cannot_import_a_local_python_tool(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = write_skill(Path(tmp) / "sample-skill")
+            tool = Path(tmp) / "local.py"
+            tool.touch()
+            (source / "bootstrap").symlink_to(tool)
+            with self.assertRaisesRegex(ValueError, "external tooling"):
+                MIGRATION.make_candidate(source, Path(tmp) / "candidate")
+
+    def test_verify_checks_new_files_beyond_the_manifest_but_allows_external_tools(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = write_skill(Path(tmp) / "sample-skill")
+            (Path(tmp) / "local.py").write_text("external", encoding="utf-8")
+            candidate = Path(tmp) / "candidate"
+            MIGRATION.make_candidate(source, candidate)
+            (candidate / "late.py").touch()
+            with self.assertRaisesRegex(ValueError, "outside skill directories"):
+                MIGRATION.verify_candidate(source, candidate, Path(tmp) / "absent-host")
+
     def test_inspects_two_local_lua_bound_skill_samples(self) -> None:
         inventories = [MIGRATION.inspect_skill(path) for path in SAMPLES]
         self.assertEqual([row["skillSlug"] for row in inventories], ["loom-plan-execution", "loom-skill-enhancement"])

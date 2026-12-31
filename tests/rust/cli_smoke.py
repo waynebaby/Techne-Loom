@@ -41,7 +41,12 @@ def check(app):
         guide = run(app, module, "--guide", expect_success=False)
         if "top-level 'loom --guide'" not in guide.stderr:
             raise AssertionError(guide)
-    for route in ("ask", "progress"):
+    assert "loom runtime resolve --help" in run(app, "--help").stdout
+    native_help = run(app, "runtime", "resolve", "--help")
+    for flag in ("--skill-root", "--workflow-file", "--offline"):
+        assert flag in native_help.stdout
+    assert not native_help.stderr
+    for route in ("ask", "progress", "runtime"):
         if run(app, route, "help").stdout != run(app, route, "--help").stdout:
             raise AssertionError("Inconsistent help alias")
         if run(app, route, "unknown", expect_success=False).returncode != 2:

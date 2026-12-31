@@ -36,14 +36,15 @@ class ConsumerDirectory(tempfile.TemporaryDirectory):
         super().cleanup()
 
 
-def main(feed, version):
+def main(feed, version, apphost):
     with ConsumerDirectory() as directory:
         root = Path(directory)
-        command = [sys.executable, ROOT / "scripts/ResolveLoomRuntime.py", "--version", version,
+        native = {**os.environ, "PATH": "", "LOOM_NO_COMPAT_HINT": "1"}
+        command = [apphost.resolve(), "runtime", "resolve", "--version", version,
                    "--cache", root / "cache", "--offline"]
 
         def select(source, *options):
-            return subprocess.check_output([*command, "--feed", source, *options], text=True, timeout=90).strip()
+            return subprocess.check_output([*command, "--feed", source, *options], env=native, text=True, timeout=90).strip()
 
         app = Path(select(feed))
         assert app.is_absolute() and "rust" in app.parts
@@ -71,7 +72,13 @@ def main(feed, version):
             lock_file.write_text(json.dumps(lock), encoding="utf-8")
             start = [app, "skill", "start", "--skill-root", owner, "--workflow-file", workflow]
             template = owner / lock["runtime_implementation_selection"]["new_beta_so_workflow"]["template"]
+            data = json.loads(template.read_bytes())
+            data["runtimeVersion"] = version
+            template.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
             original = template.read_bytes()
+            # Exercise the shipping entry point with no interpreters on PATH.
+            assert Path(select(feed, "--skill-root", owner)).samefile(app)
+            reject_bad_starts(start, native, lock_file, template, version)
             initial = boundary(start)
             second = root / f"{skill}--second.json"
             second_start = [*start[:-1], second]
@@ -161,10 +168,69 @@ def main(feed, version):
         for path in feed.glob("Techne.Loom.Runtime.*.nupkg*"):
             if ".Rust." not in path.name:
                 shutil.copyfile(path, legacy / path.name)
-        managed = Path(select(legacy))
+        for options in ([], ["--mcp", "agent"], ["--mcp", "skill"], ["--implementation", "dotnet"]):
+            rejected = subprocess.run([*command, "--feed", legacy, *options], env=native, capture_output=True)
+            assert rejected.returncode and not rejected.stdout, rejected
+        package = next(feed.glob("Techne.Loom.Runtime.Rust.*.nupkg"))
+        for bad in (b"", b"incorrect", b"not a package"):
+            (legacy / package.name).write_bytes(bad)
+            (legacy / (package.name + ".sha512")).write_text("invalid")
+            rejected = subprocess.run([*command, "--feed", legacy], env=native, capture_output=True)
+            assert rejected.returncode == 2 and not rejected.stdout and b"SHA-512" in rejected.stderr
+        saved = root / "legacy-instance.json"
+        saved.write_text(json.dumps(dict(instanceId="saved", runtimeBinding="dotnet-so",
+                                         runtimeVersion=version, history=[{"step": 1}])))
+        managed = Path(select(legacy, "--workflow-file", saved))
         assert "dotnet" in managed.parts
+        for option in (["--mcp", "agent"], ["--implementation", "rust"], ["--skill-root", owner]):
+            rejected = subprocess.run([*command, "--feed", legacy, "--workflow-file", saved, *option],
+                                      env=native, capture_output=True)
+            assert rejected.returncode == 2 and not rejected.stdout
         legacy.rename(root / "disconnected")
-        assert Path(select(legacy, "--implementation", "dotnet")) == managed
+        assert Path(select(legacy, "--implementation", "dotnet", "--workflow-file", saved)) == managed
+
+
+def reject_bad_starts(command, env, lock_file, template, version):
+    output = Path(command[-1])
+    lock_bytes, template_bytes = lock_file.read_bytes(), template.read_bytes()
+
+    def reject(*extra):
+        failed = subprocess.run([*command, *extra], env=env, capture_output=True)
+        assert failed.returncode == 2 and not output.exists(), (failed.stdout, failed.stderr)
+
+    try:
+        for pin, bad in (("runtime_binding", "dotnet-so"), ("contract", "assets/so-workflow/missing.json"),
+                         ("template", "../other.json"), ("expression_language", "csharp"),
+                         ("expression_language_version", "5.3"), ("contract", None)):
+            lock = json.loads(lock_bytes)
+            lock["runtime_implementation_selection"]["new_beta_so_workflow"][pin] = bad
+            lock_file.write_text(json.dumps(lock), encoding="utf-8")
+            reject()
+        for key, value in (("rust_absence_fallback", "dotnet"), ("new_cli_and_mcp", "auto"),
+                           ("beta_new_cli_and_mcp", None), ("failure_is_absence", True)):
+            lock = json.loads(lock_bytes)
+            lock["runtime_implementation_selection"][key] = value
+            lock_file.write_text(json.dumps(lock), encoding="utf-8")
+            reject()
+        lock = json.loads(lock_bytes)
+        lock["resolved_version"] = version + ".wrong"
+        lock_file.write_text(json.dumps(lock), encoding="utf-8")
+        reject()
+        lock_file.write_bytes(lock_bytes)
+        for key, value in (("ownerSkillSlug", "other"), ("runtimeVersion", "0.0.0-wrong"),
+                           ("runtimeBinding", "dotnet-so"), ("status", "waitingExternal")):
+            graph = json.loads(template_bytes)
+            graph[key] = value
+            template.write_text(json.dumps(graph), encoding="utf-8")
+            reject()
+        template.write_bytes(template_bytes)
+        for subject in [".", str(output.parent / "missing"), str(template)]:
+            context = output.with_suffix(".bad-context")
+            context.write_text(json.dumps({"target_skill_path": subject}), encoding="utf-8")
+            reject("--context-file", context)
+    finally:
+        lock_file.write_bytes(lock_bytes)
+        template.write_bytes(template_bytes)
 
 
 def boundary(command):
@@ -320,4 +386,4 @@ def check_template(template_name, workflow_path, payload):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), sys.argv[2])
+    main(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]))

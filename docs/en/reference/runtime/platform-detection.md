@@ -8,7 +8,7 @@ This contract applies to the unified Loom runtime and the skills that acquire it
 
 Use the exact version from the owning skill's checked-in lock or version block. Direct callers choose a channel from the package indexes. Never resolve `latest`, use a version range, or substitute a neighboring version.
 
-The stable NuGet release set contains eight .NET `Techne.Loom.Runtime.<rid>` packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel. Beta releases may also contain `Techne.Loom.Runtime.Rust.<rid>` packages. AO and SO remain independent modules behind `loom agent` and `loom skill`; they do not have separate CLI routes or release versions.
+Each channel publishes 17 packages at one exact version. The eight Rust packages serve new sessions, the eight .NET packages support compatibility, and `Techne.Loom.Abstractions` is the no-RID SDK.
 
 ## Implementation Selection
 
@@ -20,7 +20,7 @@ loom --capabilities
 loom --guide
 ```
 
-Stable packages use .NET. Beta packages prefer the matching Rust package and use same-version .NET only after the authoritative feed confirms Rust is absent for the host RID. A timeout, redirect, hash mismatch, unsafe archive, invalid guide, or startup failure does not prove absence. Keep existing workflows pinned to their stored implementation and version.
+Both stable and beta require `Techne.Loom.Runtime.Rust.<rid>` for every new session. Use one verified Rust apphost for CLI, Ask, MCP, design, review and execution. New workflows use Lua 5.4. Missing or invalid Rust blocks startup. Resume existing Rust and .NET sessions with their original implementation and exact version.
 
 ## Detect One RID
 
@@ -45,11 +45,13 @@ Acquire only the exact selected implementation package for the selected RID: `Te
 
 On a cache miss, check the standard NuGet global-packages cache for a validated exact package before downloading. Stage and validate new or repaired generations, then publish atomically; never overwrite a different valid or in-use generation.
 
-A downloaded NuGet package must match the Base64 `packageHash` from the exact registration catalog entry. A same-version GitHub Release asset is allowed only as a fallback and only when its matching `.nupkg.sha512` sidecar verifies. Use the exact filename; never float the version. Use this checkout resolver as the single implementation selector; do not add a second resolver or let an integrity or startup failure select another implementation.
+Verify NuGet bytes against the exact registration catalog entry’s Base64 `packageHash`. Only with explicit approval use a same-version GitHub asset with its matching `.nupkg.sha512`. Do not switch implementations.
+
+Use a verified Rust apphost to run `loom --no-compat-hint runtime resolve --version <exact>` or `loom --no-compat-hint runtime resolve --skill-root <owner>` for an SO lock. The result is the absolute apphost path. Add `--mcp skill` or `--mcp agent` for an MCP configuration. Use `--workflow-file <path>` for a saved session, with its original `--version` if the old file predates version pins. `--describe` only shows the selection. `--offline` limits acquisition to verified cache entries or an explicitly trusted local `--feed` with matching SHA-512 sidecars. No Python launcher is required.
 
 ### NuGet SHA-512 Troubleshooting
 
-For the exact package ID and version, fetch `https://api.nuget.org/v3/registration5-semver1/<lowercase-package-id>/<version>.json`, follow the selected item's `catalogEntry` link, and read its `packageHash`. Hash the raw `.nupkg` bytes, not extracted files.
+For the exact package ID and version, fetch `https://api.nuget.org/v3/registration5-gz-semver2/<lowercase-package-id>/<version>.json`, follow the selected item's `catalogEntry` link, and read its `packageHash`. Hash the raw `.nupkg` bytes, not extracted files.
 
 ```powershell
 $expectedHex = [BitConverter]::ToString([Convert]::FromBase64String($packageHash)).Replace('-', '')

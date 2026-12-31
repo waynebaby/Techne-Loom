@@ -22,14 +22,12 @@ class SkillRuntimeSelectionTests(unittest.TestCase):
             with self.subTest(skill=slug):
                 text = (SKILLS / slug / "SKILL.md").read_text(encoding="utf-8")
                 self.assertIn("Techne.Loom.Runtime.Rust.<rid>", text)
+                self.assertIn("Never fall back to .NET", text)
+                self.assertIn("stable or beta", text)
+                self.assertIn("original absolute apphost", text)
+                self.assertNotIn("confirmed absent", text)
                 if slug == "loom-skill-enhancement":
-                    self.assertIn("Never fall back to .NET", text)
                     self.assertIn("missing, blocked or invalid, stop before creating the workflow", text)
-                    self.assertIn("original absolute apphost", text)
-                else:
-                    self.assertIn("confirmed absent", text)
-                    self.assertIn("same exact version", text)
-                    self.assertTrue("integrity failure" in text or "hash failure" in text)
                 self.assertTrue("same implementation and exact version" in text or "same validated implementation and version" in text)
 
     def test_rust_templates_are_lua_and_original_csharp_templates_stay_dotnet(self) -> None:
@@ -51,7 +49,7 @@ class SkillRuntimeSelectionTests(unittest.TestCase):
                 contract_path = asset / rust["contractBinding"]["path"].split("assets/so-workflow/", 1)[-1]
                 self.assertTrue(contract_path.is_file(), f"missing Rust template contract {contract_path}")
 
-    def test_locks_define_per_skill_fallback_and_new_template(self) -> None:
+    def test_locks_disable_fallback_and_pin_new_template(self) -> None:
         for slug, stem in (
             ("loom-plan-execution", "loom-plan-execution"),
             ("loom-skill-enhancement", "loom-skill-enhancement"),
@@ -59,21 +57,83 @@ class SkillRuntimeSelectionTests(unittest.TestCase):
             with self.subTest(skill=slug):
                 lock = json.loads((SKILLS / slug / "assets/so-workflow/so-package-lock.json").read_text(encoding="utf-8"))
                 policy = lock["runtime_implementation_selection"]
-                if slug == "loom-skill-enhancement":
-                    self.assertEqual(policy["beta_new_cli_and_mcp"], "rust-only")
-                    self.assertEqual(policy["rust_absence_fallback"], "disabled")
-                    self.assertNotIn("legacy_and_dotnet_fallback_so_workflow", policy)
-                    legacy = policy["legacy_dotnet_resume_only"]
-                else:
-                    legacy = policy["legacy_and_dotnet_fallback_so_workflow"]
-                    self.assertEqual(policy["beta_new_cli_and_mcp"], "rust-first")
-                    self.assertEqual(policy["rust_absence_fallback"], "dotnet_same_exact_version_only_after_authoritative_absence")
+                self.assertEqual(policy["new_cli_and_mcp"], "rust-only")
+                self.assertEqual(policy["beta_new_cli_and_mcp"], "rust-only")
+                self.assertEqual(policy["rust_absence_fallback"], "disabled")
+                self.assertNotIn("legacy_and_dotnet_fallback_so_workflow", policy)
+                legacy = policy["legacy_dotnet_resume_only"]
+                new = policy["new_beta_so_workflow"]
+                asset = SKILLS / slug / new["template"]
+                workflow = json.loads(asset.read_text(encoding="utf-8"))
+                self.assertEqual(workflow["contractBinding"]["path"], new["contract"])
+                self.assertEqual(new["expression_language"], "lua")
+                self.assertEqual(new["expression_language_version"], "5.4")
                 self.assertIs(policy["failure_is_absence"], False)
                 self.assertEqual(policy["new_beta_so_workflow"]["template"], f"assets/so-workflow/{stem}--so-template.lua.json")
                 self.assertEqual(policy["new_beta_so_workflow"]["runtime_binding"], "rust-so")
                 self.assertEqual(policy["new_beta_so_workflow"]["runtime_version_source"], "resolved_version")
                 self.assertEqual(policy["new_beta_so_workflow"]["asset_root_path"], "absolute_owning_skill_root")
                 self.assertEqual(legacy["runtime_binding"], "dotnet-so")
+
+    def test_all_role_contracts_reject_managed_fallback(self):
+        for path in SKILLS.glob("*/assets/agents/*.md"):
+            with self.subTest(path=path):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotRegex(text.lower(), r"\.net fallback|rust.first|confirmed rust absence|new beta ")
+
+    def test_acquisition_contracts_pin_both_channels(self):
+        for path in (*SKILLS.glob("*/reference/runtime-and-*.md"),
+                     SKILLS / "loom-ask-user/reference/runtime-dependency.md"):
+            with self.subTest(path=path):
+                text = path.read_text(encoding="utf-8")
+                self.assertIn("Techne.Loom.Runtime.Rust.<rid>", text)
+                self.assertNotIn("confirmed absent", text)
+                self.assertNotIn(".NET fallback", text)
+
+    def test_launcher_has_no_legacy_template_start_path(self):
+        for script in ("StartLoomSkill.py", "ResolveLoomRuntime.py"):
+            self.assertFalse((ROOT / "scripts" / script).exists())
+        source = (ROOT / "src/rust/script-engine/src/bin/loom/native/start.rs").read_text(encoding="utf-8")
+        self.assertIn("runtime::validate_selection(&lock)", source)
+        self.assertNotIn("python", source.lower())
+        self.assertNotIn("legacy_dotnet_resume_only", source)
+        self.assertNotIn("legacy_and_dotnet_fallback_so_workflow", source)
+        self.assertNotIn('endswith("-beta")', source)
+
+    def test_all_rust_templates_forbid_selection_fallback(self):
+        templates = list(SKILLS.glob("*/assets/so-workflow/*--so-template.lua.json"))
+        self.assertGreaterEqual(len(templates), 2)
+        for template in templates:
+            content = template.read_text(encoding="utf-8")
+            for phrase in ("fallback after confirmed", "workflowScriptInput", ".csx"):
+                with self.subTest(template=template, phrase=phrase):
+                    self.assertNotIn(phrase.lower(), content.lower())
+
+    def test_flow_weaver_and_both_designers_use_lua_signatures(self):
+        sources = [SKILLS / "loom-flow-weaver/reference/workflow-authoring.md",
+                   *SKILLS.glob("*/assets/agents/*-workflow-designer.agent.md"),
+                   SKILLS / "loom-plan-execution/reference/ao-skill-reference.md"]
+        self.assertGreaterEqual(len(sources), 4)
+        for source in sources:
+            content = source.read_text(encoding="utf-8")
+            with self.subTest(source=source):
+                self.assertIn("Build(input)", content)
+                self.assertIn("Edit(workflow, input)", content)
+                self.assertNotIn("WorkflowScriptInput", content)
+
+    def test_both_designers_match_native_schema_and_reject_managed_defaults(self):
+        for slug, product in [("loom-plan-execution", "ao"), ("loom-skill-enhancement", "so")]:
+            text = (SKILLS / slug / "assets/agents/workflow-designer-01-authority.md").read_text(encoding="utf-8")
+            with self.subTest(slug=slug):
+                self.assertIn(f"`runtimeBinding`: require `rust-{product}`", text)
+                self.assertNotIn(f"`runtimeBinding`: `dotnet-{product}`", text)
+                self.assertIn("demoCompileAudit", text)
+
+    def test_plan_contract_uses_rust_ao_for_new_designs(self):
+        contract = (SKILLS / "loom-plan-execution/contract.json").read_text(encoding="utf-8")
+        for pin in ("runtimeBinding=rust-ao", "Techne.Loom.Runtime.Rust.<rid>", "workflow-builder.lua"):
+            self.assertIn(pin, contract)
+        self.assertNotIn("runtimeBinding=dotnet-ao", contract)
 
     def test_external_host_steps_remain_explicit_waits(self) -> None:
         for slug, stem in (

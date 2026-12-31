@@ -1,7 +1,7 @@
 # Released Runtime 包索引
 [English](packages.released.md) | [Beta](packages.beta.zh-CN.md)
 
-本页列出已发布的 stable runtime package 集合。每个 RID 对应的 `Techne.Loom.Runtime.<rid>` 包都包含一个自包含的 `loom` apphost，可执行 Agent 和 Skill 模块命令；无 RID 的 `Techne.Loom.Abstractions` SDK 以相同版本发布。源项目仍可在仓库中构建和测试，但不属于 runtime package。
+稳定版和 beta 的新会话均要求 `Techne.Loom.Runtime.Rust.<rid>`。CLI、提问、MCP、设计、审查和执行全程使用同一份已验证的 Rust 程序，新工作流使用 Lua 5.4。Rust 缺失或校验失败时停止启动。已有 Rust 和 .NET 会话继续使用各自原来的实现和精确版本。
 
 ## 当前发布集合
 
