@@ -31,6 +31,31 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
     // catalog and language as well as the executable and template.
     let selection = &lock["runtime_implementation_selection"];
     let strict = selection["beta_new_cli_and_mcp"] == "rust-only";
+    let slug = field(&w, "ownerSkillSlug")?;
+    let builtin = matches!(slug, "loom-skill-enhancement" | "loom-plan-execution");
+    if builtin || selection.get("new_cli_and_mcp").is_some() {
+        runtime::validate_selection(&lock)?;
+        if w["runtimeVersion"] != VERSION
+            || policy["expression_language"] != "lua"
+            || policy["expression_language_version"] != "5.4"
+            || policy["template"] != format!("assets/so-workflow/{slug}--so-template.lua.json")
+            || policy["contract"].as_str().is_none_or(str::is_empty)
+        {
+            return Err("expected the pinned Rust/Lua template for this version".into());
+        }
+        let contract = field(policy, "contract")?;
+        if !root.join(contract).canonicalize()?.starts_with(&assets)
+            || (builtin
+                && contract
+                    != if slug == "loom-skill-enhancement" {
+                        "assets/so-workflow/contract.lua.json"
+                    } else {
+                        "assets/so-workflow/contract.json"
+                    })
+        {
+            return Err("invalid owning skill contract".into());
+        }
+    }
     if strict && selection["rust_absence_fallback"] != "disabled" {
         return Err("Rust-only lock cannot enable a managed fallback".into());
     }
@@ -50,6 +75,14 @@ pub(super) fn skill(args: &[String]) -> Result<ExitCode> {
     }
     let path = std::path::absolute(o.get("--workflow-file")?)?;
     outside(&path)?;
+    if path.try_exists()?
+        || path.is_symlink()
+        || root
+            .parent()
+            .is_some_and(|d| d.file_name().is_some_and(|n| n == "skills") && path.starts_with(d))
+    {
+        return Err("use a fresh external workflow path".into());
+    }
     let owner = field(&w, "ownerSkillSlug")?.to_owned();
     if root.file_name().and_then(|n| n.to_str()) != Some(&owner)
         || w["status"] != "readyToStart"

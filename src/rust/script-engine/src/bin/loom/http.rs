@@ -4,7 +4,7 @@ use super::*;
 use std::{sync::Arc, time::Duration};
 use ureq::{Agent, tls::TlsConfig};
 
-fn client() -> Agent {
+pub(super) fn client(redirects: u32, roots: Option<ureq::tls::RootCerts>) -> Agent {
     // The portable provider works on the existing Windows ARM64 and musl
     // runners without adding an external TLS library to installed runtimes.
     #[expect(
@@ -12,12 +12,16 @@ fn client() -> Agent {
         reason = "rustls 0.23 deprecates its ring constructor in favor of the larger AWS-LC provider"
     )]
     let tls = TlsConfig::builder()
-        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .build();
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()));
+    let tls = match roots {
+        Some(certs) => tls.root_certs(certs),
+        None => tls,
+    }
+    .build();
     Agent::config_builder()
         .tls_config(tls)
         .http_status_as_error(false)
-        .max_redirects(50)
+        .max_redirects(redirects)
         .timeout_global(Some(Duration::from_secs(100)))
         .build()
         .into()
@@ -37,7 +41,7 @@ pub(super) fn execute(invocation: &V) -> Result<V> {
     if !matches!(uri.scheme_str(), Some("http" | "https")) || uri.host().is_none() {
         return Err("HTTP invocation requires an absolute HTTP or HTTPS URL.".into());
     }
-    let agent = client();
+    let agent = client(50, None);
     // Match both managed dispatchers. Only POST selects a body. Missing body
     // falls back to the whole parameter object, while explicit null stays null.
     let mut response = if parameters["method"]
@@ -90,6 +94,6 @@ mod tests {
 
     #[test]
     fn checked_tls_provider_constructs_without_a_platform_process() {
-        let _ = client();
+        let _ = client(50, None);
     }
 }

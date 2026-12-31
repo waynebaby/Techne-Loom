@@ -60,7 +60,7 @@ flowchart LR
 
 - 统一的 `loom` apphost 通过同一个 Common 实现暴露 `loom ask start --contract-file <path>` 和对应的 `loom ask result --ask-id <id>` 操作。
 - 返回机器可读的 endpoint/result descriptor，包含 ask ID、批准的 URL、过期时间和回执/结果查询元数据。Pairing URL 不得进入普通日志。
-- 解析已发布的 Loom runtime 精确版本和检测到的 RID。复用 standard cache 中经过验证的同版本 Loom runtime package；未命中时获取为当前 host 选择的精确版本 `Techne.Loom.Runtime.<rid>` package。不得使用浮动版本或创建第三个 XO package。
+- 解析已发布的 Loom runtime 精确版本和检测到的 RID。复用 standard cache 中经过验证的同版本 Loom runtime package；未命中时获取为当前 host 选择的精确版本 `Techne.Loom.Runtime.Rust.<rid>` package。不得使用浮动版本或创建第三个 XO package。
 - 保持直接启动自包含 apphost，并验证 fresh `--guide`。
 
 门禁：统一 Loom apphost 能在不提供 workflow file 的情况下启动相同 standalone 契约、提供 ask session，并返回带类型答案与回执。
@@ -80,7 +80,7 @@ flowchart LR
 - 将 `0.3.334-beta` 和 `0.4.6` 的 AO/SO CLI 行为视为历史情况；统一发布线的声明必须依据 fresh `loom` help 和 guide 证据。
 - 发布前跑聚焦测试、Windows/原生 WSL 并行 restore/build/test（输出隔离）；使用同一个选定的 `loom` apphost 经 `agent` 和 `skill` 路由生成 schema/demo 证据。
 
-门禁：所有文档声明与发布 CLI 行为一致；release closure 包含 8 个 `Techne.Loom.Runtime.<rid>` package 和 1 个无 RID 的 `Techne.Loom.Abstractions` SDK，且版本完全一致；standalone 与可选 node-consumer 测试通过。
+两个渠道都发布 8 个 `Techne.Loom.Runtime.Rust.<rid>` 新会话包、8 个 `Techne.Loom.Runtime.<rid>` 旧会话兼容包和 1 个 `Techne.Loom.Abstractions` SDK，版本一致。
 
 ## 非目标
 

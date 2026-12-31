@@ -12,13 +12,13 @@ Check the [beta](packages.beta.md) or [stable](packages.released.md) index for t
 - To parse JSON, frames or URLs, run `loom --no-compat-hint --guide` or set `LOOM_NO_COMPAT_HINT=1` for the child process. The environment setting works across old and new builds. MCP stdio and internal Ask workers remain protocol-only.
 - Package checks compare the hint, identity, capabilities and bundled guide against the release version.
 
-### Rust beta
+### Rust on both channels
 
 For cross-skill enhancement, `--skill-root` is the installed `loom-skill-enhancement` directory. Set `target_skill_path` in the context file to the absolute directory of the other skill containing `SKILL.md`. Omit the field only for self-enhancement. Use an external workflow path outside both directories. Update the entire enhancing skill and use the matching runtime for new sessions.
 
 Cross-skill runs use `target_skill_enhancement`. The enhancer owns the reviewer instructions and the active session. Designer reads the target’s template and catalog, then returns a separate target-owned candidate for compilation. Keep `workflow_file`, `workflow_runtime_copy_json` and the event log tied to the original enhancement run. Completing this run does not authorize execution of the target’s business workflow.
 
-New beta enhancement sessions use Rust and Lua 5.4 throughout. Existing sessions keep their original apphost. The compiler checks missing producers and producers present on only one branch. See the [runtime guide](docs/en/guides/rust-native-runtime-guide.md) and the [case study](docs/en/articles/skill-unchanged-rules-gated.md) for the distinction between compile and execution evidence.
+All new sessions on both channels use Rust and Lua 5.4 throughout. Existing sessions keep their original apphost. The compiler checks missing producers and producers present on only one branch. See the [runtime guide](docs/en/guides/rust-native-runtime-guide.md) and the [case study](docs/en/articles/skill-unchanged-rules-gated.md) for the distinction between compile and execution evidence.
 
 ### Earlier changes
 

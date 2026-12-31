@@ -2,17 +2,18 @@
 
 [English](../../en/architecture/package-layout.md) | [根目录](../README.md)
 
-稳定版提供八个 .NET 运行包和一个 Abstractions SDK。beta 还提供八个同版 `Techne.Loom.Runtime.Rust.<rid>` 包。beta 自动选择时优先 Rust，新的 `/loom-skill-enhancement` beta 会话全程要求 Rust 和 Lua 5.4。已有会话保留原实现和版本。
+稳定版和 beta 的新会话均要求 `Techne.Loom.Runtime.Rust.<rid>`。CLI、提问、MCP、设计、审查和执行全程使用同一份已验证的 Rust 程序，新工作流使用 Lua 5.4。Rust 缺失或校验失败时停止启动。已有 Rust 和 .NET 会话继续使用各自原来的实现和精确版本。
 
 Techne Loom 保持实现模块相互独立，同时发布统一的 runtime package 系列。
 
-## 当前 .NET 发布集合
+## 发布集合
 
-当前 .NET 发布集合包含八个自包含的 `Techne.Loom.Runtime.<rid>` package，每个受支持 RID 一个；另有一个无 RID 的 `Techne.Loom.Abstractions` 契约 SDK。九个 package 使用完全相同的版本和发布渠道。`Techne.Loom.AgentOrchestrator` 与 `Techne.Loom.SkillOrchestrator` 仍是独立、可构建的实现模块，但不再是单独的 runtime package 系列。
+两个渠道都发布 8 个 `Techne.Loom.Runtime.Rust.<rid>` 新会话包、8 个 `Techne.Loom.Runtime.<rid>` 旧会话兼容包和 1 个 `Techne.Loom.Abstractions` SDK，版本一致。
 
 | 已发布 package | 范围 |
 | --- | --- |
-| `Techne.Loom.Runtime.<rid>` | 统一的 `loom` apphost、Agent 和 Skill 模块命令、共享运行时及 RID 专属自包含依赖 |
+| `Techne.Loom.Runtime.Rust.<rid>` | 统一的 `loom` apphost、Agent 和 Skill 模块命令、共享运行时及 RID 专属自包含依赖 |
+| `Techne.Loom.Runtime.<rid>` | 仅用于同版本已有 .NET 会话 |
 | `Techne.Loom.Abstractions` | 公开 workflow/task 契约及版本匹配的 SDK |
 
 支持的 RID 为 `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`linux-musl-arm64`、`osx-x64` 和 `osx-arm64`。

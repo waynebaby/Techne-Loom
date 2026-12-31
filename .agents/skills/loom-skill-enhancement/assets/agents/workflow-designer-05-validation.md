@@ -27,7 +27,7 @@ After any run, resume, compile, or validation command fails, preserve its output
 
 ### Stepwise Freeze Gate (Required)
 
-Author a workflow revision as bounded `Edit` slices under the selected root binding. New beta enhancement requires Rust and Lua 5.4. Retain C# for an existing .NET binding. Every slice must start from the last successfully frozen candidate, change one coherent behavior area, and let the selected apphost generate the candidate from external source. Do not submit the whole revision as a single undifferentiated edit when logically independent slices exist.
+Author a workflow revision as bounded `Edit` slices under the selected root binding. New enhancement requires Rust and Lua 5.4. Retain C# for an existing .NET binding. Every slice must start from the last successfully frozen candidate, change one coherent behavior area, and let the selected apphost generate the candidate from external source. Do not submit the whole revision as a single undifferentiated edit when logically independent slices exist.
 
 For every slice, preserve and bind together:
 

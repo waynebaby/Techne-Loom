@@ -9,7 +9,7 @@
 ## 状态快照
 
 - 公开产品 framing 现在把 Techne Loom 定位为构建在 Agent Skills 之上的可验证语义与执行互操作层。
-- 当前 .NET 发布集合包含八个自包含的 `Techne.Loom.Runtime.<rid>` package，以及一个使用相同精确版本和渠道的无 RID `Techne.Loom.Abstractions` SDK。
+- 两个渠道都发布 8 个 `Techne.Loom.Runtime.Rust.<rid>` 新会话包、8 个 `Techne.Loom.Runtime.<rid>` 旧会话兼容包和 1 个 `Techne.Loom.Abstractions` SDK，版本一致。
 - Loom Skill Orchestrator 仍是独立实现模块，通过统一的 `loom skill` 路由和共享 runtime package 系列公开。
 - Loom Agent Plan-Execution Orchestrator 仍是独立实现模块，通过 `loom agent` 公开；同一个 `loom` apphost 还提供 `loom skill` 和唯一顶层 `loom ask` 路由。
 - Workflow IR、compile/validation feedback、runtime binding、wait/resume、本地 MCP 治理、provenance 与 audit evidence 已经是当前公开基础。
@@ -29,8 +29,8 @@
 | --- | --- | --- |
 | `Techne.Loom.Abstractions` | 公开 workflow/task-tracking 契约 | `.NET` 已实现 |
 | `Techne.Loom.Common` | host 无关运行时辅助 | `.NET` 已实现 |
-| `Techne.Loom.SkillOrchestrator` | 确定性的 skill workflow 执行 | 统一 `Techne.Loom.Runtime.<rid>` 发布系列中的独立模块 |
-| `Techne.Loom.AgentOrchestrator` | Agent 计划、重规划、workflow 执行与继续 | 统一 `Techne.Loom.Runtime.<rid>` 发布系列中的独立模块 |
+| `Techne.Loom.SkillOrchestrator` | 确定性的 skill workflow 执行 | 统一 `Techne.Loom.Runtime.Rust.<rid>` 发布系列中的独立模块 |
+| `Techne.Loom.AgentOrchestrator` | Agent 计划、重规划、workflow 执行与继续 | 统一 `Techne.Loom.Runtime.Rust.<rid>` 发布系列中的独立模块 |
 
 Agent 和 Skill 保留独立的实现身份与 workflow 语义。它们共享一个公开 `loom` apphost 和 package 发布边界，互不构成对方的宿主或子 runtime。
 
@@ -55,8 +55,8 @@ Agent 和 Skill 保留独立的实现身份与 workflow 语义。它们共享一
 
 - 当前 .NET 路线：通过规范 root `runtimeBinding` 与 `expressionBinding` 合同，由 Roslyn 编译 C# 表达式。所有 predicate compile 都输出 `detailedCompileFeedbackV1`。
 - Adapter 路线：Node.js 与 Python 可以提供生态 adapter，但宿主语言不会自动成为表达式语言。任何未来 adapter 都必须先实现同一结构化 compile-feedback 合同。
-- 当前 beta 实现：Rust runtime core 与现有 .NET 兼容 runtime 共用一个 Lua 5.4 script engine。Rust 通过 Rust API 调用；.NET 通过版本化 C ABI 调用同一引擎。该路线不执行 Rust source，并复用 `ExpressionDefinition`、`requiredExpressionCapabilities`、`compileFeedbackContract` 与 `ExpressionCompileFeedback`。
-- .NET 默认使用 C# 与 Roslyn，beta 可显式绑定 Lua 5.4。Rust 使用 Lua 5.4。迁移草稿时保留原文、翻译评审、绑定和编译证据。
+- Rust runtime core 与现有 .NET 兼容 runtime 共用一个 Lua 5.4 script engine。Rust 通过 Rust API 调用；.NET 通过版本化 C ABI 调用同一引擎。该路线不执行 Rust source，并复用 `ExpressionDefinition`、`requiredExpressionCapabilities`、`compileFeedbackContract` 与 `ExpressionCompileFeedback`。
+- .NET 默认使用 C# 与 Roslyn，可显式绑定 Lua 5.4。Rust 使用 Lua 5.4。迁移草稿时保留原文、翻译评审、绑定和编译证据。
 
 ## 当前与下一步切片
 

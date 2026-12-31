@@ -124,9 +124,9 @@ flowchart TD
 
 ## Runtime Checklist
 
-> **Package boundary:** This flow uses the Skill module on the unified `loom` apphost. The runtime package family contains eight self-contained `Techne.Loom.Runtime.<rid>` packages plus the same-version no-RID `Techne.Loom.Abstractions` SDK; select the exact published beta version from the [beta package index](../../../packages.beta.md).
+> Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version.
 
-- Detect one supported RID from OS, architecture, and Linux libc; acquire only the exact published `Techne.Loom.Runtime.<rid>` package for that RID; route skill operations through `loom skill`.
+- Detect one supported RID from OS, architecture, and Linux libc; acquire only the exact published `Techne.Loom.Runtime.Rust.<rid>` package for that RID; route skill operations through `loom skill`.
 - Verify package identity, version, SHA-512, nuspec, manifest, ZIP safety, apphost, and English guide files before extraction.
 - Run `loom.exe --guide` on Windows or `loom --guide` on Unix as the first runtime operation. Verify the returned version and readable contained guide paths.
 - Use the same extracted apphost for schema/demo, compile, run, and resume on one external workflow copy.

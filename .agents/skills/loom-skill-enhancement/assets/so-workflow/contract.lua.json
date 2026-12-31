@@ -2873,7 +2873,7 @@
     "commit_report_ready": "Completion-time report evidence that the skill being enhanced is ready for commit and reporting handoff after the required review-fix loop."
   },
   "default_assumptions": {
-    "runtime_selection": "Use the locked Rust package and Lua 5.4 for every new beta CLI, designer and MCP operation. An unavailable package blocks startup. Preserve the original apphost, binding and version on resume.",
+    "runtime_selection": "Use the locked Rust package and Lua 5.4 for every new stable or beta CLI, designer and MCP operation. An unavailable package blocks startup. Preserve the original apphost, binding and version on resume.",
     "workflow_json_edit_policy": "Use the selected Rust apphost with Lua Build(input) or Edit(workflow, input) and external files. Only the apphost serializes and compiles the workflow.",
     "target_specific_contract_policy": "Read the target-owned contract before planning. Require name, inputs, outputs, default_assumptions and a versioned context_fields catalog. Reject missing, malformed or out-of-root files.",
     "reenhancement_template_strategy_policy": "After the three re-enhancement gap reviews, explicitly classify the change as local_patch, structural_refactor, or full_regeneration. For structural_refactor or full_regeneration, use the old checked-in template as a baseline input together with current requirements, concept documents, assets of the skill being enhanced, and the fresh guide to generate a new candidate template. Apply the same policy to /loom-skill-enhancement self-bootstrap without recursively starting another enhancement run.",

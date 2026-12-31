@@ -60,7 +60,7 @@ Gate: standalone store tests cover restartable drafts, valid receipt, duplicate/
 
 - Expose `loom ask start --contract-file <path>` and matching `loom ask result --ask-id <id>` operations, through the same Common implementation.
 - Return a machine-readable endpoint/result descriptor with ask ID, approved URL, expiry, and receipt/result lookup metadata. Do not emit pairing URLs in ordinary logs.
-- Resolve the exact published Loom runtime version and detected RID. Reuse a verified same-version Loom runtime package from the standard cache; on a miss, acquire the exact selected `Techne.Loom.Runtime.<rid>` package. Never use floating versions or a third XO package.
+- Resolve the exact published Loom runtime version and detected RID. Reuse a verified same-version Loom runtime package from the standard cache; on a miss, acquire the exact selected `Techne.Loom.Runtime.Rust.<rid>` package. Never use floating versions or a third XO package.
 - Preserve direct self-contained apphost launch and fresh `--guide` validation.
 
 Gate: The unified Loom apphost starts the same standalone contract, serve one ask session, and return typed answers plus receipt; no workflow file is supplied.
@@ -80,7 +80,7 @@ Gate: tests prove each consumer can run independently and that removing either c
 - Treat the `0.3.334-beta` and `0.4.6` AO/SO CLI behavior as historical; claims about the unified release must follow fresh `loom` help and guide evidence.
 - Run focused tests and Windows/native WSL restore/build/test in parallel with isolated outputs; generate `agent` and `skill` schema/demo evidence through the same selected `loom` apphost before release.
 
-Gate: all documentation claims match published CLI behavior; release closure contains eight `Techne.Loom.Runtime.<rid>` packages plus one no-RID `Techne.Loom.Abstractions` SDK at one exact version; standalone and optional node-consumer tests pass.
+Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version.
 
 ## Non-Goals
 

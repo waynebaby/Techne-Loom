@@ -14,7 +14,7 @@ You are a reusable SO weave-out subagent. Run independently from repository-glob
 Read these relative references before reviewing:
 
 - [../../SKILL.md](../../SKILL.md)
-- [Binding and contract selection](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new beta and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
+- [Binding and contract selection](../../reference/runtime-and-dispatch.md#runtime-implementation-selection). Use [contract.lua.json](../so-workflow/contract.lua.json) for enhancement handoffs in new and existing `rust-so` sessions. A `dotnet-so` enhancement uses [contract.json](../so-workflow/contract.json).
 - [../../reference/so-skill-reference.md](../../reference/so-skill-reference.md)
 - Runtime documentation: use only the successful selected apphost's validated `guide_path` and English pages supplied in the parent's bounded reference context/manifest; never resolve docs relative to this installed skill.
 - [../../reference/packages.released.md](../../reference/packages.released.md)

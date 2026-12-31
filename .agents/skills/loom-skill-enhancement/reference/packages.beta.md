@@ -7,7 +7,7 @@
 <!-- package-version-block:end -->
 
 <!-- active-runtime-set:start -->
-The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Choose the runtime for your host RID. This skill runs Skill commands through `loom skill`.
+The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Use Rust for new sessions and the original host for existing sessions. This skill runs Skill commands through `loom skill`.
 
 | Implementation | RID | Loom runtime package | Version |
 | --- | --- | --- | --- |

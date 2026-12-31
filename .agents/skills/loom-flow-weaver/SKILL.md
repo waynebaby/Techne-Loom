@@ -1,6 +1,6 @@
 ---
 name: loom-flow-weaver
-description: Author, revise, and verify Loom workflows and C# workflow assets through the selected unified `loom` apphost; three task modes and hard runner/adapter verification gates.
+description: Author, revise, and verify Loom workflows in Lua 5.4 on Rust and review existing C# assets through the selected unified `loom` apphost; three task modes and hard runner/adapter verification gates.
 ---
 
 # /loom-flow-weaver
@@ -8,9 +8,9 @@ description: Author, revise, and verify Loom workflows and C# workflow assets th
 ## V1 purpose and limits
 This bounded seed covers three task modes: `from-blank`, `workflow-to-csharp`, and `modify-existing`.
 
-- `from-blank` authors a new workflow with a disk-backed C# `Build(WorkflowScriptInput input)` script.
-- `workflow-to-csharp` converts approved AO/SO workflow JSON into reviewable C# workflow-asset fragments and an owning workflow instance only after the runner gate passes.
-- `modify-existing` preserves an external base workflow and uses `Edit(WorkflowInstance workflow, WorkflowScriptInput input)` for a separate candidate.
+- `from-blank` authors a new workflow with a disk-backed Lua 5.4 `Build(input)` script.
+- `workflow-to-csharp` is a gated artifact conversion, never a reason to switch runtimes. It converts approved AO/SO workflow JSON into reviewable C# workflow-asset fragments and an owning workflow instance only after the runner gate passes.
+- `modify-existing` preserves an external base workflow and uses `Edit(workflow, input)` for a separate candidate.
 - Revisions may use `--mode export` to create an external `Edit` starter from an eligible draft.
 - `Verify` is used only when the selected apphost exposes the documented verifier contract.
 - Scripts, JSON inputs, candidates, verifier outputs, and audit evidence remain outside this skill directory.
@@ -27,14 +27,14 @@ Keep this entrypoint at or below 200 lines. Read the directly linked contract be
 - Before multi-turn collaboration, fan-out, input/output ownership, or diff review: [Collaboration and Ownership](./reference/collaboration-and-ownership.md).
 - Before runtime/dependency acquisition or AO/SO technical documentation lookup: [Runtime and Acquisition](./reference/runtime-and-acquisition.md).
 
-## Beta Runtime Selection
+## Runtime Selection
 
-For an officially supported beta release, bind the exact version and host RID before choosing an implementation. For new CLI and local MCP operations, prefer the matching exact-version Rust package `Techne.Loom.Runtime.Rust.<rid>` when its publication is confirmed. If that exact Rust package is confirmed absent from the selected authoritative feed, use only the .NET package `Techne.Loom.Runtime.<rid>` at the same exact version. A timeout, blocked source, hash failure, invalid package, or ambiguous lookup is not proof of absence and must not trigger fallback. Use the installed matching Loom apphost directly. Check `loom --version`, `loom --capabilities`, and `loom --guide`, then use `loom agent` or `loom skill` for workflow operations. Keep recorded workflows on their stored implementation and version. Never mix versions, float to `latest`, or replace a corrupt candidate with .NET.
+For every new stable or beta session, require the exact `Techne.Loom.Runtime.Rust.<rid>` throughout CLI, Ask, design, review, subagents and optional MCP. Verify the version, RID, integrity and Rust identity. Run `loom --guide` first, then `loom --version` and `loom --capabilities`. A missing package, timeout, access denial or integrity failure blocks startup. Never fall back to .NET.
 
-Preserve implementation identity for workflow sessions. C# workflow scripts, legacy .NET workflows, and any recorded session remain bound to the .NET apphost and exact version that created them; resume with that same validated implementation and version. New Rust-backed workflows use their Rust binding and likewise stay on that apphost/version. Keep CLI/MCP implementation selection separate from workflow session migration. MCP configuration must launch the exact selected apphost with the owning route (`agent mcp stdio` or `skill mcp stdio`), and MCP remains optional.
+Use Rust and Lua 5.4 for new workflows. Resume each saved Rust or .NET session on its original absolute apphost with the same implementation and exact version. Never rebind the session. Optional MCP must use that same host and the owning route (`agent mcp stdio` or `skill mcp stdio`).
 
 
-For a new beta SO workflow, use `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]` to read the exact skill lock, copy the matching Lua template to an external workflow, compile, and start it. If using separate commands, copy the checked-in Lua template once to a fresh external file, then use `loom skill compile` and `loom skill run`. Keep `runtimeBinding` as `rust-so`, bind the exact locked `runtimeVersion`, and set `contractBinding.assetRootPath` to the absolute root that owns the contract file. Keep the checked-in template immutable. Use the existing C# JSON template only for the pinned .NET path, including legacy workflows and same-version .NET fallback. Resume every existing workflow with the same implementation and exact version recorded in that external copy. For Rust workflows, model tool, MCP, agent, and other externally produced results as explicit wait/resume boundaries; do not assume unsupported command kinds execute internally.
+For a new SO workflow, use `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]` to read the exact skill lock, copy the matching Lua template to an external workflow, compile, and start it. Use the Rust host directly without a script launcher or manual template edits. Keep `runtimeBinding` as `rust-so`, bind the exact locked `runtimeVersion`, and set `contractBinding.assetRootPath` to the absolute root that owns the contract file. Keep the checked-in template immutable. Use the existing C# JSON template only for the pinned .NET path, only when resuming a legacy workflow. Resume every existing workflow with the same implementation and exact version recorded in that external copy. For Rust workflows, model tool, MCP, agent, and other externally produced results as explicit wait/resume boundaries; do not assume unsupported command kinds execute internally.
 
 The Rust Lua templates keep host operations at explicit wait/resume boundaries: `command.parameters.hostStepKind: "askUser"` requires a real external human response; memory, state update, artifact, tool, MCP, and similar host steps require host-provided results or a documented host path. Do not treat those labels as work the Rust CLI executes implicitly.
 
@@ -43,7 +43,7 @@ The Rust Lua templates keep host operations at explicit wait/resume boundaries: 
 1. Confirm the task mode, caller, owner, owning module, source/baseline, requested outputs, ownership, and acceptance checks. The confirmed caller order is `/loom-skill-enhancement` before AO Planner; keep their contracts separate.
 2. Classify as `from-blank`, `workflow-to-csharp`, or `modify-existing`. Record unresolved decisions rather than guessing.
 3. Bind one exact unified Loom apphost and fresh guide. Use AO or SO only as the owning module contract requires.
-4. Author disk-backed C# Build/Edit scripts and external inputs. Use `--mode export` only to obtain an eligible external Edit starter.
+4. Author disk-backed Lua 5.4 Build/Edit scripts and external inputs. Use `--mode export` only to obtain an eligible external Edit starter.
 5. Run a verifier only with the exact apphost contract. For workflow-to-csharp, stop at the runner gate if the authoritative C# fragment-run contract or test/audit fields are missing.
 6. Compile the apphost-generated candidate with the same apphost and owning route. Compile is structural evidence only.
 7. Report changed files, baseline/diff, verification/compile evidence, unresolved decisions, blocked gates, and next action.

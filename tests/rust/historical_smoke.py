@@ -366,6 +366,12 @@ def run_recovery(historical: Path, current_dotnet: Path, rust: Path, root: Path,
     if state.get("status") != "waitingExternal" or len(waits) != 1:
         raise AssertionError("Historical run did not persist an owned pending Ask wait")
 
+    selection = json.loads(invoke(rust, rust_store, "runtime", "resolve", "--describe",
+                                  "--version", historical_version, "--workflow-file", str(workflow_file),
+                                  "--mcp", "skill").stdout)
+    if selection["implementation"] != "dotnet" or selection["version"] != historical_version:
+        raise AssertionError("the saved managed session lost its owner")
+
     rejection_results = [
         expect_switch_rejected(current_dotnet, current_dotnet_store, workflow_file, state_bytes, "current-dotnet"),
         expect_switch_rejected(rust, rust_store, workflow_file, state_bytes, "native-rust"),

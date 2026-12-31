@@ -10,7 +10,7 @@ Review the current re-enhancement evidence and choose the smallest template-chan
 Do not modify files in this step. Return a structured judgment that the workflow designer can consume.
 
 ## Authority
-For enhancement policy in new beta and existing Rust sessions use only the [Lua contract](../so-workflow/contract.lua.json) and [binding table](../../reference/runtime-and-dispatch.md#beta-runtime-implementation-selection). The next instruction applies only to an existing `dotnet-so` session.
+For enhancement policy in new and existing Rust sessions use only the [Lua contract](../so-workflow/contract.lua.json) and [binding table](../../reference/runtime-and-dispatch.md#runtime-implementation-selection). The next instruction applies only to an existing `dotnet-so` session.
 Read the current re-enhancement strategy policy from `assets/so-workflow/contract.json`, `reference/so-skill-reference.md`, and the workflow context. Use the exact machine-readable strategy values required by those authorities and do not invent another value.
 ## Required Inputs
 
@@ -25,7 +25,7 @@ Read the current re-enhancement strategy policy from `assets/so-workflow/contrac
 - the old checked-in workflow template
 - the current target `SKILL.md`
 - the current package lock
-- the [Lua contract](../so-workflow/contract.lua.json) for new beta and existing `rust-so` sessions, or the [legacy contract](../so-workflow/contract.json) only for an existing `dotnet-so` session. Resolve the target skill's own contract separately.
+- the [Lua contract](../so-workflow/contract.lua.json) for new and existing `rust-so` sessions, or the [legacy contract](../so-workflow/contract.json) only for an existing `dotnet-so` session. Resolve the target skill's own contract separately.
 - `reference/so-skill-reference.md`
 
 All checked-in target inputs must be real snapshots under target_skill_path. Resolve the strategy policy, role and local reference under the enhancer root. Runtime workflow copies and audit artifacts are evidence only; they are never the source template.

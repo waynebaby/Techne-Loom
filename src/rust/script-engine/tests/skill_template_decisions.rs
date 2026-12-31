@@ -467,6 +467,9 @@ fn plan_bootstrap_rejects_bad_payloads_without_consuming_or_replaying_the_wait()
             .stdout,
     )
     .unwrap();
+    let mut candidate = graph;
+    candidate["runtimeVersion"] = version["version"].clone();
+    fs::write(skill.join(template), candidate.to_string()).unwrap();
     lock["resolved_version"] = version["version"].clone();
     fs::write(skill.join(lock_path), lock.to_string()).unwrap();
     let wf = root.join("loom-plan-execution--replay.json");

@@ -16,19 +16,19 @@ The three evidence files use fixed schema versions: `workflow-designer.reference
 
 The designer must reject dispatch before authoring if a required entry is missing, unreadable, from another runtime version, or marked `unknown`. Do not reject an optional support reference because its `sha256` is absent or mismatched; while consuming, do not calculate, compare, re-attest, freshness-check, or gate on support hashes. Exact package SHA-512 and every artifact hash required by the target business contract remain mandatory and must be checked against the actual package or artifact. Use the exact runtime guide/schema/demo for fields, discriminator values, enum values, expression shape, and compile rules. Do not load the full runtime source by default, and do not turn an unprobed source-code guess into a workflow fact.
 
-For contract and builder authority, follow [Version-Matched Abstractions And C# Builder](../../reference/ao-skill-reference.md#version-matched-abstractions-and-c-builder). Use only the selected apphost's version-matched `contract_docs_root`, `contract_index_path`, `builder_template_path`, and linked source-reference pages for the selected language; do not substitute skill-local or repository-source references. If the package has no template for the selected binding, stop with a runtime-version compatibility blocker.
+For contract and builder authority, follow [Version-Matched Contracts And Lua Builder](../../reference/ao-skill-reference.md#version-matched-contracts-and-lua-builder). Use only the selected apphost's version-matched `contract_docs_root`, `contract_index_path`, `builder_template_path`, and linked source-reference pages for the selected language; do not substitute skill-local or repository-source references. If the package has no template for the selected binding, stop with a runtime-version compatibility blocker.
 ## Selective JSON Reading (Required)
 
 For JSON larger than 16 KiB (16,384 UTF-8 bytes), default to selective inspection: use search or regex only to locate the target key or path, then read a bounded line window and expand as needed. For minified JSON or unsafe line slices, use JSON Pointer or a structured parser to extract only the needed subtree before authoring. Read the full JSON only when the user explicitly requests it or whole-document validation requires it. This policy applies to JSON data; `.agent.md` role contracts must still be read in full.
 
 ## Mandatory Runtime Schema Input Gate (Required)
 
-Every invocation of this designer, including a revision after a compile failure, must receive a fresh schema/demo bundle produced by the unified `loom` apphost through `loom agent`. The designer must author workflow changes as Build/Edit source, not emit or edit canonical workflow JSON directly: use `Build(WorkflowScriptInput)` for new workflows and `Edit(WorkflowInstance, WorkflowScriptInput)` for revisions. C# is the .NET default; Lua is allowed only when the root binding selects the verified shared engine. The apphost generates the candidate JSON from that source. Direct `loom.exe --guide` or `loom --guide` proves the guide surface; the same apphost's schema-demo operation produces the current workflow contract.
+Every invocation of this designer, including a revision after a compile failure, must receive a fresh schema/demo bundle produced by the unified `loom` apphost through `loom agent`. The designer must author workflow changes as Build/Edit source, not emit or edit canonical workflow JSON directly: use `Build(input)` for new workflows and `Edit(workflow, input)` for revisions. Use Rust and Lua 5.4 for new workflows and retain C# only for existing .NET bindings. The apphost generates the candidate JSON from that source. Direct `loom.exe --guide` or `loom --guide` proves the guide surface; the same apphost's schema-demo operation produces the current workflow contract.
 
 The dispatch payload must include a machine-readable `schemaDemoInput` object with all of these fields:
 
 - `runtime`: `ao`
-- `runtimeBinding`: `dotnet-ao`
+- `runtimeBinding`: require `rust-ao` for every new session and saved Rust session. Only a recorded .NET session may retain `dotnet-ao` at its original version.
 - `runtimeVersion`: the exact runtime version that generated the files
 - `schemaFile`: a workspace-relative or runtime-output-relative path to `workflow.schema.json`
 - `demoFile`: a workspace-relative or runtime-output-relative path to `workflow.demo.json`

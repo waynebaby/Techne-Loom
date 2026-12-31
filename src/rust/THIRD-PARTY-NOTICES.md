@@ -11,6 +11,9 @@ locked package set, including packages not compiled for Linux x64.
 
 | Package and version | Declared license |
 |---|---|
+| `adler2` 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
+| `adler32furious` 0.1.2 | MIT OR Apache-2.0 |
+| `arbitrary` 1.5.0 | MIT OR Apache-2.0 |
 | `autocfg` 1.5.2 | Apache-2.0 OR MIT |
 | `base64` 0.23.1 | MIT OR Apache-2.0 |
 | `bitflags` 2.13.2 | MIT OR Apache-2.0 |
@@ -19,12 +22,18 @@ locked package set, including packages not compiled for Linux x64.
 | `cc` 1.16.0 | MIT OR Apache-2.0 |
 | `cfg-if` 1.0.5 | MIT OR Apache-2.0 |
 | `core_detect` 1.0.0 | MIT/Apache-2.0 |
+| `crc32fast` 1.5.6 | MIT OR Apache-2.0 |
+| `derive_arbitrary` 1.5.0 | MIT OR Apache-2.0 |
 | `either` 1.19.0 | MIT OR Apache-2.0 |
 | `encoding_rs` 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
+| `equivalent` 1.0.3 | Apache-2.0 OR MIT |
 | `find-msvc-tools` 0.1.18 | MIT OR Apache-2.0 |
+| `flate2` 1.2.0 | MIT OR Apache-2.0 |
 | `getrandom` 0.2.17 | MIT OR Apache-2.0 |
+| `hashbrown` 0.17.2 | MIT OR Apache-2.0 |
 | `http` 1.6.0 | MIT OR Apache-2.0 |
 | `httparse` 1.10.1 | MIT OR Apache-2.0 |
+| `indexmap` 2.15.0 | Apache-2.0 OR MIT |
 | `itoa` 1.0.19 | MIT OR Apache-2.0 |
 | `libc` 0.2.192 | MIT OR Apache-2.0 |
 | `lock_api` 0.4.14 | MIT OR Apache-2.0 |
@@ -33,6 +42,7 @@ locked package set, including packages not compiled for Linux x64.
 | `luajit-src` 210.7.5+63c8f1a | MIT |
 | `maybe-dangling` 0.1.2 | Zlib OR MIT OR Apache-2.0 |
 | `memchr` 2.8.4 | Unlicense OR MIT |
+| `miniz_oxide` 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | `mlua-sys` 0.14.0 | MIT |
 | `mlua` 0.12.3 | MIT |
 | `multiversion_no_op` 1.0.0 | Apache-2.0 OR MIT |
@@ -46,6 +56,7 @@ locked package set, including packages not compiled for Linux x64.
 | `quote` 1.0.47 | MIT OR Apache-2.0 |
 | `redox_syscall` 0.5.18 | MIT |
 | `ring` 0.17.14 | Apache-2.0 AND ISC |
+| `roxmltree` 0.20.0 | MIT OR Apache-2.0 |
 | `rustc-hash` 2.1.5 | Apache-2.0 OR MIT |
 | `rustls-pki-types` 1.16.0 | MIT OR Apache-2.0 |
 | `rustls-webpki` 0.103.17 | ISC |
@@ -57,7 +68,9 @@ locked package set, including packages not compiled for Linux x64.
 | `serde_json` 1.0.157 | MIT OR Apache-2.0 |
 | `serde` 1.0.230 | MIT OR Apache-2.0 |
 | `shlex` 2.0.1 | MIT OR Apache-2.0 |
+| `simd-adler32` 0.3.10 | MIT |
 | `simdutf8` 0.1.5 | MIT OR Apache-2.0 |
+| `sirocco` 0.4.3 | MIT OR Apache-2.0 |
 | `smallvec` 1.16.7 | MIT OR Apache-2.0 |
 | `subtle` 2.6.1 | BSD-3-Clause |
 | `syn` 3.0.12 | MIT OR Apache-2.0 |
@@ -69,6 +82,9 @@ locked package set, including packages not compiled for Linux x64.
 | `wasi` 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `webpki-roots` 1.0.12 | CDLA-Permissive-2.0 |
 | `which` 8.0.7 | MIT |
+| `windows-link` 0.2.1 | MIT OR Apache-2.0 |
+| `windows-sys` 0.52.0 | MIT OR Apache-2.0 |
+| `windows-targets` 0.52.6 | MIT OR Apache-2.0 |
 | `windows_aarch64_gnullvm` 0.52.6 | MIT OR Apache-2.0 |
 | `windows_aarch64_msvc` 0.52.6 | MIT OR Apache-2.0 |
 | `windows_i686_gnu` 0.52.6 | MIT OR Apache-2.0 |
@@ -77,10 +93,9 @@ locked package set, including packages not compiled for Linux x64.
 | `windows_x86_64_gnu` 0.52.6 | MIT OR Apache-2.0 |
 | `windows_x86_64_gnullvm` 0.52.6 | MIT OR Apache-2.0 |
 | `windows_x86_64_msvc` 0.52.6 | MIT OR Apache-2.0 |
-| `windows-link` 0.2.1 | MIT OR Apache-2.0 |
-| `windows-sys` 0.52.0 | MIT OR Apache-2.0 |
-| `windows-targets` 0.52.6 | MIT OR Apache-2.0 |
 | `zeroize` 1.9.2 | Apache-2.0 OR MIT |
+| `zip` 4.6.1 | MIT |
+| `zlib-rs` 0.6.10 | Zlib |
 | `zmij` 1.0.23 | MIT |
 
 ## Vendored Lua attribution

@@ -30,7 +30,7 @@ Before extraction, validate package ID, exact version, RID, nuspec, `runtime.jso
 Use the same extracted apphost for schema/demo, compile, run, and resume. Do not probe for an installed .NET host, use DLL/FDD execution, switch RIDs, or use a floating version. The shared current-user `<OS-temp>/TechneLoom/runtime-cache/` is permitted; no resolver descriptor, fixed bootstrap script, or cache lock is required.
 
 <!-- active-runtime-set:start -->
-The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Choose the runtime for your host RID. This skill runs Agent commands through `loom agent`.
+The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Use Rust for new sessions and the original host for existing sessions. This skill runs Agent commands through `loom agent`.
 
 | Implementation | RID | Loom runtime package | Version |
 | --- | --- | --- | --- |

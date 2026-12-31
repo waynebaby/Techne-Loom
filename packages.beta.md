@@ -1,12 +1,12 @@
 # Beta Runtime Package Index
 [中文](packages.beta.zh-CN.md) | [Released](packages.released.md)
 
-This index covers the published beta runtime package set. Each RID-specific `Techne.Loom.Runtime.<rid>` package contains one self-contained `loom` apphost for both Agent and Skill module commands; the no-RID `Techne.Loom.Abstractions` SDK is published at the same version. Source projects remain buildable in the repository but are not runtime packages.
+Both stable and beta require `Techne.Loom.Runtime.Rust.<rid>` for every new session. Use one verified Rust apphost for CLI, Ask, MCP, design, review and execution. New workflows use Lua 5.4. Missing or invalid Rust blocks startup. Resume existing Rust and .NET sessions with their original implementation and exact version.
 
 ## Active Release Set
 
 <!-- active-runtime-set:start -->
-The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Choose an implementation and the RID for your host.
+The 17 beta packages include eight .NET runtimes, eight Rust runtimes and one Abstractions SDK. Use Rust for your host RID. Reserve .NET for existing .NET sessions.
 
 | Implementation | RID | Loom runtime package | Version | Apphost |
 | --- | --- | --- | --- | --- |

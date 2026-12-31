@@ -13,15 +13,18 @@ mod start;
 pub(super) fn verify_mcp(module: &str) -> Result<()> {
     config::verify(module)
 }
-struct Options<'a>(BTreeMap<&'a str, &'a str>);
+pub(super) struct Options<'a>(BTreeMap<&'a str, &'a str>);
 impl<'a> Options<'a> {
-    fn parse(mut args: &'a [String], allowed: &str) -> Result<Self> {
+    pub(super) fn parse(mut args: &'a [String], allowed: &str) -> Result<Self> {
         let mut map = BTreeMap::new();
         while let Some((key, rest)) = args.split_first() {
             if !allowed.split_ascii_whitespace().any(|k| k == key) {
                 return Err(format!("unexpected option {key}").into());
             }
-            let value = if matches!(key.as_str(), "--force" | "--auto") {
+            let value = if matches!(
+                key.as_str(),
+                "--force" | "--auto" | "--offline" | "--describe"
+            ) {
                 args = rest;
                 "true"
             } else {
@@ -38,7 +41,7 @@ impl<'a> Options<'a> {
         }
         Ok(Self(map))
     }
-    fn opt(&self, key: &str) -> Option<&'a str> {
+    pub(super) fn opt(&self, key: &str) -> Option<&'a str> {
         self.0.get(key).copied()
     }
     fn get(&self, key: &str) -> Result<&'a str> {

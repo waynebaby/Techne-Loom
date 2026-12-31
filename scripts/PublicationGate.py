@@ -1,21 +1,55 @@
-"""Read-only NuGet observations and exact-candidate selection for beta publication."""
+"""Read-only NuGet observations and exact-candidate selection for both publication channels."""
 from __future__ import annotations
 
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 import hashlib
 import io
 import json
 import tempfile
 import time
 import urllib.error
+import urllib.request
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 import PublicationResume as resume
-from ResolveLoomRuntime import exact_urls, get_if_visible as get
+
+NUGET = "https://api.nuget.org/v3"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def fetch(url, limit):
+    with urllib.request.build_opener(NoRedirect()).open(url, timeout=90) as response:
+        if response.status != 200 or response.geturl() != url:
+            raise ValueError("unexpected NuGet response")
+        stream = gzip.GzipFile(fileobj=response) if response.headers.get("Content-Encoding") == "gzip" else response
+        data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("NuGet response too large")
+        return data
+
+
+def exact_urls(identity, version):
+    key, version = identity.lower(), version.lower()
+    return (f"{NUGET}-flatcontainer/{key}/{version}/{key}.{version}.nupkg",
+            f"{NUGET}/registration5-gz-semver2/{key}/{version}.json")
+
+
+def get(url, limit):
+    try:
+        return fetch(url, limit)
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        return None
 
 
 def contents(source: Path | io.BytesIO) -> dict[str, str]:
@@ -70,7 +104,8 @@ def prior_attempts(previous: Path | None, attempt: int, manifest: dict) -> set[s
     for number in range(1, attempt):
         if previous is None:
             return names
-        root = previous / f"beta-attempt-{number}"
+        channel = "beta" if manifest["version"].endswith("-beta") else "stable"
+        root = previous / f"{channel}-attempt-{number}"
         record = root / "attempted.txt"
         decision = root / "preflight" / "decision.json"
         if not record.is_file() or not decision.is_file():

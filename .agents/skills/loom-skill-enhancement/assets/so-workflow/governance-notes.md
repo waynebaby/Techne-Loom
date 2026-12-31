@@ -2,10 +2,10 @@
 
 - Bound SO package runtime version: `0.5.26-beta`.
 
-- New beta enhancements use Rust only. Resume existing workflows on the recorded binding and version.
+- New enhancements use Rust only. Resume existing workflows on the recorded binding and version.
 - This skill is self-bootstrapped through a checked-in workflow template under Loom Skill Orchestrator governance.
 - Self-bootstrap applies when the enhancer and target resolve to the same skill. Cross-skill runs use `target_skill_enhancement`. See [enhancer and target roots](../../reference/runtime-and-dispatch.md#enhancer-and-target-roots) for the two catalogs, target candidate and single enhancement session.
-- The template authority is selected by the workflow binding: `assets/so-workflow/loom-skill-enhancement--so-template.json` for `dotnet-so`, or `assets/so-workflow/loom-skill-enhancement--so-template.lua.json` for a new beta `rust-so` workflow.
+- The template authority is selected by the workflow binding: `assets/so-workflow/loom-skill-enhancement--so-template.json` for `dotnet-so`, or `assets/so-workflow/loom-skill-enhancement--so-template.lua.json` for a new `rust-so` workflow.
 - The planning artifact is a temporary, runtime-owned file for one enhancement run and must stay at `<execution-output-root>/plan/skill-plan.md`. Never copy, move, migrate, or include its content in the skill being enhanced's assets, package, release, or deliverables. Runtime context and evidence may retain the path; a hash is optional generated metadata only and never a consumer validity, freshness, or revision gate. Do not require or publish a checked-in `assets/so-workflow/skill-plan.md`.
 - The runtime lock is `assets/so-workflow/so-package-lock.json`.
 - The current checked-in authority surface for this slice is `SKILL.md`, `assets/so-workflow/loom-skill-enhancement--so-template.json`, `assets/so-workflow/loom-skill-enhancement--so-template.lua.json`, `assets/so-workflow/contract.json`, and (for `rust-so`) `assets/so-workflow/contract.lua.json`, `assets/so-workflow/governance-notes.md`, `assets/so-workflow/node-to-file-map.md`, `assets/so-workflow/so-package-lock.json`, `reference/execution-contract.md`, `reference/so-skill-reference.md`, `reference/review-and-evidence-contract.md`, `reference/plain-language-feedback.md`, and the affected workflow-designer authority documents; the per-run plan stays under the execution output root.

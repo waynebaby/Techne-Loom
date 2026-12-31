@@ -1,7 +1,7 @@
 ---
 name: Loom Workflow And Expression Rules
 description: Workflow identity, execution state, dataflow, validation, and C#/shared-Lua binding rules for Loom workflow changes.
-applyTo: ".agents/skills/**,src/dotnet/**,tests/dotnet/**,docs/**,demos/**"
+applyTo: ".agents/skills/**,src/rust/**,tests/rust/**,src/dotnet/**,tests/dotnet/**,docs/**,demos/**"
 ---
 
 # Loom Workflow And Expression Rules
@@ -56,7 +56,7 @@ Use these rules when changing workflow templates, runtime state, workflow valida
 
 ## Expression Contract Rules
 
-- This branch follows the approved Rust + .NET dual-runtime migration plan. The supported target authoring languages are C# on the existing .NET route and Lua 5.4 through the shared Loom Script Engine. C# remains the .NET compatibility default; Lua is explicit opt-in during migration and the Rust route's authoring language. Do not describe Lua as implemented until the R03 gates pass.
+- New AO and SO sessions on development and main use only the Rust apphost and Lua 5.4, including schema generation, design, compile, execution and MCP. Keep C# and the .NET apphost solely for existing sessions with the original version and binding. Do not auto-downgrade.
 - Each workflow declares exactly one root `runtimeBinding` and `expressionBinding` with language, language version, contract id/version, `requiredExpressionCapabilities`, and `compileFeedbackContract`. The runtime must reject a language it does not implement. Do not introduce parallel capability field names or per-node/per-gate language overrides.
 - Keep the current C# route intact while adding Lua. Roslyn API exposure remains owned by one typed `RoslynCapabilityCatalog` in `Techne.Loom.Common`; each entry identifies a stable capability id, execution surface, exact semantic symbol/signature, required assembly, constraint policy, diagnostic guidance, and documentation id. Do not approve a platform namespace or type with a wildcard.
 - The C# catalog remains the policy authority for both C# semantic analyzers. Method-name or syntax-only allowlists are insufficient; aliases, fully qualified names, extension methods, overloads, static members, conversions, lambdas, and referenced symbols must resolve to an approved catalog entry.

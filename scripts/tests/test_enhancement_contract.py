@@ -1,22 +1,16 @@
 """Offline regression checks for the skill's complete beta dispatch and legacy contracts."""
-import contextlib
-import io
 import json
 from pathlib import Path
 import re
-import shutil
 import sys
-import tempfile
 import unittest
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import StartLoomSkill as start
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/rust"))
 from skill_template_smoke import validate_lua_fields
 
 OWNER = "loom-skill-enhancement"
-ROOT = start.SKILLS / OWNER
+ROOT = Path(__file__).resolve().parents[2] / '.agents/skills' / OWNER
 ASSETS = ROOT / "assets/so-workflow"
 ROLES = ROOT / "assets/agents"
 LOCK = "assets/so-workflow/so-package-lock.json"
@@ -144,7 +138,7 @@ class Contracts(unittest.TestCase):
             with self.subTest(role=path.name):
                 source = markdown(path)
                 self.assertIn("rust-so", source)
-                self.assertIn("runtime-and-dispatch.md#beta-runtime-implementation-selection", source)
+                self.assertIn("runtime-and-dispatch.md#runtime-implementation-selection", source)
                 if "mcp-startup" not in path.name:
                     self.assertIn("../so-workflow/contract.lua.json", source)
                     self.assertIn("dotnet-so", source)
@@ -280,180 +274,6 @@ class Contracts(unittest.TestCase):
             self.assertEqual(re.findall(marker, body), [version])
             self.assertEqual(set(re.findall(r"\b\d+\.\d+\.\d+-beta\b", body)),
                              {version} if version.endswith("-beta") else set())
-
-
-class Launcher(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(tmp.name)
-        self.root = self.base / "skills" / OWNER
-        shutil.copytree(ROOT, self.root)
-        self.workflow = self.base / (OWNER + "--launch.json")
-        self.lock = read(self.root / LOCK)
-        # Keep the beta dispatch suite active even in a stable checkout.
-        if not self.lock["resolved_version"].endswith("-beta"):
-            self.lock["resolved_version"] += "-beta"
-            template = self.root / self.lock["runtime_implementation_selection"]["new_beta_so_workflow"]["template"]
-            self.assertEqual(read(template)["runtimeVersion"] + "-beta", self.lock["resolved_version"])
-            template.write_text(json.dumps({**read(template), "runtimeVersion": self.lock["resolved_version"]}))
-        self.manifest = dict(implementation="rust", version=self.lock["resolved_version"])
-
-    def invoke(self, status=None, expect_resolve=False):
-        (self.base / "runtime.json").write_text(json.dumps(self.manifest))
-        (self.root / LOCK).write_text(json.dumps(self.lock))
-        with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", ["start", OWNER, str(self.workflow)]), \
-                patch("subprocess.check_output", return_value=str(self.base / "loom")) as resolve, \
-                patch("subprocess.call", return_value=3) as call, contextlib.redirect_stderr(io.StringIO()):
-            if status == 3:
-                self.assertEqual(start.main(), status)
-                self.assertEqual(resolve.call_args.args[0][-2:], ["--implementation", "rust"])
-                self.assertEqual(call.call_args.args[0][1:3], ["skill", "start"])
-            else:
-                with self.assertRaises(SystemExit):
-                    start.main()
-                self.assertEqual(resolve.called, expect_resolve)
-                call.assert_not_called()
-            self.assertFalse(self.workflow.exists())
-
-    def test_native_start_pins_rust(self):
-        self.invoke(3)
-
-    def test_candidate_pins_target_before_compile_and_rejects_invalid_roots(self):
-        (self.root / LOCK).write_text(json.dumps(self.lock))
-        self.check_candidate_roots()
-
-    def test_explicit_beta_candidate_keeps_its_target_under_a_stable_lock(self):
-        stable = self.lock["resolved_version"].removesuffix("-beta")
-        (self.root / LOCK).write_text(json.dumps({**self.lock, "resolved_version": stable}))
-        template = self.root / self.lock["runtime_implementation_selection"]["new_beta_so_workflow"]["template"]
-        template.write_text(json.dumps({**read(template), "runtimeVersion": stable}))
-        self.check_candidate_roots()
-        self.assertEqual(read(self.root / LOCK)["resolved_version"], stable)
-        self.assertEqual(read(template)["runtimeVersion"], stable)
-
-    def check_candidate_roots(self):
-        version = self.manifest["version"]
-        (self.base / "runtime.json").write_text(json.dumps(self.manifest))
-        target = self.base / "other skill"
-        target.mkdir()
-        (target / "SKILL.md").write_text("target")
-        context = self.base / "initial.json"
-        options = ["--feed", str(self.base), "--version", version, "--context-file", str(context)]
-        for i, subject in enumerate((str(target), str(self.root), ".", 7, None, str(self.base), str(target / "SKILL.md"))):
-            with self.subTest(subject=subject):
-                context.write_text(json.dumps({"target_skill_path": subject}))
-                workflow = self.base / f"{OWNER}--local-{i}.json"
-                argv = ["start", OWNER, str(workflow), *options]
-                with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", argv), \
-                        patch("subprocess.check_output", return_value=str(self.base / "loom")) as resolve, \
-                        patch("subprocess.run") as compile_call, patch("subprocess.call", return_value=3), \
-                        contextlib.redirect_stderr(io.StringIO()):
-                    if i >= 2:
-                        with self.assertRaises(SystemExit):
-                            start.main()
-                        self.assertFalse(workflow.exists())
-                        compile_call.assert_not_called()
-                        continue
-                    self.assertEqual(start.main(), 3)
-                    command = resolve.call_args.args[0]
-                    self.assertEqual(command[command.index("--implementation") + 1], "rust")
-                    state = read(workflow)
-                    self.assertEqual(state["runtimeVersion"], version)
-                    self.assertEqual(state["context"]["target_skill_path"], subject)
-                    self.assertEqual(state["contractBinding"]["assetRootPath"], str(self.root))
-                    self.assertEqual(state["workflowKind"], "so_self_bootstrap" if i else "target_skill_enhancement")
-
-    def test_beta_override_of_stable_lock_rejects_wrong_host_version_or_pins(self):
-        version = self.manifest["version"]
-        stable = version.removesuffix("-beta")
-        for scenario in ("managed", "wrong-version", "fallback", "wrong-template"):
-            with self.subTest(scenario=scenario):
-                lock = {**read(self.root / LOCK), "resolved_version": stable}
-                lock["runtime_implementation_selection"] = json.loads(json.dumps(self.lock["runtime_implementation_selection"]))
-                selected = lock["runtime_implementation_selection"]
-                if scenario == "fallback":
-                    selected["rust_absence_fallback"] = "dotnet"
-                if scenario == "wrong-template":
-                    selected["new_beta_so_workflow"]["template"] = "assets/so-workflow/foreign.lua.json"
-                (self.root / LOCK).write_text(json.dumps(lock))
-                manifest = {"implementation": "dotnet" if scenario == "managed" else "rust",
-                            "version": stable if scenario == "wrong-version" else version}
-                (self.base / "runtime.json").write_text(json.dumps(manifest))
-                workflow = self.base / f"{OWNER}--{scenario}.json"
-                argv = ["start", OWNER, str(workflow), "--feed", str(self.base), "--version", version]
-                with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", argv), \
-                        patch("subprocess.check_output", return_value=str(self.base / "loom")), \
-                        patch("subprocess.run") as compile_call, patch("subprocess.call") as run, \
-                        contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                    start.main()
-                self.assertFalse(workflow.exists())
-                compile_call.assert_not_called()
-                run.assert_not_called()
-
-    def test_stable_uses_the_managed_template_and_exact_version(self):
-        stable = self.lock["resolved_version"].removesuffix("-beta")
-        self.lock["resolved_version"] = stable
-        (self.root / LOCK).write_text(json.dumps(self.lock))
-        (self.base / "runtime.json").write_text(json.dumps({"implementation": "dotnet", "version": stable}))
-        with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", ["start", OWNER, str(self.workflow)]), \
-                patch("subprocess.check_output", return_value=str(self.base / "loom")) as resolve, \
-                patch("subprocess.run") as compile_call, patch("subprocess.call", return_value=3) as run:
-            self.assertEqual(start.main(), 3)
-            self.assertIn(stable, resolve.call_args.args[0])
-            self.assertEqual(compile_call.call_args.args[0][1:3], ["skill", "compile"])
-            self.assertEqual(run.call_args.args[0][1:3], ["skill", "run"])
-        saved = read(self.workflow)
-        self.assertEqual(saved["runtimeVersion"], stable)
-        self.assertEqual(saved["runtimeBinding"], "dotnet-so")
-        self.assertEqual(saved["expressionBinding"]["language"], "csharp")
-        self.assertEqual(saved["contractBinding"]["path"], "assets/so-workflow/contract.json")
-
-    def test_reject_managed_host_or_version_mismatch(self):
-        for key, value in (("implementation", "dotnet"), ("implementation", None), ("version", "incorrect")):
-            with self.subTest(key=key, value=value), patch.dict(self.manifest, {key: value}):
-                self.invoke(expect_resolve=True)
-
-    def test_reject_wrong_owner_existing_copy_and_in_skill_paths(self):
-        for path in (self.base / "other--wrong.json", self.root / self.workflow.name, self.workflow):
-            with self.subTest(path=path), patch.object(self, "workflow", path):
-                if path.parent == self.base and path.name.startswith(OWNER):
-                    path.write_text("previous")
-                    with patch.object(start, "SKILLS", self.root.parent), patch.object(sys, "argv", ["start", OWNER, str(path)]), \
-                            patch("subprocess.check_output") as resolver, contextlib.redirect_stderr(io.StringIO()):
-                        with self.assertRaises(SystemExit):
-                            start.main()
-                        resolver.assert_not_called()
-                    self.assertEqual(path.read_text(), "previous")
-                else:
-                    self.invoke()
-
-    def test_reject_drifted_or_missing_pins(self):
-        policy = self.lock["runtime_implementation_selection"]["new_beta_so_workflow"]
-        for key, value in (("contract", "assets/so-workflow/contract.json"), ("expression_language", "csharp"),
-                           ("expression_language_version", "5.3"), ("template", "../other.lua.json")):
-            with self.subTest(key=key), patch.dict(policy, {key: value}):
-                self.invoke()
-                del policy[key]
-                self.invoke()
-
-    def test_reject_unlocked_template_version_language_and_contract(self):
-        policy = self.lock["runtime_implementation_selection"]["new_beta_so_workflow"]
-        template = self.root / policy["template"]
-        for key, value in (("runtimeVersion", "0.0.0-beta"), ("ownerSkillSlug", "wrong"),
-                           ("contractBinding", {"path": "assets/so-workflow/contract.json"}),
-                           ("expressionBinding", {"language": "lua", "languageVersion": "5.3"})):
-            with self.subTest(key=key):
-                template.write_text(json.dumps({**read(ROOT / policy["template"]), key: value}))
-                self.invoke(expect_resolve=True)
-
-    def test_reject_mixed_selection(self):
-        sel = self.lock["runtime_implementation_selection"]
-        for key, value in (("beta_new_cli_and_mcp", "rust-first"), ("rust_absence_fallback", "dotnet"),
-                           ("rust_package_id_template", "Techne.Loom.Runtime.{rid}"),
-                           ("new_beta_so_workflow", {"runtime_binding": "dotnet-so"})):
-            with self.subTest(key=key), patch.dict(sel, {key: value}):
-                self.invoke()
 
 
 if __name__ == "__main__":

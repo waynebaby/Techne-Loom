@@ -9,7 +9,7 @@ Build: published package 0.5.26-beta
 
 > Ordinary CLI output starts with a Skills + Designer version hint. For raw output use `loom --no-compat-hint <command>` or set `LOOM_NO_COMPAT_HINT=1` on the child process. MCP stdio stays protocol-only.
 
-The native Rust runtime is the preferred implementation for beta releases when the exact-version package is present for the host RID. This source-tree guide describes candidate behavior; the version shown above is not proof that a package has been published. Stable releases continue to default to the self-contained .NET runtime. After installing the exact package, inspect its apphost directly:
+Use the exact Rust release for the host RID on both channels. Check the package index for publication evidence, then inspect the installed apphost.
 
 The published runtime, CLI, stdio MCP, and target skills do not require Python. Repository tests may use Python drivers. Check `requiresPython` in `loom --capabilities` and invoke the installed executable directly.
 
@@ -19,12 +19,12 @@ loom --capabilities
 loom --guide
 ```
 
-Stable packages use .NET. Beta packages prefer the matching Rust package; use same-version .NET only after the authoritative feed confirms that Rust is absent for the host RID. Network, integrity, extraction, guide, and startup failures do not justify a fallback. Use the .NET apphost for C# builder templates. Keep existing workflows bound to their stored runtime identity. Read the exact package index and [platform detection contract](../reference/runtime/platform-detection.md) before package operations.
+Both stable and beta require `Techne.Loom.Runtime.Rust.<rid>` for every new session. Use one verified Rust apphost for CLI, Ask, MCP, design, review and execution. New workflows use Lua 5.4. Missing or invalid Rust blocks startup. Resume existing Rust and .NET sessions with their original implementation and exact version. See [platform detection](../reference/runtime/platform-detection.md).
 
 A selected candidate CLI invocation is `loom agent <command> ...` or `loom skill <command> ...`. Each normal workflow response is emitted as an `<ao_property>` or `<so_property>` block containing a JSON frame with `type`, `payload`, and the outer `timestampUtc` field for both modules. `current_step_kind` uses PascalCase values such as `WaitResume`. `status` returns exit code 0 even while waiting; `run` and `resume` return 3 at an external wait boundary, and failed workflow or command operations return 2. For legacy consumers only, append `--output-format rust-v1` to a workflow command to request the unwrapped Rust JSON response; it does not change runtime selection or workflow semantics. Error frames include a `diagnostic` object with `code`, `field`, `expected`, and `actual` details.
 ## Starting a Native SO Workflow
 
-The beta SO templates for `/loom-plan-execution` and `/loom-skill-enhancement` use Lua 5.4 and `rust-so`. The one-command route is `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`; it selects the locked template and starts an external workflow copy. Use `--context-file` to pass initial caller data.
+The SO templates for `/loom-plan-execution` and `/loom-skill-enhancement` use Lua 5.4 and `rust-so`. The one-command route is `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`; it selects the locked template and starts an external workflow copy. Use `--context-file` to pass initial caller data.
 
 For cross-skill enhancement, `--skill-root` is the installed `loom-skill-enhancement` directory. Set `target_skill_path` in the context file to the absolute directory of the other skill containing `SKILL.md`. Omit the field only for self-enhancement. Use an external workflow path outside both directories. The Rust enhancement template uses `contractBinding.assetRootPath` set to `.` for portability. At startup it becomes the absolute enhancing skill root. The binding has no `assetRootInput`. Target inspection steps still use `target_skill_path`. Resolve the target template from its own lock and the target contract from that template’s `contractBinding.path`. A template that binds its contract through `assetRootInput` still requires matching roots.
 
@@ -45,9 +45,9 @@ Copy the checked-in template once to a fresh file outside the skill directory, n
 For a candidate invocation, use `loom agent <command> ...` or `loom skill <command> ...`. Normal output is enclosed in `<ao_property>` or `<so_property>` with one JSON frame. Both modules use outer timestamp key `timestampUtc`; `current_step_kind` values use PascalCase, including `WaitResume`. Exit code 0 means normal completion, including a waiting result from `status`; `run` or `resume` returns 3 at an external wait boundary, and errors return 2. Error frames include `diagnostic` details `code`, `field`, `expected`, and `actual`. Append `--output-format rust-v1` only when a legacy consumer needs unwrapped Rust JSON. This compatibility option does not change runtime selection, workflow state, or candidate publication status.
 
 
-Every workflow copy persists its implementation and exact runtime version. Keep paused workflows on that implementation and version. Do not resume a .NET workflow with Rust or a Rust workflow with .NET. To begin on a different implementation, create a new workflow lineage from the corresponding template and retain the original workflow and evidence.
+Every workflow copy persists its implementation and exact runtime version. Keep paused workflows on that implementation and version. Do not resume a .NET workflow with Rust or a Rust workflow with .NET. For a new Rust session, start a separate Rust workflow and preserve all earlier evidence.
 
-Both implementations expose `loom agent` and `loom skill`; standalone questions use `loom ask`. The Rust CLI is a beta implementation and its evidence should be described at the tested feature and platform scope. The existence of matching commands does not itself establish complete behavioral parity.
+Both implementations expose `loom agent` and `loom skill`; standalone questions use `loom ask`. Limit evidence to the features and platforms exercised. The existence of matching commands does not itself establish complete behavioral parity.
 
 ## Native commands and reviewed migration
 

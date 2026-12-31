@@ -116,9 +116,9 @@ flowchart TD
 
 ## Runtime 检查
 
-> **Package 边界：** 本流程通过统一的 `loom` apphost 使用 Agent 模块。Runtime package 系列包含八个自包含 `Techne.Loom.Runtime.<rid>` package，以及同版本、无 RID 的 `Techne.Loom.Abstractions` SDK；请从[beta package 索引](../../../packages.beta.md)选择精确的已发布版本。
+> 两个渠道都发布 8 个 `Techne.Loom.Runtime.Rust.<rid>` 新会话包、8 个 `Techne.Loom.Runtime.<rid>` 旧会话兼容包和 1 个 `Techne.Loom.Abstractions` SDK，版本一致。
 
-- 根据操作系统、CPU 架构和 Linux libc 检测唯一 RID，只获取该 RID 对应的精确 `Techne.Loom.Runtime.<rid>` 发布包；agent 操作通过 `loom agent` 路由。
+- 根据操作系统、CPU 架构和 Linux libc 检测唯一 RID，只获取该 RID 对应的精确 `Techne.Loom.Runtime.Rust.<rid>` 发布包；agent 操作通过 `loom agent` 路由。
 - 解压前校验 package identity、版本、SHA-512、nuspec、manifest、ZIP 安全、apphost 和英文 guide 文件。
 - Windows 先运行 `loom.exe --guide`，Unix 先运行 `loom --guide`。确认返回版本正确且 guide 路径位于文档根目录内并可读取。
 - 后续 schema/demo、compile、prompt-plan、prompt-replan、run 和 resume 都使用同一个已解压 apphost。

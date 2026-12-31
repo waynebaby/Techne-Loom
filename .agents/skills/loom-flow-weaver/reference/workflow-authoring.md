@@ -4,11 +4,11 @@
 
 V1 covers three modes: `from-blank`, `workflow-to-csharp`, and `modify-existing`.
 
-- `from-blank` creates a new workflow through `Build(WorkflowScriptInput input)`.
-- `workflow-to-csharp` converts approved AO/SO workflow JSON into reviewable C# workflow-asset fragments. A verified published runner contract is required before fragment execution or freeze.
+- `from-blank` creates a new workflow through `Build(input)`.
+- `workflow-to-csharp` is a gated artifact conversion, never a reason to switch runtimes. It converts approved AO/SO workflow JSON into reviewable C# workflow-asset fragments. A verified published runner contract is required before fragment execution or freeze.
 - `modify-existing` edits an external base workflow and/or related C# assets while preserving baseline and diff evidence.
 
-Workflow JSON remains the canonical persisted state. C# workflow scripts use Build/Edit/Verify entry points on the unified apphost. Current source evidence shows only workflow Build/Edit/Verify execution in `WorkflowScriptHost`; it does not establish an arbitrary C# fragment runner.
+Workflow JSON remains the canonical persisted state. For existing .NET sessions only, C# workflow scripts use Build/Edit/Verify entry points on the unified apphost. Current source evidence shows only workflow Build/Edit/Verify execution in `WorkflowScriptHost`; it does not establish an arbitrary C# fragment runner.
 
 ## Select the owning apphost route
 
@@ -24,11 +24,11 @@ Create one prefixed execution copy and keep its `caseId`, `runId`, and persisted
 
 ## Building a new workflow
 
-Write a disk-backed C# builder that implements `public static WorkflowInstance Build(WorkflowScriptInput input)`. Pass the script and input by file path. The apphost owns JSON parsing and candidate serialization.
+Write a disk-backed Lua 5.4 builder that implements `local function Build(input)`. Pass the script and input by file path. The apphost owns JSON parsing and candidate serialization.
 
 ## Revising a workflow
 
-Write a disk-backed C# editor that implements `public static WorkflowInstance Edit(WorkflowInstance workflow, WorkflowScriptInput input)`. Keep the base JSON external and write a separate candidate. `--mode export` may create an eligible external Edit starter; review and compile it on the exact selected apphost.
+Write a disk-backed Lua 5.4 editor that implements `local function Edit(workflow, input)`. Keep the base JSON external and write a separate candidate. `--mode export` may create an eligible external Edit starter; review and compile it on the exact selected apphost.
 
 ## Verifying a candidate
 

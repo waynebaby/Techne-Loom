@@ -4,7 +4,7 @@
 
 ## Decision
 
-XO Ask is a workflow-independent question-and-answer capability exposed by the single self-contained Loom runtime binary and consumed by the independent Agent Orchestrator (AO) and Skill Orchestrator (SO) modules. `XO` is shorthand for those implementation modules, not a third product, package family, or executable. The common implementation belongs in `Techne.Loom.Common` and ships inside the unified `Techne.Loom.Runtime.<rid>` package family.
+XO Ask is a workflow-independent question-and-answer capability exposed by the single self-contained Loom runtime binary and consumed by the independent Agent Orchestrator (AO) and Skill Orchestrator (SO) modules. `XO` is shorthand for those implementation modules, not a third product, package family, or executable. The common implementation belongs in `Techne.Loom.Common` and ships inside the unified `Techne.Loom.Runtime.Rust.<rid>` package family.
 
 There are two peer consumers:
 
@@ -70,7 +70,7 @@ The server validates the whole answer set and bindings before accepting a receip
 
 ## Runtime and Package Selection
 
-`XO Ask` is delivered by the unified self-contained Loom runtime package family; it does not introduce an XO package. Skills bind an exact published Loom runtime release version and host RID. For `/loom-ask-user`, first reuse a verified generation from `<OS-temp>/TechneLoom/runtime-cache/`, keyed by exact package ID, version, RID, and full `.nupkg` SHA-512. Check the standard NuGet global-packages cache next; when neither cache has a valid Loom runtime generation, acquire the exact `Techne.Loom.Runtime.<rid>` package selected for the host. Never use floating `latest`, cross RID/OS/libc boundaries, or fall back to a local/test runtime.
+`XO Ask` is delivered by the unified self-contained Loom runtime package family; it does not introduce an XO package. Skills bind an exact published Loom runtime release version and host RID. For `/loom-ask-user`, first reuse a verified generation from `<OS-temp>/TechneLoom/runtime-cache/`, keyed by exact package ID, version, RID, and full `.nupkg` SHA-512. Check the standard NuGet global-packages cache next; when neither cache has a valid Loom runtime generation, acquire the exact `Techne.Loom.Runtime.Rust.<rid>` package selected for the host. Never use floating `latest`, cross RID/OS/libc boundaries, or fall back to a local/test runtime.
 
 Before use, verify exact package identity/version/RID, registration SHA-512, nuspec, runtime manifest, safe archive paths, and apphost. Invoke that apphost directly, capture a fresh `--guide`, and verify the standalone command is present. The version marker tracks the shared release-set version; it is not a feature-capability assertion.
 

@@ -29,6 +29,7 @@ mod render;
 #[cfg(test)]
 mod replay_tests;
 mod reuse;
+mod runtime;
 mod session;
 mod snapshot;
 mod verification;
@@ -767,6 +768,7 @@ fn execute_command(args: &[String], surface: Surface) -> Result<V> {
 const USAGE: &str =
     "Usage: loom --guide | --help | ask <start|result|wait> [options] | progress append [options]
        loom --capabilities
+       loom runtime resolve [options]
        loom agent <Agent Orchestrator command> [options]
        loom skill <Skill Orchestrator command> [options]
 
@@ -809,6 +811,11 @@ fn main() -> ExitCode {
     let help = rest.is_empty() || rest.iter().any(|s| matches!(s.as_str(), "--help" | "-h"));
     let sub = rest.first().map_or("", String::as_str);
     match route {
+        "runtime" if help => println!("{}", runtime::HELP),
+        "runtime" => if let Err(error) = runtime::resolve(rest) {
+            eprintln!("Runtime selection failed: {error}");
+            return ExitCode::from(2);
+        },
         "--ask-user-worker" if rest.is_empty() => {
             return match ask::serve_worker() {
                 Ok(()) => ExitCode::SUCCESS,

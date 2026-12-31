@@ -9,7 +9,7 @@ It exists so another agent can continue work from the public docs alone, without
 ## Status Snapshot
 
 - The public framing now positions Techne Loom as a verifiable semantic and execution interoperability layer above Agent Skills.
-- The active .NET release publishes eight self-contained `Techne.Loom.Runtime.<rid>` packages and the no-RID `Techne.Loom.Abstractions` SDK at one exact version and channel.
+- Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version.
 - Loom Skill Orchestrator remains an independent implementation module exposed through the unified `loom skill` route and shared runtime package family.
 - Loom Agent Plan-Execution Orchestrator remains an independent implementation module exposed through `loom agent`; the same `loom` apphost also provides `loom skill` and the single top-level `loom ask` route.
 - Workflow IR, compile/validation feedback, runtime binding, wait/resume, local MCP governance, provenance, and audit evidence are current public foundations.
@@ -29,8 +29,8 @@ It exists so another agent can continue work from the public docs alone, without
 | --- | --- | --- |
 | `Techne.Loom.Abstractions` | Public workflow/task-tracking contracts | Implemented in `.NET` |
 | `Techne.Loom.Common` | Host-agnostic runtime helpers | Implemented in `.NET` |
-| `Techne.Loom.SkillOrchestrator` | Deterministic skill workflow execution | Independent module in the unified `Techne.Loom.Runtime.<rid>` release family |
-| `Techne.Loom.AgentOrchestrator` | Agent planning, re-planning, workflow execution, and continuation | Independent module in the unified `Techne.Loom.Runtime.<rid>` release family |
+| `Techne.Loom.SkillOrchestrator` | Deterministic skill workflow execution | Independent module in the unified `Techne.Loom.Runtime.Rust.<rid>` release family |
+| `Techne.Loom.AgentOrchestrator` | Agent planning, re-planning, workflow execution, and continuation | Independent module in the unified `Techne.Loom.Runtime.Rust.<rid>` release family |
 
 Agent and Skill remain independent implementation modules with distinct workflow semantics. They share one public `loom` apphost and package release boundary; neither is the host or child runtime of the other.
 
@@ -55,8 +55,8 @@ Agent and Skill remain independent implementation modules with distinct workflow
 
 - Current .NET route: C# expressions compiled by Roslyn through the canonical root `runtimeBinding` and `expressionBinding` contract. All predicate compilation emits `detailedCompileFeedbackV1`.
 - Adapter route: Node.js and Python may provide ecosystem adapters, but neither host language becomes an expression language automatically. Each future adapter must implement the same structured compile-feedback contract first.
-- Current beta implementation: a Rust runtime core and the existing .NET compatibility runtime share one Lua 5.4 script engine. Rust calls it through the Rust API; .NET calls the same engine through a versioned C ABI. This is not Rust source execution. Both routes reuse `ExpressionDefinition`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `ExpressionCompileFeedback`.
-- .NET defaults to C# with Roslyn and supports explicit Lua 5.4 in beta. Rust uses Lua 5.4. Preserve source, translation review, bindings and compile evidence when migrating a draft.
+- The Rust runtime core and the existing .NET compatibility runtime share one Lua 5.4 script engine. Rust calls it through the Rust API; .NET calls the same engine through a versioned C ABI. This is not Rust source execution. Both routes reuse `ExpressionDefinition`, `requiredExpressionCapabilities`, `compileFeedbackContract`, and `ExpressionCompileFeedback`.
+- .NET defaults to C# with Roslyn and supports explicit Lua 5.4 on compatible releases. Rust uses Lua 5.4. Preserve source, translation review, bindings and compile evidence when migrating a draft.
 
 ## Current And Next Slices
 

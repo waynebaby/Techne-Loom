@@ -10,7 +10,7 @@
 > 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。
 
 运行包、CLI、stdio MCP 和目标 Skill 均无需安装 Python。仓库的开发测试可以使用 Python。可通过 `loom --capabilities` 的 `requiresPython` 字段确认，直接调用安装好的可执行文件。
-当所选 feed 中存在宿主 RID 对应的精确版本 package 时，beta 优先使用原生 Rust runtime。本源码树 guide 描述候选行为；版本号本身不证明 package 已发布。stable release 仍默认使用自包含 .NET runtime。安装精确 package 后，直接检查其 apphost：
+两个渠道均使用对应宿主 RID 的精确版本 Rust 包。先在包索引中核实发布状态，再检查安装的程序。
 
 ```bash
 loom --version
@@ -18,10 +18,10 @@ loom --capabilities
 loom --guide
 ```
 
-stable package 使用 .NET。beta package 优先匹配的 Rust package；只有权威 feed 确认该 RID 的 Rust package 缺失后，才使用同版本 .NET。网络、完整性、解压、guide 或启动失败都不能作为 fallback 理由。C# builder template 使用 .NET apphost。现有 workflow 继续绑定存储的 runtime identity。操作 package 前请阅读精确 package index 和[平台检测契约](../reference/runtime/platform-detection.md)。
+稳定版和 beta 的新会话均要求 `Techne.Loom.Runtime.Rust.<rid>`。CLI、提问、MCP、设计、审查和执行全程使用同一份已验证的 Rust 程序，新工作流使用 Lua 5.4。Rust 缺失或校验失败时停止启动。已有 Rust 和 .NET 会话继续使用各自原来的实现和精确版本。参见[平台检测](../reference/runtime/platform-detection.md)。
 ## 启动原生 SO Workflow
 
-`/loom-plan-execution` 和 `/loom-skill-enhancement` 的 beta 版 SO 模板使用 Lua 5.4 和 `rust-so`。单命令启动方式是 `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`；它按 lock 选择 template 并启动外部 workflow 副本。可以通过 `--context-file` 传入调用方的初始数据。
+`/loom-plan-execution` 和 `/loom-skill-enhancement` 的 SO 模板使用 Lua 5.4 和 `rust-so`。单命令启动方式是 `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]`；它按 lock 选择 template 并启动外部 workflow 副本。可以通过 `--context-file` 传入调用方的初始数据。
 
 跨技能增强时，`--skill-root` 指向已安装的 `loom-skill-enhancement` 目录。上下文文件的 `target_skill_path` 填写另一个技能的绝对目录，该目录直接包含 `SKILL.md`。只有增强器自我增强时才省略此字段。工作流副本须存放在两个技能目录之外。 Rust 增强器模板用 `.` 作为 `contractBinding.assetRootPath` 的可移植占位符。启动时该字段固定为增强器绝对目录，契约绑定不设 `assetRootInput`。目标检查步骤仍通过 `target_skill_path` 读取目标，根据目标自己的锁选择模板，再按该模板的 `contractBinding.path` 定位目标契约。仍以 `assetRootInput` 绑定契约的模板继续要求两个根一致。
 
@@ -42,9 +42,9 @@ loom skill run --workflow-file ./loom-plan-execution--trial.json --context-file 
 候选 CLI 使用 `loom agent <command> ...` 或 `loom skill <command> ...`。普通 workflow 响应封装在 `<ao_property>` 或 `<so_property>` 中，包含一个 JSON frame，其中 `type`、`payload` 与外层 `timestampUtc` 均由两个模块使用。`current_step_kind` 使用 PascalCase 值，例如 `WaitResume`。即使 workflow 正在等待，`status` 的退出码也为 0；run/resume 到达外部等待边界时为 3；失败的 workflow 或命令操作为 2。错误 frame 带有 `diagnostic` 对象，包含 `code`、`field`、`expected` 和 `actual` 信息。仅当 legacy consumer 需要时，才添加 `--output-format rust-v1` 请求不带 wrapper 的 Rust JSON；它不改变 runtime 选择或 workflow 语义。
 
 
-每个 workflow 副本都会保存 implementation 和精确 runtime version。暂停的 workflow 应继续使用该 implementation 与版本；不要用 Rust resume .NET workflow，也不要用 .NET resume Rust workflow。若要使用另一种 implementation，应从相应 template 创建新的 workflow lineage，并保留原 workflow 与 evidence。
+每个 workflow 副本都会保存 implementation 和精确 runtime version。暂停的 workflow 应继续使用该 implementation 与版本；不要用 Rust resume .NET workflow，也不要用 .NET resume Rust workflow。新会话使用独立的 Rust 工作流，保留旧工作流及其证据。
 
-两种 implementation 都提供 `loom agent` 和 `loom skill`；独立提问使用 `loom ask`。Rust CLI 仍是 beta implementation，描述其 evidence 时应限定到已测试的功能与平台。命令名称相同本身不代表行为已经完全一致。
+两种 implementation 都提供 `loom agent` 和 `loom skill`；独立提问使用 `loom ask`。证据仅覆盖已测试的功能与平台。命令名称相同本身不代表行为已经完全一致。
 
 ## 原生命令与工作流迁移
 

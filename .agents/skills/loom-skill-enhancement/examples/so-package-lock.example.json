@@ -28,6 +28,7 @@
     "Require the exact Rust apphost for new sessions. Preserve the recorded implementation and version on resume."
   ],
   "runtime_implementation_selection": {
+    "new_cli_and_mcp": "rust-only",
     "beta_new_cli_and_mcp": "rust-only",
     "rust_package_id_template": "Techne.Loom.Runtime.Rust.{rid}",
     "rust_absence_fallback": "disabled",

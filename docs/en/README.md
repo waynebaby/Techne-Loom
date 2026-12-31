@@ -2,7 +2,7 @@
 
 [中文](../zh-cn/README.md) | [Root](README.md)
 
-Stable ships eight .NET runtimes and one Abstractions SDK. Beta adds eight `Techne.Loom.Runtime.Rust.<rid>` packages at the same beta version. Beta auto-selection prefers Rust. New `/loom-skill-enhancement` beta sessions require Rust and Lua 5.4 throughout. Keep existing sessions on their original implementation and version.
+Both stable and beta require `Techne.Loom.Runtime.Rust.<rid>` for every new session. Use one verified Rust apphost for CLI, Ask, MCP, design, review and execution. New workflows use Lua 5.4. Missing or invalid Rust blocks startup. Resume existing Rust and .NET sessions with their original implementation and exact version.
 
 This is the English entry for the public documentation set.
 
@@ -26,7 +26,7 @@ This is the English entry for the public documentation set.
 
 ## Current Baseline
 
-- The active .NET release publishes eight self-contained `Techne.Loom.Runtime.<rid>` packages and the no-RID `Techne.Loom.Abstractions` SDK at one exact version and channel.
+- Both channels publish eight `Techne.Loom.Runtime.Rust.<rid>` packages for new sessions, eight `Techne.Loom.Runtime.<rid>` compatibility packages and one `Techne.Loom.Abstractions` SDK at the same exact version.
 - `Techne.Loom.AgentOrchestrator` and `Techne.Loom.SkillOrchestrator` remain independent implementation modules exposed through `loom agent` and `loom skill`.
 - Node.js and Python roots remain reserved for later aligned ports.
 

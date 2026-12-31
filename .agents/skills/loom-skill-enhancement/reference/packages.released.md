@@ -9,7 +9,7 @@
 <!-- package-version-block:end -->
 
 <!-- active-runtime-set:start -->
-This offline snapshot is bound to stable `0.5.20`. The unified release closure contains eight self-contained Loom RID runtime packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel (9 packages total). This skill routes Skill capability commands through `loom skill`.
+Historical .NET sessions only. Never select these packages for a new session. This offline snapshot is bound to stable `0.5.20`. The unified release closure contains eight self-contained Loom RID runtime packages plus one no-RID `Techne.Loom.Abstractions` contract SDK at the same exact version and channel (9 packages total). This skill routes Skill capability commands through `loom skill`.
 
 | RID | Loom runtime package |
 | --- | --- |

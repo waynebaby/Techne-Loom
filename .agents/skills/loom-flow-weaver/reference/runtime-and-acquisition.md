@@ -2,11 +2,11 @@
 
 This contract applies whenever this skill or a declared local agent acquires a runtime, dependency, or external artifact. It does not grant network access or override host, OS, proxy, Zscaler, EDR, or other security controls.
 
-## Beta Runtime Implementation Selection
+## Runtime Implementation Selection
 
-For a supported beta version, bind one exact version and detected host RID. New CLI and local MCP operations prefer `Techne.Loom.Runtime.Rust.<rid>` only after the exact same-version Rust package is confirmed published in the authoritative source. Fall back to `Techne.Loom.Runtime.<rid>` only when the exact Rust package is confirmed absent there. A source error, timeout, policy denial, redirect, integrity failure, or malformed package is a blocker, not absence; do not fallback around it. Both candidates must pass their own exact identity, RID, manifest, archive safety, apphost, and guide checks.
+For every new session on either channel, acquire `Techne.Loom.Runtime.Rust.<rid>` at the exact bound version. Validate identity, RID, integrity, manifest, archive safety, apphost and guide. Block on absence or failure. Never fall back to .NET. Use this Rust apphost throughout CLI, design, review, Ask and optional MCP. Existing instances keep their original host and version.
 
-For a new beta SO workflow, copy the matching `*.lua.json` SO template into the external workflow area, set `runtimeBinding` to `rust-so` and `runtimeVersion` to the exact bound version, and set `contractBinding.assetRootPath` to the absolute owning skill root. Keep the checked-in template unchanged. Run compile/run/resume through that exact selected Rust apphost. Preserve the existing C# JSON template as the .NET fallback and legacy path; its runtime binding stays `dotnet-so`. A workflow copy or recorded session never changes implementations during resume.
+Use the verified Rust host. Run `loom --no-compat-hint runtime resolve --skill-root <owning-skill-directory>` to select the exact apphost from an SO lock. Use `loom skill start --skill-root <owning-skill-directory> --workflow-file <fresh-external-owner--run.json> [--context-file <path>]` on that apphost. It creates and validates the external Lua copy, pins `runtimeBinding` to `rust-so`, and binds the contract to its owner. No script launcher or manual template edits. For existing workflows use `loom runtime resolve --workflow-file <path>` and resume the original instance on its own version and implementation.
 
 Keep workflow session identity pinned. C# scripts and legacy .NET workflow sessions use the exact .NET apphost/version that authored or started them, including all later resumes. Never silently resume or migrate a recorded session with Rust. A new Rust workflow is pinned to its Rust apphost/version. MCP stays optional and must launch the selected apphost through `agent mcp stdio` or `skill mcp stdio`.
 

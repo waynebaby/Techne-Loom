@@ -47,7 +47,11 @@ class Scenario:
         self.contract = self.skill / read(self.template)["contractBinding"]["path"]
         assert self.contract == self.assets / "contract.lua.json"
         assert read(self.template)["runtimeVersion"] == lock["resolved_version"]
-        # Only the isolated lock is rebound when testing an unpublished candidate.
+        # Only the disposable skill copy may pin an unpublished candidate.
+        if lock["resolved_version"] != self.version:
+            candidate = read(self.template)
+            candidate["runtimeVersion"] = self.version
+            write(self.template, candidate)
         lock["resolved_version"] = self.version
         write(self.lock, lock)
         demo = json.loads(self.call("skill", "--schema-demo-output", self.root / "schema"))
@@ -73,7 +77,7 @@ class Scenario:
         self.identity = None
 
     def call(self, *args, codes=(0,)):
-        proc = subprocess.run([self.host, *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1"}, cwd=self.root, capture_output=True, text=True)
+        proc = subprocess.run([self.host, *args], env={**os.environ, "LOOM_NO_COMPAT_HINT": "1", "PATH": ""}, cwd=self.root, capture_output=True, text=True)
         if proc.returncode not in codes:
             raise AssertionError((args, proc.returncode, proc.stderr[-400:], proc.stdout[-1400:]))
         return proc.stdout
