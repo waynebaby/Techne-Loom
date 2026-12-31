@@ -51,13 +51,17 @@ Record the changed files and map each accepted repair to only the invalidated ch
 
 - Review every `accepted`, `rebutted`, and `needs_validation` finding together. Do not open one rewrite loop per finding.
 
+- Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release). For each proposed blocker verify the workflow, requirement or changed dependency and affected decision. Keep the original finding and link it to the fix and recheck, a reasoned no-change disposition or a residual blocker. Never erase unresolved entries to report readiness.
+
+- Repair the gate or mapping when it is defective. Recheck affected missing-evidence and missing-approval cases in isolation. Mark unexecuted tests `not run` and keep missing required proof blocking. Never launch a live release, manufacture audit records or supply human approval to close a finding.
+
 - Apply one coordinated repair pass across the affected `SKILL.md`, package lock or reference docs, workflow template, node map, and target-local assets. Preserve strengths and governance constraints that the aggregate identifies.
 
 - Add the target `SKILL.md` autopilot policy and repair every applicable target-local ask caller and workflow `AskUser` caller hint together. Preserve genuine approval and receipt boundaries, including leaving the active session pending instead of submitting an agent-generated approval; if no callers exist, record that fact with a reason rather than creating one.
 
 - After repair, enumerate the actual current target `SKILL.md`, local `.agent.md` contracts, and governed workflow definitions under the declared target root. Write a complete JSON manifest under the external run output root with `schemaVersion: loom.autopilot.review-sources.v1`, the absolute `targetRoot`, a non-empty `sources` array of unique safe target-root-relative paths, and complete `changedFiles`, `findingToChangeMapping`, `preservedStrengths`, and `residualBlockers` arrays. Return its absolute path as `batch_repair_evidence.post_fix_review_sources_file` for independent post-fix validators and the trusted aggregator; keep all unbounded lists complete in that file, retain complete legacy context arrays for existing consumers, and never materialize them in workflow expressions or truncate or misrepresent their contents. Reject escaping or unreadable paths; do not substitute the pre-repair snapshot or require a support hash.
 
-- Record the exact files changed, finding-to-change mapping, and unresolved risks; verify artifact hashes required by the target business contract. Do not claim that a repair passed validation until the post-fix validation batch and final serial validation run.
+- Record the exact files changed, finding-to-change mapping, and unresolved risks. Verify required artifact hashes for any actual target outputs exercised in scope. Do not demand artifacts from an unrelated business run. Do not claim that a repair passed validation until the post-fix validation batch and final serial validation run.
 - Keep one fixed task ledger with `未开始`, `进行中`, `受阻`, or `完成`, evidence, and next step; keep the task denominator fixed across phases and report task progress percentages only when the denominator is fixed; execution confidence remains a separate estimate. Before delegating, require the exact non-empty frontmatter `name` from each agent contract; never infer it from the filename. On command failure, inspect saved output and persisted status/events/context before any corrected retry.
 
 
@@ -74,7 +78,7 @@ Return structured results that the parent workflow can weave back as:
 
 - `review_fix_loop_evidence`: the review-and-repair lineage for this slice after the final serial validation result is supplied
 
-- `commit_report_ready`: `ready` only when final serial validation confirms no unresolved blocker; otherwise `blocked` with concrete blockers
+- `commit_report_ready`: `ready` only when final serial validation confirms no unresolved blocker; otherwise `blocked` with concrete blockers. Readiness cannot replace required enhancement approvals or final `Done` on the original instance.
 
 
 
