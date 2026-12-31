@@ -4,33 +4,33 @@ Read this file before planning, workflow-designer dispatch, batch review, repair
 
 User-facing progress, blocked, error, and completion text must use plain words in the current interaction language. Never use workflow-only labels such as `FPx`, `xxx_preflight_xxx`, node IDs, gate IDs, or internal field names as the explanation; keep exact identifiers in technical details or evidence only.
 
+## Enhancement Acceptance And Business Release
+
+- **Skill upgrade.** Verify the changed skill, required checks and evidence, and genuine enhancement approvals. Completion requires the original enhancement workflow to reach final `Done` through public `run`/`resume`. Do not require a prior business release or start one as part of the upgrade.
+- **Target business release.** Require that business run's own real audit trail, outputs and required human approvals. Missing proof blocks that release. An enhancement verdict, a different run or a synthetic result cannot authorize it.
+
+The current template reuses the absolute `workflow_file` from the first execution event as `workflow_runtime_copy_json`. Preserve the same apphost, instance, case, run and event history. Never start a replacement run to satisfy this step. Assess older sessions against their saved contract and record migration issues separately.
+
+### Isolated Release Checks
+
+For each applicable release gate, exercise the candidate's actual decision logic under [synthetic scenario isolation](#synthetic-scenario-evidence). Keep other prerequisites satisfied so each case reaches the intended check. Disable external effects.
+
+1. Withhold required audit or output evidence. Verify the gate denies release for that missing evidence.
+2. Supply the required evidence but withhold required human approval. Verify the gate denies release for that missing approval.
+
+Record the observed reason and verify no publication action was reached in either case. An unrelated failure or a disabled publisher alone proves nothing about the gate. Mark an unexecuted test `not run`. A missing, failed or inconclusive required check blocks acceptance. Keep all target release tests separate from the original enhancement instance.
+
+### Missing Evidence
+
+Before treating missing evidence as a blocker, name the workflow and run or design that should produce it. Cite the requirement, mandatory check or changed dependency and explain which decision it prevents. Apply each requirement at the stage where it is due. Record the reasoning in the existing review evidence.
+
+- Missing required enhancement evidence blocks the upgrade. Missing records from an out-of-scope business run stay non-blocking for the upgrade. Preserve the original finding, evidence, disposition and rationale through aggregation and repair. Never clear a blocker list to claim success.
+- If a mandatory check or the new design depends on a CDD completion-manifest field, [trace the producer](producer-output-evidence-contract.md), payload path and type through the actual mapping to the consumer on every required route. A matching name or catalog entry proves neither production nor mapping. Block acceptance until proven. If neither condition applies, record the field as unknown and explain why it falls outside scope.
+
 ## Guide Hub Structure
 
 The repository source SO guide pages live under `docs/en/guides/` and are packaged recursively. The source-tree path is for repository maintenance only; at runtime, use the absolute `docs_root` and `guide_path` returned by the exact apphost's successful `--guide` result, as described in `reference/so-skill-reference.md`. This skill publishes no SO guide files.
 The exact unified Loom runtime package version is the skill package version block in `SKILL.md`; the publish workflows refresh only that block.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 - Released package index: `reference/packages.released.md`
@@ -120,7 +120,7 @@ After a failed run or resume, preserve the runtime diagnostic and inspect saved 
 - Keep the workflow template JSON as the authority.
 - Repeat a user confirmation loop by updating the template or its source planning inputs and recompiling.
 - For templates for the skill being enhanced that declare root `templateKind: so-governed-target-skill`, also declare a root `validation` contract with `gates`, `routes`, `declaredUserOwnedFields`, and `reservedRuntimeOwnedFields`.
-- For full-delivery templates for the skill being enhanced with root `templateKind: so-governed-target-skill`, the materialized workflow copy must execute through the same published apphost (`loom.exe skill run` on Windows or `loom skill run` on Unix) and corresponding `resume` command until final `Done`. Do not leave the runnable copy in `Drafting`, and do not depend on private or unavailable built-in tool names.
+- When full delivery of a workflow with root `templateKind: so-governed-target-skill` is authorized, execute that workflow's materialized copy through the same published apphost (`loom.exe skill run` on Windows or `loom skill run` on Unix) and corresponding `resume` command until final `Done`. For upgrade acceptance, follow the original enhancement workflow. A target business run requires separate authorization. Do not leave the runnable copy in `Drafting` or depend on private or unavailable built-in tool names.
 - If a checked-in workflow JSON is only a draft or compile-review source template, label it explicitly as source-only and do not present it as directly runnable.
 - When `MemoryRead` inspects checked-in assets of the skill being enhanced, it must load real file snapshots from an explicit asset root of the skill being enhanced and must reject absolute paths or traversal outside that root.
 - Never author a node whose purpose says or implies `run a multistep plan`.
@@ -153,7 +153,7 @@ After a failed run or resume, preserve the runtime diagnostic and inspect saved 
 - `SKILL.md` and reference-doc relative-link updates for any newly required local weave-out subagent for the skill being enhanced
 - re-enhancement template-change strategy and conflict evidence, including the selected strategy and old-template/current-requirements input mapping
 - `shared_review_context`, `aggregated_reenhancement_findings`, and `aggregated_plan_findings` produced from one bounded context and complete independent review batches
-- `aggregated_review_findings` and `batch_repair_evidence` proving that every pre-fix finding was considered and repaired in one coordinated pass
+- `aggregated_review_findings` and `batch_repair_evidence` accounting for every original finding, its disposition and rationale, the coordinated changes for accepted defects, and any unresolved blockers
 - `aggregated_post_fix_validation` and `serial_validation_evidence` proving that all post-fix validators returned before the final ordered validation stage
 - workflow analysis report
 - Keep the successful same-host compile response and audit directory. On Rust, capture native `workflow.compile-feedback.json` with `loom skill compile --workflow-file <candidate> --operation-id workflow --audit-output <fresh-directory> --output-format rust-v1`. Check `runtime`, `workflowPath`, `product`, `status` and `diagnostics` against that candidate. Use the selected apphost's version evidence. On existing .NET sessions retain `workflow.compile-feedback.v1` including counts and phase blockers. Never invent fields from a different host. Candidate hashes are optional development metadata.
@@ -185,10 +185,10 @@ After a failed run or resume, preserve the runtime diagnostic and inspect saved 
 - Route-aware terminal and blocked business-output gates are required for governed routes.
 - Gate predicates must bind the declared required output fields explicitly — non-empty values, success/passed state, and belonging to the current workflow instance — not a single aggregate flag such as `gate_outputs_present == true`. A gate that only checks an aggregate boolean cannot prove its listed evidence exists.
 - Official runnable route guards after review-fix must require both `review_fix_loop_evidence != null` AND `commit_report_ready.status == 'ready'`, with explicit blocked/needs-validation stop or wait paths when readiness is not proven. A non-empty evidence object alone must never authorize the official run chain.
-- Terminal business-output gates before final `Done` must include both a boundary-check/approval-gate trail covering every transition on the same external runtime copy and concrete target-deliverable-change evidence (`completion_by_target_skill_changes` or file/diff evidence for the requested checked-in deliverables). Checked-in asset path existence alone cannot satisfy a business-output gate.
+- For enhancement, terminal business-output gates before final `Done` must include both a boundary-check/approval-gate trail covering every transition on the same external runtime copy and concrete target-deliverable-change evidence (`completion_by_target_skill_changes` or file/diff evidence for the requested checked-in deliverables). Checked-in asset path existence alone cannot satisfy a business-output gate.
 - Before downstream planning, authoring, validation, compile, run, or resume, require exact package identity/hash/manifest/archive validation, safe extraction, apphost readiness, and a fresh readable guide result. No bounded MCP or CLI fragment inspection is a bootstrap prerequisite.
 - If a governed workflow is presented as runnable execution authority, its materialized runtime copy must execute with the exact published apphost's direct `run` and `resume` commands rather than being only compile-clean.
-- Full-delivery governed slices continue from compile review to direct apphost `run`, then use direct apphost `resume` for blocked business-intake or `AskUser` seams until final `Done`, passing a boundary check and explicit approval at every transition.
+- For the authorized workflow, continue from compile review to direct apphost `run` and use direct apphost `resume` for its blocked intake or `AskUser` seams until final `Done`. Enforce each boundary check and required approval on that instance. Apply [the acceptance boundary](#enhancement-acceptance-and-business-release) when assessing a target's business gates.
 - Do not keep `compile-only`, `compile-ready governance integration`, or `official run evidence pending` as supported completion outcomes for full-delivery governed enhancement slices unless the user has explicitly changed the slice contract before implementation begins.
 - File-backed checked-in asset inspection must stay rooted under the declared asset root of the skill being enhanced and must not degrade into placeholder context-copy review.
 - Before completion, review every current weave-out and decide whether it should be implemented as a dedicated local subagent for the skill being enhanced under `assets/{skillname}-{taskname}.agent.md`; when the answer is yes, create or refresh that subagent file and add the relative-link reference in the target `SKILL.md` and reference docs for the skill being enhanced before the workflow can complete.

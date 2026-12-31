@@ -33,6 +33,12 @@ Review these exact areas:
 - route-aware business-output gates and blocked-gate expectations remain explicit
 - checked-in deliverables and runtime-owned completion artifacts remain distinct
 
+## Release Gate Review
+
+Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release). For each applicable target release route, trace the evidence and human approval checks to the release action. Review separate isolated cases for missing required evidence and missing required approval. Require an observed denial at the intended gate and no release action. Cite the case records. At design time specify the checks to run and mark unexecuted cases `not run`. Missing required results block acceptance.
+
+Before calling a gap blocking, name the owning workflow, cite the requirement or changed dependency and explain its effect. A missing live release record outside scope does not block the upgrade. Keep the enhancement's own evidence, approvals and original-instance `Done` mandatory. A live release still requires its own audit and approvals.
+
 ## Autopilot Ask Caller Surface Review
 
 Enumerate the skill being enhanced's local `.agent.md` contracts and governed workflow definitions under its declared root, without following paths outside it. Read every local `.agent.md` role contract in full; use structured JSON extraction or bounded windows for large workflow files. Identify every local agent that initiates a user ask and every workflow `AskUser` caller-facing hint. Each local caller must directly carry the target policy or explicitly read and apply the exact policy in its target `SKILL.md`; each workflow hint must state the unattended same-session HTTP, fallback warning, writable additional-context or pre-session question context, no active-contract mutation, receipt/approval, and normal interactive routing rules; when genuine human approval is required they must forbid submitting an agent-generated approval and consuming the active session. Do not invent an ask when none exists.

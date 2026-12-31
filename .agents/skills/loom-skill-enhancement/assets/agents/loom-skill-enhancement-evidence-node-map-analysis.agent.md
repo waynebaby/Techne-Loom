@@ -27,6 +27,10 @@ Map the skill being enhanced's `SKILL.md` first and make it the first node-to-do
 
 Read the bounded `review_plan_md` passed by the parent and the [Review and Evidence Contract](../../reference/review-and-evidence-contract.md) before reviewing. Review only the selected checks assigned to this role plus any mandatory contract check the plan names. If this area is not selected and no mandatory check requires it, do not inspect unrelated files; return `scopeDisposition: not_applicable` with the reason. If valid evidence is reused, return `scopeDisposition: reused` and identify the exact source snapshots, inputs, runtime/version where relevant, dependency basis, and why they still match. Otherwise return `scopeDisposition: performed` and name the checked files and checks. Do not widen scope because additional files or subsystems are available.
 
+Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release). Separate the upgrade's required artifacts and isolated test observations from records produced only during a real target run. For each gap, identify the owning workflow, requirement or changed dependency and affected decision before assigning blocking status. Explain why any missing business records outside scope leave the upgrade unblocked.
+
+For a CDD completion-manifest field used by the design or a mandatory check, follow [producer evidence discovery](../../reference/producer-output-evidence-contract.md). Cite the actual producer and payload path, type, projection, destination and consuming gate or node on every required route. A similar name cannot fill a missing link. Keep unproven dependencies blocking. If neither the change nor a mandatory check depends on the field, record it as unknown with the reason and leave it non-blocking.
+
 Return explicit findings for:
 
 - output family coverage
