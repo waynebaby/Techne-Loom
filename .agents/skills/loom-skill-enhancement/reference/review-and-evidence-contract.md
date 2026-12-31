@@ -6,26 +6,26 @@ User-facing progress, blocked, error, and completion text must use plain words i
 
 ## Enhancement Acceptance And Business Release
 
-- **Skill upgrade.** Verify the changed skill, required checks and evidence, and genuine enhancement approvals. Completion requires the original enhancement workflow to reach final `Done` through public `run`/`resume`. Do not require a prior business release or start one as part of the upgrade.
-- **Target business release.** Require that business run's own real audit trail, outputs and required human approvals. Missing proof blocks that release. An enhancement verdict, a different run or a synthetic result cannot authorize it.
+- **Skill upgrade.** Verify the requested file changes, required checks, evidence and genuine enhancement approvals. Completion requires the original enhancement workflow to reach final `Done` through public `run`/`resume`. Do not require a live case, production artifact, business audit or business approval solely because a future target run will need it.
+- **Target business release.** Enhancement approval authorizes neither target business execution nor release. Run the business process only when explicitly requested. If real business outputs are exercised, enforce all applicable target checks. Release requires that run's real audit trail, outputs and required human approvals.
 
 The current template reuses the absolute `workflow_file` from the first execution event as `workflow_runtime_copy_json`. Preserve the same apphost, instance, case, run and event history. Never start a replacement run to satisfy this step. Assess older sessions against their saved contract and record migration issues separately.
 
 ### Isolated Release Checks
 
-For each applicable release gate, exercise the candidate's actual decision logic under [synthetic scenario isolation](#synthetic-scenario-evidence). Keep other prerequisites satisfied so each case reaches the intended check. Disable external effects.
+For each affected business gate, verify that it exists and exercise its actual decision logic under [synthetic scenario isolation](#synthetic-scenario-evidence). Keep other prerequisites satisfied and disable external effects. For each applicable case, require the documented block or wait before release.
 
-1. Withhold required audit or output evidence. Verify the gate denies release for that missing evidence.
-2. Supply the required evidence but withhold required human approval. Verify the gate denies release for that missing approval.
+1. Omit required evidence or supply an incomplete mapping. Verify the gate stops for that specific gap.
+2. Supply complete evidence and withhold a required approval. Verify the gate stops for that missing approval.
 
-Record the observed reason and verify no publication action was reached in either case. An unrelated failure or a disabled publisher alone proves nothing about the gate. Mark an unexecuted test `not run`. A missing, failed or inconclusive required check blocks acceptance. Keep all target release tests separate from the original enhancement instance.
+Record the observed reason and verify that no release action was reached. An unrelated failure or a disabled publisher alone proves nothing about the gate. Isolated results prove only the behavior exercised. They cannot establish a business audit, runtime receipt, human approval or release. Keep these tests separate from the original enhancement instance.
 
 ### Missing Evidence
 
-Before treating missing evidence as a blocker, name the workflow and run or design that should produce it. Cite the requirement, mandatory check or changed dependency and explain which decision it prevents. Apply each requirement at the stage where it is due. Record the reasoning in the existing review evidence.
+Before treating missing evidence as an enhancement blocker, identify the owning workflow and cite the applicable requirement. Name either the changed behavior that depends on the evidence or the mandatory enhancement check that requires it. Explain which decision is blocked and when the evidence is due. Retain each original report and link the disposition and reasoning to its evidence. Never rewrite a blocked report as a pass. Use the existing evidence and disposition fields.
 
-- Missing required enhancement evidence blocks the upgrade. Missing records from an out-of-scope business run stay non-blocking for the upgrade. Preserve the original finding, evidence, disposition and rationale through aggregation and repair. Never clear a blocker list to claim success.
-- If a mandatory check or the new design depends on a CDD completion-manifest field, [trace the producer](producer-output-evidence-contract.md), payload path and type through the actual mapping to the consumer on every required route. A matching name or catalog entry proves neither production nor mapping. Block acceptance until proven. If neither condition applies, record the field as unknown and explain why it falls outside scope.
+- Keep required enhancement gaps, unresolved dependencies and actual regressions blocking for the affected decision. Record excluded business-only checks and unavailable tests, including physical-machine tests, as `not run` with a reason. Never count them as passed. Missing, failed or inconclusive results for required checks block acceptance. An absent out-of-scope business record alone does not.
+- For any field used by the change or a mandatory check, including a CDD completion-manifest field, [trace the producer](producer-output-evidence-contract.md), payload shape and mapping to the consumer on each required route. If proof is insufficient, keep the dependent decision blocked and use `needs_validation` in the aggregate. Never infer an alias or type from a name. Record unrelated unknowns with reasons and leave them outside the blocking scope.
 
 ## Guide Hub Structure
 
@@ -182,12 +182,12 @@ After a failed run or resume, preserve the runtime diagnostic and inspect saved 
 - For both new skill-being-enhanced creation slices and update or re-enhancement slices, do not present guide refresh, checked-in asset creation, workflow-template authoring, or direct apphost compile success as governed completion or official governed run evidence by themselves.
 - AskUser seams may request only declared user-owned fields or decisions.
 - Runtime-owned facts and artifact paths belong to runtime-owned seams such as `WaitResume`.
-- Route-aware terminal and blocked business-output gates are required for governed routes.
+- Route-aware terminal and blocked business-output gates are required for governed routes. Apply them to the outputs of the workflow being executed. During enhancement, verify the target gates under [isolated release checks](#isolated-release-checks). The target's live release records belong to its own business run.
 - Gate predicates must bind the declared required output fields explicitly — non-empty values, success/passed state, and belonging to the current workflow instance — not a single aggregate flag such as `gate_outputs_present == true`. A gate that only checks an aggregate boolean cannot prove its listed evidence exists.
 - Official runnable route guards after review-fix must require both `review_fix_loop_evidence != null` AND `commit_report_ready.status == 'ready'`, with explicit blocked/needs-validation stop or wait paths when readiness is not proven. A non-empty evidence object alone must never authorize the official run chain.
 - For enhancement, terminal business-output gates before final `Done` must include both a boundary-check/approval-gate trail covering every transition on the same external runtime copy and concrete target-deliverable-change evidence (`completion_by_target_skill_changes` or file/diff evidence for the requested checked-in deliverables). Checked-in asset path existence alone cannot satisfy a business-output gate.
 - Before downstream planning, authoring, validation, compile, run, or resume, require exact package identity/hash/manifest/archive validation, safe extraction, apphost readiness, and a fresh readable guide result. No bounded MCP or CLI fragment inspection is a bootstrap prerequisite.
-- If a governed workflow is presented as runnable execution authority, its materialized runtime copy must execute with the exact published apphost's direct `run` and `resume` commands rather than being only compile-clean.
+- Compile success alone cannot establish completion of the authorized workflow. Its materialized copy must execute through the exact published apphost.
 - For the authorized workflow, continue from compile review to direct apphost `run` and use direct apphost `resume` for its blocked intake or `AskUser` seams until final `Done`. Enforce each boundary check and required approval on that instance. Apply [the acceptance boundary](#enhancement-acceptance-and-business-release) when assessing a target's business gates.
 - Do not keep `compile-only`, `compile-ready governance integration`, or `official run evidence pending` as supported completion outcomes for full-delivery governed enhancement slices unless the user has explicitly changed the slice contract before implementation begins.
 - File-backed checked-in asset inspection must stay rooted under the declared asset root of the skill being enhanced and must not degrade into placeholder context-copy review.

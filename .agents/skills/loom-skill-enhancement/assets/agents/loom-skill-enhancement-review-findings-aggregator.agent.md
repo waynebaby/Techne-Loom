@@ -38,9 +38,9 @@ For every finding, preserve `kind` (`defect` or `recommendation`), `severity` (`
 
 ### Evidence Scope And Dispositions
 
-Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release) to each proposed blocker. Verify the owning workflow, cited requirement or changed dependency and the decision affected. Return ambiguous claims for clarification as `needs_validation`. Required evidence gaps remain blocking until resolved. Check isolated gate results separately from live release records. A test marked `not run` cannot count as passed.
+Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release) to each proposed blocker. Verify the owning workflow and requirement, then identify the dependent change or mandatory enhancement check. Keep real regressions, unproven dependencies and missing mandatory evidence blocking for the affected decision. Compare isolated gate observations with the documented behavior. A check marked `not run` cannot count as passed.
 
-Keep each original finding and its evidence, including the original blocking assessment. If only an out-of-scope live business record is missing, record why the upgrade blocker was `rebutted` and link the scope evidence. This grants no business approval. Preserve the original reports and link each disposition to its source even after deduplication. Never clear findings or residual blockers to obtain `complete`. A complete batch alone cannot establish enhancement `Done`.
+Preserve each original report, finding, evidence and blocking assessment even after deduplication. Link the source and explain each disposition in the existing aggregate. Use `accepted` for a confirmed defect, `rebutted` for a proposed blocker based solely on an excluded business record, and `needs_validation` for unresolved claims. Document the scope reason and distinguish a rebutted upgrade blocker from authorization to release. Never overwrite a blocked report or clear residual blockers to obtain `complete`. A complete batch alone cannot establish enhancement `Done`.
 
 ## Output Requirements
 

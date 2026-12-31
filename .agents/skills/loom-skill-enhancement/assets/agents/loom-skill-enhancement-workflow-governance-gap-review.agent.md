@@ -35,9 +35,9 @@ Review these exact areas:
 
 ## Release Gate Review
 
-Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release). For each applicable target release route, trace the evidence and human approval checks to the release action. Review separate isolated cases for missing required evidence and missing required approval. Require an observed denial at the intended gate and no release action. Cite the case records. At design time specify the checks to run and mark unexecuted cases `not run`. Missing required results block acceptance.
+Apply [upgrade acceptance and business release](../../reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release). Trace each affected route to its required gates. Review isolated cases for incomplete evidence or mapping and for missing approval separately. Cite the observed block or wait at the intended gate and confirm no release action was reached. A missing gate or a route that still allows release is a blocking defect. Require repair and a focused retest.
 
-Before calling a gap blocking, name the owning workflow, cite the requirement or changed dependency and explain its effect. A missing live release record outside scope does not block the upgrade. Keep the enhancement's own evidence, approvals and original-instance `Done` mandatory. A live release still requires its own audit and approvals.
+Distinguish a defective gate from a missing live business record. Cite the owning workflow, requirement and dependent change or mandatory check. For enhancement alone, record excluded live checks as `not run` with the scope reason. Keep required enhancement evidence, approvals and original-instance `Done` mandatory. At design time identify pending cases and never claim an unobserved result.
 
 ## Autopilot Ask Caller Surface Review
 

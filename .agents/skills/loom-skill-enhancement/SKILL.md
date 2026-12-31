@@ -53,11 +53,11 @@ MCP is optional and never blocks package startup, guide retrieval, or official C
 
 ## Autonomous Enhancement Execution
 
-Unless the user explicitly asks for planning or analysis only, treat a bounded enhancement request as authorization to progress autonomously through planning, candidate creation, evidence-based repair, review, required validation, and the enhancement workflow's required public `run`/`resume` chain to final `Done`. Use repository contracts, exact locks, fresh guide evidence, and source to derive routine facts; do not ask about inferable values or ordinary technical choices. If genuine user-owned decisions remain, combine them into one structured ask where feasible.
+For a bounded enhancement, unless the user requests only planning or analysis, proceed through planning, candidate creation, evidence-based repair, review, required validation including compilation and tests, and the same enhancement workflow's public `run`/`resume` chain to final `Done`. Derive routine facts from repository contracts, exact locks, fresh guide evidence and source. Combine genuine user decisions into one structured question where feasible.
 
-Autonomy uses the required workflow boundary checks and documented structured continuation; it never bypasses explicit approval, genuine human approval, runtime validation, or safety policy. Pause for missing user-only input, a real approval gate, an unauthorized consequential external/irreversible action, or an explicit security/network/policy block. Never invent a user decision or approval. Diagnose failures before retrying, do not repeat an unchanged failed operation, keep repair bounded, and rerun only affected checks. Preserve unresolved evidence and continue independent safe work where possible.
+Enforce workflow boundary checks, structured continuation, required human approvals, runtime validation and safety policy. Pause for missing user-only input, required approval, an unauthorized consequential or irreversible action, or an explicit security, network or policy block. Never fabricate decisions, approvals or receipts. Preserve evidence and diagnose failures before a bounded repair. Do not retry an unchanged failed operation. Rerun only affected checks and their proven dependents. Continue independent safe work where possible.
 
-Before writing a candidate back, verify portable repository paths and version agreement. Before completion, reconcile intended targets, candidate/source equality, active legacy references, unexpected deletions, and whether the candidate was built, compiled, written back, and run/resumed to `Done`; these are distinct states. Enhancing a skill does not itself authorize running its business workflow or committing/pushing unless the user separately requested those actions.
+Before writeback, verify intended files, portable paths and exact version and channel agreement. Before completion, reconcile the final targets, candidate/source equality, active legacy references and unexpected deletions. Report generation, compilation, writeback and final `Done` separately. Business execution, commits and pushes require separate authorization. See [Autonomous Enhancement Evidence](./reference/review-and-evidence-contract.md#autonomous-enhancement-evidence).
 
 ## Fixed Progress And Recovery Contract
 
@@ -122,7 +122,7 @@ After each post-execution progress report from `/loom-skill-enhancement` or a sk
 
 ## Completion
 
-Completion requires all of the following:
+Apply the [enhancement acceptance rules](./reference/review-and-evidence-contract.md#enhancement-acceptance-and-business-release) to verify affected business gates without requiring a live business run. The enhancement itself must meet every condition below.
 
 - requested skill being enhanced files were created or modified;
 - exact locked RID package identity/hash/archive checks, safe extraction, direct apphost startup, and fresh readable guide evidence passed; MCP is optional and is not a bootstrap gate;
@@ -134,17 +134,6 @@ Completion requires all of the following:
 The package lock metadata splits into a checked-in lock reference target, resolved exact package version/channel evidence, and a runtime-owned completion-manifest reference to the checked-in lock asset. The checked-in skill-markdown governance outcome likewise carries a runtime-owned completion-manifest reference to that checked-in source asset.
 
 Use the [review and evidence contract](./reference/review-and-evidence-contract.md) for the complete output checklist and the [plain-language contract](./reference/plain-language-feedback.md) for user-facing completion or failure text.
-
-## Default Autonomous Enhancement
-
-Unless the user asks only for planning or analysis, default to completing a bounded enhancement through required planning, candidate work, evidence-based repair, review, compile, tests, and the same-workflow public `run`/`resume` path to `Done`. Derive routine facts from contracts, exact package locks, fresh guide evidence, and source instead of asking the user.
-
-- Ask only for necessary missing user-owned business input or genuine human approval; combine independent decisions in one structured question where possible. Continue safe independent work, respect scope and approval boundaries, and never fabricate a decision, approval, or receipt.
-- Diagnose failures from preserved evidence before repair; do not repeat an unchanged action. Apply a bounded, evidence-backed repair and rerun only changed checks and their proven dependents.
-- Before adopting candidates, verify the intended target files, repository-portable paths, exact version/channel references, active legacy references, and unexpected deletions. Distinguish candidate generated, compile passed, source updated, and workflow `Done`; reconcile the final target set and evidence before completion.
-- Enhancement does not authorize running the skill being enhanced for its separate business process or committing/pushing.
-
-See [Autonomous Enhancement Evidence](./reference/review-and-evidence-contract.md#autonomous-enhancement-evidence) for the full execution and recovery contract.
 
 ## Autopilot AskUser Policy for the Skill Being Enhanced
 
