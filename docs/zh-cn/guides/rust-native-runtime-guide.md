@@ -3,8 +3,8 @@
 [English](../../en/guides/rust-native-runtime-guide.md) | [根目录](../../README.md)
 
 <!-- guide-version:start -->
-版本：0.5.28-beta
-构建：已发布的 0.5.28-beta 包
+版本：0.5.29-beta
+构建：已发布的 0.5.29-beta 包
 <!-- guide-version:end -->
 
 > 普通 CLI 的 stdout 首行提示技能和 Designer 所需版本。脚本请用 `loom --no-compat-hint <命令>` 或为子进程设置 `LOOM_NO_COMPAT_HINT=1` 获取原始输出。MCP stdio 仅传输协议数据。

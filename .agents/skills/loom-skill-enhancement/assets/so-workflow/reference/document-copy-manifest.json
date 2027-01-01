@@ -3,7 +3,7 @@
   "target_skill_root": ".agents/skills/loom-skill-enhancement",
   "target_bound_product": "so",
   "target_bound_channel": "beta",
-  "target_bound_version": "0.5.28-beta",
+  "target_bound_version": "0.5.29-beta",
   "authority_scope": "Target-local copies are exact published package guide bodies with a provenance header. The fresh published-runtime guide_path remains authoritative for the selected runtime.",
   "refresh_policy": "Refresh documents, manifest, node map, package lock, and skill version block together when the bound SO version changes.",
   "documents": [
@@ -15,13 +15,13 @@
       "source_package_path": "tools/linux-x64/docs/en/guides/so-guide-reference-contracts.md",
       "source_product": "so",
       "source_channel": "beta",
-      "source_version": "0.5.28-beta",
-      "source_sha256": "2bd000de6cb34377a6cb95c6fb2c817e588a70ddf5d5e11fdbd7a84dcb8f0307",
+      "source_version": "0.5.29-beta",
+      "source_sha256": "8815d302cb89a23a7d3355818187cc9013b4ca6d5955baa924c9f8a832cb2cf1",
       "content_mode": "full-document",
       "artifact_origin": "verified-copy",
       "authority_scope": "target-local exact published package copy; fresh published-runtime guide_path remains authoritative",
       "refreshed_by": "publish-development.yml",
-      "source_package_sha512": "nsor0fJq7gEdpWoG73RqOqwuwMvjfDi4o+eSYEb0+rqKL+8f2RGUHOEDbMIOsOo8C563dI4rQqsdsNvbFom7Fg==",
+      "source_package_sha512": "UT1IUwb1h2oTEHY1/1sOpRq+QLG0x/J8CpQr6mISrMziwHZQnHyrPoykPGQ4KsBbUPDtCUiD0ZcapFYFn66a4g==",
       "content_authority": "published-package"
     },
     {
@@ -32,13 +32,13 @@
       "source_package_path": "tools/linux-x64/docs/en/guides/so-guide-reference-governance.md",
       "source_product": "so",
       "source_channel": "beta",
-      "source_version": "0.5.28-beta",
-      "source_sha256": "084c3bf08c7e3e1657d29aebc807e995bd9b7bd20d871d1e133f4191a2a25910",
+      "source_version": "0.5.29-beta",
+      "source_sha256": "9ee819d033c108ae659ea8d317159f941f8f25f6cc77be2de0488baa7d3035f5",
       "content_mode": "full-document",
       "artifact_origin": "verified-copy",
       "authority_scope": "target-local exact published package copy; fresh published-runtime guide_path remains authoritative",
       "refreshed_by": "publish-development.yml",
-      "source_package_sha512": "nsor0fJq7gEdpWoG73RqOqwuwMvjfDi4o+eSYEb0+rqKL+8f2RGUHOEDbMIOsOo8C563dI4rQqsdsNvbFom7Fg==",
+      "source_package_sha512": "UT1IUwb1h2oTEHY1/1sOpRq+QLG0x/J8CpQr6mISrMziwHZQnHyrPoykPGQ4KsBbUPDtCUiD0ZcapFYFn66a4g==",
       "content_authority": "published-package"
     }
   ]
