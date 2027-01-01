@@ -56,6 +56,8 @@ flowchart TD
 
 共享契约包含有序的 `questionGroups` 和有序问题；问题带稳定 ID、面向用户的 context/intent/prompt、答案类型、必填状态、适用时的选项、默认值、帮助文本和类型约束。支持 `singleChoice`、`multipleChoice`、`text`、`number`、`boolean`、`file` 和 `audio`。
 
+问题 prompt 支持行内 Markdown；context、intent 和 helpText 支持块级 Markdown。可选字段 mermaidContent、svgContent、imageUrl 和 imageAlt 仅用于展示，类型为字符串，不改变答案校验或归一化结果。Rust Ask 渲染已文档化的 Mermaid 流程图子集，并按元素和属性白名单净化内嵌 SVG。图片地址支持同源、file、base64 光栅图片和 HTTP(S)。离线表单不加载 HTTP(S) 图片；浏览器可能会限制 file 地址的加载。
+
 Standalone 问题不要求 `contextPath`。Workflow-node 适配器可以附加 `contextPath` 映射；这是消费者元数据，不是基础设施前置条件。Node 路径的 `requiredInputs` 仍为路径列表，不与 standalone 问题 schema 混用。默认值只预填，不满足必填；可选题可跳过，必填题不可跳过。
 
 选择题使用稳定选项值。`Other` 在 `singleChoice` 中是互斥的自由文本答案；在 `multipleChoice` 中计作一个选择。所有消费者共用 Common server validator 和规范化答案语义。
