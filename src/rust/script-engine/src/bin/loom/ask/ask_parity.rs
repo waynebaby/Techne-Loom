@@ -54,9 +54,28 @@ fn typed_and_unstructured_contracts_round_trip_independently() {
             "audio"
         ])
     );
+    assert_eq!(
+        schema["userInputQuestionMarkdownFields"],
+        json!(["prompt", "context", "intent", "helpText"])
+    );
+    assert_eq!(
+        schema["userInputQuestionOptionalDisplayFieldTypes"],
+        json!({
+            "helpText":"string|null",
+            "mermaidContent":"string|null",
+            "svgContent":"string|null",
+            "imageUrl":"string|null",
+            "imageAlt":"string|null"
+        })
+    );
     let mut text = question("text");
     text["defaultValue"] = json!("Ada");
     text["constraints"] = json!({"minLength":1,"maxLength":80,"allowedMediaTypes":[]});
+    text["helpText"] = json!("## Extra context");
+    text["mermaidContent"] = json!("flowchart LR\nA[Start] --> B[Done]");
+    text["svgContent"] = json!("<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    text["imageUrl"] = json!("file:///tmp/reference.png");
+    text["imageAlt"] = json!("Reference image");
     let mut tr = transition(text);
     tr["command"]["parameters"]["requiredInputs"] = json!(["answers.text", "answers.singleChoice"]);
     tr["userInput"]["questionGroups"][0]["questions"]
@@ -81,7 +100,62 @@ fn typed_and_unstructured_contracts_round_trip_independently() {
     assert_eq!(original[0]["defaultValue"], "Ada");
     assert_eq!(original[0]["prompt"], "Choose");
     assert_eq!(original[0]["constraints"]["allowedMediaTypes"], json!([]));
+    assert_eq!(original[0]["helpText"], "## Extra context");
+    assert_eq!(
+        original[0]["mermaidContent"],
+        "flowchart LR\nA[Start] --> B[Done]"
+    );
+    assert_eq!(
+        original[0]["svgContent"],
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+    );
+    assert_eq!(original[0]["imageUrl"], "file:///tmp/reference.png");
+    assert_eq!(original[0]["imageAlt"], "Reference image");
     assert_eq!(original[1]["options"][0]["label"], "Blue");
+}
+
+#[test]
+fn optional_display_fields_accept_only_strings_or_null() {
+    for field in [
+        "helpText",
+        "mermaidContent",
+        "svgContent",
+        "imageUrl",
+        "imageAlt",
+    ] {
+        let mut q = question("text");
+        q[field] = Value::Null;
+        validate_contract(&mut contract(vec![q.clone()])).unwrap();
+        q[field] = json!(17);
+        assert!(
+            validate_contract(&mut contract(vec![q]))
+                .unwrap_err()
+                .to_string()
+                .contains(field),
+            "{field}"
+        );
+    }
+}
+
+#[test]
+fn rich_content_policies_allow_offline_local_images_but_block_network_images() {
+    assert!(LIVE_CSP.contains("img-src 'self' data: file: http: https:"));
+    assert!(OFFLINE_CSP.contains("img-src data: file:"));
+    assert!(!OFFLINE_CSP.contains("http:"));
+}
+
+#[test]
+fn offline_document_uses_local_image_policy_and_escapes_question_markup() {
+    let mut q = question("text");
+    q["context"] = json!("</script><img src=x>");
+    let html = offline_document(&json!({
+        "askId":"offline-smoke",
+        "generation":1,
+        "contract":contract(vec![q])
+    }));
+    assert!(html.contains(&format!("content=\"{OFFLINE_CSP}\"")));
+    assert!(html.contains(r"\u003c/script\u003e\u003cimg"));
+    assert!(!html.contains("</script><img"));
 }
 
 #[test]

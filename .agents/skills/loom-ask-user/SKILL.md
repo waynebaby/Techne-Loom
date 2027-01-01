@@ -92,6 +92,10 @@ For JSON larger than 16 KiB (16,384 UTF-8 bytes), default to selective inspectio
 
 Choose answer types by meaning and use [answer semantics](reference/answer-semantics.md). A default prefills a control but does not satisfy a required answer. The shared server validator is authoritative. Each result is keyed by stable question ID; standalone answers do not need `contextPath` bindings.
 
+## Rich Question Context
+
+When using the Rust Ask runtime, load [rich question fields](reference/rich-question-fields.md) for Markdown, Mermaid, SVG, or image display properties. The reference lists the exact schema names, accepted input formats, supported Mermaid syntax, SVG restrictions, and offline behavior. These display values never replace or modify a question's answer.(reference/rich-question-fields.md) when using Markdown, Mermaid, SVG, or image display properties. The reference lists the exact schema names, accepted input formats, supported Mermaid syntax, SVG restrictions, and offline behavior. These display values never replace or modify a question's answer.
+
 ## Optional Workflow Node Adapter
 
 When a workflow explicitly uses its `AskUser` node, that node may consume the shared XO Ask service. In that path, the node owns the workflow-specific contract: `contextPath` bindings, `requiredInputs`, and (for SO) `validation.declaredUserOwnedFields`. The owning AO/SO runtime validates the receipt, projects answers into the same workflow copy, and resumes it. This is a sibling consumer path, not a prerequisite or implementation dependency of `/loom-ask-user`.

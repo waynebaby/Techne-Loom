@@ -183,6 +183,19 @@
     "resultType"
   ],
   "expressionStringInputCompatibility": "Use a Lua 5.4 expression object with a source field.",
+  "userInputQuestionMarkdownFields": [
+    "prompt",
+    "context",
+    "intent",
+    "helpText"
+  ],
+  "userInputQuestionOptionalDisplayFieldTypes": {
+    "helpText": "string|null",
+    "mermaidContent": "string|null",
+    "svgContent": "string|null",
+    "imageUrl": "string|null",
+    "imageAlt": "string|null"
+  },
   "allowedValues": {
     "workflowStatus": [
       "drafting",

@@ -156,6 +156,8 @@ flowchart TD
 
 使用稳定问题 ID 和有序问题组。支持 `singleChoice`、`multipleChoice`、`text`、`number`、`boolean`、`file` 和 `audio`。默认值只预填控件，不会满足必填条件。选择题以 `Other` 提供自由文本替代项，因此澄清题既能给出推荐选项，也能保留用户自定义答案。详见[答案语义](../../../.agents/skills/loom-ask-user/reference/answer-semantics.md)。
 
+在 Rust Ask Web 界面中，问题 prompt 支持行内 Markdown；context、intent 和 helpText 还支持标题、段落、列表、引用和 fenced code。原始 HTML 按文本显示，不安全的 Markdown 链接也按普通文本显示。可选展示字段为 **mermaidContent**、**svgContent**、**imageUrl** 和 **imageAlt**。Mermaid 支持已说明的流程图子集：flowchart 或 graph、TD/TB/LR/RL/BT 方向、独立节点声明，以及每行一条受支持的边。**svgContent** 接受经过元素和属性白名单净化的内嵌 SVG。**imageUrl** 接受 HTTP(S)、同源或相对地址、file 地址和 base64 光栅图片 data URL。**imageAlt** 为图片和生成的图表提供无障碍标签。空字段以及无效的 Mermaid、SVG 或图片 URL 会隐藏对应展示块。联网图片请求不发送 referrer；离线副本不加载 HTTP(S) 图片。浏览器可能会限制 file 地址的加载。字段格式和语法详见 [Rich Question Fields](../../../.agents/skills/loom-ask-user/reference/rich-question-fields.md)。
+
 Standalone 答案按问题 ID 返回，不需要 workflow context 路径。只有 `AskUser` node 作为消费者时，才由其适配器提供 `contextPath` binding、检查 `requiredInputs` 与 SO ownership 声明，再映射回执并调用所属 runtime 的现有 resume。这个 node 专属契约不约束 skill 消费方。
 
 ## Runtime 与安全

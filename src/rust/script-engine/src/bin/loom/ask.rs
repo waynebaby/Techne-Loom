@@ -388,6 +388,20 @@ pub(super) fn validate_contract(contract: &mut Value) -> super::Result<()> {
                 nonempty(question.get(field), field)?;
             }
             let id = question["id"].as_str().unwrap().to_owned();
+            for field in [
+                "helpText",
+                "mermaidContent",
+                "svgContent",
+                "imageUrl",
+                "imageAlt",
+            ] {
+                if question
+                    .get(field)
+                    .is_some_and(|value| !value.is_null() && !value.is_string())
+                {
+                    return Err(format!("question '{id}' {field} must be a string").into());
+                }
+            }
             if !question_ids.insert(id.clone()) {
                 return Err(format!("question id '{id}' is duplicated").into());
             }
@@ -1724,19 +1738,23 @@ fn write_http_response(stream: &mut TcpStream, response: HttpResponse) -> io::Re
     };
     write!(
         stream,
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\nPermissions-Policy: microphone=(self)\r\nContent-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n\r\n",
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\nPermissions-Policy: microphone=(self)\r\nContent-Security-Policy: {}\r\n\r\n",
         response.status,
         reason,
         response.content_type,
-        response.body.len()
+        response.body.len(),
+        LIVE_CSP
     )?;
     stream.write_all(&response.body)?;
     stream.flush()
 }
 
+const LIVE_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: file: http: https:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const OFFLINE_CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: file:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+
 const INDEX_HTML: &str = r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loom Ask</title><link rel="stylesheet" href="/style.css"><main><h1>Loom Ask</h1><p id="status">Connecting to the local ask session…</p><form id="ask" hidden></form><button type="button" id="save-copy" hidden>Save offline copy</button></main><script src="/answer-validator.js" defer></script><script src="/app.js" defer></script></html>"#;
 
-const STYLE_CSS: &str = "body{font:16px system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;color:#1d2733}section{border:1px solid #ccd4dd;border-radius:.5rem;margin:1rem 0;padding:1rem}textarea,input,select{display:block;margin:.5rem 0;max-width:100%;min-width:16rem;padding:.5rem}label input[type=checkbox]{display:inline;margin-right:.5rem}button{padding:.6rem 1rem;font-weight:600}#status{padding:.75rem;background:#eef3f8}\n";
+const STYLE_CSS: &str = "body{font:16px system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;color:#1d2733}section{border:1px solid #ccd4dd;border-radius:.5rem;margin:1rem 0;padding:1rem}.rich-text p{line-height:1.5}.rich-text h1,.rich-text h2,.rich-text h3,.rich-text h4,.rich-text h5,.rich-text h6{margin:.8rem 0 .4rem}.rich-text blockquote{margin:.75rem 0;padding:.15rem .8rem;border-left:3px solid #aab8c6;color:#46596b}.rich-text pre{overflow:auto;padding:.75rem;background:#f1f4f7;border-radius:.35rem}.rich-text code{font-family:ui-monospace,monospace}.ask-visual{margin:.8rem 0;max-width:100%;overflow:auto}.ask-visual svg{display:block;width:100%;height:auto;max-height:36rem}.ask-image img{display:block;max-width:100%;max-height:36rem;object-fit:contain}textarea,input,select{display:block;margin:.5rem 0;max-width:100%;min-width:16rem;padding:.5rem}label input[type=checkbox]{display:inline;margin-right:.5rem}button{padding:.6rem 1rem;font-weight:600}#status{padding:.75rem;background:#eef3f8}\n";
 
 const APP_JS: &str = include_str!("ask/app.js");
 const VALIDATOR_JS: &str = include_str!("ask/answer-validator.js");
@@ -1752,7 +1770,7 @@ fn offline_document(snapshot: &Value) -> String {
     format!(
         r#"<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="{OFFLINE_CSP}">
 <title>Offline Loom Ask</title><style>{STYLE_CSS}</style><main><h1>Offline Loom Ask</h1>
 <p id="status">Opening the offline copy…</p><form id="ask" hidden></form></main>
 <script type="application/json" id="ask-user-bootstrap">{bootstrap}</script>

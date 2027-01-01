@@ -56,6 +56,8 @@ Historical evidence: at `0.3.334-beta`, the separate AO/SO apphosts had no stand
 
 The shared contract contains ordered `questionGroups` and ordered questions with stable IDs, user-facing context/intent/prompt, answer type, required state, options where applicable, defaults, help text, and type-specific constraints. It supports `singleChoice`, `multipleChoice`, `text`, `number`, `boolean`, `file`, and `audio`.
 
+prompt supports inline Markdown; context, intent, and helpText support block Markdown. Optional mermaidContent, svgContent, imageUrl, and imageAlt are display-only strings and do not alter answer validation or normalized results. Rust Ask renders its documented Mermaid flowchart subset and sanitizes inline SVG with an element and attribute allowlist. It accepts same-origin, file, base64 raster-image, and HTTP(S) image URLs. Offline forms omit HTTP(S) images; browser local-file restrictions may block file URLs.
+
 A standalone question does not require `contextPath`. The workflow-node adapter may add a `contextPath` mapping; this mapping is consumer metadata, not an infrastructure prerequisite. `requiredInputs` stays a path list on the node path and is not reused as the standalone question schema. Defaults prefill but do not satisfy required questions. Optional questions may be skipped; required questions may not.
 
 Choice questions use stable option values. `Other` is one mutually exclusive free-text answer for `singleChoice`; in `multipleChoice`, it counts as one selection. All consumers use the same Common server validator and normalized answer semantics.
