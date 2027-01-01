@@ -5,7 +5,7 @@
 ## Version
 
 <!-- package-version-block:start -->
-- The current latest released version is `0.5.28` for the unified Loom package set.
+- The current latest released version is `0.5.29` for the unified Loom package set.
 <!-- package-version-block:end -->
 
 <!-- active-runtime-set:start -->
@@ -13,22 +13,22 @@ The 17 stable packages include eight .NET runtimes, eight Rust runtimes and one 
 
 | Implementation | RID | Loom runtime package | Version |
 | --- | --- | --- | --- |
-| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.28` |
-| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.28` |
-| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.28` |
-| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.28` |
-| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.28` |
-| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.28` |
-| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.28` |
-| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.28` |
-| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.28` |
-| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.28` |
-| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.28` |
-| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.28` |
-| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.28` |
-| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.28` |
-| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.28` |
-| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.28` |
+| Rust | `win-x64` | `Techne.Loom.Runtime.Rust.win-x64` | `0.5.29` |
+| Rust | `win-arm64` | `Techne.Loom.Runtime.Rust.win-arm64` | `0.5.29` |
+| Rust | `linux-x64` | `Techne.Loom.Runtime.Rust.linux-x64` | `0.5.29` |
+| Rust | `linux-arm64` | `Techne.Loom.Runtime.Rust.linux-arm64` | `0.5.29` |
+| Rust | `linux-musl-x64` | `Techne.Loom.Runtime.Rust.linux-musl-x64` | `0.5.29` |
+| Rust | `linux-musl-arm64` | `Techne.Loom.Runtime.Rust.linux-musl-arm64` | `0.5.29` |
+| Rust | `osx-x64` | `Techne.Loom.Runtime.Rust.osx-x64` | `0.5.29` |
+| Rust | `osx-arm64` | `Techne.Loom.Runtime.Rust.osx-arm64` | `0.5.29` |
+| .NET | `win-x64` | `Techne.Loom.Runtime.win-x64` | `0.5.29` |
+| .NET | `win-arm64` | `Techne.Loom.Runtime.win-arm64` | `0.5.29` |
+| .NET | `linux-x64` | `Techne.Loom.Runtime.linux-x64` | `0.5.29` |
+| .NET | `linux-arm64` | `Techne.Loom.Runtime.linux-arm64` | `0.5.29` |
+| .NET | `linux-musl-x64` | `Techne.Loom.Runtime.linux-musl-x64` | `0.5.29` |
+| .NET | `linux-musl-arm64` | `Techne.Loom.Runtime.linux-musl-arm64` | `0.5.29` |
+| .NET | `osx-x64` | `Techne.Loom.Runtime.osx-x64` | `0.5.29` |
+| .NET | `osx-arm64` | `Techne.Loom.Runtime.osx-arm64` | `0.5.29` |
 <!-- active-runtime-set:end -->
 
 Detect exactly one host RID from OS, architecture, and Linux libc. First reuse a fully validated immutable generation from the shared current-user OS-temp Loom cache, keyed by exact package ID/version/RID/full `.nupkg` SHA-512; on a miss, check the standard NuGet cache or acquire only the exact locked package. For NuGet, validate bytes only against exact registration `catalogEntry.packageHash`, without a separate NuGet sidecar. For GitHub fallback, follow the exact `.nupkg.sha512` link in the selected package index and verify it against GitHub package bytes; keep authorities source-specific.
@@ -42,5 +42,6 @@ Use the same extracted apphost for schema/demo, compile, run, and resume. No ins
 <!-- abstractions-sdk-version:start -->
 ## Shared Abstractions SDK (no RID)
 Install the version-matched SDK independently of runtime RID selection:
-`dotnet add package Techne.Loom.Abstractions --version 0.5.28`
+`dotnet add package Techne.Loom.Abstractions --version 0.5.29`
 <!-- abstractions-sdk-version:end -->
+

@@ -3,8 +3,8 @@
 [中文](../../zh-cn/guides/so-guide-reference-tools.md) | [Reference index](so-guide-reference.md) | [Flow](so-guide-flow.md) | [Hub](so-guide.md)
 
 <!-- guide-version:start -->
-Version: 0.5.28
-Build: published package 0.5.28
+Version: 0.5.29
+Build: published package 0.5.29
 <!-- guide-version:end -->
 
 

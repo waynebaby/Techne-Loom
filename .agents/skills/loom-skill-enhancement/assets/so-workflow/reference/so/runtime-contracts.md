@@ -7,10 +7,10 @@
 - source_package_rid: `linux-x64`
 - source_product: `so`
 - source_channel: `released`
-- source_version: `0.5.28`
-- source_sha256: `6b7cc334b0eb7d92919ccb30edbb7c41b616e03bd7146acdaf8d99e60e3febb7`
-- source_package_sha512: `eyq2kBy/B13cANNPcil6LLZO8X9GS5eCYKlQ0X+zUuq5FkavxGHZ3ozKHo0FJSTG6yIfYl8y7DOIb8qZrWNg4A==`
-- target_bound_version: `0.5.28`
+- source_version: `0.5.29`
+- source_sha256: `ecae947632030ab6e565274485502f7865e09bba23381ed2533395b718778149`
+- source_package_sha512: `XCInv52ZqejBfOs8vIUDAOYNyNgbdl+40TuYDLH77ZaqgIS+YyeJalAzqbK1E5uAW08X4+Mh8rTInlrIEVwJEQ==`
+- target_bound_version: `0.5.29`
 - content_mode: `full-document`
 - artifact_origin: `verified-copy`
 - content_authority: `published-package`
@@ -22,11 +22,11 @@ This target-local file is the complete Skill-module contracts page extracted fro
 
 # SkillOrchestrator Guide: Contracts
 
-[Hub](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/README.md) |
+[Hub](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/docs/en/guides/so-guide.md) | [Flow](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/docs/en/guides/so-guide-flow.md) | [Index](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/docs/en/guides/so-guide-reference.md) | [Root](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/docs/en/README.md) |
 
 <!-- guide-version:start -->
-Version: 0.5.28
-Build: published package 0.5.28
+Version: 0.5.29
+Build: published package 0.5.29
 <!-- guide-version:end -->
 
 
@@ -102,14 +102,14 @@ SO is a deterministic skill execution and tracking product.
 
 It compiles or loads a workflow, executes SO-owned steps directly, and returns only when the workflow finishes or reaches a seam that requires external participation.
 
-This guide uses the repo-wide loom vocabulary from [Workflow Terminology](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/architecture/workflow-terminology.md). In that vocabulary, callers weave back through direct `loom.exe skill resume` or `loom skill resume` result envelopes carrying `transition_id`, `correlation_key`, and `payload`.
+This guide uses the repo-wide loom vocabulary from [Workflow Terminology](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/docs/en/architecture/workflow-terminology.md). In that vocabulary, callers weave back through direct `loom.exe skill resume` or `loom skill resume` result envelopes carrying `transition_id`, `correlation_key`, and `payload`.
 
 Current implementation status:
 
 - The self-contained SO apphost supports `--guide`, `--help`, `--patch`, `--schema-demo-output`, `compile`, `run`, `resume`, `status`, `inspect-workflow`, `inspect-workflow-fragment`, `inspect-events`, `ls`, and `copy-audit-step`.
 - SO public parameter surface uses `compile` to validate an existing `--workflow-file`
 - each SO compile emits Mermaid Markdown, HTML, workflow JSON backup, and workflow analysis validation artifacts
-- After every SO apphost call, follow [Mermaid artifact delivery](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/.agents/skills/loom-skill-enhancement/reference/mermaid-artifact-delivery.md): verify returned paths and readability, then provide Mermaid, HTML, Analysis, and Dataflow link-plus-path pairs in order, each link immediately followed by a fenced text block repeating the same complete absolute path. Follow them with localized `## Execution confidence: x%` and `## Estimated overall progress: x%` headings, each with one short reason or progress sentence. Use only verified paths and plain language.
+- After every SO apphost call, follow [Mermaid artifact delivery](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/.agents/skills/loom-skill-enhancement/reference/mermaid-artifact-delivery.md): verify returned paths and readability, then provide Mermaid, HTML, Analysis, and Dataflow link-plus-path pairs in order, each link immediately followed by a fenced text block repeating the same complete absolute path. Follow them with localized `## Execution confidence: x%` and `## Estimated overall progress: x%` headings, each with one short reason or progress sentence. Use only verified paths and plain language.
 - `--workspace-root <directory>` optionally mirrors verified Mermaid and HTML into a new ignored workspace `temp/exec-<timestamp>-mermaid-delivery-result/` directory. `audit_artifacts.mermaid_delivery` records `status`, `generation_status`, `artifact_generated`, `link_resolvable`, workspace-relative paths, SHA-256 values, `visual_preview_rendered`, `card_display_available`, and failure details. `must_show_to_user_files` remains an audit list rather than a link guarantee.
 - `--patch` replaces an inclusive line range in an existing text file from an external patch-content file
 - Mermaid renders use light node backgrounds and stable emoji labels derived from workflow step kind semantics plus owned-input metadata: `🔎` AI/model/subagent work in green, `⚙️` code/tool work in blue, `💬` user-owned optional branch choices in yellow, `🚧` required user input in red, `❓` generic conditional branches in amber/yellow, and `📜` gate/governance states in white or very light gray
@@ -138,7 +138,7 @@ SO runtime may consume a target contract through the shared bounded provider. Th
 
 `compile` validates only workflow binding and reference syntax. `run` and `resume` read the current contract before the referenced transition, use one byte snapshot for parse and fragment projection, and inject bounded fragments into the transition's `contract_context`. Successful read metadata includes the path, optional SHA-256, cache state, returned bytes, and refs. A fragment that exceeds any configured bound fails closed before prior contract context is replaced. Manual contract edits are allowed; a changed hash refreshes the path-plus-hash cache and does not by itself block execution.
 
-SO uses the same B+ provider and semantics. The runtime does not interpret domain meaning; the business step does. See [Contract Context Reference](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/architecture/contract-context-reference.md) and [Contract Consistency Rules](https://github.com/waynebaby/Techne-Loom/blob/db5d2a925fed6c84140cc28b63feba76409c2539/docs/en/architecture/contract-consistency-rules.md).
+SO uses the same B+ provider and semantics. The runtime does not interpret domain meaning; the business step does. See [Contract Context Reference](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/docs/en/architecture/contract-context-reference.md) and [Contract Consistency Rules](https://github.com/waynebaby/Techne-Loom/blob/f5bf3ce6e245a596e4f52494600f452090c5fa05/docs/en/architecture/contract-consistency-rules.md).
 
 ## Contracts
 
