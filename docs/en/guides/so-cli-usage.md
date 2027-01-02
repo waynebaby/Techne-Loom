@@ -115,9 +115,22 @@ Each content change advances the generation and replaces the lock for the revise
 
 `--mode export` reads an eligible draft or unstarted workflow JSON from `--input-file` and writes an `Edit(WorkflowInstance, WorkflowScriptInput)` C# starter to `--output-file`; it does not use `--script-file`. `--mode build` runs a disk-backed script with `Build(WorkflowScriptInput)` to create a workflow. `--mode edit` runs a disk-backed script with `Edit(WorkflowInstance, WorkflowScriptInput)` and reads the external base JSON from `--base-workflow-file`. Build and edit require `--script-file` and the workflow-script input file; edit also requires `--base-workflow-file`. Prepare every input on disk before invoking the apphost.
 
-Rust `--mode export` writes a Lua `Edit(workflow, input)` starter. Use `Build(input)` for new Lua drafts. The C# signatures above apply to the .NET route. The .NET compatibility runtime also supports explicit Lua 5.4. Keep the selected implementation and binding during authoring and execution.
+Rust `--mode export` writes a Lua starter with `Build(input)` and `Edit(workflow, input)`. Use `Build(input)` for new Lua drafts and `Edit` for drafts accepted by the target runtime. The C# signatures above apply to the .NET route. The .NET compatibility runtime also supports explicit Lua 5.4. Keep the selected implementation and binding during authoring and execution.
 
-The package's `workflow-instance-builder.csx.md` is Markdown reference text, not an executable file. New workflows use `Build`; revisions use `Edit`. Keep scripts and candidate JSON outside the skill bundle. Scripts must not embed complete workflow JSON or perform file I/O: the apphost reads/deserializes the external base JSON and writes the canonical candidate. Use the same exact apphost/version to author and compile. See the [complete bilingual authoring route](skill-usage.md).
+The package's `workflow-instance-builder.csx.md` is Markdown reference text, not an executable file. New workflows use `Build`; compatible draft revisions use `Edit`. Keep scripts and candidate JSON outside the skill bundle. Ordinary authored scripts must not embed complete workflow JSON or perform file I/O: the apphost reads/deserializes the external base JSON and writes the canonical candidate. Use the same exact apphost/version to author and compile. See the [complete bilingual authoring route](skill-usage.md).
+
+### Upgrade an unstarted legacy Rust workflow
+
+If a newer Rust apphost rejects an older, unstarted `rust-so` draft before `Edit` runs, first use the target apphost's `--mode export` to create a temporary Lua starter, then run its `Build` with the target runtime version and unchanged graph. Compile that candidate with the same apphost and verify its behavior. If it passes, retain the graph and avoid a broad rewrite. Fix CLI or input errors at their failed layer; rebuild against the target schema only when the target Build cannot produce or compile an acceptable candidate because the graph is incompatible. Keep the original file unchanged. Do not use this route to upgrade a started workflow; resume started workflows with their original apphost and exact version. The exporter-generated starter is only a temporary probe artifact.
+
+```sh
+loom skill --workflow-script --mode export --input-file <old-unstarted-workflow.json> --output-file <external-upgrade.lua>
+loom skill --workflow-script --mode build --script-file <external-upgrade.lua> --input-file <target-build-input.json> --output-file <target-candidate.json>
+loom skill compile --workflow-file <target-candidate.json> --audit-output <external-audit-root>
+```
+
+Prepare the Build input from the target apphost's current workflow-script contract, including its exact `rust-so` runtime version and Lua 5.4 script binding. On Windows, use the same commands through `loom.exe`.
+
 ## File Editing
 
 For file editing, `--patch` is the direct line-range patch path when GitHub Copilot conditions make the command interface the preferred route. On other platforms or tools, treat `--patch` as a command-line fallback when normal patch application fails. The target file must already exist; `--from-line` and `--to-line` are 1-based inclusive; when `--to-line` exceeds EOF it is clamped to the last line; and an empty patch-content file deletes the requested line range.

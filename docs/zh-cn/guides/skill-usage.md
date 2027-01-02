@@ -121,7 +121,7 @@ PowerShell `Invoke-WebRequest`/`Invoke-RestMethod`、`curl`、`gh`、`wget`、BI
 
 ## 版本匹配的 Workflow Builder 与契约参考
 
-新建 Rust 工作流使用同版本 apphost 和 Lua 5.4 的 `Build(input)` 或 `Edit(workflow, input)`。以下 C# 构建说明只适用于 .NET 会话。Workflow JSON 仍是持久化 `WorkflowInstance` 的规范形式。新 workflow 使用 `Build(WorkflowScriptInput input)`；修订现有 workflow 使用 `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`。Designer 编写 C# source，而不是 workflow JSON。选定的 apphost 在需要时读取外部 JSON，为脚本提供类型化对象，并写出候选 JSON。不要让模型直接生成完整 workflow JSON、在 C# 中嵌入完整 JSON 文档，或在脚本中读写文件、反序列化 JSON。
+新建 Rust 工作流使用同版本 apphost 和 Lua 5.4 的 `Build(input)`；目标 runtime 接受的 Rust 草稿可使用 `Edit(workflow, input)`。较旧且未启动的 Rust 草稿如果在 Edit 执行前被拒绝，先按 [旧版 Rust 升级路径](so-cli-usage.md) 做版本号最小 Build probe。以下 C# 构建说明只适用于 .NET 会话。Workflow JSON 仍是持久化 `WorkflowInstance` 的规范形式。新 workflow 使用 `Build(WorkflowScriptInput input)`；兼容的修订使用 `Edit(WorkflowInstance workflow, WorkflowScriptInput input)`。Designer 编写 C# source，而不是 workflow JSON。选定的 apphost 在需要时读取外部 JSON，为脚本提供类型化对象，并写出候选 JSON。不要让模型直接生成完整 workflow JSON、在 C# 中嵌入完整 JSON 文档，或在脚本中读写文件、反序列化 JSON。
 
 Exporter 和受限 Roslyn host 编译在 runtime 中。每个已发布 runtime package 都携带版本匹配的 `docs/contracts/index.md`、fenced Abstractions 参考（`.cs.md`）以及 builder 模板（`workflow-instance-builder.csx.md`）。Package 不得包含独立 `.cs` 或 `.csx` 示例文件。
 

@@ -115,9 +115,22 @@ loom skill fragment-design compose --session-dir <path> [--audit-output <directo
 
 `--mode export` 从 `--input-file` 读取符合条件的 draft 或未启动 workflow JSON，并通过 `--output-file` 写出 `Edit(WorkflowInstance, WorkflowScriptInput)` C# 起始脚本；该模式不使用 `--script-file`。`--mode build` 执行包含 `Build(WorkflowScriptInput)` 的磁盘脚本以新建 workflow。`--mode edit` 执行包含 `Edit(WorkflowInstance, WorkflowScriptInput)` 的磁盘脚本，并从 `--base-workflow-file` 读取外部 base JSON。Build 和 edit 需要 `--script-file` 与 workflow-script 输入文件；edit 还需要 `--base-workflow-file`。调用 apphost 前，先把所有输入文件完整写入磁盘。
 
-Rust 的 `--mode export` 生成 Lua `Edit(workflow, input)` 起始脚本。新建 Lua 草稿使用 `Build(input)`。上述 C# 签名用于 .NET 路线。.NET 兼容运行时也支持显式选择 Lua 5.4。编写和执行期间保持所选实现与绑定一致。
+Rust 的 `--mode export` 生成同时包含 `Build(input)` 和 `Edit(workflow, input)` 的 Lua 起始脚本。新建 Lua 草稿使用 `Build(input)`；只有目标 runtime 接受的草稿才使用 `Edit`。上述 C# 签名用于 .NET 路线。.NET 兼容运行时也支持显式选择 Lua 5.4。编写和执行期间保持所选实现与绑定一致。
 
-Package 中的 `workflow-instance-builder.csx.md` 是 Markdown 参考文本，不是可执行文件。新建 workflow 必须使用 `Build`，修订必须使用 `Edit`。脚本和候选 JSON 应放在 skill bundle 之外。脚本不得嵌入完整 workflow JSON 或执行文件 I/O：apphost 会读取并反序列化外部 base JSON，并写出规范候选。Authoring 和 compile 必须使用同一个精确版本的 apphost。完整的中英 authoring route 见[使用指南](skill-usage.md)。
+Package 中的 `workflow-instance-builder.csx.md` 是 Markdown 参考文本，不是可执行文件。新建 workflow 使用 `Build`；目标 runtime 接受的草稿修订使用 `Edit`。脚本和候选 JSON 应放在 skill bundle 之外。普通手写脚本不得嵌入完整 workflow JSON 或执行文件 I/O：apphost 会读取并反序列化外部 base JSON，并写出规范候选。Authoring 和 compile 必须使用同一个精确版本的 apphost。完整的中英 authoring route 见[使用指南](skill-usage.md)。
+
+### 升级未启动的旧版 Rust workflow
+
+如果较新的 Rust apphost 在执行 `Edit` 前就拒绝较旧、尚未启动的 `rust-so` 草稿，先用目标 apphost 的 `--mode export` 生成临时 Lua 起始脚本，再用目标 runtime 版本和未改动的图结构执行其中的 `Build`。用同一个 apphost compile 候选并验证行为。若通过，保留原图结构，避免大规模重写。CLI 或输入错误应在对应失败层修复；只有目标 Build 因图与目标 contract 不兼容而无法生成或 compile 可接受的候选时，才按目标 schema 重建，并只把旧 workflow 当作行为参考。保持原文件不变。这条路径不能用于已启动的 workflow；已启动实例继续用原 apphost 和精确版本恢复。Exporter 生成的脚本只是临时 probe 工件。
+
+```sh
+loom skill --workflow-script --mode export --input-file <old-unstarted-workflow.json> --output-file <external-upgrade.lua>
+loom skill --workflow-script --mode build --script-file <external-upgrade.lua> --input-file <target-build-input.json> --output-file <target-candidate.json>
+loom skill compile --workflow-file <target-candidate.json> --audit-output <external-audit-root>
+```
+
+Build input 应依据目标 apphost 当前 workflow-script contract 准备，并包含精确的 `rust-so` runtime version 和 Lua 5.4 script binding。Windows 上通过 `loom.exe` 执行同样的命令。
+
 ## 文件编辑
 
 对于文件编辑接口，`--patch` 在 GitHub Copilot 场景下，只要满足适用条件就直接使用；在其他平台或工具场景下，把它视为常规补丁应用失败后的命令行兜底。目标文件必须已存在；`--from-line` 与 `--to-line` 使用 1 基、闭区间行号；当 `--to-line` 超出 EOF 时会自动按最后一行处理；若 patch 内容文件为空，则语义是删除指定行段。
