@@ -10,8 +10,9 @@ This bounded seed covers three task modes: `from-blank`, `workflow-to-csharp`, a
 
 - `from-blank` authors a new workflow with a disk-backed Lua 5.4 `Build(input)` script.
 - `workflow-to-csharp` is a gated artifact conversion, never a reason to switch runtimes. It converts approved AO/SO workflow JSON into reviewable C# workflow-asset fragments and an owning workflow instance only after the runner gate passes.
-- `modify-existing` preserves an external base workflow and uses `Edit(workflow, input)` for a separate candidate.
+- `modify-existing` preserves an external base workflow and uses `Edit(workflow, input)` for a separate candidate when the target runtime accepts the base.
 - Revisions may use `--mode export` to create an external `Edit` starter from an eligible draft.
+- For an unstarted legacy Rust workflow rejected before `Edit` executes, use the [Legacy Rust SO Workflow Upgrade](../loom-skill-enhancement/reference/legacy-rust-workflow-upgrade.md) version-only Build probe first; keep the exporter-generated starter external and temporary.
 - `Verify` is used only when the selected apphost exposes the documented verifier contract.
 - Scripts, JSON inputs, candidates, verifier outputs, and audit evidence remain outside this skill directory.
 - The unified apphost owns parsing, serialization, and canonical candidate JSON. It is not evidence of runner or adapter authority by itself.

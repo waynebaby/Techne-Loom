@@ -28,7 +28,9 @@ Write a disk-backed Lua 5.4 builder that implements `local function Build(input)
 
 ## Revising a workflow
 
-Write a disk-backed Lua 5.4 editor that implements `local function Edit(workflow, input)`. Keep the base JSON external and write a separate candidate. `--mode export` may create an eligible external Edit starter; review and compile it on the exact selected apphost.
+Write a disk-backed Lua 5.4 editor that implements `local function Edit(workflow, input)` when the target runtime accepts the base. Keep the base JSON external and write a separate candidate. `--mode export` may create an eligible external Edit starter; review and compile it on the exact selected apphost.
+
+For an unstarted older Rust workflow rejected before `Edit` executes, first follow the [Legacy Rust SO Workflow Upgrade](../../loom-skill-enhancement/reference/legacy-rust-workflow-upgrade.md) version-only Build probe. Rebuild from the old flow as a behavior reference only when the target-version Build cannot produce an acceptable candidate. The generated starter is external and temporary; other workflow authoring and runtime rules remain in force.
 
 ## Verifying a candidate
 
